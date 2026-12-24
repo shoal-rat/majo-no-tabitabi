@@ -21,6 +21,8 @@ extends RefCounted
 const WALLS := [
 	{"id": "frostwatch", "at": Vector2(64, -954), "r": 500.0, "wide": Vector2(36, 84), "beds": Vector2(48, 104), "proud": Vector2(0.17, 0.27),
 		"rise": 60.0, "tall": Vector2(0.35, 0.95), "dip": Vector2(0.16, 0.05), "step": 0.0, "top": 640.0, "seed": 11},
+	{"id": "tarn rim", "at": Vector2(92, -608), "r": 62.0, "wide": Vector2(5, 12), "beds": Vector2(4, 9), "proud": Vector2(0.2, 0.34),
+		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17},
 	{"id": "chalk coast", "at": Vector2(-980, 600), "r": 230.0, "wide": Vector2(20, 46), "beds": Vector2(18, 44), "proud": Vector2(0.16, 0.28),
 		"rise": 28.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.07, -0.03), "step": 0.3, "top": 200.0, "seed": 23},
 	{"id": "table", "at": Vector2(1180, -590), "r": 350.0, "wide": Vector2(30, 72), "beds": Vector2(56, 130), "proud": Vector2(0.14, 0.24),
@@ -69,12 +71,14 @@ var _axis := {}          # Vector2i(48 m) -> [Vector4(x, y, z, half width)]: the
 var _ways := {}
 var _fans: Array[Vector3] = []     # x, reach, z
 var _falls: Array = []
+var _fine := 1.0         # a low wall is dressed in a smaller measure
 
 
 func _init(world, which: int, falls: Array, ways: Dictionary) -> void:
 	W = world
 	MP = world._mp
 	wall = WALLS[which]
+	_fine = clampf(float(wall.rise) / 18.0, 0.4, 1.0)
 	_ways = ways
 	for f: Dictionary in falls:
 		_falls.append([Vector3(f.top[0], f.top[1], f.top[2]), Vector3(f.bottom[0], f.bottom[1], f.bottom[2]), float(f.w)])
@@ -110,6 +114,15 @@ static func kept(world) -> Dictionary:
 			for k in 9:
 				var q := a.lerp(b, k / 8.0)
 				keep.call(q.x, q.z, 8.0, q.y)
+	for a: Dictionary in world._mp.L.get("arches", []):    # (the way through under an arch)
+		var from := Vector2(a.a[0], a.a[2])
+		var to := Vector2(a.b[0], a.b[2])
+		for k in 3:
+			var q := from.lerp(to, 0.45 + 0.08 * k)
+			for up: float in [0.0, 14.0, 28.0]:
+				keep.call(q.x, q.y, 11.0, up)
+	for m: Dictionary in _data("res://data/world_fixes.json").get("grass_clear", []):   # (footings of walls)
+		keep.call(float(m.x), float(m.z), maxf(float(m.get("r", 0.0)), maxf(float(m.get("hx", 0.0)), float(m.get("hz", 0.0)))) + 2.0)
 	for g: Dictionary in _data("res://data/map/regions.json").get("regions", []):
 		for m: Dictionary in g.get("spots", []):
 			keep.call(float(m.x), float(m.z), 12.0)
@@ -140,9 +153,10 @@ func build() -> void:
 	var c: Vector2 = wall.at
 	var r: float = wall.r
 	var bar: Vector3 = wall.get("bar", Vector3.ZERO)
-	for j in range(-int(r / GRID), int(r / GRID) + 1):
-		for i in range(-int(r / GRID), int(r / GRID) + 1):
-			var p := c + (Vector2(i, j) + Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))) * GRID
+	var grid := GRID * _fine
+	for j in range(-int(r / grid), int(r / grid) + 1):
+		for i in range(-int(r / grid), int(r / grid) + 1):
+			var p := c + (Vector2(i, j) + Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))) * grid
 			if p.distance_to(c) > r or Vector2(p.x - bar.x, p.y - bar.y).length() < bar.z:
 				continue
 			var y: float = W.height_at(p.x, p.y)
@@ -153,12 +167,12 @@ func build() -> void:
 			if s < 0.5:
 				continue
 			var u := g / s
-			if W.height_at(p.x + u.x * 14.0, p.y + u.y * 14.0) - y < 15.0:
+			if W.height_at(p.x + u.x * 14.0 * _fine, p.y + u.y * 14.0 * _fine) - y < 15.0 * _fine:
 				continue
-			var fall: float = y - W.height_at(p.x - u.x * 12.0, p.y - u.y * 12.0)
-			if fall < 8.4 or y < 1.5:
+			var fall: float = y - W.height_at(p.x - u.x * 12.0 * _fine, p.y - u.y * 12.0 * _fine)
+			if fall < 8.4 * _fine or y < 1.5:
 				feet.append(p)
-			elif fall > 12.6:
+			elif fall > 12.6 * _fine:
 				faces.append(p)
 	_shuffle(feet, rng)
 	_shuffle(faces, rng)
@@ -221,7 +235,7 @@ func _in_the_way(c: Vector3, out: Vector2, half: float, proud: float) -> bool:
 	for j in range(-1, 2):
 		for i in range(-1, 2):
 			for q: Vector4 in _ways.get(Vector2i(floori(c.x / WAY) + i, floori(c.z / WAY) + j), []):
-				if absf(q.y - c.y) < 15.0:
+				if q.y - c.y < 15.0 and c.y - q.y < 50.0:      # (nor hang over it)
 					var d := Vector2(q.x - c.x, q.z - c.z)
 					var b := d.dot(out)
 					if b > -6.0 - q.w and b < proud + q.w and absf(d.dot(Vector2(-out.y, out.x))) < half + q.w:
@@ -273,16 +287,21 @@ static func _at(path: PackedVector3Array, y: float) -> Vector3:
 	return p
 
 
-## Does the wall stand behind both its sides? (Past a corner there would be nothing but a board in the air.)
-func _backed(c: Vector3, out: Vector2, half: float) -> bool:
+## Does the wall stand behind both its sides, and before neither? (Past a corner there would be nothing but a board in the
+## air, in a gully half a pillar.)
+func _backed(c: Vector3, out: Vector2, half: float, proud: float) -> bool:
 	var side := Vector3(-out.y, 0.0, out.x) * half
 	var reach := half * 0.4 + 4.0
-	return _wall_at(c + side, out, reach) > -reach and _wall_at(c - side, out, reach) > -reach
+	for e: Vector3 in [c + side, c - side]:
+		var t := _wall_at(e, out, reach, maxf(6.0, proud))
+		if t <= -reach or t > 0.75 * proud:
+			return false
+	return true
 
 
 ## Where the wall stands at c's height along out: metres before c, or behind it (< 0).
-func _wall_at(c: Vector3, out: Vector2, reach: float) -> float:
-	var t := 6.0
+func _wall_at(c: Vector3, out: Vector2, reach: float, from := 6.0) -> float:
+	var t := from
 	while t > -reach:
 		if W.height_at(c.x + out.x * t, c.z + out.y * t) >= c.y:
 			return t
@@ -322,18 +341,18 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 	elif kind == RIB:
 		y1 = minf(crest - 6.0, y0 + wide * rng.randf_range(1.2, 3.0))
 	# (it ends below the next one that stands in its way)
-	var y := y0 + 8.0
+	var y := y0 + 8.0 * _fine
 	while y < y1:
 		var c := _at(path, y)
 		var half := wide * (0.5 - 0.2 * (y - y0) / (crest - y0))
 		var u := (_at(path, y + 8.0) - _at(path, y - 8.0)) * Vector3(1, 0, 1)
 		u = u.normalized() * (half + 6.0) if u.length() > 0.1 else u
-		if not _free(c, half, 0.5 if kind != FLAKE else 0.66) or _in_the_way(c, out, half, proud) or not _backed(c, out, half) \
-				or W.height_at(c.x + u.x, c.z + u.z) < y + 5.0:   # (or where the mountain is a needle)
-			y1 = y - 6.0
+		if not _free(c, half, 0.5 if kind != FLAKE else 0.66) or _in_the_way(c, out, half, proud) or not _backed(c, out, half, proud) \
+				or W.height_at(c.x + u.x, c.z + u.z) < y + 5.0 * _fine:   # (or where the mountain is a needle)
+			y1 = y - 6.0 * _fine
 			break
-		y += 12.0
-	if y1 - y0 < maxf(wide * 0.8, 14.0):
+		y += 12.0 * _fine
+	if y1 - y0 < maxf(wide * 0.8, 14.0 * _fine):
 		return true
 	if kind == FLAKE and not (_open(p.x, p.y) and _open(_at(path, y1).x, _at(path, y1).z)):
 		return false
@@ -366,7 +385,7 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 		y += lerpf(wall.beds.x, wall.beds.y, beds.randf()) * [1.0, 1.0, 0.45][kind]
 		bed += 1
 		var at := y + lay
-		if at > levels[levels.size() - 1] + 16.0 * [1.0, 1.0, 0.5][kind] and at < y1 - 14.0 * [1.0, 1.0, 0.5][kind] and rng.randf() < 0.72:
+		if at > levels[levels.size() - 1] + 16.0 * _fine * [1.0, 1.0, 0.5][kind] and at < y1 - 14.0 * _fine * [1.0, 1.0, 0.5][kind] and rng.randf() < 0.72:
 			levels.append(at)
 	levels.append(y1)
 	var n := levels.size() - 1
@@ -389,11 +408,11 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 		if kind == FLAKE:       # it comes out of the wall
 			d *= smoothstep(-0.25, 0.45, up) if i > 0 else 0.0
 		stand.append([c, o, d, wide * 0.5 * lerpf(1.0, 0.62 if kind != RIB else 0.5, up)])
-	# its head draws back into the wall; on a low wall some end broad and flat, with a garden on them
+	# its head draws back into the wall, on the mountains to a needle; on a low wall some end broad and flat, with a garden on them
 	var flat: bool = float(wall.step) > 0.0 and rng.randf() < 0.28
 	if not flat:
 		stand[n][2] *= rng.randf_range(0.2, 0.55)
-		stand[n][3] *= rng.randf_range(0.45, 0.85)
+		stand[n][3] *= rng.randf_range(0.4, 0.8) if float(wall.step) > 0.0 else rng.randf_range(0.16, 0.5)
 	var rings: Array = []
 	var ledges: Array = []
 	var shape := plan.duplicate()
@@ -458,7 +477,7 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 			rings.append(mid)
 		if last:                # its head is chiselled off: it falls away to the front or to one side
 			var fall := rng.randf_range(0.05, 0.4) if flat else rng.randf_range(0.6, 1.8)
-			_tip(pts, g, fall, rng.randf_range(-0.9, 0.9) * (0.4 if flat else 1.0))
+			_tip(pts, g, fall, (rng.randf_range(0.0, 0.36) if flat else rng.randf_range(0.4, 1.2)) * (-1.0 if rng.randf() < 0.5 else 1.0))
 			for k in range(1, pts.size() - 1):   # (no head is a table: every corner of it has worn down its own way)
 				pts[k].y -= wide * 0.22 * pow(rng.randf(), 2.0)
 			if not flat and rng.randf() < 0.6:   # and one shoulder stands lower than the other
@@ -476,7 +495,7 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 			if flat:
 				ledges.append([pts, g[1], float(g[2])])
 		else:
-			var lip := clampf(tall * 0.03, 0.6, 1.5)     # the worn upper edge
+			var lip := clampf(tall * 0.03, 0.6 * _fine, 1.5)     # the worn upper edge
 			var under := edge.duplicate()
 			under[0] = pts.duplicate()
 			under[2] = 0.3
@@ -506,7 +525,7 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 		if not _axis.has(k):
 			_axis[k] = []
 		_axis[k].append(Vector4(c.x, y, c.z, wide * 0.5 * lerpf(1.0, 0.62, (y - y0) / (y1 - y0))))
-		y += 10.0
+		y += 10.0 * _fine
 	_mark(path, y0, y1, out, wide, proud)
 	if kind != RIB:
 		_grow(ledges, rng)
