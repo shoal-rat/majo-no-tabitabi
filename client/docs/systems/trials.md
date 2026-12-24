@@ -38,6 +38,7 @@ puzzles; r3-wilds) only through `G.sys("wilds")` with local fallbacks.
   - **By night** (19:30–5:00) the last ring lights up blue; through it the course goes backwards, times × 1.12, record `<id>:night`.
   - **The letter carrier** waits by the first ring from 7:00 to 17:30. Asked to, she flies the next run along, 3 s behind, at 15.5
     (`rc_heart`), 17 (`rc_coast`) or 18.5 m/s (`rc_vale`); who is through the last ring first has won. Record `<id>:rival`.
+    Her line runs from ring to ring; over a hill, a rock or a roof that stands on it she keeps 3 m.
   - Both are paid as day work (`byways.md`): 40 the first time, 10 after that, at most 60 a game day together with the boards.
     `race:start` and `race:finish` carry `kind` (`""`, `night`, `rival`). Test: `tests/test_ring_company.gd`.
 - **Races**: the web's `races.js` (RACES in placements.js) is never created in the journey; the ring courses are the

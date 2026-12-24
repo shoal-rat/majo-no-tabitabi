@@ -4,6 +4,7 @@ extends RefCounted
 ##   ghost     the best run is kept as a short trace and flies again on the next one; a slower run does not replace it
 ##   night     the last ring lights up, the course goes backwards from it, its record and its times are its own
 ##   rival     she waits by day, is asked, flies the whole course; first and second are told apart; no pay beyond the day's purse
+##   way       on all three courses the letter carrier keeps above the land and still goes through the rings
 ## The rings are crossed by moving her through them, as tests/test_trials.gd does.
 
 const COURSE := "rc_heart"
@@ -46,6 +47,7 @@ func run(t_) -> void:
 	await _ghost()
 	await _night()
 	await _rival()
+	_way()
 	await _course_clear()
 	if P.on_broom:
 		P.dismount_broom()
@@ -207,6 +209,25 @@ func _rival() -> void:
 	t.ok(gap > 8.0, "she is on her way home …")
 	await _ticks(60)
 	t.ok(K._rival != null and K._rival.global_position.distance_to(K._place(c)) < gap - 10.0, "… by air, not in a blink")
+
+
+## Her line from ring to ring, with what she rises over the hills in between.
+func _way() -> void:
+	var K = R.company
+	var W = g.sys("world")
+	for c in R.courses:
+		K._set_off(c.rings.map(func(r): return r.pos))
+		var low := INF
+		var off := 0.0
+		while K._s < K._way.get_baked_length():
+			var on: Vector3 = K._way.sample_baked(K._s, true)
+			var up: float = K._hop(1.0 / 30.0)
+			low = minf(low, on.y + up - maxf(W.height_at(on.x, on.z), W.water_level_at(on.x, on.z)))
+			if c.rings.any(func(r): return (r.pos as Vector3).distance_to(on) < 1.0):
+				off = maxf(off, up)
+			K._s += float(K.d.rival.speed[str(c.def.id)]) / 30.0
+		t.ok(low > 1.2, "%s: the letter carrier flies over the hills (%.1f m above them at the least)" % [c.def.id, low])
+		t.ok(off < float(c.def.radius), "%s: … and through the rings (%.1f m off)" % [c.def.id, off])
 
 
 ## Nothing of it is left when she goes away.

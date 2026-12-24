@@ -7,12 +7,16 @@ extends RefCounted
 ## The variants are paid as day work (systems/byways/jobs.gd): 40 the first time, 10 after that, 60 a game day with the boards' jobs.
 
 const Rider := preload("res://systems/byways/rider.gd")
+const Race := preload("res://systems/byways/objectives/race.gd")
 const TRACE := 120
 const STEP := 0.5              # s between two points of a trace (doubled as often as it takes)
 const SEE := 150.0             # m: the rival is there when she is this near
 const BESIDE := Vector3(3.2, 0.4, 0.0)   # where the rival waits, in the first ring's frame
 const HEAD := 3.0              # s of start she gives
 const HOME := 24.0             # m/s: on her way back to her place, or off for the night
+const AHEAD := 14              # so many steps of 2 m along her line the rival looks for hills, rocks and roofs
+const OVER := 3.0              # m she keeps above them
+const HOP := 15.0              # m/s: no faster up or down than this
 
 var R                          # rings.gd
 var d: Dictionary
@@ -24,6 +28,9 @@ var _rival
 var _course := ""              # whose first ring the rival waits at
 var _way: Curve3D
 var _s := 0.0
+var _lift := 0.0               # m the rival flies above her line just now
+var _seen := 0.0               # m of her line she has looked at
+var _need := PackedFloat32Array()        # m she has to be above it, each 2 m from just behind her to there
 var _trace: Array = []         # [Vector3] of this run
 var _dt := STEP
 var _at := 0.0
@@ -95,12 +102,7 @@ func begin(run: Dictionary) -> void:
 		for r in run.seq:
 			tint(r, true)
 	if run.kind == "rival":
-		_way = Curve3D.new()
-		var pts: Array = run.seq.map(func(r): return r.pos)
-		for i in pts.size():
-			var h: Vector3 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) / 6.0
-			_way.add_point(pts[i], -h, h)
-		_s = 0.0
+		_set_off(run.seq.map(func(r): return r.pos))
 	elif _rival:
 		_part()
 	var old = R.rec(run.key)
@@ -145,13 +147,46 @@ func fly(run: Dictionary, p: Vector3, dt: float) -> void:
 		var all := _way.get_baked_length()
 		if _s < all:
 			_s = minf(all, _s + float(d.rival.speed[str(run.c.def.id)]) * dt)
-			var to := _way.sample_baked(_s, true) + Vector3(0, 0.5 * sin(run.t * 2.6), 0)
+			var to := _way.sample_baked(_s, true) + Vector3(0, _hop(dt) + 0.5 * sin(run.t * 2.6), 0)
 			_rival.fly(to, (to - _rival.global_position) / maxf(dt, 1e-4), dt)
 			if _s >= all:
 				ahead = true
 				R.T.toast(G.t("byways.rings.first"), {"icon": "flag", "dur": 3.0})
 		else:
 			_rival.wait(_rival.global_position, p, dt)
+
+
+func _set_off(pts: Array) -> void:
+	_way = Race.course(pts)
+	_s = 0.0
+	_lift = 0.0
+	_seen = 0.0
+	_need.clear()
+
+
+## The line from ring to ring runs through a hill here and there: how much higher the rival has to fly just now. She sees
+## what stands on it before she is there and stays up until she is past it.
+func _hop(dt: float) -> float:
+	while _seen < _s + AHEAD * 2.0:
+		_need.append(_rise(_way.sample_baked(minf(_seen, _way.get_baked_length()), true)))
+		_seen += 2.0
+		if _need.size() > AHEAD + 2:
+			_need.remove_at(0)
+	var high := 0.0
+	for m in _need:
+		high = maxf(high, m)
+	_lift = move_toward(_lift, lerpf(_lift, high, 1.0 - exp(-dt * 4.0)), HOP * dt)
+	return _lift
+
+
+func _rise(q: Vector3) -> float:
+	var W = G.sys("world")
+	var P = G.sys("player")
+	var top: float = W.height_at(q.x, q.z) if W else -INF
+	var hit: Dictionary = P.ray(q + Vector3(0, 40, 0), q - Vector3(0, OVER, 0)) if P else {}
+	if not hit.is_empty():
+		top = maxf(top, hit.position.y)
+	return maxf(0.0, top + OVER - q.y)
 
 
 ## The run is over: what of it is kept when it was the best so far.
