@@ -7,7 +7,6 @@ const Islands := preload("res://actors/cloth_islands.gd")
 const Grid := preload("res://actors/cloth_grid.gd")
 const FINER := Vector2i(4, 1)
 const LEG := 3
-const CAP := 3
 const MIDDLE := Vector3(0.152, 1.180, 0.001)            # a hole is what lies in an ellipsoid round the shoulder: where it is (m) …
 const REACH := Vector3(0.068, 0.118, 0.055)             # … and how far it reaches in, up and down, forward and back
 const FACING := Color("8e7399")
@@ -145,34 +144,6 @@ static func _follow(s: Grid.Sheet, shirt: Array, binds: PackedInt32Array) -> voi
 			s.b[4 * i + c] = keys[c] if c < keys.size() else 0
 			s.w[4 * i + c] = mix[keys[c]] / whole if c < keys.size() else 0.0
 	s.dress()
-
-
-## The shirt's sleeves woven finer from the shoulder to the middle of the upper arm: a lowered arm has a round shoulder, not a box.
-static func sleeves(a: Array) -> Array:
-	var sheets := []
-	var keep := PackedInt32Array()
-	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	for panel: Array in Islands.panels(a):
-		var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], panel) if panel.size() < 300 else []
-		if rows.size() != 8 or absf(p[rows[0][0]].x) < 0.4:
-			keep.append_array(PackedInt32Array(panel))
-			continue
-		var fine := Grid.weave(a, rows, CAP)
-		var s := Grid.Sheet.new()
-		s.cols = fine.cols
-		s.turn = fine.turn
-		for r in fine.rows:
-			if r % CAP and r < 5 * CAP:              # only the last two of the seven spans
-				continue
-			var from := r * fine.cols
-			s.rows += 1
-			s.p.append_array(fine.p.slice(from, from + fine.cols))
-			s.uv.append_array(fine.uv.slice(from, from + fine.cols))
-			s.b.append_array(fine.b.slice(4 * from, 4 * (from + fine.cols)))
-			s.w.append_array(fine.w.slice(4 * from, 4 * (from + fine.cols)))
-		s.dress()
-		sheets.append(s)
-	return Grid.surface(sheets, a, keep) if sheets else a
 
 
 ## The trousers woven finer down the leg: thigh and shin share the threads between them, so a knee bends in a curve.

@@ -433,14 +433,15 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 ## settles just before it; the height comes from what the arm's reach leaves.
 func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
 	var h: Vector3
-	# The upper arm and forearm are 408 mm together in each of the player's rigs: at 398 the elbow is bent by 25 degrees.
-	var length := 0.398
+	# The upper arm and forearm are 408 mm together in each of the player's rigs: at 392 the elbow is bent by 32 degrees. The wrist is
+	# aimed where the cloth lets it lie: a hand that is pushed out afterwards pulls the elbow straight.
+	var length := 0.392
 	if _wardrobe == "char_elaina":
-		h = Vector3(-0.196, 0.0, 0.186) if right else Vector3(0.252, 0.0, 0.078)
+		h = Vector3(-0.196, 0.0, 0.186) if right else Vector3(0.285, 0.0, 0.078)
 	elif _wardrobe == "char_elaina_voile":
 		h = Vector3(-0.198, 0.0, 0.046) if right else Vector3(0.198, 0.0, 0.052)
 	elif _apprentice:
-		h = Vector3(-0.212, 0.0, 0.062) if right else Vector3(0.212, 0.0, 0.068)
+		h = Vector3(-0.240, 0.0, 0.062) if right else Vector3(0.240, 0.0, 0.068)
 	else:
 		h = Vector3(-0.185, 0.0, 0.086) if right else Vector3(0.183, 0.0, 0.062)
 		if _wardrobe == "char_elaina_swim_a":

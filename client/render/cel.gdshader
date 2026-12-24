@@ -368,6 +368,9 @@ void fragment() {
 	EMISSION = e;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
+	// From the waist down cloth takes its shadow a little off its face: the ridges of the pleats threw square patches of shade into the
+	// next fold, and they jumped with every step.
+	if (kind == 0 && surf >= 1 && surf <= 4) LIGHT_VERTEX = VERTEX + NORMAL * (0.018 * (1.0 - smoothstep(-0.80, -0.50, v_obj.y)));
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	mv_key_layer = mv_key_terms(FOG, EMISSION);
