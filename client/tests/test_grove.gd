@@ -96,6 +96,15 @@ func _kit(t) -> void:
 					or part.keys().any(func(k: int) -> bool: return not (whole.has(k) or whole.has(k - 1) or whole.has(k + 1))):
 				wrong.append("%s %s %.2f" % [id, tier, less])
 	t.ok(wrong.is_empty(), "every card farther off is cut, and as large as before (%s)" % ", ".join(wrong))
+	# another thread may make the bodies ready
+	var known: Dictionary = TreeKit._meshes.duplicate()
+	for tier: String in ["mid", "shade_far"]:
+		TreeKit._meshes.erase("pine2/" + tier)
+	TreeKit._made.erase("pine2")
+	WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(TreeKit.prepare.bind("pine2")))
+	t.eq(TreeKit._made.pine2.keys(), ["mid", "shade_far"], "what is there already is not made again")
+	t.ok(["mid", "shade_far"].all(func(tier: String) -> bool: return TreeKit.mesh("pine2", tier).surface_get_arrays(0) == known["pine2/" + tier].surface_get_arrays(0))
+		and TreeKit._made.pine2.is_empty(), "a body made ready elsewhere is the same, and handed over once")
 
 
 ## How much of the atlas a crown's leaf cards cover (tiles); sizes = how large the cards are on the tree, in steps of 2 %, with

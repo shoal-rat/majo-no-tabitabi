@@ -31,6 +31,8 @@ const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a
 static var _species := {}
 static var _meshes := {}
 static var _cut := {}
+static var _made := {}         # species -> {tier: arrays}, made ready by prepare()
+static var _lock := Mutex.new()
 static var _atlas: ImageTexture
 static var _bark: Texture2DArray
 static var _file: FileAccess
@@ -114,12 +116,30 @@ static func _arrays(species: String, tier: String, cut := true) -> Array:
 	return a
 
 
+## The bodies of a species made ready, on any thread (grove.pack): to cut their cards takes 5 to 12 ms, which the frame that
+## shows the first such tree need not wait for.
+static func prepare(species: String) -> void:
+	_lock.lock()
+	if not _made.has(species):
+		_made[species] = {}
+		for tier: String in (row(species).get("mesh", {}) as Dictionary).keys() + ["shade", "shade_far"]:
+			if not _meshes.has(species + "/" + tier):
+				_made[species][tier] = _arrays(species, tier)
+	_lock.unlock()
+
+
 ## One tier's mesh, built once from the raw arrays. The cards' real extent is the shader's: owners set their own boxes.
 static func mesh(species: String, tier: String) -> ArrayMesh:
 	tier = tier.trim_suffix("_out")
 	var key := species + "/" + tier
 	if not _meshes.has(key):
-		var a := _arrays(species, tier)
+		_lock.lock()
+		var ready: Dictionary = _made.get(species, {})
+		var a: Array = ready.get(tier, [])
+		if a.is_empty():
+			a = _arrays(species, tier)
+		ready.erase(tier)
+		_lock.unlock()
 		var m: ArrayMesh = null
 		if not a.is_empty():
 			m = ArrayMesh.new()

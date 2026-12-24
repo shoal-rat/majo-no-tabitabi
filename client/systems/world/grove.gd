@@ -162,6 +162,7 @@ static func _pad(species: String) -> float:
 ## The block's trees sorted into cells, on any thread: Vector2i -> Bed, for hang().
 static func pack(proto: String, buf: PackedFloat32Array, ids := PackedInt32Array()) -> Dictionary:
 	var species := TreeKit.species_of(proto)
+	TreeKit.prepare(species)
 	var pad := _pad(species)
 	var height := float(TreeKit.row(species).height)
 	var site := proto.begins_with("im_siteTree_")

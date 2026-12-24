@@ -541,7 +541,7 @@ func run(t) -> void:
 					foot.y = w.height_at(foot.x, foot.z)
 					out += int(foot.y > Look.GRASS_SEA and (not box.grow(-1.0).has_point(foot) or not wedge.visible and not wedge.get_meta("bare", false)))
 		t.eq(out, 0, "every blade near %.0f %.0f stands in its wedge's box (the tallest %.0f m)" % [at.x, at.z, tall])
-	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
+	Look.grass_follow(grass, Vector3(-440.0, 21.0, 345.0))
 	t.eq(ring.get_shader_parameter("settle_n"), 0, "in the meadow there is no settlement")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 0.0, "... and no farm")
 	# the flooded trial lake: the blades stand on the bake's height patch (on the dry field they hung 12 m over the water)

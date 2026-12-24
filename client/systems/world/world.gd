@@ -2181,7 +2181,7 @@ func _fields(n: Node, to: Transform3D, out: Array) -> void:
 		var id := int((m.resource_name if m else String(mi.name)).trim_prefix("wm"))
 		if id >= 0 and id < _mat_rows.size() and str(_mat_rows[id].get("name", "")) == "flora-fields":
 			out.append({"node": mi, "xf": to, "id": id,
-				"arrays": (mi.get_meta(&"parcel") as Array).duplicate() if mi.has_meta(&"parcel") else mi.mesh.surface_get_arrays(0)})
+				"arrays": (mi.get_meta(&"parcel") as Array).duplicate(true) if mi.has_meta(&"parcel") else mi.mesh.surface_get_arrays(0)})
 	for c in n.get_children():
 		_fields(c, to, out)
 
