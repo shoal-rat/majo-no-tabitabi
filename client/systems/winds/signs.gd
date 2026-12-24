@@ -2,8 +2,8 @@ extends RefCounted
 ## signs — how one sees that the air goes up (docs/systems/winds.md): birds that circle in it, what the wind has picked up
 ## in a slow spiral, grass that leans in at its foot, a small cloud over it that grows with the sun. And what it does to
 ## her: the coat lifts, the wind in her ears opens, the lens leans back.
-## Three draws for all columns in sight (birds, drift, lines), one for the clouds, one for the two birds that fly before her,
-## one for the breaths of wind on a slope; nothing is drawn when there is none.
+## Two draws for what drifts in all the columns in sight, one a column for its birds, one for the two that fly before her, one
+## for the clouds, one for the breaths of wind on a slope: eight at most, and none where there is nothing.
 
 const Meshes := preload("res://systems/life/small_meshes.gd")
 const Kinds := preload("res://systems/life/small_kinds.gd")
@@ -25,14 +25,13 @@ const READ := 0.024                              # and never smaller than this s
 const HUGE := 6.0
 const KETTLE := 46.0                             # m from the lowest of them to the highest
 const OVER := 20.0                               # m the middle of them stays over her, as long as the air reaches
-const NONE := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 const BREATHS := 8                               # breaths of wind that run up a slope she flies along, or with a valley's wind
 const BUNDLE := 12                               # three strokes and nine flecks each
 const CALLS := {"eagle": ["kite_cry", 1.0], "gull": ["kite_cry", 1.45], "crane": ["goose_high", 1.3]}
 
 var S                                            # winds
 var root := Node3D.new()
-var flock                                        # small life's bird body, for the kettles
+var flocks: Array = []                           # small life's bird body, one a column: its node carries the ring round
 var near                                         # the same with all its feathers: those that fly beside her
 var _drift: MultiMeshInstance3D
 var _lines: MultiMeshInstance3D
@@ -55,6 +54,8 @@ var _mates := PackedVector3Array()
 var _mate_yaw := PackedFloat32Array()
 var _mate_roll := PackedFloat32Array()
 var _of = null                                   # the column they belong to
+var _home := 0.0                                 # s they have been on their way back to its ring
+var _pace: Array[float] = [0.0, 0.0, 0.0]        # rad/s each ring turns
 var _loop = null
 var _rows := {}                                  # species -> [packed a, packed b, size, legs and neck, speed, hz, amp, g_amp, beak]
 
@@ -80,9 +81,10 @@ func _init(winds) -> void:
 	_mates.resize(MATES)
 	_mate_yaw.resize(MATES)
 	_mate_roll.resize(MATES)
-	flock = Meshes.Body.new("winds", Meshes.bird_mesh(true), MOST * RING, Meshes.material("bird"))
+	for i in MOST:
+		flocks.append(Meshes.Body.new("winds_%d" % i, Meshes.bird_mesh(true), RING, Meshes.material("bird")))
+		root.add_child(flocks[i].node)
 	near = Meshes.Body.new("winds_near", Meshes.bird_mesh(false), 9 + MATES, Meshes.material("bird"))
-	root.add_child(flock.node)
 	root.add_child(near.node)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -172,20 +174,22 @@ func tick(dt: float) -> void:
 	if cam and cam.cam:
 		_eye = cam.cam.global_position
 	near.begin()
-	flock.n = 0
+	for i in MOST:
+		var s = _slots[i]
+		if s == null:
+			continue
+		_ring(s, i, dt)
+		# what each does in the ring thirty times a second, two hills away ten times
+		var every := 2 if s.d < 140.0 else 6
+		if (_turn + i * 2) % every == 0:
+			_circle(s, i)
+	if S.column != null and S.column != _of and _slots.has(S.column):
+		_take(S.column)
+	if _of != null:
+		_with_her(dt)
 	if not S.close.is_empty():
-		for i in MOST:
-			var s = _slots[i]
-			if s == null:
-				continue
-			# two hills away twenty times a second is enough
-			var every := 1 if s.d < 140.0 else 3
-			if (_turn + i) % every == 0:
-				_circle(s, i, dt * every)
 		_grass(S.close[0], dt)
 		_cry(S.close[0], dt)
-		flock.n = flock.cap
-	flock.commit()
 	if up and up.has_method("birds"):
 		up.birds(near, _rows, _t)
 	near.commit()
@@ -198,10 +202,11 @@ func tick(dt: float) -> void:
 func columns() -> void:
 	for i in MOST:
 		if _slots[i] != null and not S.close.has(_slots[i]):
+			if _of == _slots[i]:
+				_of = null
 			_slots[i] = null
 			_body[i] = Vector4(10.0, 0.0, 0.0, 0.0)
-			flock.n = i * RING
-			_away(RING)
+			flocks[i].clear()
 	for s in S.close:
 		var i := _slots.find(s)
 		if i < 0:
@@ -210,7 +215,9 @@ func columns() -> void:
 			var c := Color(str(TINTS.get(s.drift, "ffffff"))).srgb_to_linear()
 			_foot[i] = Vector4(s.at.x, s.at.y, s.at.z, s.r)
 			_tint[i] = Vector4(c.r, c.g, c.b, 1.0 if s.drift == "ash" else 0.0)
-			_circle(s, i, 0.0)
+			_pace[i] = float(_rows.get(s.birds, _rows.eagle)[4]) * 0.82 / (s.r * 0.67)
+			_ring(s, i, 0.0)
+			_circle(s, i)
 		_body[i] = Vector4(s.h, s.power, float(DRIFTS.get(s.drift, 0)), float(i))
 	_drift.visible = not S.close.is_empty()
 	_lines.visible = _drift.visible
@@ -221,54 +228,84 @@ func columns() -> void:
 			m.set_shader_parameter("tint", _tint)
 
 
-## The next n birds of the flock are not there.
-func _away(n: int) -> void:
-	for i in n:
-		flock.put(NONE, _eye, Vector4.ZERO, Vector4.ZERO)
-
-
-## The birds of one column: the same way round as the air, wings still; a stroke now and then. When she is carried round
-## herself, two of them come over and fly before her.
-func _circle(s, k: int, dt: float) -> void:
-	flock.n = k * RING
-	var q: Array = _rows.get(s.birds, _rows.eagle)
-	var n := mini(maxi(4, roundi(s.n * _share)), RING)
-	var show := smoothstep(0.1, 0.5, s.power)
-	if show < 0.02:
-		_away(RING)
-		return
-	var mates: bool = S.column == s
-	if mates and _of != s:
-		_of = s
-		for i in MATES:
-			_mates[i] = Vector3.INF
-	# they keep together, a little higher than she is: a ring of birds is what one sees from two hills away
+## The ring goes round as one, the way the air does, and keeps a little higher than she is: a ring of birds is what one
+## sees from two hills away.
+func _ring(s, k: int, dt: float) -> void:
 	var want := clampf(_eye.y + OVER, s.at.y + 36.0, s.at.y + s.h * 0.86)
 	if s.kettle <= 0.0:
 		s.kettle = want
 	s.kettle += clampf(want - s.kettle, -2.5 * dt, 3.4 * dt)
-	var sway: float = _open * 2.2 if mates else 0.0
-	var tint := Vector4(q[0], q[1], 0.0, q[3])
-	var least: float = float(q[2]) * BIG
-	var pace: float = _t * float(q[4]) * 0.82
-	var flap: float = _t * float(q[5]) * TAU
-	for i in n:
-		var own := fposmod(sin(i * 12.9898 + k * 78.2 + s.at.x) * 43758.5453, 1.0)
-		var rr: float = s.r * (0.46 + 0.42 * own) + sway
-		var a: float = i * TAU / n + own * 0.7 + pace / rr
-		var y: float = s.kettle + (fposmod(i * 0.618 + own * 0.1, 1.0) - 0.5) * KETTLE + 3.0 * sin(_t * 0.11 + own * 30.0)
-		var ca := cos(a)
-		var sa := sin(a)
-		var p := Vector3(s.at.x + ca * rr, minf(y, s.at.y + s.h) + 1.5 * sin(_t * 0.5 + own * 9.0), s.at.z + sa * rr)
-		if mates and i < MATES:
-			flock.put(NONE, p, tint, tint)
-			_mate(i, q, p, atan2(-sa, ca), show, dt)
-			continue
-		var beat := maxf(0.0, sin(_t * 0.43 + own * 40.0) - 0.86) * 7.0
-		# so steep that one sees their wings
-		var b := Basis.from_euler(Vector3(-0.06, atan2(-sa, ca), 0.52 + 5.0 / rr), EULER_ORDER_YXZ)
-		flock.put(b * (clampf(p.distance_to(_eye) * READ, least, HUGE) * show), p, tint, Vector4(flap + own * 9.0, lerpf(float(q[7]), float(q[6]), clampf(beat, 0.0, 1.0)), 0.0, q[8]))
-	_away(RING - n)
+	flocks[k].node.transform = Transform3D(Basis(Vector3.UP, -_t * _pace[k]), Vector3(s.at.x, s.kettle, s.at.z))
+
+
+## Which place in its ring the i-th has, seen from the ring's own middle.
+func _place(s, i: int, n: int, own: float) -> Vector3:
+	var rr: float = s.r * (0.46 + 0.42 * own) + (_open * 2.2 if S.column == s else 0.0)
+	var a := i * TAU / n + own * 0.7
+	var y := (fposmod(i * 0.618 + own * 0.1, 1.0) - 0.5) * KETTLE + 3.0 * sin(_t * 0.11 + own * 30.0)
+	return Vector3(cos(a) * rr, minf(y, s.at.y + s.h - s.kettle) + 1.5 * sin(_t * 0.5 + own * 9.0), sin(a) * rr)
+
+
+static func _own(s, i: int) -> float:
+	return fposmod(sin(i * 12.9898 + s.at.z * 0.782 + s.at.x) * 43758.5453, 1.0)
+
+
+func _count(s) -> int:
+	return mini(maxi(4, roundi(s.n * _share)), RING)
+
+
+## Its birds, wings still, now and then a beat.
+func _circle(s, k: int) -> void:
+	var f = flocks[k]
+	f.begin()
+	var show := smoothstep(0.1, 0.5, s.power)
+	if show > 0.02:
+		var q: Array = _rows.get(s.birds, _rows.eagle)
+		var n := _count(s)
+		var tint := Vector4(q[0], q[1], 0.0, q[3])
+		var least: float = float(q[2]) * BIG
+		var flap: float = _t * float(q[5]) * TAU
+		var eye: Vector3 = Basis(Vector3.UP, _t * _pace[k]) * (_eye - f.node.position)
+		for i in range(MATES if _of == s else 0, n):
+			var own := _own(s, i)
+			var p := _place(s, i, n, own)
+			var beat := maxf(0.0, sin(_t * 0.43 + own * 40.0) - 0.86) * 7.0
+			# so steep that one sees their wings
+			var b := Basis.from_euler(Vector3(-0.06, atan2(-p.z, p.x), 0.52 + 5.0 / (s.r * (0.46 + 0.42 * own))), EULER_ORDER_YXZ)
+			f.put(b * (clampf(p.distance_to(eye) * READ, least, HUGE) * show), p, tint, Vector4(flap + own * 9.0, lerpf(float(q[7]), float(q[6]), clampf(beat, 0.0, 1.0)), 0.0, q[8]))
+	f.commit()
+
+
+## Whose ring the two that fly with her are from; null: they are back in it.
+func _take(s) -> void:
+	var was = _of
+	_of = s
+	for i in MATES:
+		_mates[i] = Vector3.INF
+	for o in [was, s]:
+		if o != null and _slots.has(o):
+			_circle(o, _slots.find(o))
+
+
+## Two of the ring come over when she circles in it, and go back to their places when she has gone.
+func _with_her(dt: float) -> void:
+	var k := _slots.find(_of)
+	var P = G.sys("player")
+	if k < 0 or P == null:
+		_of = null
+		return
+	_home = _home + dt if S.column != _of else 0.0
+	var q: Array = _rows.get(_of.birds, _rows.eagle)
+	var show := smoothstep(0.1, 0.5, _of.power)
+	var n := _count(_of)
+	var far := 0.0
+	for i in MATES:
+		var p := _place(_of, i, n, _own(_of, i))
+		var own: Vector3 = flocks[k].node.transform * p
+		_mate(i, q, own, atan2(-p.z, p.x) - _t * _pace[k], show, dt)
+		far = maxf(far, own.distance_to(_mates[i]))
+	if _home > 0.0 and far < 1.0 or show < 0.02:
+		_take(null)
 
 
 ## One that has taken to her: ahead of her on her own circle, a little higher, looking back now and then by dropping behind.
@@ -278,7 +315,7 @@ func _mate(i: int, q: Array, own: Vector3, own_yaw: float, show: float, dt: floa
 	if not _mates[i].is_finite():
 		_mates[i] = own
 		_mate_yaw[i] = own_yaw
-	var with_her: float = P.broom.carried if P else 0.0
+	var with_her: float = 0.0 if S.column != s else maxf(P.broom.carried, S.deep if P.gliding else 0.0)
 	var to := own
 	if with_her > 0.3:
 		var hers: Vector3 = P.visual_pos
@@ -288,7 +325,7 @@ func _mate(i: int, q: Array, own: Vector3, own_yaw: float, show: float, dt: floa
 		az += sense * (0.95 + 0.34 * i + 0.16 * sin(_t * 0.37 + i * 2.0))
 		to = Vector3(s.at.x + cos(az) * rr, hers.y + 1.4 + 1.3 * i + 0.8 * sin(_t * 0.6 + i), s.at.z + sin(az) * rr)
 	var was := _mates[i]
-	_mates[i] = was.lerp(to, 1.0 - exp(-(2.4 if was.distance_to(to) < 30.0 else 0.9) * dt))
+	_mates[i] = was.lerp(to, 1.0 - exp(-((2.4 if was.distance_to(to) < 30.0 else 0.9) + minf(3.0 * _home, 12.0)) * dt))
 	var v := (_mates[i] - was) / maxf(dt, 0.001)
 	var was_yaw := _mate_yaw[i]
 	if Vector2(v.x, v.z).length() > 1.0:

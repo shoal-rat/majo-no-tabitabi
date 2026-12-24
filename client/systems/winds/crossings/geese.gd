@@ -36,6 +36,9 @@ var _by := 0.0                 # s they have been beside her
 var _off := -1.0
 var _on := 1.0                 # the side of her they are on: the short arm points at her
 var _at := PackedVector3Array()
+var _seats := PackedVector3Array()   # where each flies, seen from the first with its nose along +z; the last one is hers
+var _late := PackedFloat32Array()    # and how far behind the first it beats its wings
+var _coat := Vector4.ZERO            # what they wear, packed
 var _honk := 0.0
 var _tips: Array = []
 var _in := false
@@ -54,23 +57,20 @@ func begin(p: Vector3, v: Vector3) -> bool:
 		return false
 	slot.y = maxf(p.y + 9.0, D.floor_at(slot.x, slot.z) + 14.0)
 	_v = Vector3(v.x, 0, v.z) + f * FASTER
-	f = Vector3(sin(_yaw), 0, cos(_yaw))
-	_p = slot - _place(N, _side(), f)
-	_at.resize(N + 1)
 	for i in N + 1:
-		_at[i] = _p + _place(i, _side(), f)
+		var rank := (i + 1) >> 1 if i <= LAST else (4 if i == N else i - 3)     # three on the short arm, five on the long one
+		var s := -_on if (i % 2 == 1 and i <= LAST) or i == N else _on
+		_seats.append(Vector3(s * rank * SIDE, -DROP * rank, -rank * BACK))
+		_late.append(rank * 0.7 - (i % 2) * 0.4)
+	var turned := Basis(Vector3.UP, _yaw)
+	_p = slot - turned * _seats[N]
+	for i in N + 1:
+		_at.append(_p + turned * _seats[i])
 	return true
 
 
 func _side() -> Vector3:
 	return Vector3(cos(_yaw), 0, -sin(_yaw))
-
-
-## Where the i-th flies, seen from the first; the last one is hers.
-func _place(i: int, side: Vector3, f: Vector3) -> Vector3:
-	var rank := (i + 1) >> 1 if i <= LAST else (4 if i == N else i - 3)     # three on the short arm, five on the long one
-	var s := -_on if (i % 2 == 1 and i <= LAST) or i == N else _on
-	return side * (s * rank * SIDE) - f * (rank * BACK) - Vector3(0, DROP * rank, 0)
 
 
 func tick(dt: float, p: Vector3) -> bool:
@@ -156,10 +156,9 @@ func _fly(dt: float) -> void:
 	_p += _v * dt
 	var k := 1.0 - exp(-3.2 * dt)
 	var go := _v * dt
-	var side := _side()
-	var f := Vector3(sin(_yaw), 0, cos(_yaw))
+	var turned := Transform3D(Basis(Vector3.UP, _yaw), _p)
 	for i in N + 1:
-		_at[i] = (_at[i] + go).lerp(_p + _place(i, side, f), k)
+		_at[i] = (_at[i] + go).lerp(turned * _seats[i], k)
 	slot = _at[N]
 
 
@@ -224,12 +223,13 @@ func birds(flock, rows: Dictionary, t: float) -> void:
 	var q: Array = rows.goose
 	var size: float = float(q[2]) * SIZE * smoothstep(0.0, 1.2, _t) * (1.0 - smoothstep(12.0, 15.0, _off))
 	var b := Basis.from_euler(Vector3(-0.04 - 0.02 * _v.y, _yaw, -_bank * 0.9), EULER_ORDER_YXZ) * size
-	var white := _pack(WHITE)
-	var dark := _pack(DARK)
+	if _coat == Vector4.ZERO:
+		_coat = Vector4(_pack(WHITE), _pack(DARK), 0.0, q[3])
+	var beat: float = t * float(q[5]) * TAU
+	var amp: float = q[6]
+	var beak: float = q[8]
 	for i in N:
-		var rank := (i + 1) >> 1 if i <= LAST else i - 3
-		var p := _at[i] + Vector3(0, 0.16 * sin(t * 1.3 + i * 2.1), 0)
-		flock.put(b, p, Vector4(white, dark, 0.0, q[3]), Vector4(t * float(q[5]) * TAU - rank * 0.7 + (i % 2) * 0.4, float(q[6]), 0.0, q[8]))
+		flock.put(b, _at[i] + Vector3(0, 0.16 * sin(t * 1.3 + i * 2.1), 0), _coat, Vector4(beat - _late[i], amp, 0.0, beak))
 
 
 static func _pack(c: Color) -> float:

@@ -187,7 +187,7 @@ func _circle_broom() -> void:
 		print("SAY broom column ", s.id, ", side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1))
 		t.ok(P.state == "broom", "she is still on it (%s)" % P.state)
 		t.ok(P.pos.y - y0 > 60.0, "fourteen seconds of circling without the climb key: 60 m and more (%.1f)" % (P.pos.y - y0))
-		t.ok(out < s.r, "the circle stays in the column (%.1f of %.0f)" % [out, s.r])
+		t.ok(out < s.r * 0.85, "the circle stays well inside the column (%.1f of %.0f)" % [out, s.r])
 		t.ok(turned > TAU * 1.5, "she goes round, the way she leans (%.2f turns)" % (turned / TAU))
 		t.ok(P.mana > 55.0, "and her mana comes back (%.0f)" % P.mana)
 	t.ok(int(S.met_n("air")) >= 1, "the journal knows")

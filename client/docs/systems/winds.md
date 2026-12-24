@@ -8,7 +8,7 @@ that goes up and down, and now and then somebody else who is up there.
 |---|---|
 | `air.gd` | every number, pure: warmth by the hour, slopes, cold water, valleys, what the broom takes, how one circles |
 | `winds.gd` | which places are warm now, what the air does at her place, the first time up to a top, the journal pages |
-| `signs.gd`, `column.gdshader` | how one sees and hears it: birds, seeds and strokes, the clouds, threads on slopes and in valleys; coat, sound and lens |
+| `signs.gd`, `column.gdshader`, `breath.gdshader` | how one sees and hears it: birds, seeds and strokes, the clouds, breaths of wind on slopes and in valleys; coat, sound and lens |
 | `heap.gd`, `heap.gdshader` | clouds one can fly up to: round lobes on cards, worn by the sky's own cloud volume, in the sky's colours |
 | `sky.gd`, `crossings/<kind>.gd` | the six things that cross her way, one at a time |
 
@@ -31,8 +31,10 @@ still sleeps there is none (`calm`).
 of it within a metre of the ground (a landing stays a landing). Wind only ever pushes her aside, never along: a way from
 here to there takes as long as it did (see "How long ways take"). Leaning to one side in a column turns into a circle
 inside it (`Air.round_turn`: tangent to a ring at half its radius, opening when she is too far in, closing when too far
-out, never against her lean); the lens comes round with her, she slows to the pace of the ring (6–12.5 m/s) and goes up
-6–7 m/s without the climb key. Lift of 3 m/s and more gives 4 mana a second back unless she boosts.
+out, never against her lean). She leans right into it however slow the circle is, comes no further out than three quarters
+of the radius on the first turn and settles at 0.38 of it after four seconds, in the narrowest column (22 m) as in the widest;
+the lens comes round with her, she slows to the pace of the ring (6–12.5 m/s) and goes up 7 m/s without the climb key. Lift
+of 3 m/s and more gives 4 mana a second back unless she boosts.
 
 **On the wings** the same circle holds, and it is the only way up there is: 2.3 m/s of sink against 8.5 of lift, and stamina
 comes back while the air carries them (4 a second more than they cost). From a top she glides four metres for each she comes
@@ -51,8 +53,8 @@ A stranger has to read it as air from 200 m, without a glowing pillar and withou
 - The birds' cries within 260 m. Inside, two of them come over and fly before her on her circle.
 - She banks, the coat lifts, the wind in her ears opens, the lens leans back. At the top (80 % of the height) it opens wide
   for four seconds, stray stars within 900 m are marked, and the place has its line in her voice, once.
-- On a windward slope thin threads of air run up from below her and over the edge. Along a brook a few of them go with the
-  wind of its valley.
+- On a windward slope short breaths of wind run up from below her and over the edge: three strokes that wind loosely round
+  one another, a few seeds and leaves among them. Along a brook they go with the wind of its valley, lower, slower, fewer.
 
 ## What crosses her way
 
@@ -79,7 +81,7 @@ up to.
 
 The same pilot (30 m over the ground, no boost) without and with the winds, in seconds: the road from home to the City
 297.7 / 297.6, the way south of it 279.3 / 278.6, from the north coast back to the farms 271.7 / 270.5. Lift is height and
-not speed: a column of 170 m takes 16 s to its top and the dive from there wins four or five of them back.
+not speed: a column of 170 m takes 14 s to its top and the dive from there wins four or five of them back.
 
 ## What the wings reach
 
