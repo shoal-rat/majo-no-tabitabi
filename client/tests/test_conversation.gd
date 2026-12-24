@@ -114,15 +114,17 @@ func run(t) -> void:
 	await t.frames(90)
 	t.ok(cam.shot_drift().distance_to(where.at - b) < 0.03 and cam._cine.cur_look.distance_to(safe.aim + where.at - b) < 0.03,
 		"the lens goes with the landing")
-	var behind := 0.0
-	for i in 15:   # twelve metres a second
-		where.at += Vector3(0.2, 0.0, 0.0)
-		await t.frames(1)
-		behind = maxf(behind, cam.shot_drift().distance_to(where.at - b))
-	t.ok(behind < 0.55, "and keeps step with a rider who has way on her (%.2f m behind)" % behind)
 	where.at = b + Vector3(0.0, 9.0, 0.0)
 	await t.frames(20)
 	t.ok(cam.shot_drift().length() < 1.2, "and not after somebody who flies off")
+	where.at = b
+	cam.conversation(safe)
+	var lag := 0.0
+	for i in 15:   # twelve metres a second
+		where.at += Vector3(0.2, 0.0, 0.0)
+		await t.frames(1)
+		lag = maxf(lag, cam.shot_drift().distance_to(where.at - b))
+	t.ok(lag < 0.55, "it keeps step with a rider who still has way on her (%.2f m behind)" % lag)
 	wall.position.y += 40.0
 	await t.frames(3)
 	cam.release()

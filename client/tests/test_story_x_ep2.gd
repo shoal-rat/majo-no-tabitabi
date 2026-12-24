@@ -1157,11 +1157,13 @@ static func _yard(R, id: String) -> void:
 static func _dinner(R, id: String) -> void:
 	var S = R.S
 	await _begin(R, id)
-	await _lines_until(R, func(): return not S.dialogue.active and R.step() == id, 30.0)
-	# she sat for her order and gets up behind a blink of the picture: only then can she go round the tables
-	await R.f(4)
-	await R.until(func(): return R.P.control and R.P.talk_mark() == R.P.pos, 2.0)
-	R.ok(R.P.talk_mark() == R.P.pos, "she has got up from her table")
+	# she sits for her order and gets up behind a blink of the picture: only then can she go round the tables
+	var sat := [false]
+	await _lines_until(R, func():
+		var up: bool = R.P.talk_mark() == R.P.pos
+		sat[0] = sat[0] or not up
+		return sat[0] and up and R.P.control and not S.dialogue.active, 30.0)
+	R.ok(sat[0] and R.P.talk_mark() == R.P.pos, "she sat for her order and has got up again")
 	for a in ["c_e2_tableOld", "c_e2_tableRivals", "c_e2_tableParent"]:
 		var p: Vector3 = S.anchor(a)
 		var stand := p + Vector3(0.0, 0.0, 1.5)

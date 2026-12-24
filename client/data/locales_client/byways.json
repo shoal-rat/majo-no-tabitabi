@@ -2541,7 +2541,7 @@
  "byways.dlg.fog_post_door": [
   {
    "who": "narrator",
-   "text": "门口坐着一位老太太，正在给一只空花盆浇水。"
+   "text": "门口站着一位老太太，正在给一只空花盆浇水。"
   },
   {
    "who": "bw_ottilie",
@@ -2643,7 +2643,7 @@
  "byways.dlg.fog_post_wrong_son": [
   {
    "who": "narrator",
-   "text": "门口坐着一位老太太，正在给一只空花盆浇水。"
+   "text": "门口站着一位老太太，正在给一只空花盆浇水。"
   },
   {
    "who": "elaina",
@@ -2681,7 +2681,7 @@
  "byways.dlg.fog_post_wrong_self": [
   {
    "who": "narrator",
-   "text": "门口坐着一位老太太，正在给一只空花盆浇水。"
+   "text": "门口站着一位老太太，正在给一只空花盆浇水。"
   },
   {
    "who": "elaina",
@@ -3325,7 +3325,7 @@
  "byways.dlg.borrowed_rain_offer": [
   {
    "who": "narrator",
-   "text": "六畦地裂得像旧盘子。田埂上坐着一位戴草帽的女人，膝上摊着账本，脚边放着一只盖得很紧的罐子。"
+   "text": "六畦地裂得像旧盘子。田埂上站着一位戴草帽的女人，账本收在围裙口袋里，脚边放着一只盖得很紧的罐子。"
   },
   {
    "who": "bw_cecile",

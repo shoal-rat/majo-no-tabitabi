@@ -524,7 +524,7 @@ static func cut(at: Vector3, face := 0.0, hold := 0.6, dark := Callable()) -> vo
 
 
 ## The canteen's small table from the side, both stools in the picture: for the narrator's words at dinner and breakfast.
-const TABLE_VIEW := {"eye": Vector3(-2111.5, 31.25, -508.9), "aim": Vector3(-2113.0, 30.95, -506.5), "fov": 44.0,
+const TABLE_VIEW := {"eye": Vector3(-2111.5, 31.55, -508.95), "aim": Vector3(-2113.1, 31.2, -506.4), "fov": 44.0,
 	"shoulder": true}
 
 
