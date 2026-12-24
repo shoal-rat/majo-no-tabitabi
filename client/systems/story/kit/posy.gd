@@ -1,0 +1,339 @@
+extends "res://systems/story/kit/handwork.gd"
+## Flowers in the hand: what is picked in the flower sea (render/flower.gdshaderinc has its species: field poppy, cornflower,
+## buttercup, and the corn marigold among them) and what is made of it: the bunch in the girl's shawl, the bunch the walker
+## carries, the crown and the wreath, cut flowers in a basket; and the flowers that are none: the town's folded paper ones,
+## the one of ice. Every head has its own turn, age and shade; what lies deep in a bunch is painted dark.
+##   Posy.bouquet() | bunch() | ring(…) → ArrayMesh, built once and shared
+
+const POPPY := [Color("4a0b18"), Color("c81f22"), Color("f2583c")]          # foot, middle, lip
+const POPPY_DEEP := [Color("3c0a18"), Color("a81526"), Color("e03a34")]
+const CORN := [Color("1c2a86"), Color("3558d6"), Color("86a4fa")]
+const CORN_HEART := Color("5a2a9c")
+const SUN := [Color("d07c12"), Color("f8b81f"), Color("ffe05c")]
+const CUP := [Color("c98a14"), Color("fbd02f"), Color("fff08a")]
+const STEM := Color("5c8a3a")
+const STALK := Color("7ea04a")
+const BLADE := Color("4f8a3c")
+const HOLLOW := Color("20401f")
+const SHAWL := [Color("8fa4ba"), Color("bccddb"), Color("dfeaf0")]          # the pale cloth of the notice at the belfry
+const THREAD := Color("fffdf4")
+## the bunch in the shawl: [flower, bearing from the front, lean from the upright (degrees)]; P poppy, C cornflower, M corn
+## marigold, B buttercup
+const HEADS := [["P", 12, 40], ["M", -59, 13], ["C", 56, 17], ["P", 140, 30], ["M", -139, 36], ["C", -37, 37], ["P", -92, 40],
+	["M", 63, 43], ["C", -176, 45], ["B", 108, 46], ["B", -58, 54], ["B", -17, 55], ["C", -121, 60], ["B", 11, 65], ["C", 119, 70],
+	["P", 66, 72], ["P", -38, 74], ["M", -101, 77], ["C", 33, 78], ["B", -68, 79], ["C", -7, 80], ["M", 95, 80]]
+
+static var _made := {}
+
+
+static func _once(id: String, make: Callable) -> ArrayMesh:
+	if not _made.has(id):
+		_made[id] = make.call()
+	return _made[id]
+
+
+# ---- petals and heads --------------------------------------------------------------------------------------------------
+
+## One petal from c on its way `go`, open to `to`. long and half wide in m; rise and fall: the angle (radians) it stands up
+## at its foot and at its lip; belly: how hollow it is across; frill: waves along the lip; shoulder: where it is widest.
+func petal(c: Vector3, go: Vector3, to: Vector3, long: float, wide: float, rise: float, fall: float, tones: Array,
+		seed := 0.0, belly := 0.25, frill := 0.0, nu := 4, nv := 3, blunt := 0.80) -> void:
+	var side := go.cross(to).normalized()
+	var rows := []
+	var cols := []
+	var spine := c
+	for j in nv + 1:
+		var t := float(j) / nv
+		var a := lerpf(rise, fall, t)
+		var d := go * cos(a) + to * sin(a)
+		var n := to * cos(a) - go * sin(a)
+		if j:
+			spine += d * (long / nv)
+		var w := wide * pow(sin(PI * lerpf(0.07, blunt, t)), 0.8)
+		var row := PackedVector3Array()
+		var tone := PackedColorArray()
+		var base: Color = (tones[0] as Color).lerp(tones[1], smoothstep(0.05, 0.42, t)).lerp(tones[2], smoothstep(0.55, 1.0, t))
+		for i in nu + 1:
+			var s := 2.0 * i / nu - 1.0
+			var lip := t * t
+			row.append(spine + side * (s * w) + n * (belly * w * s * s + frill * wide * lip * sin(s * 5.3 + seed * 3.1))
+				- d * (long * 0.20 * lip * s * s) + d * (frill * long * 0.35 * lip * cos(s * 6.1 + seed)))
+			tone.append(base.darkened(0.16 * (1.0 - absf(s)) * (1.0 - t)).lightened(0.05 * sin(seed * 5.0 + s * 9.0) + 0.05))
+		rows.append(row)
+		cols.append(tone)
+	sheet(rows, cols)
+
+
+func poppy(c: Vector3, axis: Vector3, r: float, seed: float, open := 1.0, tones := POPPY) -> void:
+	var f := axis_basis(axis) * Basis(U, seed * 2.3)
+	for k in 4:
+		var outer := k < 2
+		var go := f * radial(k * PI + (0.0 if outer else PI * 0.5) + 0.12 * sin(seed + k))
+		var size := r * (1.06 if outer else 0.96)
+		petal(c + axis * (0.0 if outer else r * 0.05), go, axis, size, size * 0.86, lerpf(1.25, 0.72, open), lerpf(1.0, 0.02 if outer else 0.22, open),
+			tones, seed + k * 1.7, 0.30, 0.10, 6, 4, 0.72)
+	# the seed box with its rayed lid, and the ring of dark anthers round it
+	turn(c + axis * r * 0.03, PackedVector2Array([Vector2(0.10, 0.0) * r, Vector2(0.17, 0.16) * r, Vector2(0.19, 0.27) * r, Vector2(0.05, 0.33) * r,
+		Vector2(0.001, 0.32) * r]), [Color("4c6b34"), Color("7f9a4c"), Color("a9b964"), Color("4a3448"), Color("4a3448")], 7, f)
+	for k in 9:
+		var d := f * radial(TAU * k / 9.0 + seed)
+		var foot := c + d * r * 0.17 + axis * r * 0.06
+		var tip := c + d * r * (0.33 + 0.05 * (k % 2)) + axis * r * (0.27 + 0.06 * (k % 3))
+		var x := d.cross(axis) * r * 0.045
+		face(foot - x * 0.4, foot + x * 0.4, tip + x, tip - x, Color("2a1430"))
+
+
+func cornflower(c: Vector3, axis: Vector3, r: float, seed: float, open := 1.0) -> void:
+	var f := axis_basis(axis) * Basis(U, seed)
+	turn(c - axis * r * 0.52, PackedVector2Array([Vector2(0.05, -0.10) * r, Vector2(0.24, 0.10) * r, Vector2(0.27, 0.30) * r, Vector2(0.17, 0.60) * r]),
+		[STEM, Color("4b6e38"), Color("6f8c46"), Color("39352f")], 7, f)
+	for k in 9:
+		var go := f * radial(TAU * k / 9.0 + 0.10 * sin(k * 5.1 + seed))
+		var rise := lerpf(1.2, 0.62 + 0.12 * (k % 2), open)
+		_floret(c + go * r * 0.08, go, axis, r * (0.98 + 0.10 * sin(k * 2.7 + seed)), rise, seed + k)
+	for k in 11:
+		var d := f * radial(2.4 * k)
+		var k1 := sqrt((k + 0.5) / 11.0)
+		var foot := c + d * r * 0.10 * k1
+		var tip := c + (d * 0.36 * k1 + axis * (0.52 - 0.16 * k1)) * r
+		var x := d.cross(axis) * r * 0.045
+		gradient(foot - x, foot + x, tip + x * 0.6, tip - x * 0.6, Color("2c1660"), CORN_HEART.lightened(0.30 * (k % 2)))
+
+
+## One ray of a cornflower: a trumpet cut into five teeth.
+func _floret(c: Vector3, go: Vector3, to: Vector3, long: float, rise: float, seed: float) -> void:
+	var side := go.cross(to).normalized()
+	var rows := []
+	var cols := []
+	for j in 3:
+		var t: float = [0.0, 0.52, 1.0][j]
+		var a := lerpf(rise, rise - 0.75, t)
+		var d := go * cos(a) + to * sin(a)
+		var n := to * cos(a) - go * sin(a)
+		var w: float = long * [0.05, 0.15, 0.40][j]
+		var row := PackedVector3Array()
+		var tone := PackedColorArray()
+		for i in 5:
+			var s := i * 0.5 - 1.0
+			var tooth := (0.13 if i % 2 else -0.10) if j == 2 else 0.0
+			row.append(c + d * long * (t + tooth - 0.10 * s * s * t) + side * s * w + n * long * 0.13 * s * s * t)
+			tone.append([CORN[0], CORN[1], (CORN[2] as Color).lerp(CORN[1], 0.0 if i % 2 else 0.45)][j].lightened(0.06 * sin(seed * 2.0) + 0.06))
+		rows.append(row)
+		cols.append(tone)
+	sheet(rows, cols)
+
+
+func marigold(c: Vector3, axis: Vector3, r: float, seed: float, tones := SUN) -> void:
+	var f := axis_basis(axis) * Basis(U, seed)
+	turn(c - axis * r * 0.34, PackedVector2Array([Vector2(0.05, -0.10) * r, Vector2(0.30, 0.14) * r, Vector2(0.34, 0.32) * r]), [STEM, Color("4f7536"), Color("6f8f42")], 7, f)
+	for k in 12:
+		var go := f * radial(TAU * k / 12.0 + 0.06 * sin(k * 3.7 + seed))
+		petal(c + go * r * 0.20, go, axis, r * (0.80 + 0.06 * sin(k * 2.3 + seed)), r * 0.225, 0.34 + 0.10 * (k % 2), -0.10 - 0.12 * sin(k * 1.9 + seed), tones, seed + k, 0.35, 0.0, 2, 2, 0.84)
+	turn(c, PackedVector2Array([Vector2(0.31, -0.02) * r, Vector2(0.30, 0.10) * r, Vector2(0.18, 0.20) * r, Vector2(0.001, 0.22) * r]),
+		[Color("a85d0c"), Color("d88a16"), Color("eeb02c"), Color("c27a18")], 8, f)
+
+
+func buttercup(c: Vector3, axis: Vector3, r: float, seed: float) -> void:
+	var f := axis_basis(axis) * Basis(U, seed)
+	for k in 5:
+		var go := f * radial(TAU * k / 5.0)
+		petal(c, go, axis, r * 1.12, r * 0.62, 0.80, 0.30, CUP, seed + k, 0.45, 0.0, 3, 3, 0.70)
+	bead(c + axis * r * 0.16, r * 0.20, r * 0.18, Color("a6a832"))
+	for k in 7:
+		var d := f * radial(TAU * k / 7.0 + 0.3)
+		var tip := c + (d * 0.36 + axis * 0.42) * r
+		var x := d.cross(axis) * r * 0.05
+		face(c + d * r * 0.12 - x, c + d * r * 0.12 + x, tip + x, tip - x, Color("e8a21c"))
+
+
+## A bud on its bent neck: two green halves and the colour that comes out between them.
+func bud(c: Vector3, axis: Vector3, r: float, tint: Color) -> void:
+	var f := axis_basis(axis)
+	turn(c, PackedVector2Array([Vector2(0.16, -1.0) * r, Vector2(0.60, -0.62) * r, Vector2(0.72, -0.05) * r, Vector2(0.52, 0.46) * r]),
+		[Color("4f7a34"), Color("6d9240"), Color("88a850"), Color("5a7d3a")], 7, f)
+	turn(c, PackedVector2Array([Vector2(0.48, 0.34) * r, Vector2(0.44, 0.72) * r, Vector2(0.20, 1.02) * r, Vector2(0.001, 1.06) * r]),
+		[tint.darkened(0.45), tint, tint.lightened(0.14), tint.lightened(0.1)], 7, f)
+
+
+## A long leaf folded along its middle: from c along d, falling over by `droop`.
+func frond(c: Vector3, d: Vector3, wide: float, col: Color, droop := 0.25, facing := U) -> void:
+	var side := d.cross(facing)
+	side = side.normalized() if side.length_squared() > 1e-10 else d.cross(R).normalized()
+	var n := side.cross(d).normalized()
+	var rows := []
+	var cols := []
+	for j in 5:
+		var t := j * 0.25
+		var at := c + d * t - U * d.length() * droop * t * t
+		var w := wide * sin(PI * lerpf(0.10, 0.985, pow(t, 0.8)))
+		rows.append(PackedVector3Array([at - side * w + n * w * 0.35, at, at + side * w + n * w * 0.35]))
+		var tone := col.darkened(0.30 * (1.0 - t)).lightened(0.10 * t)
+		cols.append(PackedColorArray([tone.lightened(0.07), tone.darkened(0.16), tone]))
+	sheet(rows, cols)
+
+
+## An ear of meadow grass on its stalk.
+func ear(c: Vector3, tip: Vector3, col: Color) -> void:
+	var d := tip - c
+	cord(PackedVector3Array([c, c + d * 0.5 + U * d.length() * 0.05, tip]), 0.0012, col.darkened(0.12), BASE, 3)
+	var x := axis_basis(d.normalized())
+	for k in 9:
+		var at := c.lerp(tip, 0.58 + 0.05 * k)
+		var go := (d.normalized() * 0.9 + x * radial(k * 2.4) * 0.55).normalized() * 0.017
+		var s := go.cross(x.x).normalized() * 0.0036
+		face(at, at + go * 0.5 - s, at + go, at + go * 0.5 + s, col.lightened(0.14 * (k % 2)))
+
+
+func head(kind: String, c: Vector3, axis: Vector3, seed: float, size := 1.0) -> void:
+	match kind:
+		"P":
+			poppy(c, axis, 0.052 * size, seed, 0.8 + 0.3 * sin(seed * 7.0), POPPY if int(seed) % 3 else POPPY_DEEP)
+		"C":
+			cornflower(c, axis, 0.041 * size, seed)
+		"M":
+			marigold(c, axis, 0.039 * size, seed)
+		"B":
+			buttercup(c, axis, 0.026 * size, seed)
+
+
+# ---- the bunch in the shawl -------------------------------------------------------------------------------------------
+
+## Three colours out of the flower sea in the girl's shawl, knotted at the stems. Its own upright is +y, the knot at -0.16 m,
+## the shawl's hem about 0.17 m, the highest heads at 0.30 m; the side with the open fold and the largest poppy is +z.
+static func bouquet() -> ArrayMesh:
+	return _once("bouquet", func(): return new()._bouquet())
+
+
+func _bouquet() -> ArrayMesh:
+	_heart(U * 0.105, 0.118)
+	_heads(U * 0.105, 0.165)
+	_shawl()
+	_cut_stems(-0.165, 0.10, 15)
+	return build()
+
+
+## What one sees between the heads: a dark dome of leaves.
+func _heart(mid: Vector3, r: float) -> void:
+	turn(mid, PackedVector2Array([Vector2(1.0, -0.15) * r, Vector2(0.98, 0.25) * r, Vector2(0.72, 0.70) * r, Vector2(0.001, 1.0) * r]), HOLLOW, 9)
+
+
+## The heads on their dome (HEADS), a leaf or a blade between them, and three buds and some meadow grass over all of it.
+func _heads(mid: Vector3, r: float) -> void:
+	var first := _p.size()
+	for i in HEADS.size():
+		var h: Array = HEADS[i]
+		var d := Basis(U, deg_to_rad(h[1])) * Basis(R, deg_to_rad(h[2])) * U
+		var over := 1.0 + 0.05 * sin(i * 2.9) + (0.06 if h[0] == "B" else 0.0)
+		var axis := (d + Vector3(sin(i * 4.1), 0.35, cos(i * 5.3)) * 0.22).normalized()
+		head(h[0], mid + d * r * over, axis, i + 0.37, 1.0 + 0.10 * sin(i * 1.7))
+		if h[0] == "B":
+			cord(PackedVector3Array([mid + d * r * 0.7, mid + d * r * over]), 0.0014, STALK, BASE, 4)
+	shade(first, func(p: Vector3): return smoothstep(0.78, 1.10, p.distance_to(mid) / r))
+	first = _p.size()
+	for i in 16:                                                                    # leaves, most of them over the hem
+		var a := 2.39996 * i + 0.5
+		var low := i % 3 != 2
+		var d := Basis(U, a) * Basis(R, deg_to_rad(78.0 if low else 38.0)) * U
+		frond(mid + d * r * 0.80, (d + U * (0.05 if low else 0.8)).normalized() * (0.085 + 0.02 * sin(i * 3.3)), 0.013 + 0.004 * (i % 2),
+			BLADE if i % 2 else STALK, 0.35 if low else 0.1, U if low else d)
+	for q: Array in [[-24.0, 20.0, 0.250, CORN[1]], [84.0, 24.0, 0.255, POPPY[1]], [-100.0, 12.0, 0.262, POPPY[1]], [30.0, 58.0, 0.232, POPPY[1]]]:
+		var d := Basis(U, deg_to_rad(q[0])) * Basis(R, deg_to_rad(q[1])) * U
+		var top: Vector3 = mid + d * float(q[2])
+		var bent := (d * Vector3(1, 0, 1)).normalized()
+		cord(PackedVector3Array([mid + d * r * 0.6, mid + d * float(q[2]) * 0.86, top - bent * 0.006, top + bent * 0.006 - U * 0.004]), 0.0017, STALK, BASE, 4)
+		bud(top + bent * 0.012 - U * 0.010, (bent * 0.8 - U * 0.45).normalized(), 0.0135, q[3])
+	for i in 6:
+		var d := Basis(U, 1.1 * i + 0.4) * Basis(R, deg_to_rad(24.0 + 9.0 * (i % 3))) * U
+		ear(mid + d * r * 0.7, mid + d * (0.268 + 0.022 * sin(i * 2.2)), Color("b8b768") if i % 2 else Color("8fa356"))
+	shade(first, func(p: Vector3): return smoothstep(0.72, 1.05, p.distance_to(mid) / r))
+
+
+## The cloth round them: a square of pale stuff drawn together at the stems, its corners turned out over the hem, folds
+## running up from the knot, a row of small white flowers sewn along the hem.
+func _shawl() -> void:
+	var first := _p.size()
+	var round_ := 40
+	var rows := []
+	var cols := []
+	var hem := []
+	for j in 8:
+		var t := j / 7.0
+		var row := PackedVector3Array()
+		var tone := PackedColorArray()
+		for i in round_ + 1:
+			var a := TAU * i / round_
+			var corner := pow(maxf(0.0, cos(a * 2.0 - 0.7)), 5.0) * (1.0 if cos(a - 0.35) > 0.0 else 0.55)     # four of them, the front ones longest
+			var fold := cos(a * 9.0 + 0.8 * sin(a * 2.0)) * lerpf(0.0045, 0.0095, t) * smoothstep(0.0, 0.25, t)
+			var r := lerpf(0.036, 0.150, pow(t, 0.80)) + fold + corner * 0.034 * smoothstep(0.66, 1.0, t)
+			var y := lerpf(-0.150, 0.158 + 0.006 * sin(a * 3.0), t) + corner * (0.030 * smoothstep(0.45, 0.86, t) - 0.046 * smoothstep(0.86, 1.0, t))
+			row.append(radial(a) * r + U * y)
+			var lit := 0.5 + 0.5 * fold / 0.0095
+			tone.append((SHAWL[0] as Color).lerp(SHAWL[1], smoothstep(0.0, 0.55, t)).lerp(SHAWL[2], 0.75 * lit * smoothstep(0.2, 0.8, t)))
+		rows.append(row)
+		cols.append(tone)
+	sheet(rows, cols, BASE, true)
+	shade(first, func(p: Vector3): return smoothstep(-0.17, -0.02, p.y))
+	for i in range(0, round_, 2):                              # sewn on the outside, a thumb under the hem
+		var a: Vector3 = rows[6][i]
+		var b: Vector3 = rows[6][i + 1]
+		var up: Vector3 = (rows[7][i] - rows[5][i]).normalized()
+		_stitch((a + b) * 0.5, up, (b - a).normalized(), 0.0095, i)
+	_seam(rows[7], 0.0016)
+	# the knot, its two ends hanging, a corner of the cloth standing over it
+	first = _p.size()
+	hoop(U * -0.158, 0.031, 0.011, SHAWL[1], Basis(R, 0.10), 14, BASE)
+	hoop(U * -0.147, 0.032, 0.007, SHAWL[2], Basis(R, -0.08), 14, BASE)
+	turn(Vector3(0.006, -0.156, 0.040), PackedVector2Array([Vector2(0.001, -0.017), Vector2(0.015, -0.012), Vector2(0.019, 0.001), Vector2(0.013, 0.013),
+		Vector2(0.001, 0.016)]), SHAWL[1], 9, Basis(F, 0.6))
+	for s: float in [-1.0, 1.0]:
+		_tail(Vector3(0.006 + 0.010 * s, -0.160, 0.044), s)
+	shade(first, func(p: Vector3): return 0.45 + smoothstep(0.018, 0.052, Vector2(p.x, p.z).length()))
+
+
+## One end of the knot: a tapering strip with a fold down its middle that falls out to the side, its own white flower on it.
+func _tail(c: Vector3, s: float) -> void:
+	var rows := []
+	var cols := []
+	for j in 7:
+		var t := j / 6.0
+		var at := c + Vector3(s * (0.052 * t + 0.012 * sin(t * PI)), 0.020 * sin(t * PI * 0.9) - 0.092 * t * t, 0.018 * sin(t * PI) + 0.004 * t)
+		var w := lerpf(0.007, 0.026, pow(t, 0.7)) * (1.0 if j < 6 else 0.75)
+		var x := Vector3(0.75, 0.55 * s, 0.10).normalized() * w
+		rows.append(PackedVector3Array([at - x, at - x * 0.4 + F * 0.006 * t, at, at + x * 0.4 + F * 0.007 * t, at + x + U * (-0.010 if j == 6 else 0.0)]))
+		cols.append(PackedColorArray([SHAWL[1], SHAWL[2], SHAWL[0], SHAWL[2], SHAWL[1]]))
+	sheet(rows, cols)
+	_stitch((rows[5] as PackedVector3Array)[2] + F * 0.008, U, R, 0.010, 3 + int(s))
+
+
+## A small white flower sewn on cloth: five loops of thread and a knot, a green stitch beside it.
+func _stitch(c: Vector3, up: Vector3, side: Vector3, r: float, seed: int) -> void:
+	var n := side.cross(up).normalized()
+	var at := c + n * 0.0022
+	for k in 5:
+		var a := TAU * k / 5.0 + seed
+		var d := (side * cos(a) + up * sin(a)) * r
+		var x := (up * cos(a) - side * sin(a)) * r * 0.42
+		face(at + d * 0.12, at + d * 0.68 - x, at + d, at + d * 0.68 + x, THREAD)
+	bead(at + n * 0.0006, r * 0.22, r * 0.16, Color("e9c968"))
+	for k: float in [-1.0, 1.0]:
+		var d := (side * k * 1.25 - up * 0.5) * r
+		face(at + d * 0.8 - up * r * 0.10, at + d * 1.25 - up * r * 0.35, at + d * 1.5, at + d * 1.1 + up * r * 0.12, Color("7fae9a"))
+	for i in range(_o.size() - 1, maxi(_o.size() - 90, -1), -1):       # thread lies flat: no ink of its own
+		if _p[i].distance_to(at) > r * 2.2:
+			break
+		_o[i] = Vector3.ZERO
+
+
+func _seam(line: PackedVector3Array, w: float) -> void:
+	cord(line, w, SHAWL[2].lightened(0.35), BASE, 4)
+
+
+## The stems under the knot, cut at a slant, no two alike.
+func _cut_stems(top: float, long: float, n: int) -> void:
+	for i in n:
+		var a := 2.39996 * i
+		var k := sqrt((i + 0.5) / n)
+		var d := radial(a) * 0.024 * k
+		var low := d * 2.1 + U * (top - long * (0.72 + 0.28 * sin(i * 2.7)))
+		cord(PackedVector3Array([d + U * (top + 0.012), d * 1.35 + U * (top - long * 0.35), low]), 0.0030 + 0.0008 * (i % 3), [STEM, STALK, Color("4b6f36")][i % 3], BASE, 5)
+		bead(low, 0.0032, 0.0012, Color("c6d59a"))
