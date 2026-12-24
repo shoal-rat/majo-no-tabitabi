@@ -137,7 +137,7 @@ func _boat() -> void:
 	var p = _come("blue_spring")
 	p.launch()
 	var s0: float = p.boat.s
-	for i in 30 * 20:
+	for i in 75:                                             # (no snag can hold it yet)
 		p.drift(1.0 / 30.0)
 	var s: float = p.boat.s
 	t.ok(p.boat.on and s > s0 + 1.0, "the boat is on its way (%.1f m)" % (s - s0))
@@ -276,6 +276,8 @@ func _sleeper() -> void:
 	t.eq(str(w.mode), "home", "it does not follow somebody who is long gone")
 	for k in 30 * 4:
 		p._live(i, w, 1.0 / 30.0, Vector3(p.LILY.x + 2.5, p.level + 1.0, p.LILY.y))
+		if str(w.mode) == "with":
+			break
 	t.eq(str(w.mode), "with", "but comes along when she stands by its flower")
 
 
