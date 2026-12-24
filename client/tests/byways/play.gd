@@ -193,8 +193,12 @@ func _from_board(id: String) -> void:
 			break
 		B.bstate().slept = float(B.bstate().slept) + B.DAY
 	plan["paper"] = g.t("byways.%s.paper.%s" % [id, plan.today])
-	var at: Vector3 = B.people.home_of(str(B.quests[id].giver))
-	await go(at + Vector3(0, 0, 1.5))
+	var who := str(B.quests[id].giver)
+	var face := 0.0                      # it is read from its own side only
+	for d: Dictionary in g.data("byways/marks", {}).get(who, {}).get("pieces", []):
+		if d.k == "board":
+			face = float(d.get("face", 0.0))
+	await go(B.people.home_of(who) + Vector3(sin(face), 0, cos(face)) * 1.5)
 	await R.f(20)
 	if await use("the board"):
 		await read(func(): return B.runs.has(id), 20.0)
