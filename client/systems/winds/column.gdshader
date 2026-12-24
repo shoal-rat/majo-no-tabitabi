@@ -33,11 +33,11 @@ vec3 spiral(vec4 f, float h, float far, float a, float y) {
 }
 
 // A stroke's way: at (0..1) along a stretch that begins at height y0 and angle a0. It goes up and down a little (wave: x how
-// many m, y how quickly), for an arc round somebody at its own height is a straight line, and some turn over once (curl: x
-// where, y how large).
-vec3 stroke(vec4 f, float h, float far, float a0, float y0, float turn, float up, float at, vec2 curl, vec2 wave) {
+// many m, y how quickly), for an arc round somebody at its own height is a straight line, some turn over once (curl: x where,
+// y how large), and it hangs higher on one side of the column (bow, m).
+vec3 stroke(vec4 f, float h, float far, float a0, float y0, float turn, float up, float at, vec2 curl, vec2 wave, vec2 bow) {
 	float a = a0 + turn * at, ph = 6.2832 * smoothstep(curl.x - 0.075, curl.x + 0.075, at);
-	vec3 p = spiral(f, h, far, a, y0 + up * at + wave.x * sin(at * wave.y + a0 * 3.0));
+	vec3 p = spiral(f, h, far, a, y0 + up * at + wave.x * sin(at * wave.y + a0 * 3.0) + dot(vec2(cos(a), sin(a)), bow));
 	return p + curl.y * (vec3(-sin(a), 0.0, cos(a)) * sin(ph) + vec3(0.0, 1.0 - cos(ph), 0.0));
 }
 
@@ -71,9 +71,13 @@ void vertex() {
 		float far = 0.62 + 0.40 * s.z;
 		float loops = step(0.4, hash(id + n * 9.1));              // those that turn over are for her who is among them
 		vec2 curl = vec2(0.36 + 0.24 * hash(id + n * 5.3), loops * 2.0);
-		vec2 wave = mix(vec2(1.5, 9.0), vec2(3.0, 5.0), away);
-		p = stroke(f, h, far, a0, y0, turn, up, at, curl, wave);
-		vec3 q = stroke(f, h, far, a0, y0, turn, up, at + 0.004, curl, wave);
+		// from outside each bows towards the one who looks, up when it is over her and down when she is over it: a wave of its own
+		// may just undo the bend of the arc, and that is a straight line again
+		float above = clamp((f.y + y0 + 0.5 * up - eye.y) / 25.0, -1.0, 1.0);
+		vec2 bow = (eye.xz - f.xz) / max(off, 1.0) * 6.0 * above * away;
+		vec2 wave = mix(vec2(1.5, 9.0), vec2(3.0 * (1.0 - abs(above)), 5.0), away);
+		p = stroke(f, h, far, a0, y0, turn, up, at, curl, wave, bow);
+		vec3 q = stroke(f, h, far, a0, y0, turn, up, at + 0.004, curl, wave, bow);
 		vec3 to = p - eye;
 		float d = length(to);
 		float wide = max(0.03, d * mix(0.0034, 0.0022, smoothstep(90.0, 260.0, d))) * (0.35 + 1.30 * x * (1.0 - x) + 0.45 * smoothstep(0.55, 0.85, x)) * (0.8 + 0.5 * s.z);

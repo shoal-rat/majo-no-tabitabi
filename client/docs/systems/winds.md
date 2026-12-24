@@ -52,8 +52,9 @@ A stranger has to read it as air from 200 m, without a glowing pillar and withou
   uniforms follow when something changes. A column keeps its third of the copies and its birds for as long as it is in
   sight, and another one takes them only when it is 60 m nearer (`STAYS`); either way they come and go within 1.2 s (`FADE`).
 - The strokes go round more than up and have a wave in them: a line that only climbs is a scratch on the lens for somebody who
-  hangs in it at a slant, and an arc at her own height is a straight line. From outside one sees only those that pass before
-  the column (on its other side they run the other way, and crossed strokes are hatching); from 60 m on they grow fainter,
+  hangs in it at a slant, and an arc at her own height is a straight line. From outside each bows towards the one who looks (up
+  when it is over her, down when she is over it), and one sees only those that pass before the column (on its other side they
+  run the other way, and crossed strokes are hatching); from 60 m on they grow fainter,
   from 90 m on thinner, beyond 380 m there are none. Round her they are shorter, and three in five turn over once; those fade
   out by 87 m (a loop made smaller instead is a bump). All are gone within 7 m of the lens.
 - Strokes, seeds, breaths and the storm's curtain of rain have `render_priority` 1: the crowns of the trees are drawn as glass
