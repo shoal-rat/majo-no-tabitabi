@@ -169,7 +169,9 @@ func _five() -> void:
 					found("five loads: %s %d → %d" % [k, first[k], n[k]])
 		if P.pos.distance_to(at) > 1.5:
 			found("load %d: she stood at %s, is at %s" % [i + 1, at, P.pos])
-		if str(_goods()) != str(goods):
+		if i == 0:
+			goods = _goods()               # the first load gives a finished journey its arts
+		elif str(_goods()) != str(goods):
 			found("load %d: goods %s → %s" % [i + 1, goods, _goods()])
 		sv.disabled = false
 		sv.write(true)
