@@ -227,6 +227,7 @@ func _fallen() -> void:
 					var g := foot - out * s * rng.randf_range(0.5, 1.3)
 					tufts.append_array(row_of(Transform3D(Basis(U_, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.15)), on_ground(g.x, g.y, -0.04))))
 	sow("fallen clay", _clod(), heaps, {"finish": "rock", "to": 190.0, "cell": 90.0})
+	_talus(way)
 	var k := Kit.new()
 	k.rng.seed = 21
 	for i in 22:                                             # a tussock with rosy plumes
@@ -238,6 +239,168 @@ func _fallen() -> void:
 		if i % 3 == 0:
 			k.limb(tip * 0.97, tip + Vector3(tip.x * 0.2, 0.13, tip.z * 0.2), tip + Vector3(tip.x * 0.55, 0.24, tip.z * 0.55), 0.034, 0.006, 4, Color("e3a3a0").lerp(Color("f1d3c0"), k.rng.randf()))
 	sow("plumes", k.build(), tufts, {"to": 130.0, "cell": 90.0, "shadow": false})
+
+
+## The foot of the Slot's walls. The ground's grid is two metres wide and would end there in a row of tents, so what the rain
+## has washed down lies before it: one slope of clay from the way up to over her head, its upper edge run out in tongues.
+const TALUS := [0.3, 0.9, 1.6, 2.4, 3.3, 4.3]     # m over the foot: the heights at which it follows the wall
+const TALUS_STEP := 0.7                          # m along the way
+
+func _talus(way: Array) -> void:
+	# the ground's corners round the way: between them it is two flat triangles, and either way of cutting a tile is covered
+	var box := Rect2(way[0][0], way[0][2], 0, 0)
+	for q: Array in way:
+		box = box.expand(Vector2(q[0], q[2]))
+	var o := Vector2i(floori(box.position.x / 2.0) - 6, floori(box.position.y / 2.0) - 6)
+	var n := Vector2i(ceili(box.size.x / 2.0) + 13, ceili(box.size.y / 2.0) + 13)
+	var corner := PackedFloat32Array()
+	for j in n.y:
+		for i in n.x:
+			corner.append(ground((o.x + i) * 2.0, (o.y + j) * 2.0))
+	var crag := func(p: Vector2) -> float:
+		var x := clampf(p.x / 2.0 - o.x, 0.0, n.x - 1.01)
+		var z := clampf(p.y / 2.0 - o.y, 0.0, n.y - 1.01)
+		var k := int(z) * n.x + int(x)
+		var fx := fmod(x, 1.0)
+		var fz := fmod(z, 1.0)
+		var a := corner[k]
+		var b := corner[k + 1]
+		var c := corner[k + n.x]
+		var d := corner[k + n.x + 1]
+		var one := a + (b - a) * fx + (c - a) * fz if fx + fz < 1.0 else d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
+		var two := a + (b - a) * fx + (d - b) * fz if fx > fz else a + (d - c) * fx + (c - a) * fz
+		return maxf(one, two)
+	# the middle of the way, its corners rounded
+	var mid := PackedVector2Array()
+	var due := 0.0
+	for i in range(1, way.size()):
+		var a := Vector2(way[i - 1][0], way[i - 1][2])
+		var b := Vector2(way[i][0], way[i][2])
+		while due < a.distance_to(b):
+			mid.append(a.move_toward(b, due))
+			due += TALUS_STEP
+		due -= a.distance_to(b)
+	var m := mid.size()
+	var line := PackedVector2Array()
+	for i in m:
+		var sum := Vector2.ZERO
+		for e in range(-4, 5):
+			sum += mid[clampi(i + e, 0, m - 1)]
+		line.append(sum / 9.0)
+	var wear := FastNoiseLite.new()
+	wear.seed = 17
+	wear.frequency = 0.16
+	var at := PackedVector3Array()
+	var tri := PackedInt32Array()
+	var faces := PackedVector3Array()
+	for s: float in [-1.0, 1.0]:
+		var out := PackedVector2Array()
+		var base := PackedFloat32Array()
+		var far_: Array = []                        # by height: how far from the middle the wall stands
+		for l in TALUS.size():
+			far_.append(PackedFloat32Array())
+		for i in m:
+			var d := (line[mini(i + 2, m - 1)] - line[maxi(i - 2, 0)]).normalized().orthogonal() * s
+			out.append(d)
+			var u := 0.8
+			var h: float = crag.call(line[i] + d * u)
+			while u < 8.0:                           # the foot: from here it goes up a man's height within a step
+				var up: float = crag.call(line[i] + d * (u + 0.9))
+				if up - h > 1.3:
+					break
+				u += 0.25
+				h = crag.call(line[i] + d * u)
+			base.append(h)
+			for l in TALUS.size():
+				while u < 9.5 and crag.call(line[i] + d * u) < h + TALUS[l]:
+					u += 0.1
+				far_[l].append(u if u < 9.5 else INF)
+		# it stands before the farthest tip of every tent, and runs evenly along them
+		var there := PackedFloat32Array()
+		for i in m:
+			var w := 1.0
+			for e in range(-3, 4):
+				if far_[-1][clampi(i + e, 0, m - 1)] == INF:
+					w = minf(w, maxf(0.0, absf(e) - 1.0) / 3.0)
+			there.append(w if i > 2 and i < m - 3 else 0.0)
+		for l in TALUS.size():
+			var tip := PackedFloat32Array()
+			for i in m:
+				var least := INF
+				for e in range(-3, 4):
+					least = minf(least, far_[l][clampi(i + e, 0, m - 1)])
+				tip.append(least)
+			far_[l] = _even(tip, 3)
+		base = _even(base, 3)
+		var first := at.size()
+		var wide := TALUS.size() + 2
+		for i in m:
+			var t := i * TALUS_STEP + 400.0 * s
+			var rill := 0.13 * wear.get_noise_2d(t * 3.1, 0.0)
+			var top := 3.0 + 1.6 * wear.get_noise_2d(t, 50.0) + 0.7 * wear.get_noise_2d(t * 4.0, 90.0)
+			var toe: float = far_[0][i] - 0.95 - 0.5 * wear.get_noise_2d(t * 2.0, 20.0)
+			for v in wide:
+				var u := toe
+				var y := 0.0
+				if v < 2:                                 # out over the way
+					u = toe if v == 0 else lerpf(toe, far_[0][i], 0.55)
+					var p := line[i] + out[i] * u
+					y = crag.call(p) + (-0.10 if v == 0 else 0.07)
+				else:
+					var l := v - 2
+					u = far_[l][i] - 0.10 + rill + maxf(0.0, TALUS[l] - top) * 1.1
+					y = base[i] + TALUS[l] + 0.04
+				var q := line[i] + out[i] * u
+				if there[i] < 1.0:                         # where the wall ends it sinks into the ground
+					y = lerpf(crag.call(q) - 0.5, y, there[i])
+				at.append(Vector3(q.x, y, q.y))
+				if i == 0 or v == 0 or (there[i] <= 0.0 and there[i - 1] <= 0.0):
+					continue
+				var a := first + (i - 1) * wide + v - 1
+				var b := a + 1
+				var c := a + wide
+				var d := c + 1
+				tri.append_array(PackedInt32Array([a, b, c, b, d, c]) if s > 0.0 else PackedInt32Array([a, c, b, b, c, d]))
+	var nor := PackedVector3Array()
+	nor.resize(at.size())
+	for i in range(0, tri.size(), 3):
+		var c := (at[tri[i + 2]] - at[tri[i]]).cross(at[tri[i + 1]] - at[tri[i]])
+		for e in 3:
+			nor[tri[i + e]] += c
+			faces.append(at[tri[i + e]])
+	for i in nor.size():
+		nor[i] = nor[i].normalized() if nor[i].length_squared() > 0.0 else U_
+	var ground_says := PackedColorArray()            # (blue 1: it is ground, render/terrain.gdshader)
+	ground_says.resize(at.size())
+	ground_says.fill(Color.WHITE)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = at
+	arrays[Mesh.ARRAY_NORMAL] = nor
+	arrays[Mesh.ARRAY_COLOR] = ground_says
+	arrays[Mesh.ARRAY_INDEX] = tri
+	surface("talus", arrays, {"finish": "rock", "to": 420.0})
+	solid_faces(faces)
+
+
+## Each value the middle of its neighbours, r to each side, twice; where there is none, the nearest that is.
+static func _even(v: PackedFloat32Array, r: int) -> PackedFloat32Array:
+	var n := v.size()
+	var out := v.duplicate()
+	for i in n:
+		if out[i] == INF:
+			for e in range(1, n):
+				if v[maxi(i - e, 0)] != INF or v[mini(i + e, n - 1)] != INF:
+					out[i] = minf(v[maxi(i - e, 0)], v[mini(i + e, n - 1)])
+					break
+	for turn in 2:
+		var was := out.duplicate()
+		for i in n:
+			var sum := 0.0
+			for e in range(-r, r + 1):
+				sum += was[clampi(i + e, 0, n - 1)]
+			out[i] = sum / (2 * r + 1)
+	return out
 
 
 ## From the middle of the way outward: where the ground begins to stand up. INF where there is no wall within 7 m.
