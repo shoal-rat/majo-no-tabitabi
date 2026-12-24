@@ -11,6 +11,10 @@ const STREET := Vector3(-2223, 31.7, -536)      # the busiest street of the City
 const DOWN := Vector3(-2235, 38, -572)
 const AVENUE := Vector3(-1792.5, 31.9, -530)     # the avenue of the eastern town, whose houses the client builds itself
 const SOUTH := Vector3(-1794, 35.5, -612)
+const MARKET := Vector3(-2154.5, 31.7, -514)
+const ACROSS := Vector3(-2174, 34.5, -540)
+const TOPS := Vector3(-2205.56, 67.4, -524.66)   # from a broom over the roofs
+const YONDER := Vector3(-2160, 60, -678)
 
 
 func run(t) -> void:
@@ -108,8 +112,11 @@ func run(t) -> void:
 	# tools/world/city_parts.py casts the rays that count, at the walls one sees; a few of those have no collider
 	t.ok(loose.size() * 50 <= stood, "each has its wall behind it (%d not) %s" % [loose.size(), str(loose.slice(0, 6))])
 	t.eq(stuck.size(), 0, "nothing stands in another thing %s" % str(stuck.slice(0, 6)))
-	await _budget(t, w, p, "the longest street", STREET, DOWN)
 	await _budget(t, w, p, "the eastern avenue", AVENUE, SOUTH)
+	await _budget(t, w, p, "the market", MARKET, ACROSS)
+	await _budget(t, w, p, "the roofs from a broom", TOPS, YONDER)
+	await _budget(t, w, p, "the longest street", STREET, DOWN)
+	_squares(t, parts)
 
 
 ## A house chunk is fitted out over many frames, and one that was dropped meanwhile gets nothing more.
@@ -202,8 +209,8 @@ func _kit(t) -> void:
 	for piece: String in Parts.PIECES.keys() + ["box"]:
 		for v: int in (Parts.PIECES[piece][1] if piece != "box" else 5):
 			var made: Array = kit.make(piece, v, MEASURE.get(piece, 0.0))
-			var ok: bool = made.size() == 5 and made[3].size() == made[4].size() and not made[0][4].is_empty()
-			for part: Array in made.slice(0, 3):
+			var ok: bool = made.size() == 6 and made[4].size() == made[5].size() and not made[0][4].is_empty()
+			for part: Array in made.slice(0, 4):
 				var n: int = part[0].size()
 				ok = ok and part[1].size() == n and part[2].size() == n and part[3].size() == n and part[4].size() % 3 == 0
 				for i in n:
@@ -213,6 +220,8 @@ func _kit(t) -> void:
 			t.ok(ok, "%s %d is whole" % [piece, v])
 			var share := 2 if piece in ["front", "crown_gate", "inn"] else 1      # a whole house front, a town's gate: two of each
 			t.ok(made[0][4].size() < 3 * 1300 * share and made[2][4].size() < 3 * 420 * share, "%s %d is light (%d, shadow %d)" % [piece, v, made[0][4].size() / 3, made[2][4].size() / 3])
+			if piece != "box" and Parts.PIECES[piece][0] == Parts.ROOF:
+				t.ok(made[3][4].size() < 3 * 540 * share, "%s %d is lighter still from over the way (%d)" % [piece, v, made[3][4].size() / 3])
 
 
 ## Down a street at the high tier: what this adds to one view.
@@ -231,19 +240,47 @@ func _budget(t, w, p, name: String, from: Vector3, to: Vector3) -> void:
 	var tris := 0
 	var by := {}
 	for n in w.root.find_children("*", "MeshInstance3D", true, false):
-		if not str(n.name).get_slice("_", 0) in Parts.NAMES.slice(0, 4) or not n.is_visible_in_tree():
+		var layer: int = Parts.NAMES.find(str(n.name).get_slice("_", 0))
+		if layer < 0 or layer == Parts.SHADE or not n.is_visible_in_tree():
 			continue
 		var box: AABB = n.global_transform * n.get_aabb()
-		if box.get_center().distance_to(from) > n.visibility_range_end:
+		var far := box.get_center().distance_to(from)
+		if far > n.visibility_range_end or far < n.visibility_range_begin:
 			continue
 		var seen := true
 		for plane: Plane in eye.get_frustum():
 			seen = seen and plane.distance_to(box.get_support(-plane.normal)) <= 0.0
 		if seen:
 			var some: int = n.mesh.surface_get_array_index_len(0) / 3
-			var layer := str(n.name).get_slice("_", 0)
 			draws += 1
 			tris += some
-			by[layer] = by.get(layer, 0) + some
+			by[Parts.NAMES[layer]] = by.get(Parts.NAMES[layer], 0) + some
 	eye.free()
 	t.ok(draws > 10 and draws <= 60 and tris <= 250000, "%s adds %d draws, %d triangles %s" % [name, draws, tris, by])
+
+
+## A square of trim or of roofs is there while the camera is near enough to see it, and no longer; where a square of roofs
+## ends its crest begins.
+func _squares(t, parts) -> void:
+	var up := []
+	for at: Vector3 in [STREET, STREET + Vector3(150, 0, 40), STREET]:
+		parts.prepare(true, at)
+		var here := 0
+		var missing := 0
+		var idle := 0
+		for lot in parts._lots:
+			var roofs := {}
+			for q in lot.squares:
+				var d: float = at.distance_to(at.clamp(q.lo, q.hi)) - parts._reach[q.layer]
+				here += int(q.node != null)
+				missing += int(q.node == null and d < 0.0)
+				idle += int(q.node != null and d > 2.0 * Parts.AHEAD)
+				if q.layer == Parts.ROOF:
+					roofs[q.lo] = q
+			for q in lot.squares:
+				if q.layer == Parts.CREST and q.node and roofs.has(q.lo) and roofs[q.lo].node:
+					var near: MeshInstance3D = roofs[q.lo].node
+					missing += int(q.hi != roofs[q.lo].hi or q.node.visibility_range_begin != near.visibility_range_end)
+		t.ok(missing == 0 and idle == 0, "round %s: %d squares are up, %d missing, %d too many" % [at, here, missing, idle])
+		up.append(here)
+	t.ok(up[0] == up[2] or absi(up[0] - up[2]) < 40, "the same squares after a walk round the block %s" % [up])

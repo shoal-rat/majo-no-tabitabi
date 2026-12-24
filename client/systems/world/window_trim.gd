@@ -1,6 +1,6 @@
 extends RefCounted
-## Dress the existing pane faces. Shared geometry in window-local metres,
-## one MultiMesh per static batch. Above-ground fittings stay clear of the climbing layer.
+## Dress the existing pane faces. Shared geometry in window-local metres, a MultiMesh for every square of a chunk: whole and
+## with its shadow close by, its large bars alone from over the way. Above-ground fittings stay clear of the climbing layer.
 const INDEX := "res://data/window_trim.json"
 var shops := preload("res://systems/world/shopfront.gd").new()
 var street := preload("res://systems/world/street.gd").new()
@@ -20,9 +20,13 @@ const GARDEN := {
 		[2199.8,74.55,1.18], [2217.3,80.7,1.46], [2207.6,18.2,1.4]]
 }
 const HAND := 190.0         # metres from the middle of a chunk (128 to its edge) within which its houses are close
+const HASTE := 5000         # microseconds of a frame for the chunks round the camera
+const SIDE := 64.0          # metres of a square of the joinery round the windows
+const ACROSS := 62.0        # metres off at which it leaves its small parts and its shadow away
+const AWAY := 300.0         # and at which it goes
 var _rows: Dictionary = {}
 var _patterns := {}
-var _mesh: ArrayMesh
+var _joiner: Array[ArrayMesh] = []   # a window's joinery, whole and from over the way
 var _material: Material
 var _cart: ArrayMesh
 var _doors: Array[ArrayMesh] = []
@@ -60,7 +64,8 @@ func _bar(st: SurfaceTool, at: Vector3, size: Vector3, col: Color, roll := 0.0) 
 		st.add_vertex(at + basis * (_verts[i] * size))
 
 
-func _build() -> ArrayMesh:
+## What is less than a dot from ACROSS stays out of the second mesh.
+func _build(whole: bool) -> ArrayMesh:
 	_box.size = Vector3.ONE
 	var data := _box.get_mesh_arrays()
 	_verts = data[Mesh.ARRAY_VERTEX]
@@ -75,20 +80,23 @@ func _build() -> ArrayMesh:
 	# Projecting stepped sill, two corbels and a drip strip. A quiet
 	# keystone arch echoes the diamond in the travelling witch's brooch.
 	_bar(st, Vector3(0, -0.544, 0.073), Vector3(1.19, 0.065, 0.25), stone)
-	_bar(st, Vector3(0, -0.583, 0.072), Vector3(1.09, 0.025, 0.196), wood)
 	_bar(st, Vector3(0, 0.546, 0.094), Vector3(1.22, 0.064, 0.21), wood)
 	_bar(st, Vector3(0, 0.582, 0.098), Vector3(1.28, 0.025, 0.24), stone)
-	_bar(st, Vector3(0, 0.539, 0.204), Vector3(1.16, 0.013, 0.015), brass)
+	if whole:
+		_bar(st, Vector3(0, -0.583, 0.072), Vector3(1.09, 0.025, 0.196), wood)
+		_bar(st, Vector3(0, 0.539, 0.204), Vector3(1.16, 0.013, 0.015), brass)
 	for side in [-1.0, 1.0]:
 		var s: float = side
 		_bar(st, Vector3(s * 0.42, -0.632, 0.052), Vector3(0.097, 0.107, 0.14), stone)
-		_bar(st, Vector3(s * 0.42, -0.696, 0.048), Vector3(0.073, 0.028, 0.106), wood)
 		_bar(st, Vector3(s * 0.535, 0, 0.046), Vector3(0.038, 1.02, 0.09), stone)
-		_bar(st, Vector3(s * 0.405, 0.428, 0.068), Vector3(0.238, 0.024, 0.032), wood, -s * 0.67)
-		_bar(st, Vector3(s * 0.53, 0.453, 0.093), Vector3(0.055, 0.057, 0.04), brass)
 		_bar(st, Vector3(s * 0.245, 0.623, 0.083), Vector3(0.52, 0.036, 0.115), teal, -s * 0.22)
+		if whole:
+			_bar(st, Vector3(s * 0.42, -0.696, 0.048), Vector3(0.073, 0.028, 0.106), wood)
+			_bar(st, Vector3(s * 0.405, 0.428, 0.068), Vector3(0.238, 0.024, 0.032), wood, -s * 0.67)
+			_bar(st, Vector3(s * 0.53, 0.453, 0.093), Vector3(0.055, 0.057, 0.04), brass)
 	_bar(st, Vector3(0, 0.578, 0.212), Vector3(0.116, 0.116, 0.053), brass, PI * 0.25)
-	_bar(st, Vector3(0, 0.578, 0.246), Vector3(0.068, 0.068, 0.023), teal, PI * 0.25)
+	if whole:
+		_bar(st, Vector3(0, 0.578, 0.246), Vector3(0.068, 0.068, 0.023), teal, PI * 0.25)
 	st.index()
 	return st.commit()
 
@@ -103,24 +111,26 @@ func set_hour(h: float) -> void:
 	rooms.set_hour(h)
 
 
-## Each frame: the next thing the last chunks still get, and what the workers finished. A chunk that comes up round the
-## camera (after a teleport) gets everything at once, like all of them on arrival: nobody shall see houses being dressed.
-func prepare(all := false) -> void:
-	if not _steps.is_empty():
-		var left: Array[Array] = []
-		var one := true
-		for step in _steps:
-			if not is_instance_valid(step[0]):
-				continue
-			var now := all or _at_hand(step[0])
-			if not now and not one or not step[1].call(now):
-				left.append(step)
-			one = one and now
-		_steps = left
+## Each frame: the next thing the last chunks still get, and what the workers finished. The chunks that come up round the
+## camera go first and get as much as fits into HASTE. all: everything now, for a camera at `at`.
+func prepare(all := false, at := Vector3.INF) -> void:
+	var late := Time.get_ticks_usec() + HASTE
+	while not _steps.is_empty():
+		var i := 0
+		var near := false
+		for k in _steps.size():
+			if not is_instance_valid(_steps[k][0]) or _at_hand(_steps[k][0]):
+				i = k
+				near = true
+				break
+		if not is_instance_valid(_steps[i][0]) or _steps[i][1].call(all):
+			_steps.remove_at(i)
+		if not all and (not near or Time.get_ticks_usec() > late):
+			break
 	shops.prepare(all)
-	fronts.parts.prepare(all)
+	fronts.parts.prepare(all, at)
 	if G.camera:
-		afar.follow(G.camera.global_position, all)
+		afar.follow(at if at.is_finite() else G.camera.global_position, all)
 
 
 func _at_hand(node: Node3D) -> bool:
@@ -132,7 +142,7 @@ func _at_hand(node: Node3D) -> bool:
 
 ## How many things the chunks in the world still wait for.
 func pending() -> int:
-	return _steps.size()
+	return _steps.size() + fronts.parts.pending()
 
 
 ## One thing for the chunk under node, in a frame of its own: a whole chunk of the City at once would hold a frame up.
@@ -157,9 +167,11 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 	var local := n.get_node_or_null("chunk_" + key) as Node3D
 	if not local or not factory.is_valid():
 		return
+	local.visible = not _at_hand(local)             # nobody shall see houses being dressed
 	_fronts(local, chunk, relief)
 	_then(local, afar.attach.bind(local, chunk))
 	_then(local, rooms.attach.bind(local, key, chunk.get("hash")))
+	_then(local, local.set_visible.bind(true))
 	var row: Dictionary = _rows.get(key, {})
 	if row.is_empty() or row.hash != chunk.get("hash"):
 		return
@@ -191,30 +203,46 @@ func _hang_doors(local: Node3D, rows: Array, relief: Material) -> void:
 
 
 func _joinery(local: Node3D, panes: Array, factory: Callable) -> void:
-	if _mesh == null:
-		_mesh = _build()
+	if _joiner.is_empty():
+		_joiner = [_build(true), _build(false)]
 		_material = factory.call({"type": "MeshToonMaterial", "name": "window_joinery", "vertexColors": true,
 			"userData": {"surface": "wood"}})
 	if _material == null:
 		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = _mesh
-	mm.instance_count = panes.size()
-	for i in panes.size():
-		var a: Array = panes[i]
-		mm.set_instance_transform(i, frame(a))
-		var tone := 0.5 + 0.5 * sin(float(a[0]) * 2.4 + float(a[2]) * 1.7)
-		mm.set_instance_color(i, Color(0.81 + 0.19 * tone, 0.86 + 0.11 * tone, 1.0 - 0.22 * tone))
-	var inst := MultiMeshInstance3D.new()
-	inst.name = "WindowTrim"
-	inst.multimesh = mm
-	inst.material_override = _material
-	inst.visibility_range_end = 210.0 + 0.5 * mm.get_aabb().size.length()
-	inst.visibility_range_end_margin = 18.0
-	inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	local.add_child(inst)
+	var squares := {}
+	for a: Array in panes:
+		squares.get_or_add(Vector2i(floori(a[0] / SIDE), floori(a[2] / SIDE)), []).append(a)
+	var n := 0
+	for some: Array in squares.values():
+		var box: AABB = frame(some[0]) * _joiner[0].get_aabb()
+		for a: Array in some:
+			box = box.merge(frame(a) * _joiner[0].get_aabb())
+		var half := 0.5 * box.size.length()
+		for far in 2:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = _joiner[far]
+			mm.instance_count = some.size()
+			for i in some.size():
+				var a: Array = some[i]
+				mm.set_instance_transform(i, frame(a))
+				var tone := 0.5 + 0.5 * sin(float(a[0]) * 2.4 + float(a[2]) * 1.7)
+				mm.set_instance_color(i, Color(0.81 + 0.19 * tone, 0.86 + 0.11 * tone, 1.0 - 0.22 * tone))
+			var inst := MultiMeshInstance3D.new()
+			inst.name = "%s_%d" % [["WindowTrim", "WindowTrimFar"][far], n]
+			inst.multimesh = mm
+			inst.material_override = _material
+			inst.custom_aabb = box                  # both change places at one distance
+			if far:
+				inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				inst.visibility_range_begin = ACROSS + half
+				inst.visibility_range_begin_margin = 10.0
+			inst.visibility_range_end = [ACROSS, AWAY][far] + half
+			inst.visibility_range_end_margin = 10.0
+			inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			local.add_child(inst)
+		n += 1
 
 
 ## The painted blocks in the bake are 90 mm wide. Add hard covers

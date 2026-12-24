@@ -19,6 +19,7 @@ varying float steel;
 varying vec3 wall_at;        // metres from the building's own foot
 varying flat vec2 wall_up;   // its eave over that foot (< 0: a round tower), its own number 0..1
 varying vec2 wall_light;     // share of the sky and of the sun, for light()
+varying vec3 v_bent;         // the painted normal, for light(): see render/toon.gdshader
 
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -233,13 +234,17 @@ void fragment() {
 	// sills, bands and buttresses on a hollow house: nothing of them from inside
 	if (!FRONT_FACING && wall_up.x > 0.5 && wall_up.x < 1.5 && (abs(stone - 10.0) < 0.1 || abs(stone - 5.0) < 0.1)) discard;
 	ALBEDO = pigment;
+	v_bent = normalize(NORMAL);
 	wall_light = vec2(1.0);
 	if (stone > 20.5) {
 		ALBEDO = mv_thatch(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), pigment, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
 	} else if (stone > 19.5) {
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 		ALBEDO = mv_drystone(world_pos, n, pigment, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
-		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+		v_bent = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+#ifdef PAINTED_DEPTH
+		NORMAL = v_bent;
+#endif
 	} else if (stone > 7.5) {
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 		vec2 run = normalize(vec2(n.z, -n.x) + vec2(1e-5)), p = vec2(dot(wall_at.xz, run), wall_at.y);
@@ -365,17 +370,17 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		float front = dot(NORMAL, LIGHT);
+		float front = dot(v_bent, LIGHT);
 		float key = smoothstep(-0.15, 0.18, front);
 		float band = 0.09 + 0.42 * key + 0.49 * smoothstep(0.36, 0.95, front);
-		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * v_bent);
 		DIFFUSE_LIGHT += (mv_ambient_at(n, key * ATTENUATION, 0.95, world_pos, INV_VIEW_MATRIX[3].xyz) * wall_light.x + LIGHT_COLOR * band * ATTENUATION * wall_light.y) / PI;
-		float hl = smoothstep(0.925, 0.993, max(0.0, dot(NORMAL, normalize(VIEW + LIGHT))));
+		float hl = smoothstep(0.925, 0.993, max(0.0, dot(v_bent, normalize(VIEW + LIGHT))));
 		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * steel * hl / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 #endif
 	} else {
-		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * max(0.0, dot(NORMAL, LIGHT)) / PI;
+		DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * max(0.0, dot(v_bent, LIGHT)) / PI;
 	}
 }

@@ -230,7 +230,12 @@ static func _wall_maps(s: Shader) -> void:
 	s.set_default_texture_parameter("frame_map", load("res://render/tex/wall_frames.png"))
 
 
+## What of that the fittings wear too (render/ornament.gdshader). Indirect light goes by the normals of the pass before the
+## picture, so a tier that has it gets the painted ones there as well.
+const PAINTED_DEPTH := "\n#define PAINTED_DEPTH"
 static func wall_brush(s: Shader) -> void:
+	if _painted_depth() and not s.code.contains(PAINTED_DEPTH):
+		s.code = s.code.replace("shader_type spatial;", "shader_type spatial;" + PAINTED_DEPTH)
 	s.set_default_texture_parameter("wall_tex", load("res://render/tex/wall.png"))
 	s.set_default_texture_parameter("sign_tex", load("res://render/tex/signs.png"))
 
