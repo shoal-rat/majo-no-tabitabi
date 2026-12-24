@@ -19,6 +19,19 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform float weight = 1.0;          // face 0.45, hair 0.85 (her hair mesh x0.65), hat x0.12, double-sided garments -0.85, rest 1
 uniform float alpha_scissor = 0.0;
 uniform float ink_k = 0.0;           // round 19: 1 on skin and clothes (the coloured ink), 0 face / hair / fur
+// the hull of a face takes the person's shape with it (render/cel.gdshader, actors/faces.gd)
+uniform int face_part = 0;
+uniform vec4 shape_eye = vec4(0.0);
+uniform vec4 shape_lid = vec4(0.0);
+uniform vec4 shape_mid = vec4(0.0);
+uniform vec4 shape_jaw = vec4(0.0);
+uniform vec4 shape_lip = vec4(0.0);
+uniform vec4 shape_grow = vec4(0.0);
+#include "res://render/local.gdshaderinc"
+MV_LOCAL vec4 head_x = vec4(1.0, 0.0, 0.0, 0.0);
+MV_LOCAL vec4 head_y = vec4(0.0, 1.0, 0.0, 0.0);
+MV_LOCAL vec4 head_z = vec4(0.0, 0.0, 1.0, 0.0);
+#include "res://render/face_shape.gdshaderinc"
 
 #ifdef MV_DRAW_SKIN
 #include "res://render/live_skin.gdshaderinc"
@@ -31,6 +44,17 @@ void vertex() {
 #endif
 	mv_draw_skin(VERTEX, NORMAL, ivec4(BONE_INDICES), BONE_WEIGHTS);
 #endif
+	float calm = 1.0;
+	if (face_part > 0) {
+		vec3 pb = vec3(dot(head_x.xyz, VERTEX) + head_x.w, dot(head_y.xyz, VERTEX) + head_y.w, dot(head_z.xyz, VERTEX) + head_z.w);
+		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, shape_grow, 0.0) - pb;
+		q /= dot(head_x.xyz, head_x.xyz);   // a head smaller than its body
+		VERTEX += head_x.xyz * q.x + head_y.xyz * q.y + head_z.xyz * q.z;
+		// lids and lips have drawn lines of their own: there the hull sinks into the head, or slivers of it show between
+		// the open lips, on the teeth and in the fold below a talking mouth
+		calm = smoothstep(1.0, 1.35, length((vec2(abs(pb.x), pb.y) - vec2(0.0335, 1.3945)) / vec2(0.0205, 0.0165)))
+			* smoothstep(0.75, 1.25, length((pb.xy - vec2(0.0, 1.3455)) / vec2(0.0235, 0.0125)));
+	}
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 vn = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float vl = length(vn);
@@ -41,8 +65,8 @@ void vertex() {
 		float px_world = 2.0 * depth / (abs(PROJECTION_MATRIX[1][1]) * vh);
 		float px = mv_look.x * (vh / 900.0) * mix(1.0, 0.5, smoothstep(2.0, 14.0, depth));
 		float t = min(px * px_world, 0.0055) * abs(weight);
-		t *= 1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth);
-		vec3 off_view = vn * t + vec3(0.0, 0.0, weight > 0.0 ? -t * 0.6 : 0.0);
+		t *= calm * (1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth));
+		vec3 off_view = vn * t + vec3(0.0, 0.0, (weight > 0.0 ? -t * 0.6 : 0.0) - 0.02 * (1.0 - calm));
 		vec3 off_world = (INV_VIEW_MATRIX * vec4(off_view, 0.0)).xyz;
 		mat3 m = mat3(MODEL_MATRIX);
 		float s2 = max(dot(m[0], m[0]), 1e-8);

@@ -216,6 +216,7 @@ func _line_up(o: Dictionary, mid: Vector3, yaw: float) -> void:
 		var a = load("res://actors/actor.gd").create(asset, path) if path else null
 		if a == null:
 			continue
+		load("res://actors/faces.gd").wear(a, id)
 		a.use_pose_palette()
 		var stand := Node3D.new()
 		_line.add_child(stand)

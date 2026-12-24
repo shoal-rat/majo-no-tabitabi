@@ -51,29 +51,89 @@ from the nearest matching height band of the existing hair. The 16 additions fol
 | Flying across a high pool used ocean height. A glancing wall contact retained inward speed. | Use the live water plane in flight, swimming, teleport and splash logic. Project wall velocity onto its tangent and preserve vertical momentum. | Temporary lake and flight along a wall |
 | Part immersion was linear at all angles. Floating props ignored the river's motion. | Integrate tilted box and cylinder cells and apply drag to velocity relative to the local flow. Share the dry-ground test with debris. | A tipped crate, a log, a raft and a removed pool |
 
-## Face and expression pass
+## Faces
 
-The [face modelling demonstration and chapter notes](https://www.youtube.com/watch?v=wvxmC9e8ql0)
-link the eye, cheek, mouth and chin contours through proportional edits. The three supplied heads have coincident
-surfaces with separate UVs. A common deformation field in `actors/portrait_mesh.gd` moves all six surfaces
-and the 13 absolute expression targets together. It rounds the centre of each iris, tapers the outer cheek,
-softens the nose, lifts the jaw tip by up to 4.5 mm and widens the smile. For the two silver-haired outfits it
-also sweeps the original fringe off the pupil and draws the cheek curls back. The end caps taper in depth as well as across the forehead. Fine side strands and a larger bevel
-on the central lock use six-point sections with the closest source skin weights. This leaves space for a second
-long curl on the trailing silhouette within the existing triangle and draw budget. Low uses the fitted base meshes
-without the extra layers.
+All the people wear one head: one mesh, six surfaces (skin, white, iris, lights, lashes and brows, mouth), 13 dialogue
+shapes. A person is a row in `data/faces.json`. `actors/faces.gd` puts the row on an actor and
+`render/cel.gdshader` draws it. No mesh is copied, so the shapes, the seam at the neck, the skinning cache and the
+light bakes are the same for everybody.
 
-The transform is evaluated at the bind point and its three axis offsets. Normals use the inverse transpose of
-that local derivative. Tangents are reprojected onto the new surface. UVs, indices, binding weights and blend
-names keep their original order. The source GLBs are unchanged and each source mesh caches its derived mesh.
-The expression tests inspect all vertices of all targets and the neutral head in both outfits and on Fran.
-The modelling work changes proportions within the original topology. It keeps the authored rig and dialogue tracks.
+| File | What it holds |
+|---|---|
+| `data/faces.json` | `faces`: a row per person, completed from `base` · `folk`: people of single scenes, a face between two others (`of`) with their own eyes, brows and age · `rigs`: the person a model stands for on its own · `smiles`: per rig, how far a laugh opens and where the lips meet · `lids`: per rig, how high the upper lid lies over the middle of the iris, and half the iris' height |
+| `actors/faces.gd` | `wear(root, who)`, `row(who)`, `passer(rig, name)`: one set of materials per person, shared by every copy |
+| `render/face_shape.gdshaderinc` | moves the head's points in bind space: lids, eye height, iris, nose, lips, jaw. Read by the cel shader and by the ink hull |
+| `render/face_paint.gdshaderinc` | lashes and brows as inked shapes, the painted iris, the white, the skin with its few lines, the inside of the mouth |
+| `render/tex/face_lines.png` | the lines on the skin, painted by `tools/look/face_map.py` (r ink, g rose, b a grown face, a an old one) |
 
-The family supper uses the same camera distance as the main cast. In the father's source, a hard cheek
-offset and a separate eye scale opened the socket under both eyelids. `actors/household_face.gd` reconstructs
-the bind space before adding each of the thirteen original deltas. The new jaw, brow, eye opening and lashes
-deform together and the displacement tapers to zero at the rear neck seam. `test_family_portrait.gd` checks
-each target and rest with 288 frontal rays through skin and sclera. In the original rest pose 32 missed both.
+A row: `eye` taller, wider, outer corner up, whole eye up · `lid` upper lid lowered, lower lid raised, iris size, eyes
+apart · `mid` nose up, nose forward, mouth wider, mouth up · `jaw` chin down, jaw wider, cheeks wider, brow ridge · `lip`
+corners up, one corner less, hollow cheek with the corner of the jaw, brows behind the fringe · `lash` weight, points, wing, lower lid · `brow`
+weight, arch, inner end up, whole brow up · `skin` blush, grown lines, old lines, lips · `more` beard, pupil, lights ·
+`grow` a grown head: features up, jaw drawn in to a narrow chin, chin longer, a man's bones (a ridge on the nose, a flat chin) ·
+`head` size of the head on its bone, neck longer · `tan` what the weather took off the skin, on face, neck and hands alike · the
+colours of the iris (`deep`, `clear`, `pool`), of lashes, brows and skin (`tone`). Lengths are metres in the rest pose, the rest
+shares.
+
+- Grown men: the source head is a girl's. `grow` lifts eyes, nose and brows by up to 20 mm over a longer jaw whose cheeks run
+  straight to a corner, and `head` makes the whole head 8 to 12 % smaller for the body. Grown women have a little of both:
+  features up by 3 to 6 mm (the old witch 9), a head 4 to 6 % smaller. It is a scale on the bone, so hair, hats and the skin of
+  the neck follow. The clips only turn bones, nothing writes it back. The shaders divide the shape by that scale.
+- Men's ears (`face_ear`, from a `grow` with more than half a man's bones): the head has an ear, but in one flat tone it is a
+  flap. Shell, rim and lobe are drawn on it in head coordinates; hair must leave it free from the eye line down.
+- The colours are what goes into the tone curve (`render/post.gdshader`), and it deepens dark blues and violets: a muted
+  `#5f62a0` in the row is the violet blue of the painting on the screen. Lashes and brows of the bareheaded stand in the sun, those
+  under a hat or a fringe in the shade, at a fourth of its light: judge a colour on the person who wears it.
+- Between closed lids the white and the rim of the lids take the colour of the lashes (`face_mood` y and z, how far each eye is
+  closed): no thread of white shows in a blink.
+- The shape fades out at z 24 mm: the ring of 228 points where head and body meet is behind it (`test_faces.gd`).
+- A lowered lid is a share of its height over the other one. A blink therefore still closes on the line, whoever blinks.
+- Lashes and brows are the ribbons of the model, pushed into shape in the vertex stage: a heavy line over the iris, two or
+  three points at the outer side, one point down along the outer edge. Nothing is cut out by alpha, so the edges are smoothed like any other edge.
+- Brows are drawn over the fringe: they move 4 cm along the line of sight. Hats, hands and the far side of the forehead still cover them.
+- The iris is painted in its own chart, as in the paintings: nearly black under the lid, deep round the pupil, clear flanks, a pool
+  of light at the foot, dark sides, a soft upright pupil, two lights just under the lid. `Faces.row` works out where the lid
+  crosses the iris (`lids`, less the person's lowered lid) and hands it over as the fourth number of `more`: lights and shade
+  hang from that line, so a father with half-lowered lids has his lights too. The shade sinks with the lid (`face_mood`), and
+  the pool gives a little light of its own, or an eye under a hat goes dull. The lights surface of the model draws nothing
+  any more, so they close with the lids.
+- Lashes, skin (`tan`) and iris colours are measured on the painted portraits (`textures/ui/ui_portrait_*.webp`), solved back through the tone
+  curve. A new person with a portrait gets the same treatment, not a guess.
+- The rim where the lids turn inward carries on the white, so an eye seen from the side has no dark wall.
+- A beaming mouth (`face_smile`): the dialogue shape parts the lips by 4 mm, as much as the teeth fill. With joy above a third the lower
+  lip sinks 5 mm further, the tongue comes up behind it, and the teeth are a band under the upper lip. `smiles` holds the line
+  between the lips of each rig (heads are fitted differently): what lies below it moves. Another fit of a mouth means new numbers there.
+- The hollow of the mouth comes up to the corners of the lips in every shape, so from the side nobody looks past it. An open
+  mouth takes the light of its face, not of its own hollow (`light()` in `cel.gdshader`): under a brim it was nearly black. The line of the
+  lips is drawn on the skin and parts with them.
+- The Compatibility renderer carries 16 varyings at most and `cel.gdshader` is that full: lashes and brows borrow the hair's
+  `v_strand`. One too many and every person is grey on the web and on Android, with no word on the desktop
+  (`test_shader_names.gd` counts them).
+- `cel_head.gd` hands the actor's joy to the shader (`face_mood`): closed eyes arch upward, the cheeks warm and take their
+  strokes. Without joy the cheeks have a soft wash and no strokes.
+- Passers-by of the errands get a face between two people of their rig (`Faces.passer`), always the same for the same name.
+
+A new person in the cast needs a row (`test_faces.gd` names whoever has none): a `folk` line for a scene, a row of its own for
+somebody one meets again. Copy the nearest one, change the numbers, look at blink, joy, sorrow, surprise and speech at 0.7, 2
+and 5 m. The mesh fit below stays the base for everybody on that rig.
+
+### The fitted head
+
+`actors/portrait_mesh.gd` moves all six surfaces and the 13 absolute expression targets of her head and Fran's through one field.
+It rounds the centre of each iris, tapers the outer cheek, softens the nose, lifts the jaw tip by up to 4.5 mm and
+widens the smile. The transform is evaluated at the bind point and its three axis offsets. Normals use the inverse
+transpose of that local derivative. Tangents are reprojected onto the new surface. UVs, indices, binding weights and
+blend names keep their original order. The source GLBs are unchanged and each source mesh caches its derived mesh. The
+expression tests inspect all vertices of all targets and the neutral head in every outfit and on Fran.
+
+For the silver-haired outfits it also sweeps the original fringe off the pupil and draws the cheek curls back. The end caps taper in
+depth as well as across the forehead. Fine side strands and a larger bevel on the central lock use six-point sections
+with the closest source skin weights. Low uses the fitted base meshes without the extra layers.
+
+The men's rig: in the source a hard cheek offset and a separate eye scale opened the socket under both eyelids.
+`actors/household_face.gd` reconstructs the bind space before adding each of the thirteen original deltas. The displacement
+tapers to zero at the rear neck seam. `test_family_portrait.gd` checks each target and rest with 288 frontal rays through skin and
+sclera. In the original rest pose 32 missed both.
 
 `actors/household_tailor.gd` adjusts the fit of sleeves, waistcoat, hair and apron. Both parents and the innkeeper
 keep this cut at all distances and qualities. Each has one extra near batch at medium and above, with waist and shoulder
@@ -84,11 +144,7 @@ weights, the open neck and scalp edges through every expression, the shirt front
 Rebuild the skin, clearance, ambient light and people caches when the rest meshes change.
 
 `cel_head.gd` reads the final head from `skeleton_updated`. An earlier sample during `_process` saw the unmodified
-animation. This offset the cheek and lip shading when the pose modifier tilted the head. A smaller idle tilt, a
-cooler lower iris arc, sclera bounce, cheek hatching and a softer shadow cut under the hat help the eyes read
-across rotations. A small lift of the outer lash is shared with the closing lid. The iris holds a navy perimeter,
-a broken cold reflection and a lower fleck. A warm nose plane, angled cheek strokes and the separation between
-teeth and tongue use the moving head frame or the original moving mouth. The hair has a second tapered stroke
+animation, which offset the paint of the cheeks when the pose modifier tilted the head. The hair has a second tapered stroke
 which fades at small scales. The expression reel cycles the full set at 0.4 seconds per key, with a neutral frame at each end.
 
 ## Wall and ledge pass

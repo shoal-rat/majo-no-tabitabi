@@ -16,6 +16,7 @@ const DIR := "res://assets/web/models/journey/"
 const FILES := {"char_innkeeper": "innkeeper.glb", "char_elaina_mother": "elaina_mother.glb",
 	"char_elaina_father": "elaina_father.glb", "char_exam_witch": "exam_witch.glb"}
 const FACE_R := 7.0
+const Faces := preload("res://actors/faces.gd")
 
 var list: Array = []
 var by_id: Dictionary = {}
@@ -220,6 +221,7 @@ func _spawn(n: Traveller) -> void:
 	var a := Actor.create(n.asset, n.path)
 	if a == null:
 		return
+	Faces.wear(a, Faces.passer(n.asset, n.id))
 	a.use_pose_palette()
 	n.actor = a
 	n.holder = Node3D.new()
