@@ -739,6 +739,10 @@ func _k_herd(r, o, how: String) -> void:
 	var t1 := t0 - 9.0
 	while not o.over and not r.closed and R.game_time() - t0 < LIMIT_HERD:
 		await R.f(1)
+		if f.g == null:                      # she was far off for a while: the fold stands there anew
+			await R.until(func(): return o._f != null and o._f.g != null, 6.0)
+			f = o._f if o._f else f
+			continue
 		if trace and R.game_time() - t1 > 15.0:
 			t1 = R.game_time()
 			var c := Vector2.ZERO
@@ -847,18 +851,38 @@ func _k_build(r, o, how: String) -> void:
 	var a: Vector3 = o.place("a")
 	var b: Vector3 = o.place("b")
 	var side := (b - a).cross(Vector3.UP).normalized()
-	var beams: Array = r.things.filter(func(x): return x.type == "bw_beam")
+	var beams: Array = r.things.filter(func(x): return is_instance_valid(x) and x.type == "bw_beam")
 	var want := 2 if how == "firm" or o.d.get("firm", false) else 1
 	var n := 0
 	for part in beams:
 		if o.over or n >= want or not is_instance_valid(part):       # (the journey was loaded under her hands: the step begins anew)
 			break
 		n += 1
-		var over := Vector2(part.global_position.x - a.lerp(b, 0.5).x, part.global_position.z - a.lerp(b, 0.5).z).length() < 2.0
-		if over:
+		if _across(part, a, b) < 2.0:
 			continue
-		await _lay(part, a.lerp(b, 0.5) + side * (0.45 * (1 if n == 1 else -1) if want > 1 else 0.0), a)
+		await _lay(part, _beside(part, beams, a, b, side) if want > 1 else a.lerp(b, 0.5), a)
 	await still(6.0, func(): return o.over)
+	if want > 1 and not o.over and not r.closed:     # one on top of the other: the upper one goes beside the lower
+		beams = r.things.filter(func(x): return is_instance_valid(x) and x.type == "bw_beam" and _across(x, a, b) < 2.0)
+		if beams.size() > 1:
+			var up = beams[0] if beams[0].global_position.y > beams[1].global_position.y else beams[1]
+			await _lay(up, _beside(up, beams, a, b, side), a)
+			await still(6.0, func(): return o.over)
+
+
+## How far the middle of a beam lies from the middle of the gap.
+func _across(part, a: Vector3, b: Vector3) -> float:
+	return Vector2(part.global_position.x - a.lerp(b, 0.5).x, part.global_position.z - a.lerp(b, 0.5).z).length()
+
+
+## Where the second beam goes: a hand's breadth beside the one that lies there, on the side of the middle.
+func _beside(part, beams: Array, a: Vector3, b: Vector3, side: Vector3) -> Vector3:
+	var mid := a.lerp(b, 0.5)
+	for x in beams:
+		if is_instance_valid(x) and x != part and _across(x, a, b) < 2.0:
+			var off: float = (x.global_position - mid).dot(side)
+			return mid + side * (off + (0.45 if off < 0.0 else -0.45))
+	return mid + side * 0.45
 
 
 ## One long beam: lifted at the pile, carried to the edge along its own line, let down over the gap.
@@ -869,6 +893,8 @@ func _lay(part, to: Vector3, edge: Vector3) -> void:
 		if not is_instance_valid(part):
 			return
 		await go(part.global_position + u.cross(Vector3.UP) * -1.5 - u * 1.5, {"r": 0.6, "snap": k > 0})
+		if P.state == "swim":                # it hangs over the edge: her thread reaches it from the quay as well
+			await go(stand, {"r": 0.6, "snap": true})
 		turn(P.pos + u * 10.0)
 		await R.f(3)
 		if not is_instance_valid(part) or not await KitRoute._grab(R, part):
@@ -876,6 +902,10 @@ func _lay(part, to: Vector3, edge: Vector3) -> void:
 		# lifted clear of the pile first, then along the quay
 		await _hold(func(): return part.global_position + Vector3(0, 1.2, 0), 1.0)
 		await walk(stand, {"r": 0.7, "sec": 14.0, "k": 0.8, "each": func(): _reach_to(P.pos + u * 4.5 + Vector3(0, 2.0, 0)); return false})
+		turn(P.pos + u * 10.0)
+		await R.f(3)
+		if C.mode == "hold":                 # turned along the gap, however it lay
+			C._hold.rel = C._cam_yaw().inverse() * Quaternion(Vector3.UP, atan2(u.x, u.z))
 		await _hold(func(): return to + Vector3(0, 0.9, 0), 6.0, part)
 		turn(P.pos + u * 10.0)
 		await _hold(func(): return to + Vector3(0, 0.22, 0), 1.6)
