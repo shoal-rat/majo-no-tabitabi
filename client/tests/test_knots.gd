@@ -98,13 +98,13 @@ func _clocks() -> void:
 	t.eq(k, 1.0, "2.8 s of low flight are not enough")
 	for i in 12:
 		k = s.step(1.0 / 60.0, true, false)
-	t.eq(k, 0.5, "after three seconds the boost is at half price")
+	t.eq(k, Rules.CHEAP_K, "after three seconds the boost is cheaper")
 	for i in 600:
 		k = s.step(1.0 / 60.0, false, false)
-	t.eq(k, 0.5, "and it waits for her")
+	t.eq(k, Rules.CHEAP_K, "and it waits for her")
 	for i in 179:
 		k = s.step(1.0 / 60.0, false, true)
-	t.eq(k, 0.5, "for three seconds of boost")
+	t.eq(k, Rules.CHEAP_K, "for three seconds of boost")
 	for i in 3:
 		k = s.step(1.0 / 60.0, false, true)
 	t.eq(k, 1.0, "and no longer")
@@ -113,7 +113,7 @@ func _clocks() -> void:
 	t.eq(k, 1.0, "the cord dries for twenty seconds")
 	for i in 60 * 5:
 		k = s.step(1.0 / 60.0, true, false)
-	t.eq(k, 0.5, "then it works again")
+	t.eq(k, Rules.CHEAP_K, "then it works again")
 	var h := Rules.Still.new()
 	for i in 80:
 		h.step(1.0 / 60.0, true, true)
@@ -148,7 +148,7 @@ func _roads() -> void:
 					var wins: float = 1.0 - with[i] / bare[i]
 					if wins > best[0]:
 						best = [wins, (i + 1) * 100]
-			t.ok(best[0] < 0.046, "skimming saves %.1f %% at most, over %d m (mana %.1f a second, %d of it)" % [best[0] * 100.0, best[1], regen, tank])
+			t.ok(best[0] < 0.036, "skimming saves %.1f %% at most, over %d m (mana %.1f a second, %d of it)" % [best[0] * 100.0, best[1], regen, tank])
 
 
 ## Seconds to every 100 m of a road of 4 km. eager: she skims for the cord first, whenever it is dry.
