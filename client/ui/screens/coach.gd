@@ -122,6 +122,11 @@ func set_card(o, channel: StringName = &"") -> void:
 	_layout()
 
 
+## Somebody speaks or teaches here. The travel notes' own tips (systems/onboarding) give way to others.
+func speaks() -> bool:
+	return vis and _channel != &"onboarding"
+
+
 func _paint_done() -> void:
 	tk.add_theme_color_override("font_color", DONE_C if done else T.INK)
 	tk_mark.text = "✓" if done else "✦"

@@ -278,7 +278,13 @@ func _quiet() -> bool:
 	var ui = G.sys("ui")
 	var C = G.sys("combat")
 	var B = G.sys("byways")
-	return ui != null and ui.modals.is_empty() and G.mode == "play" and not _scene() and not (C and C.in_combat) and (B == null or B.can_talk())
+	return ui != null and ui.modals.is_empty() and G.mode == "play" and not _scene() and not (C and C.in_combat) and (B == null or B.can_talk()) \
+		and not ui.scr("coach").speaks()
+
+
+## The card of a new one is up.
+func showing() -> bool:
+	return Card.is_up()
 
 
 # ---- what they do ------------------------------------------------------------------------------------------------------
