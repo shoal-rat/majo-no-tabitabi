@@ -268,16 +268,19 @@ void fragment() {
 		c.a = 1.0;
 		if (face_part == 1) {
 			c.rgb = face_skin(texture(face_lines, UV), UV, v_obj + head_c, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, shape_grow.w, face_mood, far, 1.0 - 0.6 * fringe_k);
-			if (fringe_k > 0.0) c.rgb *= face_fringe(strand_tex, v_strand, v_face_key);
+			if (fringe_k > 0.0) c.rgb *= face_fringe(strand_tex, v_strand, v_face_key, step(0.5, shape_grow.w));
 		}
 		else if (face_part == 2) c.rgb = face_white(v_obj + head_c);
-		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, iris_light);
+		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, face_over_lid(v_obj + head_c, shape_lid), iris_light);
 		else if (face_part == 5) {
 			c.rgb = face_ink(v_strand.y, v_strand.z, mv_linear_input(lash_col), mv_linear_input(brow_col));
 			float edge = v_strand.y < 0.5 ? face_lash(UV.x, v_strand.xz, lash_k) : v_strand.y > 1.5 && v_strand.y < 2.5 ? face_brow(UV.x, v_strand.z, brow_k) : -1.0;   // mm, < 0 ink
 #ifdef MV_COVERAGE
 			// the engine's edge filter makes one soft pixel of it: (alpha - 0.35 - 0.5) / fwidth(alpha) + 0.5
 			ALPHA = clamp(0.85 - 0.1 * edge, 0.0, 1.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+			ALPHA = clamp(0.5 - edge / max(fwidth(edge), 0.02), 0.0, 1.0);   // no such filter there: cut along the shape
+#endif
 			ALPHA_SCISSOR_THRESHOLD = 0.35;
 			ALPHA_ANTIALIASING_EDGE = 0.5;
 			ALPHA_TEXTURE_COORDINATE = UV * 0.001;
@@ -292,7 +295,7 @@ void fragment() {
 			iris_light *= 1.0 - shut;
 		}
 	} else if (face_part == 6) {
-		c.rgb = face_mouth(c.rgb);
+		c.rgb = face_mouth(c.rgb, abs(v_obj.x));
 	} else if (kind == 4 && head_rigid && cel_q.w < 0.3) {
 		// a head that brings its own painted eyes (the rogues on the road): the shade of the upper lid
 		c.rgb *= mix(vec3(1.0), cel_q.w > 0.16 ? vec3(0.40, 0.35, 0.58) : vec3(0.70, 0.67, 0.83), 1.0 - smoothstep(0.1, 0.5, UV.y));
@@ -300,6 +303,7 @@ void fragment() {
 	if (brim_y > 0.0 && (kind == 3 || face_part == 1)) {
 		// the brim lays a soft shade on the hair under it and on the top of the forehead
 		float under = smoothstep(brim_y - 0.064, brim_y - 0.004, v_obj.y) * smoothstep(-0.09, -0.01, v_obj.z);
+		if (combed) under *= 1.20 - 0.95 * COLOR.r;   // the light locks keep their light, the grooves take the shade
 		c.rgb *= mix(vec3(1.0), kind == 3 ? vec3(0.80, 0.70, 0.93) : vec3(0.88, 0.75, 0.79), under);
 	}
 	ALBEDO = c.rgb;
@@ -346,7 +350,7 @@ void fragment() {
 		v_det = (st.r - 0.5) + (COLOR.r - 0.5) * 0.6;
 		float band;
 		if (cel_q.w <= 0.0) st.g *= 1.0 - 0.5 * smoothstep(0.28, 0.58, cel_lum(c.rgb));   // on pale hair a line reads twice as strong
-		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), outer, band);
+		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), outer, brim_y, band);
 		v_lift.a = band;
 	} else if (kind == 3 && cel_q.w > 0.0) {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);

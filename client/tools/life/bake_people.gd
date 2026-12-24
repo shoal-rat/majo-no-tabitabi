@@ -24,7 +24,7 @@ func _run() -> void:
 	root.get_node("G").quality = {"name": "high"}
 	var bodies := []
 	for i in _cast.IDS.size():
-		var b: Dictionary = await _cast.sample(i, root)
+		var b: Dictionary = await _cast.sample(i, root, true)
 		var levels: Array = _reduce(i, b) if not b.is_empty() else []
 		if levels.is_empty():
 			push_error("No fitted mesh for " + _cast.IDS[i])

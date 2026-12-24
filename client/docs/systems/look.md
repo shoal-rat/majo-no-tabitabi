@@ -871,6 +871,8 @@ The port follows the web's 2.1.0 cel path under its look hook (celmat.js + veilh
   double-sided garments −0.85 (no pull toward the camera); none on blended or alpha-tested parts, eyes, face lines,
   combed or silver hair. The sky's HDR view has a negative `PROJECTION_MATRIX[1][1]`; the width takes its absolute value.
   With the sign kept, the hull turned inward and its back faces covered the hair and the hat brim in ink.
+  On a face the hull is never thinner than about a pixel; what it lacks in width it gives up in darkness (`v_ink`), or a profile at
+  two metres is a row of black dots.
 - **Broom**: one vertex-coloured mesh of 57 curled twigs in six bark tones plus side twigs and six twine wraps
   (web journey-props.js), cel "cloth" like the web.
 

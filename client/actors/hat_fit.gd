@@ -114,13 +114,18 @@ func _brim(g: Array, under: bool) -> void:
 			var up := _up(th, maxf(t, 0.02))
 			_p[i] = brim(th, t) - up * ((0.0034 - 0.0018 * t) if under else 0.0)
 			_n[i] = -up if under else up
-			if under and r == 0:      # the lining closes over her head, below the inner edge of the brim: no gap to look up into
-				_p[i] = Vector3(0.002 * sin(th), 1.500, -0.010 + 0.002 * cos(th))
-			elif under and r == 1:    # and comes down behind, where the hair ends lower than the scalp
-				var out := Vector3(sin(th), 0.0, cos(th))
+			if not under or r > 1:
+				continue
+			# the lining: a dome over her hair that closes the crown, so nobody looks up into it
+			var out := Vector3(sin(th), 0.0, cos(th))
+			if r == 0:
+				_p[i] = out * 0.002 + Vector3(0.0, 1.565, -0.010)
+			else:                     # its foot lies under the crown's, and comes down behind, where the hair ends lower than the scalp
 				var down := smoothstep(0.0, 0.55, -cos(th - 0.26))
-				_p[i] = _p[i].lerp(out * 0.097 + Vector3(0.0, 1.4530, -0.010), down)
+				var foot := brim(th, 0.0)
+				_p[i] = Vector3(foot.x * 0.985, foot.y - 0.0045, lerpf(-0.008, foot.z, 0.985)).lerp(out * 0.097 + Vector3(0.0, 1.4530, -0.010), down)
 				_n[i] = _n[i].lerp(out, 0.6 * down).normalized()
+				_uv[i].y = _uv[g[0][j]].y
 
 
 ## The rim, 1.6 mm thick and round.

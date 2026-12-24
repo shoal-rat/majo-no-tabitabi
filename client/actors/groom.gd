@@ -3,7 +3,7 @@ extends RefCounted
 ## the same skull, on the same bones, cut from the strand sheet by the cel shader's combed variant (Look.cel extras
 ## "combed"). The parts keep the model's own nodes and material names, so the cast's dyes, the tests and the skins go on
 ## working: the locks sit on the hair, what lies under them on the "shade" part, the single hairs on the "glint" part.
-## Low and the swim outfits keep the models' own hair, and so does the crowd (it bakes actors/rest_fit.gd's figure).
+## Low and the swim outfits keep the models' own hair. The crowd wears the cuts near by, as bare geometry (crowd()).
 
 const DIR := "res://data/hair/"
 ## asset → its style and the model's parts: the locks, what lies under them, the single hairs, a tied band, and what goes
@@ -62,6 +62,50 @@ static func comb(root: Node, id: String, own := "") -> void:
 		if part:
 			part.get_parent().remove_child(part)
 			part.queue_free()
+
+
+## For the town's bodies (tools/life/bake_people.gd): the locks beside the model's own hair, which stays for the far levels.
+## Their shader has no sheet to cut from, so what the sheet and the cel shader paint goes into the vertices: a value for
+## every lock, dark seams, the depth under others, one broken band of light round the crown.
+static func crowd(root: Node, id: String) -> void:
+	var row: Dictionary = WORN.get(id, {})
+	for part: String in ["locks", "under", "tie"]:
+		var mi := root.find_child(row.get(part, ""), true, false) as MeshInstance3D if row.has(part) else null
+		var a := arrays(mi, row.style, part) if mi and mi.skin and mi.mesh else []
+		if a.is_empty():
+			continue
+		var old := mi.get_active_material(0)
+		var mesh := ArrayMesh.new()
+		if part == "tie":
+			a[Mesh.ARRAY_COLOR] = null
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			mesh.surface_set_material(0, old)
+			mi.mesh = mesh
+			continue
+		var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var lock: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		for i in p.size():
+			var c := lock[i]
+			var seam := absf(fposmod(uv[i].x * 8.0, 1.0) * 2.0 - 1.0)
+			var v := lerpf(lerpf(1.20, 0.84, clampf(0.25 + (0.55 - c.r) * 0.8, 0.0, 1.0)), 0.56, 0.75 * (1.0 - c.g)) * (1.0 + (c.r - 0.55) * 0.8)
+			v *= 1.0 - 0.24 * smoothstep(0.55, 1.0, seam)
+			var turn := atan2(p[i].x, p[i].z + 0.008)
+			var off := (p[i].y - 1.410 - 0.062 - 0.004 * sin(turn * 3.0) - 0.012 * (c.b - 0.5)) / 0.011
+			v *= 1.0 + 0.55 * exp(-off * off) * c.g * smoothstep(0.10, 0.40, fposmod(c.b * 7.3, 1.0))
+			lock[i] = Color(v, v, v)
+		a[Mesh.ARRAY_COLOR] = lock
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var mat := dye(old)
+		mat.resource_name = "hair_%s_%s" % [id.trim_prefix("char_"), "combed" if part == "locks" else "combedShade"]
+		mesh.surface_set_material(0, mat)
+		var twin := MeshInstance3D.new()
+		twin.name = mat.resource_name
+		twin.mesh = mesh
+		twin.skin = mi.skin
+		mi.get_parent().add_child(twin)
+		twin.transform = mi.transform
+		twin.skeleton = mi.skeleton
 
 
 static func _read(style: String) -> Dictionary:
