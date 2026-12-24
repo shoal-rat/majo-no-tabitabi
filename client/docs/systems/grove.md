@@ -58,7 +58,7 @@ dithered double image.
 | mid + trunk | common crown; plain trunk | to `THIN` (62–180 m) |
 | far | the ranked cards and a stem | to about 415 m |
 | speck | a handful of triangles | to the flora distance |
-| far_out, speck_out | the same two bodies, lit at their corners | past the sun's shadow maps (260 m) |
+| far_out | the far body, lit at its corners | past the sun's shadow maps (260 m) |
 | shade | the far body, shadow maps only | where a shadow falls less than 45 m from the camera |
 | shade_far | the same, solid | other shadows inside the tree shadow distance |
 
@@ -74,16 +74,17 @@ A wood is bound by its small triangles, a slope of firs by the pixels of its car
 pixel in front of a wall of trees runs the whole shader like a leaf, because nothing ends it early. Four things keep that down.
 
 - **The cards are cut.** A card is a whole tile of the atlas in `trees.bin`; `TreeKit` gives it a few corners round the
-  painted clump instead (`FIGURE`: `eye` for mid, far and speck, `leaves` and `solid` for the shades). Four corners for a
-  broad leaf, five for the firs' long boughs: a fifth corner costs the wood more than its clear pixels. Nothing that is
-  painted lies outside, on any mip level. In the common crown a fir's bough is two strips of half a tile each: they are cut
-  by their left and right edge at the foot, at the bend and at the tip (`bend`), so the two halves stay one bough. A cut
-  card keeps the winding it had, for the engine turns the normal of a card that shows its back. It takes 5 to 12 ms a
-  species, so the thread that reads the plants does it (`TreeKit.prepare`, called by `grove.pack`).
+  painted clump instead (`FIGURE`: `eye` for mid, far and speck, `leaves` and `solid` for the shades). The eye's have four
+  corners like the whole tile: with a fifth on the firs' long boughs the far trees cost 0.3-1.4 ms more than uncut ones, for
+  all the clear pixels it saved. Nothing that is painted lies outside, on any mip level. In the common crown a fir's bough is
+  two strips of half a tile each: they are cut by their left and right edge at the foot, at the bend and at the tip (`bend`),
+  so the two halves stay one bough. A cut card keeps the winding it had, for the engine turns the normal of a card that shows
+  its back. It takes 5 to 12 ms a species, so the thread that reads the plants does it (`TreeKit.prepare`, called by
+  `grove.pack`).
 - **Past the sun's shadow maps the light is worked out at the corners** (`crown_out.gdshader`, `unshaded`). There is no
   shadow to look up any more, and the engine's loops over lamps, probes and shadow splits are what a crown's pixel mostly
-  pays for. The light itself is one function, `crown_light`, for both. Ultra keeps the full shader everywhere, because its
-  bounce light reaches that far.
+  pays for. The light itself is one function, `crown_light`, for both. The specks keep the full shader: they cover so few
+  pixels that it makes no difference. So does all of ultra, because its bounce light reaches that far.
 - **Outside in.** The triangles of a crown go from its rim inwards, and the cells of the wood from near to far, so what is
   hidden is found hidden.
 - **The shades look at no picture** where they fall farther than 45 m from the camera: figures as large as the leaves are

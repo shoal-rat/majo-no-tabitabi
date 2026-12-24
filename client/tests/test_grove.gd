@@ -179,11 +179,10 @@ func _tiers(t) -> void:
 	wide.add("a", PROTO, _block(4096, 24.0, Vector2(-768, -768)))
 	wide.follow(Vector3(0, 2, 0))
 	var o: Dictionary = wide.count()
-	t.ok(o.far > 0 and o.far_out > 0 and o.far + o.far_out == n.far and o.speck + o.speck_out == n.speck and o.speck_out > 0 and o.mid == n.mid,
+	t.ok(o.far > 0 and o.far_out > 0 and o.far + o.far_out == n.far and o.speck == n.speck and o.mid == n.mid,
 		"a wood farther off than its shadows is the same wood (%s)" % o)
 	var k = wide._kinds.values()[0]
-	t.ok(k.tiers[wide.FAR_OUT].mm.mesh == k.tiers[wide.FAR].mm.mesh and k.tiers[wide.FAR_OUT].view.material_override.shader != k.tiers[wide.FAR].view.material_override.shader
-		and k.tiers[wide.FAR_OUT].view.material_override.shader == k.tiers[wide.SPECK_OUT].view.material_override.shader, "the same bodies, another light")
+	t.ok(k.tiers[wide.FAR_OUT].mm.mesh == k.tiers[wide.FAR].mm.mesh and k.tiers[wide.FAR_OUT].view.material_override.shader != k.tiers[wide.FAR].view.material_override.shader, "the same body, another light")
 	wide.get_meta("root").queue_free()
 	var low = _grove(t, "low")
 	low.add("a", PROTO, _block(400, 24.0, Vector2(-240, -240)))
@@ -205,7 +204,7 @@ func _world(t) -> void:
 	t.ok(strays.is_empty(), "no tree of the kit is drawn a second time by the stream (%s)" % ", ".join(strays.slice(0, 4)))
 	w.grove.follow(p + Vector3(0, 2, 0))
 	var n: Dictionary = w.grove.count()
-	t.ok(n.near > 0 and n.mid > 60 and n.far + n.speck + n.far_out + n.speck_out > 1500, "the deep wood stands (%s)" % n)
+	t.ok(n.near > 0 and n.mid > 60 and n.far + n.speck + n.far_out > 1500, "the deep wood stands (%s)" % n)
 	var tris := 0
 	for k in w.grove._kinds.values():
 		for tier in k.tiers:

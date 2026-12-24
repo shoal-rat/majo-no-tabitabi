@@ -3,8 +3,8 @@
 
 A card is one whole tile of render/tex/canopy_atlas.png, but the painted clump fills only a part of it, and every clear
 pixel of a card that stands in front costs as much as a leaf. For each of the 16 tiles this finds three figures inside the tile:
-  eye     what the eye may see of the clump on any mip level lies in it: four corners, on the conifers' long boughs five (on the
-          others a fifth corner costs more than its clear pixels). For the crowns themselves, but for the close ones: in winter a
+  eye     what the eye may see of the clump on any mip level lies in it: four corners, as many as the whole tile has (a fifth
+          one costs more than the clear pixels it saves). For the crowns themselves, but for the close ones: in winter a
           broad-leaved card shows bare twigs instead, and a few of their tips are lost (on the birch's narrow strands it would
           be a quarter of them: that tile's figure holds the twigs too)
   bend    the same for a bough that is bent in the middle of its card: how wide it is at the card's foot, bend and tip
@@ -189,7 +189,7 @@ def main():
         y += n
         n //= 2
     see = [shown(levels, t) for t in range(16)]
-    seen = [eye(see[t], 5 if t in BOUGHS else 4) for t in range(16)]
+    seen = [eye(see[t], 4) for t in range(16)]
     bent = [bend(see[t]) if t in BOUGHS else [] for t in range(16)]
     leaves = [fewer(hull(rim(levels[:LEVELS], t % 4, t // 4))) for t in range(16)]
     solid = [drawn_in(h, levels[1], t % 4, t // 4) for t, h in enumerate(leaves)]

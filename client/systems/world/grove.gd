@@ -5,10 +5,10 @@ extends RefCounted
 ## closer than its next tier therefore costs nothing, however dense the wood. See docs/systems/grove.md.
 ##
 ## Tiers by distance: near + wood (fine crown, forked limbs, roots), mid + trunk, far, speck. render/crown_body.gdshaderinc
-## blends each into the next, so the lists may overlap. far_out and speck_out are the same two bodies past the end of the
-## sun's shadow maps, lit at their corners (render/crown_out.gdshader). In the shadow maps every tree is the far body: shade
-## where its shadow falls near the camera and shows the leaves, shade_far beyond, where solid figures of the same size throw
-## it (render/crown_shade*.gdshader).
+## blends each into the next, so the lists may overlap. far_out is the far body past the end of the sun's shadow maps, lit at
+## its corners (render/crown_out.gdshader). In the shadow maps every tree is the far body: shade where its shadow falls near
+## the camera and shows the leaves, shade_far beyond, where solid figures of the same size throw it
+## (render/crown_shade*.gdshader).
 
 const TreeKit := preload("res://systems/world/tree_kit.gd")
 const CELL := 64.0
@@ -17,8 +17,8 @@ const STEP := 2.0          # m the camera moves before the lists are gathered ag
 const TURN := 0.0025       # squared change of a view plane's normal (about 3 deg)
 const SHADE_H := 16.0      # m: how tall a tree is taken to be when its shadow reaches into the view
 const LEAFY := 45.0        # m from the camera: a shadow that falls nearer shows its leaves
-const TIERS := ["near", "wood", "mid", "trunk", "far", "speck", "far_out", "speck_out", "shade", "shade_far"]
-enum {NEAR, WOOD, MID, TRUNK, FAR, SPECK, FAR_OUT, SPECK_OUT, SHADE, SHADE_FAR}
+const TIERS := ["near", "wood", "mid", "trunk", "far", "speck", "far_out", "shade", "shade_far"]
+enum {NEAR, WOOD, MID, TRUNK, FAR, SPECK, FAR_OUT, SHADE, SHADE_FAR}
 
 class Tier:
 	var view: MultiMeshInstance3D
@@ -328,7 +328,7 @@ func _kind(proto: String, far: float) -> Kind:
 		elif i >= SHADE:
 			m = TreeKit.shade(species, i == SHADE_FAR, season[0])
 		else:
-			m = TreeKit.crown(species, [1, 0, 0, 0, 2, 3, 2, 3][i], _look, season[0], season[1], _quality, i >= FAR_OUT)
+			m = TreeKit.crown(species, [1, 0, 0, 0, 2, 3, 2][i], _look, season[0], season[1], _quality, i == FAR_OUT)
 			m.set_shader_parameter("reach", k.reach)
 			m.set_shader_parameter("thin", k.thin)
 			m.set_shader_parameter("few", k.few)
@@ -439,7 +439,7 @@ func follow(p: Vector3, planes := Projection.IDENTITY, sun := Vector3.UP) -> voi
 			elif d < k.few.y * size or not k.tree:
 				k.tiers[FAR_OUT if d > lit else FAR].add(bed)
 			else:
-				k.tiers[SPECK_OUT if d > lit else SPECK].add(bed)
+				k.tiers[SPECK].add(bed)
 	stats.us = Time.get_ticks_usec() - t0
 	stats.sent = 0
 	for k: Kind in _kinds.values():
