@@ -503,7 +503,7 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 				ring.append(q)
 			cap.append(ring)
 		_strip(g.near if lod == 0 else g.far, cap, true, g if lod == 0 else {}, Callable(), 1.4)
-		if lod == 0 and _wonders:
+		if lod == 0 and _wonders and not t.has("plain"):      # (the wonders' own small forms: a draw or two each)
 			var rows: Array = []
 			for i in rings.size():
 				if i % maxi(1, rings.size() / 9) == 0 or absf(rings[i][0].y) < 1.5:
