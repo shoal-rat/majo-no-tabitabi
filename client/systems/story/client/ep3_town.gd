@@ -563,6 +563,8 @@ func _ice_at(pos: Vector3, r: float) -> void:
 		_iced = false
 		if X.key == "c_e3_stall":
 			X.finish("e3_stall")
+	if X.key == "c_e3_stall" and not bool(X.vars().get("e3_stallTalked", false)):
+		return     # the child has not asked for anything yet
 	elif d < 7.0:
 		v["e3_miss_ice"] = miss + 1
 		if miss + 1 == 3:
