@@ -315,8 +315,9 @@ void fragment() {
 	v_paint = 1.0;
 	if (kind == 2 && cel_q.w > 0.5) {
 		// under a man's broad chin the shade runs in a bow, not to a point
+		// (and stays under the bone toward the ear)
 		float broad = shape_grow.y * shape_grow.w * smoothstep(0.0, 0.034, abs(v_obj.x));
-		v_paint = face_key_mask(v_obj + vec3(0.0, 0.0095 * broad, 0.0), v_face_key);
+		v_paint = face_key_mask(v_obj + vec3(0.0, mix(0.0290, 0.0095, smoothstep(-0.003, 0.048, v_obj.z)) * broad, 0.0), v_face_key);
 	}
 	v_lift = vec4(1.0, 1.0, 1.0, 0.0);
 	// hair: the painterly grain (vertical-stretched noise in the head's frame) doubles as the lock-by-lock shift
@@ -343,6 +344,7 @@ void fragment() {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
 		v_det = (st.r - 0.5) + (COLOR.r - 0.5) * 0.6;
 		float band;
+		if (cel_q.w <= 0.0) st.g *= 1.0 - 0.5 * smoothstep(0.28, 0.58, cel_lum(c.rgb));   // on pale hair a line reads twice as strong
 		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), outer, band);
 		v_lift.a = band;
 	} else if (kind == 3 && cel_q.w > 0.0) {
@@ -360,6 +362,7 @@ void fragment() {
 		if (cel_q.w > 0.3) e += c.rgb * (0.55 + 0.12 * sin(TIME * 3.1 + v_obj.x * 40.0));
 	}
 	if (kind == 2) e += c.rgb * vec3(1.0, 0.9, 0.86) * 0.04;   // face: warm lift in the shade, stable under any light
+	if (kind == 1) e += c.rgb * vec3(1.0, 0.84, 0.80) * 0.05 * smoothstep(0.2, 0.6, mv_sky.x);   // at night hands and neck stay as warm as the face
 	if (surf == 7) e += c.rgb * 0.22;                           // glass / gems: light caught inside
 	EMISSION = e;
 	ROUGHNESS = 1.0;

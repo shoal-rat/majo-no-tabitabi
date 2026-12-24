@@ -90,20 +90,22 @@ light bakes are the same for everybody.
 | `data/faces.json` | `faces`: a row per person, completed from `base` · `folk`: people of single scenes, a face between two others (`of`) with their own eyes, brows and age · `rigs`: the person a model stands for on its own · `smiles`: per rig, how far a laugh opens and where the lips meet · `lids`: per rig, how high the upper lid lies over the middle of the iris, and half the iris' height |
 | `actors/faces.gd` | `wear(root, who)`, `row(who)`, `passer(rig, name)`: one set of materials per person, shared by every copy |
 | `render/face_shape.gdshaderinc` | moves the head's points in bind space: lids, eye height, iris, nose, lips, jaw. Read by the cel shader and by the ink hull |
-| `render/face_paint.gdshaderinc` | lashes and brows as inked shapes, the painted iris, the white, the skin with its few lines, the inside of the mouth |
+| `render/face_paint.gdshaderinc` | lashes and brows as inked shapes, the painted iris, the white, the skin with its few lines, the shade of the hair on it, the inside of the mouth |
 | `render/tex/face_lines.png` | the lines on the skin, painted by `tools/look/face_map.py` (r ink, g rose, b a grown face, a an old one) |
 
 A row: `eye` taller, wider, outer corner up, whole eye up · `lid` upper lid lowered, lower lid raised, iris size, eyes
 apart · `mid` nose up, nose forward, mouth wider, mouth up · `jaw` chin down, jaw wider, cheeks wider, brow ridge · `lip`
 corners up, one corner less, hollow cheek with the corner of the jaw, brows behind the fringe · `lash` weight, points, wing, lower lid · `brow`
 weight, arch, inner end up, whole brow up · `skin` blush, grown lines, old lines, lips · `more` beard, pupil, lights ·
-`grow` a grown head: features up, jaw drawn in to a narrow chin, chin longer, a man's bones (a ridge on the nose, a flat chin) ·
+`grow` a grown head: features up, jaw drawn in to a narrow chin, chin longer, a man's bones (a ridge on the nose, a broad chin) ·
 `head` size of the head on its bone, neck longer · `tan` what the weather took off the skin, on face, neck and hands alike · the
 colours of the iris (`deep`, `clear`, `pool`), of lashes, brows and skin (`tone`). Lengths are metres in the rest pose, the rest
 shares.
 
-- Grown men: the source head is a girl's. `grow` lifts eyes, nose and brows by up to 20 mm over a longer jaw whose cheeks run
-  straight to a corner, and `head` makes the whole head 8 to 12 % smaller for the body. Grown women have a little of both:
+- Grown men: the source head is a girl's. `grow` lifts eyes, nose and brows by up to 20 mm over a longer jaw that runs from the
+  ear straight to a broad chin (a corner in it reads as a hexagon, a full curve as an egg), and `head` makes the whole head 8 to
+  12 % smaller for the body. Thin washes paint the bones: the hollow under the cheek, the corner between brow and nose, the ball
+  of the chin. Grown women have a little of both:
   features up by 3 to 6 mm (the old witch 9), a head 4 to 6 % smaller. It is a scale on the bone, so hair, hats and the skin of
   the neck follow. The clips only turn bones, nothing writes it back. The shaders divide the shape by that scale.
 - Men's ears (`face_ear`, from a `grow` with more than half a man's bones): the head has an ear, but in one flat tone it is a
@@ -115,8 +117,14 @@ shares.
   closed): no thread of white shows in a blink.
 - The shape fades out at z 24 mm: the ring of 228 points where head and body meet is behind it (`test_faces.gd`).
 - A lowered lid is a share of its height over the other one. A blink therefore still closes on the line, whoever blinks.
-- Lashes and brows are the ribbons of the model, pushed into shape in the vertex stage: a heavy line over the iris, two or
-  three points at the outer side, one point down along the outer edge. Nothing is cut out by alpha, so the edges are smoothed like any other edge.
+- Lashes and brows are the ribbons of the model. The brow and the lower lid are pushed into shape in the vertex stage. The upper lash
+  is painted on its ribbon (`face_lash`: the distance in mm to a line that swells toward the outer corner and to the four single
+  lashes that leave it); the ribbon only makes room for it. It is cut like the locks of the hair, over the samples of a pixel
+  (`Look._cel_strands`), so it stays a drawn line at 0.7 m; points modelled in the ribbon came out as steps.
+- The hair throws its shade on the skin (`face_fringe`). For every style `tools/look/gen-hair.mjs` writes what hangs before the face as
+  seen from the front, 128 × 128 over 19.2 cm. The shader looks it up a centimetre toward the key light, so the shade has the shape
+  of the locks and wanders with the sun. The map sits in the skin's unused `strand_tex` and is found through the `cut` that
+  `groom.gd` leaves on the head. Without combed hair (low) the forehead keeps an even rose shade.
 - Brows are drawn over the fringe: they move 4 cm along the line of sight. Hats, hands and the far side of the forehead still cover them.
 - The iris is painted in its own chart, as in the paintings: nearly black under the lid, deep round the pupil, clear flanks, a pool
   of light at the foot, dark sides, a soft upright pupil, two lights just under the lid. `Faces.row` works out where the lid
@@ -181,7 +189,8 @@ The models carry their hair as smooth shells with sawn-off ends. On medium and a
 in their place: some sixty to a hundred ribbon locks per head, cut from a sheet of painted locks. As in the portraits a
 lock is one soft mass that ends in a few pointed tips of different length, with dark grooves running into the gaps
 between them. Neighbouring locks differ in value, the strands inside one hardly do: many equal thin stripes read as
-combed nylon from a dialogue's distance.
+combed nylon from a dialogue's distance. In a fringe and at a hem most locks take only the upper part of the sheet (`WHOLE`)
+and close to one point, like a brush: several equal points side by side read as the teeth of a saw.
 
 - `tools/look/gen-hair.mjs` writes everything, always the same for the same input: `render/tex/hair_strands.png` (eight
   tiles: broad, slim and long locks, a wisp, one strand; r a strand's tone, 1 = a single light hair, g the grooves and
@@ -189,8 +198,9 @@ combed nylon from a dialogue's distance.
   `data/hair/<style>.bin` (points, normals, UVs, colours, bone names, weights). A style is a page of code: from the
   whorl or the parting a lock's spine runs over the fitted skull at a height given in millimetres, leaves it and falls.
   What would run into the head, the hat, the collar or the shoulder is pushed out of it, and `tuck()` draws back under a
-  hat what would come through it (a ray per point). `tuft()` lays several locks along one flow that part toward their
-  points: the fringes. `mirror()` changes the side of the parting.
+  hat what would come through it (a ray per point). `bang()` is one crescent from the crown over the forehead, `tuft()` lays
+  several locks along one flow that part toward their points. `mirror()` changes the side of the parting. `fringe()` draws the
+  map of what hangs before the face.
 - The generator reads the fitted figures from `.tmp/hair_forms`. **When a head, a hat or a collar changes its shape**
   (`actors/rest_fit.gd` and what it calls) run `tools/godot.sh --headless --path . -s res://tools/look/hair_forms.gd -- --nosave`
   and then `node tools/look/gen-hair.mjs`, or the hair keeps the old distance.
@@ -198,30 +208,36 @@ combed nylon from a dialogue's distance.
   of a lock dips under the cap (`capped`), or a dark tear shows on the crown; short strands cross the whorl of a bare head
   (`whorl()`), where all locks begin; a lock that starts under others stays under them until they end, or it cuts
   through them in a ragged edge; the outline
-  belongs to the top locks, whose tips differ in length by centimetres. Her back is nine broad tresses that each narrow
-  to one point, over two shorter dark layers. A tress hangs on one chain; the dark layers follow the two chains they lie
-  between, so no slit opens when two tresses swing apart.
+  belongs to the top locks, whose tips differ in length by centimetres. Her back falls to the hips: thirteen broad tresses,
+  each with a slimmer one beside it, run in one slow wave and roll up at the end, over two shorter dark layers; two slim ones a
+  side leave the mass behind the shoulder and swing out. A tress hangs on one chain; the dark layers follow the two chains they
+  lie between, so no slit opens when two tresses swing apart.
 - `render/face_shape.gdshaderinc` moves a grown face in the shader, where the generator cannot see it: the forehead stands
   off the skull by some two millimetres on a woman and by eight on an older man, most of all just below the hairline. What
   lies on it therefore keeps off by eight to ten (the cap, the locks at a parting), and roots that must be seen start on
   the raised skin (`skin()`: the combed-back cut, the father's parting), or the skin cuts them off bluntly. A face that
   grows by another measure needs another look here.
 - A parting between two locks that arch away is a valley with the dark layer at its bottom, from the front a bald patch:
-  strands combed back along it fill it to just below its two sides (`short()`).
+  strands combed back along it fill it to just below its two sides (`short()`). Both sides of a parting begin at the hairline
+  (`parted()`): begun on the crown they leave the temple bald.
 - As painted, a few slim points leave the outline of a short cut (`flicks()`). They run with the locks and begin inside
   them; across the flow, or with their root in the open, they read as twigs laid on top.
 - Styles follow the portraits. `Groom.WORN` says what a model wears: `her` (apprentice, gown), `her_hat` (travelling, low
   under the crown), `fran`, `saya` (with the plait and its band; the flower girl wears it too), `bob` (the mother, the
-  innkeeper), `bob_hat` (the examiner), `short` (the father: parted on his right, swept up and over to the left).
-  `Groom.OWN` gives a person on a shared model a cut of his own, by cast id: `points` (the clerk), `bun` (the old witch),
-  `knot` (a low knot with a swept fringe: one resident, the bookseller), and for the men `short_left`, `senior` (the same
-  with grey temples: there the "shade" part is the second colour), `crop` (a thick fringe down to the brow), `spikes`
+  innkeeper), `bob_hat` (the examiner: the sweep down to the eye), `short` (the father: parted on his right, swept up and over
+  to the left).
+  `Groom.OWN` gives a person on a shared model a cut of his own, by cast id: `points` (the clerk: the bob, longer, the sweep
+  down to the eye), `bun` (the old witch), `knot` (a low knot, waves let go beside the face: one resident, the bookseller), and
+  for the men `short_left`, `senior` (the same with grey temples: there the "shade" part is the second colour), `crop` (a young
+  man's mop, from the crown to every side, down to the brow), `spikes`
   (short, rough, grey) and `back` (combed back from a peaked hairline). The men share one base, `man()`: three rows of
   broad locks down to the nape, short sides, a barbed temple edge.
 - The parts keep the models' own nodes and material names: the locks on `*_hair`, what lies under them on
   `*_hairShade`, the single hairs on `*_hairGlint` (near only), so `data/cast_colours.json` dyes them as before. The
   dyes are measured on the portraits. A minor person needs a row too: the web's tint multiplies the model's own brown,
   which comes out black. Her single hairs are a surface of the near detail batch.
+- Loose single hairs are few and half a millimetre wide or more: many thin ones share a pixel's samples and come out as dotted
+  lines or a pale veil round the head.
 - A single hair is a thread, not a ribbon: the mesh stores its middle line twice, the normal is its run and the vertex
   colour's g its half width in millimetres. The cel shader turns it to the eye and never draws it thinner than a pixel
   and a half; what it draws too wide it takes back in coverage, so threads fade with distance by themselves, and go out

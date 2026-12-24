@@ -240,7 +240,7 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4
 			h = vec2(h.x + 0.50 * h.y, h.y - 0.42 * h.x) / vec2(0.0190, 0.0090);
 			vec2 socket = (p - vec2(0.0150, 1.4085)) / vec2(0.0065, 0.0085);
 			vec2 ball = vec2(p.x, p.y - 1.3330 - 0.0030 * (p.x / 0.0100) * (p.x / 0.0100)) / vec2(0.0120, 0.0022);
-			float wash = 0.62 * exp(-1.2 * dot(h, h)) * away + 0.62 * exp(-1.3 * dot(socket, socket)) * away + 0.30 * exp(-dot(ball, ball));
+			float wash = 0.62 * exp(-1.2 * dot(h, h)) * smoothstep(-0.005, 0.035, at.z) * away + 0.62 * exp(-1.3 * dot(socket, socket)) * away + 0.30 * exp(-dot(ball, ball));
 			c *= mix(vec3(1.0), vec3(0.87, 0.66, 0.61), min(wash, 0.8));
 			c = face_ear(c, at, base, close);
 		}
