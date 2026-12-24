@@ -26,19 +26,20 @@ float n3(vec3 p) {
 	return mix(mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
 		mix(mix(h3(i + vec3(0.0, 0.0, 1.0)), h3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 1.0)), h3(i + vec3(1.0)), f.x), f.y), f.z);
 }
-// rounds of lichen: x how much, y towards the middle of one, z which one
+// lobed crusts of lichen: x how much, y towards the middle of one, z which one
 vec3 rounds(vec3 p, float size, float many) {
 	p = p / size - 0.5;
 	vec3 i = floor(p), f = fract(p);
 	vec3 best = vec3(0.0);
+	float lobes = 0.30 * (n3(p * 3.1 + 8.0) - 0.5) + 0.17 * (n3(p * 9.0) - 0.5);
 	for (int k = 0; k < 8; k++) {
 		vec3 o = vec3(float(k & 1), float((k >> 1) & 1), float(k >> 2));
 		float r = h3(i + o + 3.7);
 		if (r > many) continue;
 		vec3 c = o + (vec3(h3(i + o), h3(i + o + 11.3), h3(i + o + 27.1)) - 0.5) * 0.5;
-		float d = length(f - c) + 0.16 * (n3(p * 6.0) - 0.5);
+		float d = length(f - c) + lobes;
 		float big = 0.17 + 0.25 * r / many;
-		float a = 1.0 - smoothstep(big - 0.035, big, d);
+		float a = 1.0 - smoothstep(big * 0.62, big, d);
 		if (a > best.x) best = vec3(a, 1.0 - d / big, r / many);
 	}
 	return best;
@@ -84,10 +85,11 @@ void fragment() {
 	col = mix(col, COLOR.rgb * vec3(0.24, 0.23, 0.32), crack * 0.85);
 	// lichen
 	float bare = 1.0 - smoothstep(0.35, 0.75, 1.0 - rough);
-	vec3 l1 = rounds(p, 0.34, lichen * 0.62), l2 = rounds(p + 5.0, 0.13, lichen * 0.75);
-	vec3 pale = mix(vec3(0.60, 0.68, 0.56), vec3(0.72, 0.72, 0.60), l1.z), warm = mix(vec3(0.74, 0.42, 0.08), vec3(0.80, 0.60, 0.16), l2.z);
-	col = mix(col, pale * (0.92 - 0.22 * smoothstep(0.2, 0.9, l1.y)), l1.x * 0.80 * bare);
-	col = mix(col, warm * (0.85 + 0.2 * l2.y), l2.x * 0.72 * bare * smoothstep(0.42, 0.62, n3(p * 0.9 + 60.0)));
+	// (in companies: here a side of the stone full of them, there none; never lighter than the stone's own light side by much)
+	vec3 l1 = rounds(p, 0.30, lichen * 0.62), l2 = rounds(p + 5.0, 0.11, lichen * 0.62);
+	vec3 pale = COLOR.rgb * mix(vec3(1.26, 1.42, 1.22), vec3(1.46, 1.46, 1.24), l1.z), warm = mix(COLOR.rgb, mix(vec3(0.66, 0.38, 0.09), vec3(0.72, 0.54, 0.17), l2.z), 0.62);
+	col = mix(col, pale * (1.0 - 0.24 * smoothstep(0.25, 0.9, l1.y)), l1.x * 0.72 * bare * smoothstep(0.40, 0.60, n3(p * 0.8 + 21.0)));
+	col = mix(col, warm * (0.88 + 0.2 * l2.y), l2.x * 0.70 * bare * smoothstep(0.48, 0.66, n3(p * 0.9 + 60.0)));
 	// moss
 	float low = 1.0 - smoothstep(0.02, 0.42, UV.y);
 	float m = smoothstep(0.52, 0.70, n.y * 0.62 + low * 0.52 + (b - 0.5) * 0.75 + (c - 0.5) * 0.30) * moss * bare;

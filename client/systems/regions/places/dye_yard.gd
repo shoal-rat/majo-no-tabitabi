@@ -1,7 +1,7 @@
 extends "res://systems/regions/place.gd"
 ## 染坊, the dyers' yard of the Painted Downs (docs/systems/regions.md): eight vats round a mast, and behind each of them its
-## own lengths of cloth on two long bars, so that the yard lies in the valley like a flower with eight petals. All of it is
-## undyed: the dyers are away selling, the vats hold clear water. A tag at each says which earth it wants and where that
+## own lengths of cloth on two long bars, so that the yard lies in the valley like a flower with eight petals. All but a few faded
+## samples are undyed: the dyers are away selling, the vats hold clear water. A tag at each says which earth it wants and where that
 ## lies. What she pours in climbs in the cloth behind the vat, in one ribbon of the mast, and out in the hills in every
 ## eighth pennant and streamer. She walks between the lengths and they give way; a gust fills the whole yard.
 ## Learnt from the drying grounds of Nantong's dyers and the vats of Fes, seen from above.
@@ -64,7 +64,8 @@ func _lengths() -> Array:
 				var t := (q + 0.5) / EACH
 				var p := a.lerp(b, t) - U_ * 0.06
 				var hem := 0.42 + 0.5 * fmod((i * 7 + q * 3 + s) * 0.618, 1.0)
-				rows.append([Transform3D(Basis(flat, U_, flat.cross(U_)).scaled_local(Vector3(a.distance_to(b) / EACH * 0.90, p.y - _y - hem, 1.0)), p), i, fmod((i * 5 + q + s) * 0.618, 1.0), Dyes.LENGTH])
+				var old: bool = (2 * i + int(s > 0.0)) % 3 > 0 and q == (i * 5 + (3 if s > 0.0 else 1)) % EACH      # one of last year's hangs among the new
+				rows.append([Transform3D(Basis(flat, U_, flat.cross(U_)).scaled_local(Vector3(a.distance_to(b) / EACH * 0.90, p.y - _y - hem, 1.0)), p), i, fmod((i * 5 + q + s) * 0.618, 1.0), Dyes.LENGTH, 1.0 if old else 0.0])
 	return rows
 
 

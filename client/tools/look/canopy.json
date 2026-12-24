@@ -1,9 +1,9 @@
 [
  {"name":"cottage_out","hour":10,"cam":[2068,26.5,-6],"look":[2056,27.5,-30],"abs":true},
  {"name":"home_square","hour":14,"cam":[2204,20.7,40],"look":[2236,23,22],"abs":true},
- {"name":"city_market","hour":14.59,"story":["mages","residents","residents"],"cam":[-2150,31.7,-505],"look":[-2172,33,-532],"abs":true},
+ {"name":"city_market","hour":14.59,"story":["mages","residents","residents"],"cam":[-2154.5,31.7,-514],"look":[-2174,34.5,-540],"abs":true},
  {"name":"city_roofs","hour":16,"story":["mages","residents","residents"],"cam":[-2205.56,67.4,-524.66],"look":[-2160,60,-678],"abs":true},
- {"name":"city_night","hour":22.5,"story":["mages","residents","residents"],"cam":[-2150,31.7,-505],"look":[-2172,33,-532],"abs":true},
+ {"name":"city_night","hour":22.5,"story":["mages","residents","residents"],"cam":[-2154.5,31.7,-514],"look":[-2174,34.5,-540],"abs":true},
  {"name":"crown_street","hour":14.59,"story":["flowers","tour","tour"],"weather":"story","cam":[-1250,51.7,420],"look":[-1258,55,470],"abs":true},
  {"name":"grey_lane","hour":7.9,"story":["flowers","grey","c_e3_prints"],"weather":"story","cam":[-1490,29.08,204],"look":[-1458,31.71,226],"abs":true},
  {"name":"hill_vista","hour":11,"cam":[-1242,6,-674],"look":[-1640,60,-620],"abs":true,"rel":true},

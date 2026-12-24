@@ -80,6 +80,7 @@ func _kite(t, _g, R, four: Array) -> void:
 	for p in four:
 		R.settle(p.foot)
 		t.eq(p.mode, p.STUCK, p.id + " hangs in its tree")
+		t.ok(p._hot[0].o.broom and p._hot[0].o.pos.distance_to(p._caught) < 0.1, "from the saddle she can take it out of the crown")
 		var from: Vector3 = p.foot + Vector3(0, 1, 0)
 		var to := Vector2(p._caught.x - from.x, p._caught.z - from.z).normalized()
 		p._cast({"spell": "wind", "pos": from, "dir": Vector3(-to.x, 0, -to.y), "team": "player"})

@@ -60,6 +60,12 @@ func _earths(t, g, W, downs, yard) -> void:
 				var z: float = p.z + sin(a) * r
 				stand = stand or (W.ground_normal(x, z).y > cos(0.80) and absf(W.height_at(x, z) - p.y) < 1.6)
 		t.ok(stand, "a place to stand by earth %d" % i)
+	var clay := 0.0                                       # the slope along the Slot leaves each of them open
+	for v: Vector3 in downs.near_root.get_node("talus").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		for p: Vector3 in downs._pockets:
+			if Vector2(v.x - p.x, v.z - p.z).length() < 1.1:
+				clay = maxf(clay, v.y - W.height_at(v.x, v.z))
+	t.ok(clay < 0.3, "no fallen clay on an earth (%.2f m)" % clay)
 	var from := 0
 	while Vector2(float(ledge[from][0]) - 1375.0, float(ledge[from][2]) - 692.0).length() > 9.0 and from < ledge.size() - 2:
 		from += 1

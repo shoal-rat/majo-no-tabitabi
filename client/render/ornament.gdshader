@@ -100,6 +100,7 @@ void vertex() {
 		steel = 0.21;
 	} else if (kind == 17.0) {
 		stone = 6.0;
+		wall_up = vec2(step(0.99, UV.y) * step(UV.y, 1.01), 0.0);      // 1: what a warm spring has laid down (systems/regions/forms.gd basin)
 	} else if (kind == 16.0) {
 		float open = smoothstep(6.25, 6.45, local_hour) * (1.0 - smoothstep(20.25, 20.45, local_hour));
 		VERTEX.y = mix(VERTEX.y, 2.51 + 0.022 * VERTEX.y, open);
@@ -133,7 +134,8 @@ void vertex() {
 		wall_at = p;
 		wall_up = vec2(UV.y, mv_hash2(floor(COLOR.rg * 97.0)));
 	} else if (kind == 9.0) {
-		stone = 2.0;
+		stone = UV.y < -0.5 ? 2.0 : 1.8;                // in its bark, or sawn
+		wall_at = vec3(UV.y, COLOR.a * 2.0, 0.0);
 	} else if (kind == 8.0) {
 		// A single phase for the whole seed. Follow the breeze by day,
 		// pulse in pockets under trees and over the pond at dusk.
@@ -184,26 +186,35 @@ void vertex() {
 	}
 }
 
-// Salt staining, worn quartz stringers and tool marks on dressed
-// stone. Geometry carries the joint. Fade the marks before they alias.
-vec3 rubbed_stone(vec3 p, vec3 n, float distance_m, vec3 tint) {
+// Stone rubbed round by water, feet or hands: the broad brush in warm and cool, finer dabs when she stands close, a vein of
+// quartz here and there. Marks on a grid would look sewn on. sinter 1: what a warm spring has laid down, wavy lips a thumb
+// high with a soft shade under each, rust where it dries. Geometry carries the joint; px = metres per pixel.
+vec3 rubbed_stone(vec3 p, vec3 n, float px, vec3 tint, float sinter) {
 	vec2 x = vec2(p.x + p.z * 0.26, p.z - p.x * 0.26) + p.y * vec2(0.92, 0.53);
-	vec2 z = x * vec2(2.94, 4.77);
-	float warp = sin(z.x * 2.71 + z.y * 0.09) + 0.37 * cos(z.y * 2.1 + z.x * 1.65);
-	float run = sin(z.y + z.x * 0.53 + 0.67 * warp);
-	float crystal = (1.0 - smoothstep(0.012, 0.095, abs(run - 0.28)))
-		* smoothstep(0.03, 1.09, warp + 0.49 * sin(z.x - 3.93 * run));
-	vec2 grain = (x + vec2(run, warp) * 0.019) * vec2(22.0, 29.0);
-	vec2 uv = fract(grain) - 0.5;
-	float seed = fract(52.9829 * fract(dot(floor(grain), vec2(0.0671, 0.00583))));
-	float nick = (1.0 - smoothstep(0.011, 0.115, dot(uv, uv * vec2(0.791, 1.97)))) * step(0.62, seed);
-	float close = 1.0 - smoothstep(4.0, 12.0, distance_m);
-	float shape = 1.0 - smoothstep(11.0, 41.0, distance_m);
-	vec3 clay = mix(vec3(0.91, 0.936, 0.99), vec3(1.02, 1.0, 0.949), 0.54 + run * 0.42);
-	float wet = smoothstep(0.31, 1.0, mv_weather.y) * smoothstep(0.55, 0.98, n.y);
-	float rough = close * nick * (seed > 0.944 ? 0.26 : -0.237);
-	rough += shape * (crystal * 0.16 + 0.04 * warp + 0.035 * run);
-	return tint * clay * (1.0 + rough - 0.11 * wet);
+	vec4 b = texture(wall_tex, x / 2.7 + 0.13), f = texture(wall_tex, x.yx / 0.83 + 0.57);
+	float close = 1.0 - smoothstep(0.004, 0.016, px);
+	vec3 c = tint * mix(vec3(0.91, 0.945, 1.02), vec3(1.05, 1.0, 0.925), clamp(b.g + 0.5 * (f.g - 0.5) * close, 0.0, 1.0));
+	c *= 1.0 + 0.30 * (b.r - 0.5) + 0.24 * (f.r - 0.5) * close;
+	if (sinter > 0.5) {
+		float side = 1.0 - smoothstep(0.80, 0.97, abs(n.y)), q = fract(p.y / 0.052 + 1.9 * (b.r - 0.5) + 0.7 * (f.g - 0.5));
+		c *= 1.0 + side * (1.0 - smoothstep(0.010, 0.026, px)) * (0.20 * smoothstep(0.0, 0.34, q) * smoothstep(1.0, 0.58, q) - 0.12);
+		c = mix(c, c * vec3(1.06, 0.86, 0.66), 0.55 * side * smoothstep(0.52, 0.74, b.g));
+	} else {
+		vec2 z = x * vec2(2.94, 4.77);
+		float warp = sin(z.x * 2.71 + z.y * 0.09) + 0.37 * cos(z.y * 2.1 + z.x * 1.65), run = sin(z.y + z.x * 0.53 + 0.67 * warp);
+		c *= 1.0 + 0.14 * (1.0 - smoothstep(0.012, 0.095, abs(run - 0.28))) * smoothstep(0.03, 1.09, warp + 0.49 * sin(z.x - 3.93 * run)) * (1.0 - smoothstep(0.014, 0.050, px));
+	}
+	return c * (1.0 - 0.11 * smoothstep(0.31, 1.0, mv_weather.y) * smoothstep(0.55, 0.98, n.y));
+}
+
+// Sawn wood. g: metres along the board and across it (systems/world/atelier_mesh.gd grain()): long pulls of lighter and darker
+// wood, thin winding veins, the plane's lines when she stands close. px = metres per pixel.
+vec3 timber(vec3 tint, vec2 g, vec3 at, float px) {
+	vec4 broad = texture(wall_tex, (at.xz + at.y * vec2(0.9, 0.4)) / 5.7), pull = texture(wall_tex, g / vec2(8.0, 0.66) + 0.19), line = texture(wall_tex, g / vec2(2.8, 0.15) + 0.57);
+	float board = step(0.99, g.x), close = board * (1.0 - smoothstep(0.002, 0.009, px));      // (a turned or bent piece has no long way)
+	vec3 c = tint * mix(vec3(0.90, 0.97, 1.09), vec3(1.09, 1.015, 0.89), clamp(mix(0.5, pull.g, 0.62 * board) + 0.38 * (broad.g - 0.5), 0.0, 1.0));
+	c *= 1.0 + 0.40 * (pull.r - 0.5) * board + 0.24 * (broad.r - 0.5) + 0.34 * (line.r - 0.5) * close;
+	return c * (1.0 - 0.20 * board * (1.0 - smoothstep(0.03, 0.11, abs(fract(pull.a * 2.0) - 0.5))) * (1.0 - smoothstep(0.006, 0.022, px)));
 }
 
 void fragment() {
@@ -291,7 +302,9 @@ void fragment() {
 			ALBEDO = mv_paving(pigment, world_pos.xz, 3.0, px);
 		}
 	} else if (stone > 5.5) {
-		ALBEDO = rubbed_stone(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), length(VERTEX), pigment);
+		ALBEDO = rubbed_stone(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), pigment, wall_up.x);
+	} else if (stone > 1.5 && stone < 1.9) {
+		ALBEDO = timber(pigment, wall_at.xy, world_pos, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
 	} else if (stone > 1.5) {
 		float run = world_pos.x - world_pos.z;
 		float bark = 1.4 * world_pos.y + 0.71 * (world_pos.x + world_pos.z);
