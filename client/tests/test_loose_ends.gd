@@ -23,6 +23,7 @@ func run(t_) -> void:
 	g.mode = "play"
 	await _woodpile()
 	_trees()
+	_dial()
 	g.mode = mode
 	P.teleport(home)
 
@@ -80,6 +81,25 @@ func _trees() -> void:
 
 
 ## With the thread or the rewind learnt, two keys are held instead of tapped: the dial says so from then on.
+func _dial() -> void:
+	var ui = g.sys("ui")
+	var dial = ui.screens.hud.dial
+	var had := g.params.has("craft")
+	g.params.erase("craft")
+	dial._slot_frame = -100
+	dial.update(0.016, {"mana": 100.0})
+	dial.relabel()
+	t.ok(not dial.ult_hold.visible and not dial.birds_hold.visible, "without the crafts the keys are tapped")
+	g.params["craft"] = true
+	dial._slot_frame = -100
+	dial.update(0.016, {"mana": 100.0})
+	t.ok(dial.ult_hold.visible and dial.birds_hold.visible, "learnt, and the dial asks her to hold them")
+	if not had:
+		g.params.erase("craft")
+	dial._slot_frame = -100
+	dial.update(0.016, {"mana": 100.0})
+
+
 ## A cairn can be read only once: what it shows is noted with the stone, not with the word that comes later.
 ## Behind the title the ground is laid over many frames: the sea waits for it.
 ## Paved ground stays bare while she walks: the rings that hold nothing are not drawn, at any step.
