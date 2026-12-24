@@ -476,7 +476,7 @@ func _hot(id: String, S: Dictionary, q: Dictionary, reach: float, fn: Callable) 
 		return
 	var h = I.add({"pos": q.at + Vector3.UP, "radius": reach, "prompt": G.t("combat.goal.do." + id), "priority": 2,
 		"enabled": func(): return not q.done and not S.won and work.is_empty(), "on_interact": fn})
-	S.keep.append(h.remove)
+	S.keep.append(func(): h.remove())        # not h.remove: a Callable alone does not keep the handle, and the prompt would stay for good
 
 
 func _sys_fx(name: String, at: Vector3, o := {}) -> void:
