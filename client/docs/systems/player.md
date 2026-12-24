@@ -112,7 +112,8 @@ also sweep into overhangs. The hair and coat still have their own spring contact
 - Read: `pos`, `vel`, `yaw`, `state` (`ground | air | climb | swim | glide | broom | dead`), `grounded`, `on_broom`,
   `gliding`, `speed`, `sprinting`, `boosting`, `hp / max_hp`, `mana / max_mana`, `stamina / max_stamina`, `winded`,
   `outfit`, `visual_pos` (render-interpolated), `body`, `actor`, `broom` (`Broom`: `bank`, `skim`, `speed` …),
-  `holding` (the loading guard held her this tick).
+  `holding` (the loading guard held her this tick). `broom.thrift` (0..1 of what a boost costs, a [knot](knots.md)'s work) and
+  `broom_node()`, where the charms hang. On the broom mana comes back as it always does (`MANA_NIGHT`, `MANA_DAY`), whatever she drank or tied.
 - Do: `put(p, snap = false)`, `teleport(p, snap = true)`, `rest_place()`, `set_control(on)`, `mount_broom()`, `dismount_broom(reason)`, `toggle_broom()`,
   `take_damage(amount, opts) -> float`, `heal(n)`, `spend_mana(n)`, `add_mana(n)`, `play_action(name, opts)`,
   `await set_outfit(id)`, `revive()`, `respawn()`, `recalc_stats()`.
@@ -120,6 +121,11 @@ also sweep into overhangs. The hair and coat still have their own spring contact
   (abilities on), `--strip=kind` (captures), `--fly` (free camera), `--play` (start in play mode).
 - Mode: the title flow (`ui.show_title`, called by the story) moves `G.mode` from boot to play. With no ui system, or
   with `--play`, she starts straight in play.
+
+**Field walls and fences** ([low walls](world.md)) she hops over: at a run 0.17 s before she would touch one, in stride and
+without losing pace; leaning on one from standing, after 0.15 s. It is the usual jump at its full height, whatever the key
+does, and sends no `player:jump`. Coming down on one, from a jump or off the broom, she stands on its top. Guarding, wading or
+in the middle of a dodge she does not hop.
 
 Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed}`, `player:step {surface, speed, left}`,
 `player:dodge {dir, air}`, `player:glide {on}`, `player:climb {on, kind?, how?, why?}`, `player:mantle {from, rise}`,
@@ -147,6 +153,16 @@ They open with one deep beat (0.42 s), ride still, breathe in a lift, spread and
 wind, bank with her, cup the air on the last 2.6 m and go out in flakes. She lands on a soft knee with a ring of dust and
 takes no fall damage. The [patrols](combat.md#passing-a-patrol) hear a gliding witch at 0.45 of the distance. Where a
 [return bell](windbells.md) still sleeps the wind lends her nothing, and a flight that drifts in is set down.
+
+### Air that carries her
+
+Both ways of flying ask [the winds](winds.md) each tick. On the broom: `broom.air` (x, z a push to the side, y lift; it is
+added to her speed, and what a wall takes off her is counted without it) and `broom.carried` (0…1: she leans to one side in
+a warm column, and the lean has become a circle inside it; the lens comes round with her, `_pace` is how fast she goes; she
+takes the whole lean however slow that is, and slips only a third as far to the side).
+Lift does not brake her, and a dive through rising air is no faster. On the wings: `winds.under(pos)` in place of the
+elements' wind alone, and the same circle. The camera has `air` (she is carried: further back, looking up) and `air_open`
+(the top: wide, looking down over the land), both set by `systems/winds/signs.gd`.
 
 ### Low passes and overhangs
 

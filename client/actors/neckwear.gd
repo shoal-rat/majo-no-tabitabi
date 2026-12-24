@@ -52,12 +52,12 @@ const LEAF := [[8.0, 24.0, 1.2240, 0.0900], [13.0, 31.0, 1.2310, 0.0930], [20.0,
 	[119.0, 126.0, 1.2660, 0.0970], [139.0, 144.0, 1.2640, 0.1000], [160.0, 162.0, 1.2625, 0.0965], [180.0, 180.0, 1.2620, 0.0955]]
 ## its fall from the crease to the edge, with a line of stitching before it: share of the way, depth of the colour
 const FALL := [[0.08, 0.0], [0.26, 0.0], [0.48, 0.0], [0.70, 0.0], [0.86, 0.0], [0.90, 0.6], [0.94, 0.0], [1.0, 0.1], [1.0, 0.7]]
-## Saya's, inside her jacket: the same, her cravat from the knot down (height, half width, how far forward), one front of her waistcoat
+## Saya's, inside her jacket: the same, her cravat, one side laid over the other and tucked into the waistcoat (height, half width, how far forward), one front of her waistcoat
 ## (height, inner and outer edge, how far forward, how far its outer edge goes back under the lapel) and the way across it (share of the width, lift, depth of the colour)
 const LEAF_SMALL := [[9.0, 31.0, 1.2440, 0.1060], [14.0, 38.0, 1.2530, 0.0985], [22.0, 46.0, 1.2650, 0.0890], [34.0, 56.0, 1.2760, 0.0800],
 	[50.0, 69.0, 1.2850, 0.0730], [70.0, 86.0, 1.2900, 0.0690], [95.0, 104.0, 1.2930, 0.0680]]
-const CRAVAT := [Vector3(1.2900, 0.0110, 0.0520), Vector3(1.2800, 0.0170, 0.0720), Vector3(1.2640, 0.0190, 0.0925), Vector3(1.2520, 0.0165, 0.1010),
-	Vector3(1.2340, 0.0260, 0.1115), Vector3(1.2080, 0.0290, 0.1165), Vector3(1.1840, 0.0230, 0.1155), Vector3(1.1640, 0.0130, 0.1090), Vector3(1.1500, 0.0050, 0.1040)]
+const CRAVAT := [Vector3(1.2900, 0.0180, 0.0520), Vector3(1.2800, 0.0265, 0.0720), Vector3(1.2640, 0.0320, 0.0925), Vector3(1.2520, 0.0335, 0.1010),
+	Vector3(1.2340, 0.0315, 0.1100), Vector3(1.2080, 0.0255, 0.1145), Vector3(1.1840, 0.0185, 0.1135), Vector3(1.1640, 0.0110, 0.1080), Vector3(1.1500, 0.0050, 0.1040)]
 const FRONT := [[1.2620, 0.0470, 0.0585, 0.0855, 0.0086], [1.2380, 0.0360, 0.0600, 0.0985, 0.0040], [1.2120, 0.0230, 0.0570, 0.1075, 0.0],
 	[1.1860, 0.0090, 0.0500, 0.1130, 0.0010], [1.1640, -0.0030, 0.0420, 0.1155, 0.0058], [1.1320, -0.0040, 0.0400, 0.1020, 0.0],
 	[1.0900, -0.0040, 0.0320, 0.0860, 0.0], [1.0430, -0.0040, 0.0300, 0.0765, 0.0]]
@@ -259,13 +259,13 @@ static func shirt(a: Array, skin: Skin) -> Array:
 	for r in silk.rows:
 		var v := float(r) / (silk.rows - 1)
 		var cut := _through([CRAVAT], -1, v * (CRAVAT.size() - 1))
-		var loose := 0.25 + 0.75 * smoothstep(0.30, 0.55, v)             # the folds open below the knot
+		var loose := 0.35 + 0.65 * smoothstep(0.0, 0.45, v)
 		for j in silk.cols:
 			var u := 2.0 * j / (silk.cols - 1) - 1.0
-			var fold := cos(PI * 2.6 * (u + 0.22 * v))
+			var fold := cos(PI * 2.2 * (u + 0.85 * v))                  # aslant, the way the upper side was laid
 			silk.p[r * silk.cols + j] = Vector3(cut.y * u, cut.x - 0.004 * u * u * (1.0 if v < 0.35 else -1.0), cut.z - 0.35 * cut.y * u * u + 0.0026 * fold * loose)
 			silk.uv[r * silk.cols + j] = Vector2(0.45 + 0.1 * u, 1.0 - v)
-			tone.append(Color.WHITE.lerp(shade, clampf(maxf(-fold, 0.0) * 0.75 * loose + 0.25 * smoothstep(0.8, 1.0, absf(u)) + 0.5 * exp(-pow((v - 0.375) / 0.04, 2.0)), 0.0, 1.0)))
+			tone.append(Color.WHITE.lerp(shade, clampf(maxf(-fold, 0.0) * 0.75 * loose + 0.25 * smoothstep(0.8, 1.0, absf(u)) + 0.55 * exp(-pow((u - 0.95 + 1.9 * v) / 0.09, 2.0)), 0.0, 1.0)))
 	silk.dress()
 	sheets.append(silk)
 	var wool := WAISTCOAT.srgb_to_linear()

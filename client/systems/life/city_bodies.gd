@@ -111,10 +111,12 @@ static func bake(i: int, host: Node) -> Dictionary:
 	return out
 
 
-static func sample(i: int, host: Node) -> Dictionary:
+static func sample(i: int, host: Node, combed := false) -> Dictionary:
 	var tree := host.get_tree()
 	var model: Node3D = (load(FILES[i]) as PackedScene).instantiate()
 	preload("res://actors/rest_fit.gd").apply(model, IDS[i])
+	if combed:      # both cuts go in, the levels choose (tools/life/people_lod.mjs)
+		preload("res://actors/groom.gd").crowd(model, IDS[i])
 	model.position = Vector3(0, -5000, 0)   # baked off-stage (Vat.bake skips hidden meshes; the bake is frame-independent)
 	host.add_child(model)
 	var skel: Skeleton3D = model.find_child("Skeleton3D", true, false)
@@ -587,6 +589,9 @@ class Pool:
 	var pal_img: Image
 	var pal_tex: ImageTexture
 	var pal_dirty := false
+	## While two people talk the lens is theirs: nobody of the crowd stands this near to it (m).
+	const CLEAR := 2.8
+	var _lens := Vector3.INF
 
 	func _init(root: Node3D, baked: Array, tier: float, n_agents := 512, cap_scale := 1.0, pool_name := "city") -> void:
 		bodies = baked
@@ -651,6 +656,8 @@ class Pool:
 		return 0 if d < lod0 else (1 if d < lod1 else 2)
 
 	func begin() -> void:
+		var c = G.sys("camera")
+		_lens = c.cam.global_position if c and c.get("in_conversation") else Vector3.INF
 		tris = 0
 		for bk in buckets:
 			if bk:
@@ -663,7 +670,8 @@ class Pool:
 	## Draw agent a at LOD lod this frame. false when its pools are full.
 	func put(a: Agent, lod: int) -> bool:
 		var base := a.body * 3
-		if base < 0 or base >= buckets.size() or buckets[base] == null:
+		if base < 0 or base >= buckets.size() or buckets[base] == null \
+				or _lens.distance_squared_to(Vector3(a.x, a.y + 1.0, a.z)) < CLEAR * CLEAR:
 			return false
 		if lod < 2:
 			asked[lod] += 1

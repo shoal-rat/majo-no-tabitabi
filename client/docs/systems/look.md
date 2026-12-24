@@ -328,7 +328,7 @@ Cotswolds (moss and lichen on stone tiles).
 | `render/cel_paint.gdshaderinc` | the painted parts of the cel look: grain, the face key mask and edge light, the paint of combed hair, the lock planes of the models' own silver hair |
 | `render/outline.gdshader` | inverted hull (next_pass), 1.35 px at a 900-line viewport, thinner past 4–20 m, ≤ 5.5 mm, gone by `outline_far`; HSL ink from a 64 px copy of the map; per-part weight |
 | `systems/look/cel_head.gd` | per rig: the head bone's posed → bind frame on the face / hair / eye meshes (`head_x/y/z`) |
-| `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render) |
+| `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render). `even()` evens the baked values along the cloth's edges before they are written, or a wide mesh shows dark squares |
 | `systems/player/broom_mesh.gd` | her birch broom, the web's twig-by-twig mesh (`BroomMesh.mesh()`) |
 | `render/terrain_body.gdshaderinc` | the ground: biome colour from the baked field (r height, g path m, b river m, a wall shade): grass with the web's lawn detail (blade strokes, clover, flower flecks, relief) and the cool shade between the roots near, paths (paved inside settlements), the web's settlement and farm ground (gravel rings, flagstones, dirt yards, plot beds), bank sand, tide line and shingle, painted rock on slopes, sea bed |
 | `render/terrain.gdshader`, `render/terrain_far.gdshader`, `systems/world/ground_skin.gd` | that body whole, the same without what has faded from afar, and who wears which; `terrain_gi`, `terrain_far_gi` for ultra (§The ground, near and far) |
@@ -889,6 +889,8 @@ The port follows the web's 2.1.0 cel path under its look hook (celmat.js + veilh
   double-sided garments −0.85 (no pull toward the camera); none on blended or alpha-tested parts, eyes, face lines,
   combed or silver hair. The sky's HDR view has a negative `PROJECTION_MATRIX[1][1]`; the width takes its absolute value.
   With the sign kept, the hull turned inward and its back faces covered the hair and the hat brim in ink.
+  On a face the hull is never thinner than about a pixel; what it lacks in width it gives up in darkness (`v_ink`), or a profile at
+  two metres is a row of black dots.
 - **Broom**: one vertex-coloured mesh of 57 curled twigs in six bark tones plus side twigs and six twine wraps
   (web journey-props.js), cel "cloth" like the web.
 
