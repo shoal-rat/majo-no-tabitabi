@@ -239,7 +239,7 @@ func build() -> void:
 	for i in int(wall.get("litter", 0)):     # heaps of scree on the ground before it: large stones in the middle, small ones round them
 		var mid := c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * (r + 45.0)
 		var wide := rng.randf_range(1.8, 6.5)
-		if _lie(mid).length() > 1.0 or W.height_at(mid.x, mid.y) < 1.0:
+		if _lie(mid).length() > 1.25 or W.height_at(mid.x, mid.y) < 1.0:
 			continue
 		for k in int(wide * rng.randf_range(3.0, 7.0)):
 			var t := sqrt(rng.randf())
@@ -264,9 +264,10 @@ func _stone(at: Vector3, size: float, rng: RandomNumberGenerator) -> void:
 		plan.append(Vector2(o.x * long, o.y).rotated(turn))
 	var tip := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.05, 0.45)
 	var high := size * rng.randf_range(0.6, 1.05)
+	var root := -0.4 - 1.2 * _lie(Vector2(at.x, at.z)).length()      # (on a slope its lower side goes as deep as the ground falls)
 	var off := Vector2.from_angle(rng.randf() * TAU) * size * rng.randf_range(0.0, 0.25)
 	var rings: Array = []
-	for level: Array in [[-0.55, 0.95, 0.5], [0.18, 1.0, 0.95], [0.78, 0.72, 1.0], [0.92, 0.0, 1.0]] if size > 0.35 else [[-0.4, 1.0, 0.7], [0.6, 0.7, 1.0], [0.75, 0.0, 1.0]]:
+	for level: Array in [[root - 0.15, 0.95, 0.5], [0.18, 1.0, 0.95], [0.78, 0.72, 1.0], [0.92, 0.0, 1.0]] if size > 0.35 else [[root, 1.0, 0.7], [0.6, 0.7, 1.0], [0.75, 0.0, 1.0]]:
 		var pts := PackedVector3Array()
 		var tone := PackedFloat32Array()
 		for k in m:
