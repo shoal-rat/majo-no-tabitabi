@@ -6,4 +6,4 @@ const FILE_TIMEOUT := 2400.0
 
 
 func run(t) -> void:
-	await Lanes.run(t, "h")
+	t.ok(await Lanes.run(t, "h") == true, "the lane was played to its end")

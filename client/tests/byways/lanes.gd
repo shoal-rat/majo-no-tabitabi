@@ -82,13 +82,14 @@ const ROWS := [
 ]
 
 
-static func run(t, lane: String) -> void:
+## → true when every row was played (a script error on the way ends it without a word).
+static func run(t, lane: String) -> bool:
 	await t.boot()
 	var g = t.root.get_node("G")
 	var B = g.sys("byways")
 	t.ok(B != null, "the byways are there")
 	if B == null:
-		return
+		return false
 	var want := str(g.params.get("byways", ""))
 	var H = Play.new(t)
 	await H.begin()
@@ -96,8 +97,8 @@ static func run(t, lane: String) -> void:
 	for row in ROWS:
 		if row.lane != lane or not (want == "all" or want == row.id or want == "" and row.get("suite", false)):
 			continue
-		if row.get("story", []) != tale:
-			tale = row.get("story", [])
+		if row.get("story", tale) != tale:          # a row that names no step takes the story as it stands
+			tale = row.story
 			H.R.Q.debug_skip_to(tale[0], tale[1])
 			await H.R.wait(2.0)          # the step sets its own hour first
 			t.eq(H.R.Q.step_id(tale[0]), tale[1], "the main story stands at %s" % [tale])
@@ -121,4 +122,4 @@ static func run(t, lane: String) -> void:
 		print("  byways: %s → %s, %.1f min (doing %d s, on the way %d s, reading %d characters), %d m on foot or by broom, by way of %s; %s" % [
 			row.id, got.end, got.minutes, got.sec, got.far, got.chars, got.metres, ", ".join(got.nodes), ", ".join(got.kinds)])
 	await H.finish()
-
+	return true
