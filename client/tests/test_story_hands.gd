@@ -3,9 +3,9 @@ extends RefCounted
 ## is fast, is far away, does things in another order.
 ##   chapter one    a breakfast left in the middle counts once · the rain waits while she is away · the porch stays as she
 ##                  has cleared it · father's newspaper is there whenever father is · a flight's way back over its first marks
-##   chapter two    the book by the first fire is the one she packed · the children's chase to its end · the neighbour from
-##                  the roof window stays away · the applicant walks off · a tray of cups through a frame that takes long ·
-##                  the mock exam's end finds her on the grass
+##   chapter two    a branch for the first fire flung down the road · the book there is the one she packed · the children's
+##                  chase to its end · the neighbour from the roof window stays away · the applicant walks off · a tray of cups
+##                  through a frame that takes long · the mock exam's end finds her on the grass
 ##   chapter three  the crown's and the brazier's last words left in the middle · one gust, one scene · what is hidden is not
 ##                  in the way · a flower brought on the broom, high up · ice at the window before anybody has asked · who
 ##                  walks, walks · closed in the middle of the girl's joy, of the child's words, of the night at the inn, of
@@ -51,6 +51,7 @@ func run(tt) -> void:
 	await _porch()
 	await _paper()
 	await _flight()
+	await _branch()
 	await _book()
 	await _hatch()
 	await _applicant()
@@ -204,6 +205,23 @@ func _flight() -> void:
 
 
 # ---- chapter two --------------------------------------------------------------------------------------------------------
+
+func _branch() -> void:
+	await _to("mages", "c_e2_campFire")
+	var ring: Vector3 = S.anchor("c_e2_fireRing")
+	await _on_foot(ring + Vector3(0, 0, 1.6))
+	S.interact()
+	var craft = g.sys("craft")
+	var lying := func() -> Array: return craft.parts_near(ring, 14.0).filter(func(p): return str(p.type) == "log_short")
+	await _quiet(func(): return not S.dialogue.active and lying.call().size() == 3, 40.0)
+	t.eq(lying.call().size(), 3, "three dry branches round the camp")
+	lying.call()[0].global_position = ring + Vector3(60, 8, 0)
+	await R.f(3)
+	t.eq(lying.call().size(), 2, "one is flung down the road")
+	await R.wait(3.0)
+	t.eq(lying.call().size(), 3, "… and lies where it lay at first again")
+	_again()
+
 
 func _book() -> void:
 	var XT = load("res://tests/test_story_x_ep2.gd")
