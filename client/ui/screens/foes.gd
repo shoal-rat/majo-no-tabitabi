@@ -638,8 +638,8 @@ func _layout_combo() -> void:
 	var h := 40.0 + 2.0 + ls.y + maxf(22.0, rs.y)
 	combo.size = Vector2(w, h)
 	combo.position = Vector2(size.x - 34.0 - w, size.y * 0.46)
-	c_n.position = Vector2(0, 0)
-	c_n.size = Vector2(w, 40)
+	c_n.position = Vector2(0, (40.0 - ns.y) * 0.5)     # the digits in the middle of their 40, whatever line the face wants
+	c_n.size = Vector2(w, ns.y)
 	c_glow.position = Vector2(w - ns.x - 10.0, -6.0)
 	c_glow.size = Vector2(ns.x + 20.0, 52.0)
 	c_l.position = Vector2(0, 42)

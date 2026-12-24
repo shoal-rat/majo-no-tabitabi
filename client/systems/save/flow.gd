@@ -89,4 +89,6 @@ func start_journey(pick: String) -> void:
 	S.started = true
 	G.mode = "play"
 	G.emit("game:start", {"loaded": loaded})
+	if loaded and S.older:
+		S._say("client.save.older", 7.0)
 	journey_started.emit(loaded)
