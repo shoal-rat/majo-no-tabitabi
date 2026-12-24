@@ -178,9 +178,11 @@ static func shelter(k, cloth: Color) -> void:
 		for j in 5:
 			var z: float = lerpf(-Z - 0.12, Z + 0.12, (j + 0.5) / 5.0) + k.jitter(-0.05, 0.05)
 			var p := a.lerp(b, 0.065 + i * 0.165) + Vector3(0, 0, z) + up * (0.06 + 0.012 * (i % 2))
-			k.block(p, Vector3(0.50, 0.095, 0.74), TURF[(i + j * 2) % 3].darkened(k.jitter(0.0, 0.14)), f * Basis(U, k.jitter(-0.12, 0.12)))
-			if (i + j) % 2 == 0:
-				k.tuft(p + up * 0.04, k.jitter(0.16, 0.26), TURF[(i + j) % 3].lightened(0.12))
+			# one meadow, not a board of squares: it is looked down on from the broom
+			var green: Color = TURF[1].lerp(TURF[(i * 5 + j * 7) % 3], 0.22).darkened(k.jitter(0.0, 0.05))
+			k.block(p, Vector3(0.50, 0.095, 0.74), green, f * Basis(U, k.jitter(-0.12, 0.12)))
+			for q in 1 + (i + j) % 2:
+				k.tuft(p + up * 0.04 + f * Vector3(k.jitter(-0.16, 0.16), 0, (q - 0.5) * 0.36 + k.jitter(-0.08, 0.08)), k.jitter(0.13, 0.25), green.lightened(k.jitter(0.02, 0.14)))
 	for i in 17:                                      # .. and over the front edge
 		var root := a + Vector3(k.jitter(-0.02, 0.10), 0.05, lerpf(-Z - 0.36, Z + 0.36, i / 16.0) + k.jitter(-0.05, 0.05))
 		for q in 3:
