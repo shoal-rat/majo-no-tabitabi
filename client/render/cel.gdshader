@@ -84,6 +84,7 @@ uniform vec3 iris_pool : source_color = vec3(0.81, 0.89, 1.0);
 uniform vec3 lash_col : source_color = vec3(0.2, 0.13, 0.17);
 uniform vec3 brow_col : source_color = vec3(0.49, 0.42, 0.53);
 uniform vec3 skin_col : source_color = vec3(0.985, 0.825, 0.765);
+uniform float brim_y = 0.0;    // a hat's brim over the middle of the head (m, bind space), 0 without a hat
 uniform sampler2D face_lines : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
 MV_LOCAL vec4 face_mood = vec4(0.0);   // x joy or shyness: the strokes on the cheeks; y, z how far the eye at -x, at +x is closed; w surprise: the lids stand higher
 #include "res://render/face_shape.gdshaderinc"
@@ -277,6 +278,11 @@ void fragment() {
 	} else if (kind == 4 && head_rigid && cel_q.w < 0.3) {
 		// a head that brings its own painted eyes (the rogues on the road): the shade of the upper lid
 		c.rgb *= mix(vec3(1.0), cel_q.w > 0.16 ? vec3(0.40, 0.35, 0.58) : vec3(0.70, 0.67, 0.83), 1.0 - smoothstep(0.1, 0.5, UV.y));
+	}
+	if (brim_y > 0.0 && (kind == 3 || face_part == 1)) {
+		// the brim lays a soft shade on the hair under it and on the top of the forehead
+		float under = smoothstep(brim_y - 0.064, brim_y - 0.004, v_obj.y) * smoothstep(-0.09, -0.01, v_obj.z);
+		c.rgb *= mix(vec3(1.0), kind == 3 ? vec3(0.66, 0.61, 0.81) : vec3(0.84, 0.70, 0.77), under);
 	}
 	ALBEDO = c.rgb;
 	if (alpha_scissor > 0.0) { ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = alpha_scissor; }

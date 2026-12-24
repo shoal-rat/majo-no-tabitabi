@@ -474,6 +474,7 @@ static func cel(src: Material, kind := "", extra := {}) -> ShaderMaterial:
 	if extra.has("head_c"):
 		m.set_shader_parameter("head_c", extra["head_c"])
 	m.set_shader_parameter("head_rigid", bool(extra.get("head_rigid", false)))
+	m.set_shader_parameter("brim_y", float(extra.get("brim_y", 0.0)))
 	if kind == "hair":
 		m.set_shader_parameter("hair_b", _hair_band(src, ex, extra))
 	if combed:
@@ -635,6 +636,7 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 			head_c = _head_centre(meshes)
 			if shade:
 				ao = _char_ao(meshes)
+	var brim_y := _brim(meshes, head_c) if character else 0.0
 	for mi: MeshInstance3D in meshes:
 		if mi.mesh == null:
 			continue
@@ -657,6 +659,8 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 				var n := src.resource_name if src else ""
 				var kind := kind_of(n) if character else ("eye" if n.findn("eye") >= 0 else "fur")
 				var ex2 := {"head_c": head_c, "head_rigid": character and kind in ["face", "hair", "eye", "line"]}
+				if kind in ["face", "hair"]:
+					ex2["brim_y"] = brim_y
 				if kind == "hair":
 					ex2["hair_top"] = mi.mesh.get_aabb().end.y - head_c.y
 				if kind == "cloth":
@@ -762,6 +766,21 @@ static func _uv_metres(mesh: Mesh, s: int) -> float:
 				out = ratios[ratios.size() / 2]
 	_uv_m_cache[key] = out
 	return out
+
+
+## How high over the middle of the head (m) the brim of a hat lies in front, 0 without a hat: under it hair and forehead
+## take a soft shade (render/cel.gdshader brim_y).
+static func _brim(meshes: Array, head_c: Vector3) -> float:
+	for mi: MeshInstance3D in meshes:
+		if mi.mesh == null or not str(mi.name).ends_with("_hat"):
+			continue
+		var low := INF
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var z := v.z - head_c.z
+			if z > 0.07 and z < 0.12 and absf(v.x) < 0.05:
+				low = minf(low, v.y - head_c.y)
+		return low if low < 0.2 else 0.0
+	return 0.0
 
 
 ## The head centre in bind space (web: the box centre of the Face material's base positions, morphs left out).
