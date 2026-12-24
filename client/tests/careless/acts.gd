@@ -145,8 +145,8 @@ func act(a: String, where: String, id := "", at := Vector3.INF) -> bool:
 
 
 ## In the middle of the words, or of a scene (call it every frame of one): the journey is left there and taken up again, once for
-## each of `cuts`, after so many lines (a scene without words: after so many seconds, and only by "kill").
-func inside(where: String) -> void:
+## each of `cuts`, after so many lines (a scene without words: after so many seconds, and only by "kill"). → true: it was.
+func inside(where: String) -> bool:
 	var d = R.S.dialogue
 	var id := "%s %s" % [where, d.cur.id if d.active else "scene"]
 	var words = ui.scr("dialogue")
@@ -159,7 +159,7 @@ func inside(where: String) -> void:
 		_lines += 1
 	_line = line
 	if d.active and line == "":
-		return
+		return false
 	for c in cuts:
 		var name := "%s after %d %s" % [id, c[1], "lines" if d.active else "s"]
 		if _cut.has(c[0] + name) or (_lines < int(c[1]) if d.active else R.game_time() - _since < float(c[1]) or c[0] == "leave"):
@@ -167,7 +167,8 @@ func inside(where: String) -> void:
 		_cut[c[0] + name] = true
 		_in = ""
 		await act(c[0], name)
-		return
+		return true
+	return false
 
 
 func _fault(where: String, a: String, what: String) -> void:

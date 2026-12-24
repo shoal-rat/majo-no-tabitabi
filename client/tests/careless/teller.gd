@@ -73,7 +73,8 @@ func _hook() -> void:
 		await _between()
 	elif not A.cuts.is_empty():
 		_busy = true
-		await A.inside("%s/%s" % [R.quest(), R.step()])
+		if await A.inside("%s/%s" % [R.quest(), R.step()]):
+			R.tries.clear()               # a scene of eight talks may be left sixteen times
 		_busy = false
 
 
