@@ -146,6 +146,24 @@ vec3 tr_vor(vec2 p, float jit) {
 	}
 	return vec3(sqrt(f1), sqrt(f2), tr_h21(id + 7.7));
 }
+// Clay the rain has run over and the sun has dried (the painted downs), within a few dozen steps. q: metres along the face
+// and up it, steep: 1 on a wall. Small rills between the great ones, and here and there a skin burst into plates.
+// x: how light, yz: how a plate leans along and up. (Its scales are fixed: one that followed the slope would tear the noise
+// to threads this far from the map's middle.)
+vec3 tr_crust(vec2 q, float steep, float aa) {
+	vec4 a = textureLod(look_noise, q / vec2(4.3, 41.0), log2(max(aa * 60.0, 1.0))), b = textureLod(look_noise, q / 6.7, log2(max(aa * 38.0, 1.0)));
+	float runs = steep * (1.0 - smoothstep(0.05, 0.18, aa)), fine = 1.0 - smoothstep(0.010, 0.034, aa);
+	vec3 o = vec3(1.0 - 0.24 * runs * smoothstep(0.10, 0.0, abs(a.g - 0.48)) + 0.22 * runs * (a.a - 0.5), (a.r - 0.5) * 0.45 * runs, 0.0);
+	o.x *= 1.0 + 0.16 * (b.r - 0.5);
+	float burst = fine * smoothstep(0.50, 0.62, b.b);
+	if (burst > 0.01) {
+		vec3 v = tr_vor(q * vec2(3.7, 2.2) + 0.9 * (b.ra - 0.5), 0.92);
+		float w = 0.02 + 3.0 * aa;
+		o.x *= (1.0 - 0.26 * burst * (1.0 - smoothstep(0.3 * w, w + 0.04, v.y - v.x))) * (1.0 + 0.12 * burst * (v.z - 0.5));
+		o.yz += (vec2(v.z, fract(v.z * 7.3)) - 0.5) * 0.30 * burst;
+	}
+	return o;
+}
 float tr_slow(vec2 xz, float px) {   // a slow noise, 97 m a tile, for the few pixels that ask for it
 	return dot(textureLod(look_noise, xz / 97.0 + 0.71, log2(max(px * 2.64, 1.0))), vec4(0.533, 0.267, 0.133, 0.067));
 }
@@ -833,12 +851,15 @@ void fragment() {
 		float foot = over * (0.75 * exp(-down / 1.1) + 0.45 * exp(-down / 5.0));
 		vec3 lr = tr_land(lu, 3.0, 0.0).rgb;
 		vec3 rc = mix(lr * lr, mv_linear_input(rock_col), own) * vec3(1.06, 1.03, 0.98) * 0.92;
+		vec3 crust = vec3(1.0, 0.0, 0.0);
 		if (clay > 0.0) {
 			// rain has cut it into rills that run straight down: narrow, dark at the bottom, one every metre or two
 			vec2 rq = vec2(q.x + 0.5 * sin(q.y * 0.19 + q.x * 0.05), q.y);
 			vec4 rl = textureLod(look_noise, rq / vec2(16.0, 190.0), amip - log2(16.0));
 			float rill = smoothstep(0.10, 0.0, abs(rl.b - 0.5)) * 0.6 + smoothstep(0.13, 0.0, abs(rl.g - 0.5)) * 0.7;
 			rc = mix(rc, beds * mix(vec3(1.06, 1.04, 1.0), vec3(0.66, 0.68, 0.76), clamp(rill, 0.0, 1.0) * steep), clay);
+			if (close_by) crust = mix(crust, tr_crust(q, steep, aa), clay);
+			rc *= crust.x;
 		}
 		// (warm and cool zones, and a buttress of rusty stone here and there)
 		rc *= mix(vec3(1.05, 1.0, 0.9), vec3(0.95, 1.0, 1.06), smoothstep(0.36, 0.64, 0.8 * zA.b + 0.2 * th));
@@ -876,6 +897,7 @@ void fragment() {
 			rn = vec3(cos(az), 0.0, sin(az)) * sqrt(1.0 - ny * ny) + vec3(0.0, ny, 0.0);
 		}
 		rn = normalize(mix(rn, v_wn, 0.85 * clay));
+		rn = normalize(rn + (side && !top ? vec3(0.0, 0.0, crust.y) : vec3(crust.y, 0.0, 0.0)) + (top ? vec3(0.0, 0.0, crust.z) : vec3(0.0, crust.z, 0.0)));
 		// the painter's light: whatever the hour, a facet turned to the sun's side of its wall is pale and warm, one turned
 		// from it deep and cool, so the planes read under a frontal sun and in the wall's own shade
 		float relief = dot(rn - wn, mv_fog.xyz) * (1.0 + 1.4 * near);
@@ -888,6 +910,7 @@ void fragment() {
 		// (here and there a garden hangs a few metres down from a ledge)
 		green = max(green, 0.7 * wide * smoothstep(0.5, 0.62, zA.b + 0.12 * sty.w) * (1.0 - smoothstep(1.0, 6.5, head + 5.0 * (0.5 - zB.g))));
 		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus);
+		green *= 1.0 - 0.94 * clay;      // (hardly a blade holds on it, and none in the hard outline of a plane)
 		if (green + 0.9 * stroke_k > 0.42) {
 			vec4 land_b = tr_land(lu, 2.0, home);
 			green = smoothstep(0.42, 0.58, green * smoothstep(0.5, 0.66, land_b.a) + 0.9 * stroke_k);   // (none on ash)
@@ -922,6 +945,7 @@ void fragment() {
 		rc *= mix(1.0, 0.62 + 0.47 * v_col.a, outcrop);
 		// loose stones where it lies no steeper than they do
 		float loose = on_ground * (1.0 - smoothstep(0.24, 0.34, slope)) * (1.0 - 0.9 * green);
+		loose *= 1.0 - clay;
 		if (loose > 0.02) {
 			vec4 of = vec4(rc * 1.45, 1.0);
 			rc = tr_shingle(rc, xz + 3.1, 1.3, 0.45, loose, px, mip, of);

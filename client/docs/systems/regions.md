@@ -124,7 +124,8 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | in a place script | use |
 |---|---|
 | `part(name, {from, to, finish, shadow})` | a kit (`systems/world/wonder_mesh.gd`): one mesh, one draw, filled in world coordinates |
-| `surface(name, arrays, {…})`, `sow(name, mesh, rows, {to, cell})` | ready-made arrays; many copies of a small mesh in cells |
+| `surface(name, arrays, {…})` | ready-made arrays |
+| `sow(name, mesh, rows, {to, cell, lite, fine})` | many copies of a small mesh, in cells of `cell` m; a cell stands in the world only while the eye is within `to` + 24 m of it (`open_cells`, asked every 0.2 s). `lite`: a plainer mesh that takes over beyond `fine` m. `show_sown(name, shown)` lights or hides them by the hour |
 | `Forms` (`forms.gd`) | hut, steps, bench, parasol, path_lamp, signpost, punt, stepping stones, and the colours they share |
 | `Talus` (`talus.gd`) | what has fallen from a wall: a slope along its foot that covers the tents where a cliff drops a whole step of the 2 m height grid; it takes a line before the wall, follows the foot by itself, sinks into the ground where the wall leaps back or forth (none hangs across a bend), and says where the foot runs (`feet`) for blocks and ferns. `stone`: its upper edge lies uneven and grows turf in patches; clay (the Slot, the Blue Spring) keeps one line and grows none |
 | `solid…`, `solid_faces` | collision of the near part, asked for in `near()` (set in one a frame) or `wake()`; not in `far()`, which nobody touches |
@@ -136,8 +137,8 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 22 straw thatch (`render/thatch.gdshaderinc`), 30 dry
 stone (`render/drystone.gdshaderinc`), 31 a painted board under a roof, with a little light of its own. Sawn wood is 9
 (`WOOD`): every `block` and `beam` of it tells the shader where along and across the board a point lies, so the grain runs the
-long way of each and no two are of one piece; a surface made with `face` gets the same from `grain()`. Budget: at most 6 draws and 60 k triangles from afar, 20 draws and 150 k triangles
-near (the sown plants beside that, each cell one draw within 60 m).
+long way of each and no two are of one piece; a surface made with `face` gets the same from `grain()`. Budget: at most 6 draws and 60 k triangles from afar,
+20 single meshes and 170 k triangles near, 250 k with all that is sown round her (the Sky Stair's rice: 400 k).
 
 `far()` and `near()` run on a worker thread while tests and captures wait for it on the main thread. So they must not `load()`
 anything and must not ask a mesh for its arrays (`get_mesh_arrays` of a SphereMesh, `surface_get_arrays`): both wait for the main
@@ -159,7 +160,8 @@ stair stand five sluices, one to a course of five rows; each turns its own cours
 back. When all five are full the whole hill is one mirror, and stays so. The country's footpaths run on over the paddies on
 dams (`_lay_dams()`): slabs between two strips of turf, faced with field stones, a hand over the highest bank they cross; to the
 next row they climb by steps that begin in good time (0.62 rise over run). They go round the turf isles, end at the tea bench's
-lawn, and where two meet they have one height. No rice, spill or bank grass stands in their way.
+lawn, and where two meet they have one height; at both ends they come down to the footpath they are part of. Their
+steps cost a walker 3 to 4 % of the road's time. No rice, spill or bank grass stands in their way.
 
 **灯芯泽, the Lampwick Fen.** Eleven rushes 28 to 46 m tall stand in the tarn in the middle (`giant_rush.gd`,
 `render/lamp_rush.gdshader`); the pith of a rush was a lamp's wick once, and after dark five of them burn with a cold flame
@@ -182,10 +184,10 @@ gives the mountain that colour and lets it stand for some breaths has filled the
 
 **空杉谷, the Hollow Cedars.** A wood of giants (`gen-woods.mjs` `giants`: 40 to 61 m) on both sides of the west brook's gorge.
 In the moss of the boulders in its water lives a light (`places/hollow_cedars.gd`). Touched at the first stone, where the
-cedar path comes down to the gorge's mouth, it comes with her for eleven seconds; every stone she passes within 12 m takes it
-in, stays alight (`render/field_stone.gdshader` `lamps`) and gives it back fresh. Faster than 11 m/s the wind eats it, so a
-runner on the bank has time to spare, one who wades (5.8 m/s) or swims a second or two, the broom at a stroll just enough and
-the broom at full speed none. The stones stand 61 m apart in the
+cedar path comes down to the gorge's mouth, it comes with her for 22 seconds; every stone takes it in from the path along
+either bank (17 m), stays alight (`render/field_stone.gdshader` `lamps`) and gives it back fresh. On foot, along the winding
+bank with some wading, it is 8 to 18 s from stone to stone. Faster than 11 m/s the wind eats it: the broom at a stroll has
+time to spare, at full speed none. The stones stand 61 m apart in the
 brook, then 42 m apart beside the stair that climbs to the Thousand-Ring (`ring_stair` in `gen-trails.mjs`). How far it came is
 saved; whoever comes back takes it up at that stone. Brought to the tree, it runs through the rings of the table, climbs the
 furrows of the bark (`render/old_wood.gdshader`) and stays there, and from then on the stones glow by night.
@@ -229,7 +231,8 @@ bobbin down to the yard, and a streamer on the hill. The cloth gives way to her 
 From the Spindle's foot a course of cloth gates leads the broom through the Slot, out between floats on the sea and up to the
 bell on the saddle; the best time is kept, nothing depends on it.
 Along both feet of the Slot lies what has come down from its walls (`Talus`): it starts a step before the first of the height
-grid's tents, lies over them up to about 3 m, is solid, and leaves a bay where the red earth is dug. The cone that stands alone in the neck above
+grid's tents, lies over them up to about 3 m, is solid, and leaves a bay where the red earth is dug. The clay has dried into
+plates (`tr_crust` in `render/terrain_body.gdshaderinc`), and hewn clods of it lie about, never on steep ground. The cone that stands alone in the neck above
 it still wears the stone that kept the rain off it.
 
 **白梳滩, the White Combs** (`places/white_combs.gd`, `places/buried_hamlet.gd`, `places/salt_sledges.gd`, `sand_sail.gd`):
@@ -254,8 +257,9 @@ half door knows what each was; when all five have been told of, lamps burn at ni
 from the glacier's middle degree by degree, `_wall()` sets hewn blocks along it, none flush with the next, `_arch()` lets
 some of them reach 90 m out into the lagoon (`ARCH`: the deck one walks on, the underside one flies under). Where the rock stands
 back behind that outline the blocks reach further in, so that nobody looks behind them. Three falls hang frozen on the cliff
-(`_fall()`): pipes that begin in the rock, spread at three ledges and go under the snow wherever it lies at their foot, where
-the splash has frozen into a fan. `ice.gd` makes two kinds of body: `hewn()` cuts a box by planes and gives every face a thin rim
+(`FALLS`, `_fall()`): the great one comes over the saddle between the two summits and keeps to the gully under it. String beside
+string they begin a few metres wide, clear and blue, hang over two or three ledges in a curtain of icicles, go on wider and
+whiter behind them and end in a fan on the snow. `ice.gd` makes two kinds of body: `hewn()` cuts a box by planes and gives every face a thin rim
 that glows, for what has just broken; `block()` melts the same planes round, for what has been in the water. Old ice is opaque, with cracks and bubbles at three depths
 (`glacier_ice`); the pieces on the black sand, the blocks with something in them and the seals' stones are seen through
 (`clear_ice`: the finished picture, read back where the bent ray comes out; `milk` clouds it, as in the blocks sawn for the
@@ -269,7 +273,8 @@ on the shelf the ice sings the holed stones' tune and there are northern lights 
 **海豹冰场, the seals' rink** (`places/seal_rink.gd`, `seal.gd`): in the corner the wind does not reach the lagoon freezes over
 0.42 m above the sea, and five seals keep a sheet of it swept. Three ends, two stones a side; the camera sets the way, a ring
 that runs out and back the weight, a gust along the way carries a stone on as sweeping does. The rival aims for the middle
-with an error drawn from a bell curve (about a metre). `done()` comes with the first game won; nothing depends on it.
+with an error drawn from a bell curve (about a metre). Its sheet is `glacier_ice` with `still`: snow blown over it in
+feathered drifts, long white cracks, scratches. `done()` comes with the first game won; nothing depends on it.
 
 **镜滩, the Glass Flats** (`places/glass_flats.gd`, `silver_tree.gd`, `star_walk.gd`, `render/{silver_bark,mirror_leaf,star_thread}.gdshader`):
 a hand of water on level sand, so wide and still that it holds the whole sky, between lawns of crimson glasswort and crusts of
@@ -295,7 +300,7 @@ id is one of the map's coves (`regions.json` `coves`) takes its place, size and 
 
 | place | what stands there | what one does there | learned from |
 |---|---|---|---|
-| 镜湖 mirror_lake | an isle with a small shrine, a boathouse, a jetty, lotus | skip flat stones so that they ring five glass bells | Kawaguchi, Matheson, Bled |
+| 镜湖 mirror_lake | an isle with a small shrine, a boathouse, a jetty, lotus | skip flat stones so that they ring five glass bells (27 to 63 m out); while she holds one, sparks over the water show where it would touch if she let go now | Kawaguchi, Matheson, Bled |
 | 听雨桥 rain_bridge | an 88 m covered bridge on three piers over the east brook | seven painted boards under its roof: a meeting one way, a coming home the other; walk both | the wind-and-rain bridges of the Dong, the Kapellbrücke |
 | 结绳桥 gorge_bridge | a hanging bridge of plaited grass, 60 m over the west brook's gorge | tie a thread to the knot in the middle; it is there on later days, a little paler | Q'eswachaka |
 | 墨蓝泉 blue_spring | the well under its rock, a drowned stair with lamps, a rack of leaf boats | write a letter, set it on a leaf boat and see it down the brook with small gusts to the covered bridge, where a lantern is lit for it; three letters | the Blautopf at Blaubeuren, the great butterburs of Ashoro, lantern floating |
@@ -371,8 +376,8 @@ every texel near one; where a path crosses a flank it lies on a bench cut into i
 brooks), so the ground is worn there and no grass or tree stands on it. The places' floors go the same way.
 
 `systems/regions/paths.gd` furnishes them: where paths part a finger post says what lies which way, by the nearest named place
-that each branch leads to and how many paces it is (`trails.json` `signs`, worked out over the whole net); where a path climbs
-more than 0.42 it has stone steps. `trails.lines` is there for the chart, `trails.nearest(p)` for whatever wants to stand
+that each branch leads to and how many paces it is (`trails.json` `signs`, worked out over the whole net), its lantern on the
+side where no board points; where a path climbs more than 0.42 it has hewn stone slabs for steps (`Forms.tread`). `trails.lines` is there for the chart, `trails.nearest(p)` for whatever wants to stand
 beside a path.
 
 ## Walls
@@ -402,7 +407,9 @@ deltas, so `delta_at(x, z)` is one lookup; later edits of the ground (town terra
 `tests/test_relief.gd` (the lake, the gorge, the Edge, the brooks, the coves, the regions, the crop plots, the roads), `tests/test_landforms.gd`
 (every fixed place keeps its ground), `tests/test_woods.gd` (no plant stands in water or on a cliff), `tests/test_map.gd` (the
 map's picture belongs to this patch), `tests/test_regions.gd` (every region has its name, its place builds and is freed
-without a trace, the terraces cover their ground, the sluices can be solved, every small place's activity can be done),
+without a trace, all that stands round her keeps to its triangles, what is sown stands only within sight, the terraces cover
+their ground, the dams begin and end without an edge, the sluices can be solved, an unsteady hand rings each bell within six
+throws, every small place's activity can be done),
 `tests/test_waysides.gd` (even ground, cost, each kind can be done and stays done), `tests/test_logan.gd` (the order of the
 stones, what a push and a gust do, sunset), `tests/test_long_edge.gd` (how far a plane gets, by the moment and the direction),
 `tests/test_lampwick_fen.gd` (the sheet of water ends in the ground everywhere, the boards carry her, each light can be won),
