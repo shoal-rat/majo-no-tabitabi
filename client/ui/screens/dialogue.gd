@@ -103,7 +103,7 @@ func setup(u) -> void:
 	var ruled := U.drawer(box, Rect2(), func(ci): _draw_rules(ci))
 	ruled.name = "rules"
 	text = U.label(box, "", "body", 20, T.INK, 400, 0.04, false, 1.75)
-	U.wrap(text, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(text, TextServer.AUTOWRAP_WORD_SMART)
 	next_mark = U.drawer(box, Rect2(0, 0, 14, 14), func(ci): U.star(ci, Vector2(7, 7), 14, T.BRASS3))
 	instruction = HBoxContainer.new()
 	instruction.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -328,7 +328,7 @@ func _show_choices() -> void:
 		num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		num.size = Vector2(26, 26)
 		var l := U.label(n, str(label), "body", 17, T.STAR, 400, 0.04, false, 1.5)
-		U.wrap(l, TextServer.AUTOWRAP_ARBITRARY)
+		U.wrap(l, TextServer.AUTOWRAP_WORD_SMART)
 		var font: Font = l.get_theme_font("font")
 		var tw := minf(font.get_string_size(str(label), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 4.0, 540.0 - 9 - 26 - 12 - 26)
 		l.size = Vector2(tw, 10)

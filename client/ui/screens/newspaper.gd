@@ -174,7 +174,7 @@ func _paint_sheet(ci: Control) -> void:
 func _line(parent: Control, text: String, role: String, size: float, col: Color, weight: int, spacing: float, lh: float,
 		w: float, center: bool) -> Label:
 	var l := U.label(parent, text, role, size, col, weight, spacing, false, lh)
-	U.wrap(l, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(l, TextServer.AUTOWRAP_WORD_SMART)
 	l.custom_minimum_size = Vector2(w, 0)
 	if center:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -101,7 +101,7 @@ func _build_mid() -> void:
 		var n := U.label(row, "", "display", 13.5, DESC, 600, 0.04, false, 1.5)
 		m_rows.append({"row": row, "lb": lb, "ic": ic, "n": n})
 	m_wrap = U.label(mid, "", "body", 13.5, T.STAR, 400, 0.04, false, 1.5)
-	U.wrap(m_wrap, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(m_wrap, TextServer.AUTOWRAP_WORD_SMART)
 	m_wrap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
