@@ -21,8 +21,8 @@ const Stock := preload("res://systems/combat/stock.gd")
 const RING := preload("res://systems/combat/rune_ring.gdshader")
 const Fire := preload("res://systems/fx/hearth.gd")
 const MODELS := "res://assets/web/models/"
-const NEAR := 120.0            # an old camp is dressed from here ..
-const FAR := 156.0             # .. and everything goes past this
+const NEAR := 176.0            # a set is begun this far out, one thing a frame (its pieces are drawn up to 170 m) ..
+const FAR := 200.0             # .. and everything goes past this
 const RING_R := 4.0
 const HOLD_SEC := 22.0
 const PICK_SEC := 2.2
@@ -44,6 +44,7 @@ var rows: Dictionary = {}
 var rest := 4320.0
 var again := 1440.0
 var live: Array[Dictionary] = []   # the sets that stand now
+var coming: Array[Dictionary] = []    # those that are being put up, unseen until they are whole
 var work: Dictionary = {}          # her hands are busy: {S, at, sec, t, hp, done}
 var _acc := 0.0
 var _line := {"text": "", "have": 0, "need": 0, "k": -1.0, "color": Color.WHITE}
@@ -173,46 +174,107 @@ func _say_line(S: Dictionary) -> Dictionary:
 
 # ---- sets come and go ------------------------------------------------------------------------------------------------
 
-## The camp `g` has just moved in: put up what it is about.
+## The camp `g` has just moved in: what it is about stands from now on. What prepare() has not put up yet is done at once.
 func open(g: Dictionary) -> void:
 	if not rows.has(g.id):
 		return
 	var old := set_of(g.id)
 	if not old.is_empty():
 		if not old.won:               # she stayed around: what she has done so far still counts
+			old.open = true
 			old.calls = _late(old.row)
 			old.wave = 0
 			return
 		_close(old)
-	_build(g, false)
+	prepare(g)
+	for S in coming.duplicate():
+		if S.id == g.id:
+			while not _step(S):
+				pass
+			S.open = true
 
 
-func _build(g: Dictionary, after: bool) -> Dictionary:
+## Begin to put up what the camp `g` is about (after: as she left it), a step a frame. True once it stands.
+func prepare(g: Dictionary, after := false) -> bool:
+	if not rows.has(g.id):
+		return true
+	var S := set_of(g.id)
+	if not S.is_empty() and (not S.won or after):
+		return true
+	for q in coming:
+		if q.id == g.id:
+			if q.won == after:
+				return false
+			_close(q)               # somebody has moved in, or has been driven out, meanwhile
+			break
+	_begin(g, after)
+	return false
+
+
+func _begin(g: Dictionary, after: bool) -> Dictionary:
 	var row := row_of(g.id)
 	var goal := str(row.goal)
 	var S := {"id": g.id, "camp": g, "row": row, "goal": goal, "x": float(g.x), "z": float(g.z), "r": float(g.r), "root": Node3D.new(),
 		"props": [], "have": 0, "need": 1, "won": after, "after": after, "t": 0.0, "charge": 0.0, "wave": 0, "calls": 0, "ring_t": 5.0,
-		"hearth": {}, "keep": [], "text": G.t("combat.goal." + goal), "turn": fmod(absf(float(g.x) * 0.37 + float(g.z) * 0.71), TAU), "hint": false}
+		"hearth": {}, "keep": [], "open": after, "text": G.t("combat.goal." + goal), "turn": fmod(absf(float(g.x) * 0.37 + float(g.z) * 0.71), TAU), "hint": false}
 	S.root.name = "camp_goal_" + str(g.id)
+	S.root.visible = false
 	C.world.add_child(S.root)
-	var trees = G.sys("craft")
-	S["trees"] = trees.trees_near(_land(S.x, S.z), S.r + 5.0) if trees and trees.has_method("trees_near") else []
-	var W = G.sys("world")
-	S["loose"] = W.loose(S.x, S.z, S.r + 5.0) if W and W.has_method("loose") else []
-	live.append(S)
+	S["loose"] = []
+	S["steps"] = [_look_round.bind(S)]
 	match goal:
 		"burn": _nests(S)
 		"free", "cub": _cages(S)
-		"steal": _crate(S)
+		"steal": S.steps.append(_crate.bind(S))
 		"hold": _stones(S)
 		"silence": _posts(S)
 		"topple": _columns(S)
 		"calm": _braziers(S)
-	_hearth(S)
-	_tread(S)
+	S.steps.append_array([_hearth.bind(S), _tread.bind(S)])
 	if after:
-		_settle(S)
+		S.steps.append(_settle.bind(S))
+	coming.append(S)
+	# the walls and crops round it are read from files, its pieces are built from nothing: both on a thread
+	var W = G.sys("world")
+	var ids := Props.missing(goal)
+	S["found"] = {}
+	S["task"] = WorkerThreadPool.add_task(func():
+		S.found["loose"] = W.loose(S.x, S.z, S.r + 5.0) if W and W.has_method("loose") else []
+		S.found["made"] = Props.ahead(ids))
 	return S
+
+
+## The next step of a set; a step that answers true wants to go on next time. True when the set stands.
+func _step(S: Dictionary) -> bool:
+	var fn: Callable = S.steps[0]
+	if fn.call() != true:
+		S.steps.pop_front()
+	if not S.steps.is_empty():
+		return false
+	coming.erase(S)
+	live.append(S)
+	S.root.visible = true
+	return true
+
+
+func _look_round(S: Dictionary) -> void:
+	_fetch(S)
+	var trees = G.sys("craft")
+	S["trees"] = trees.trees_near(_land(S.x, S.z), S.r + 5.0) if trees and trees.has_method("trees_near") else []
+
+
+func _fetch(S: Dictionary) -> void:
+	if S.task >= 0:
+		WorkerThreadPool.wait_for_task_completion(S.task)
+		S.task = -1
+		S.loose = S.found.loose
+		Props.keep(S.found.made)
+
+
+## One thing a frame, the first one first.
+func _pump() -> void:
+	if not coming.is_empty() and (coming[0].task < 0 or WorkerThreadPool.is_task_completed(coming[0].task)):
+		_step(coming[0])
 
 
 ## People and beasts have walked here for weeks: the grass is down inside the camp, so the things in it can be seen.
@@ -226,7 +288,9 @@ func _tread(S: Dictionary) -> void:
 
 
 func _close(S: Dictionary) -> void:
+	_fetch(S)
 	live.erase(S)
+	coming.erase(S)
 	if is_same(work.get("S"), S):
 		_leave_work()
 	if S.has("black"):
@@ -246,12 +310,15 @@ func _close(S: Dictionary) -> void:
 func clear() -> void:
 	while not live.is_empty():
 		_close(live.back())
+	while not coming.is_empty():
+		_close(coming.back())
 
 
 func update(dt: float) -> void:
 	var P = C.player
 	if P == null:
 		return
+	_pump()
 	_acc -= dt
 	if _acc <= 0.0:
 		_acc = 0.5
@@ -281,7 +348,7 @@ func _stream(pp: Vector3) -> void:
 	for i in range(live.size() - 1, -1, -1):
 		var S := live[i]
 		var d := Vector2(pp.x - S.x, pp.z - S.z).length()
-		if d > FAR or S.after and d > 70.0 and not resting(S.id):
+		if d > FAR or S.after and d > 70.0 and not resting(S.id) or not S.open and (C.calm or not C.camps_enabled):
 			_close(S)
 		elif not S.won and not S.hint and d < 32.0 and G.mode == "play" and not C.calm:
 			S.hint = true
@@ -290,12 +357,15 @@ func _stream(pp: Vector3) -> void:
 			if not seen.get("goal_" + S.goal, false):
 				seen["goal_" + S.goal] = true
 				C.toast(G.t("combat.goal.tip." + S.goal), {"dur": 7.0, "icon": "bang"})
+	for i in range(coming.size() - 1, -1, -1):
+		if Vector2(pp.x - coming[i].x, pp.z - coming[i].z).length() > FAR:
+			_close(coming[i])
 	if not C.camps_enabled:
 		return
 	for g in E.camps:
 		if rows.has(g.id) and not g.spawned and Vector2(pp.x - float(g.x), pp.z - float(g.z)).length() < NEAR \
 				and resting(g.id) and set_of(g.id).is_empty() and E._solid_in(float(g.x), float(g.z)):
-			_build(g, true)
+			prepare(g, true)
 
 
 # ---- small tools -------------------------------------------------------------------------------------------------------
@@ -684,14 +754,18 @@ func _nests(S: Dictionary) -> void:
 	S.need = 3
 	S.calls = _late(S.row)
 	for i in 3:
-		var at := _spot(S, S.turn + TAU * i / 3.0, S.r * 0.62, 1.0, 1.2)
-		var q := _stand(S, at, i * 2.1, 1.3)
-		q["mi"] = _mesh(q.node, "nest")
-		q.mi.scale = Vector3.ONE * NEST
-		q["burn_t"] = -1.0
-		q["idle"] = 0.0
-		q["fire"] = null
-		_react(q, {"material": "paper", "burn_time": 30.0, "radius": 0.95, "height": 0.6, "on": {"ignite": func(_i): _nest_lit(S, q)}})      # so low that no second fire burns above ours
+		S.steps.append(_nest.bind(S, i))
+
+
+func _nest(S: Dictionary, i: int) -> void:
+	var at := _spot(S, S.turn + TAU * i / 3.0, S.r * 0.62, 1.0, 1.2)
+	var q := _stand(S, at, i * 2.1, 1.3)
+	q["mi"] = _mesh(q.node, "nest")
+	q.mi.scale = Vector3.ONE * NEST
+	q["burn_t"] = -1.0
+	q["idle"] = 0.0
+	q["fire"] = null
+	_react(q, {"material": "paper", "burn_time": 30.0, "radius": 0.95, "height": 0.6, "on": {"ignite": func(_i): _nest_lit(S, q)}})      # so low that no second fire burns above ours
 
 
 func _nest_lit(S: Dictionary, q: Dictionary) -> void:
@@ -781,27 +855,33 @@ func _cages(S: Dictionary) -> void:
 	var held: Array = S.row.get("held", ["fox"])
 	S.need = held.size()
 	for i in held.size():
-		var at := _spot(S, S.turn + TAU * i / held.size(), S.r * (0.12 if held.size() == 1 else 0.40), 1.0, 1.7)
-		var yaw: float = atan2(at.x - S.x, at.z - S.z) if held.size() > 1 else S.turn
-		var q := _stand(S, at, yaw, 1.0, _box(Vector3(1.70, 1.5, 1.34)), 0.75)
-		_mesh(q.node, "cage")
-		q["door"] = Node3D.new()
-		q.door.position = Vector3(-Props.CW + 0.05, 0, Props.CD)
-		q.node.add_child(q.door)
-		_mesh(q.door, "cage_door")
-		q["lock"] = _mesh(q.node, "lock")
-		q.lock.position = Vector3(Props.CW - 0.13, 0.62, Props.CD + 0.075)
-		q["kind"] = str(held[i])
-		q["pet"] = _pet(q)
-		q["swing"] = 0.0
-		q["cry"] = 1.5 + i
-		q["iced"] = 0.0
-		q["hp"] = 60.0
-		q["run"] = Vector3.ZERO
-		if S.after:
-			continue
-		_react(q, {"material": "metal", "radius": 1.0, "height": 1.5, "on": {"hit": func(_r, el, power, info): _lock_hit(S, q, el, power, info)}})
-		_hot("cub" if S.goal == "cub" else "free", S, q, 2.5, func(): _begin_work(S, q.at, PICK_SEC, func(): _unlock(S, q)))
+		FoeBody.ask(MODELS + str(HELD.get(str(held[i]), HELD.fox)[0]))
+	for i in held.size():
+		S.steps.append(_cage.bind(S, held, i))
+
+
+func _cage(S: Dictionary, held: Array, i: int) -> void:
+	var at := _spot(S, S.turn + TAU * i / held.size(), S.r * (0.12 if held.size() == 1 else 0.40), 1.0, 1.7)
+	var yaw: float = atan2(at.x - S.x, at.z - S.z) if held.size() > 1 else S.turn
+	var q := _stand(S, at, yaw, 1.0, _box(Vector3(1.70, 1.5, 1.34)), 0.75)
+	_mesh(q.node, "cage")
+	q["door"] = Node3D.new()
+	q.door.position = Vector3(-Props.CW + 0.05, 0, Props.CD)
+	q.node.add_child(q.door)
+	_mesh(q.door, "cage_door")
+	q["lock"] = _mesh(q.node, "lock")
+	q.lock.position = Vector3(Props.CW - 0.13, 0.62, Props.CD + 0.075)
+	q["kind"] = str(held[i])
+	q["pet"] = _pet(q)
+	q["swing"] = 0.0
+	q["cry"] = 1.5 + i
+	q["iced"] = 0.0
+	q["hp"] = 60.0
+	q["run"] = Vector3.ZERO
+	if S.after:
+		return
+	_react(q, {"material": "metal", "radius": 1.0, "height": 1.5, "on": {"hit": func(_r, el, power, info): _lock_hit(S, q, el, power, info)}})
+	_hot("cub" if S.goal == "cub" else "free", S, q, 2.5, func(): _begin_work(S, q.at, PICK_SEC, func(): _unlock(S, q)))
 
 
 func _pet(q: Dictionary) -> Node3D:
@@ -941,20 +1021,24 @@ func _empty(q: Dictionary) -> void:
 
 ## The ring wants level ground, open all round: the middle of the camp, or the place nearest to it that has that; in a wood
 ## the place with the most air.
-func _ring_place(S: Dictionary) -> Vector3:
-	var best := _land(S.x, S.z)
-	var most := -1.0
-	for k in 25:                       # the middle, then eight places each at 2.2, 4.4 and 6.6 m
+## Looks at three places a call: true while it wants to go on; S.ring.at is the best so far.
+func _ring_place(S: Dictionary) -> bool:
+	if not S.has("ring"):
+		S["ring"] = {"at": _land(S.x, S.z), "air": -1.0, "k": 0}
+	var best: Dictionary = S.ring
+	for n in 3:                       # the middle, then eight places each at 2.2, 4.4 and 6.6 m
+		var k: int = best.k
 		var d := 2.2 * ((k + 7) / 8)
 		var a: float = S.turn + k * TAU / 8.0 + d
 		var c := _land(S.x + sin(a) * d, S.z + cos(a) * d)
 		var air := minf(minf(_air(S, c), _off(S, c) + 1.2), RING_R + 1.7)
-		if air > most and _level_round(c):
-			best = c
-			most = air
-			if air >= RING_R + 1.7:
-				break
-	return best
+		if air > best.air and _level_round(c):
+			best.at = c
+			best.air = air
+		best.k = k + 1
+		if k == 24 or best.air >= RING_R + 1.7:
+			return false
+	return true
 
 
 func _level_round(c: Vector3) -> bool:
@@ -986,8 +1070,13 @@ func _ring_turn(S: Dictionary, c: Vector3) -> float:
 
 
 func _stones(S: Dictionary) -> void:
-	var c := _ring_place(S)
+	S.steps.append_array([_ring_place.bind(S), _ring_stones.bind(S), _ring_floor.bind(S)])
+
+
+func _ring_stones(S: Dictionary) -> void:
+	var c: Vector3 = S.ring.at
 	var turn := _ring_turn(S, c)
+	S.ring["turn"] = turn
 	for i in 5:
 		var a := turn + TAU * i / 5.0
 		var at := _land(c.x + sin(a) * (RING_R + 0.7), c.z + cos(a) * (RING_R + 0.7))
@@ -995,11 +1084,15 @@ func _stones(S: Dictionary) -> void:
 		_mesh(q.node, "stone%d" % i)
 		q["rune"] = _mesh(q.node, "rune%d" % i, Stock.rune_mat())
 		q.rune.visible = false
+
+
+func _ring_floor(S: Dictionary) -> void:
+	var c: Vector3 = S.ring.at
 	var mi := MeshInstance3D.new()
 	mi.mesh = _drape(c, RING_R)
 	var m := ShaderMaterial.new()
 	m.shader = RING
-	m.set_shader_parameter("turn", turn)
+	m.set_shader_parameter("turn", S.ring.turn)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	S.root.add_child(mi)
@@ -1092,22 +1185,26 @@ func _posts(S: Dictionary) -> void:
 	S.need = 3
 	S.calls = _late(S.row)
 	for i in 3:
-		var at := _spot(S, S.turn + 0.5 + TAU * i / 3.0, S.r * 0.78, 0.7, 6.0)
-		var q := _stand(S, at, i * 2.3 + S.turn, 0.7, _cyl(0.17, 6.0), 3.0)
-		_mesh(q.node, "post")
-		q["bell"] = Node3D.new()
-		q.node.add_child(q.bell)
-		q.bell.position = Props.ARM
-		_mesh(q.bell, "bell")
-		q["hang"] = q.node.to_global(Props.ARM)
-		q["hp"] = 40.0
-		q["swing"] = 0.0
-		q["speed"] = 0.0
-		q["fall"] = 0.0
-		if S.after:
-			continue
-		_react(q, {"material": "metal", "radius": 0.62, "height": 0.95, "pos": q.hang - Vector3(0, 0.95, 0),
-			"on": {"hit": func(_r, el, power, info): _bell_hit(S, q, el, power, info)}})
+		S.steps.append(_post.bind(S, i))
+
+
+func _post(S: Dictionary, i: int) -> void:
+	var at := _spot(S, S.turn + 0.5 + TAU * i / 3.0, S.r * 0.78, 0.7, 6.0)
+	var q := _stand(S, at, i * 2.3 + S.turn, 0.7, _cyl(0.17, 6.0), 3.0)
+	_mesh(q.node, "post")
+	q["bell"] = Node3D.new()
+	q.node.add_child(q.bell)
+	q.bell.position = Props.ARM
+	_mesh(q.bell, "bell")
+	q["hang"] = q.node.to_global(Props.ARM)
+	q["hp"] = 40.0
+	q["swing"] = 0.0
+	q["speed"] = 0.0
+	q["fall"] = 0.0
+	if S.after:
+		return
+	_react(q, {"material": "metal", "radius": 0.62, "height": 0.95, "pos": q.hang - Vector3(0, 0.95, 0),
+		"on": {"hit": func(_r, el, power, info): _bell_hit(S, q, el, power, info)}})
 
 
 func _bell_hit(S: Dictionary, q: Dictionary, el: String, power: float, info) -> void:
@@ -1188,16 +1285,20 @@ func _drop_bell(q: Dictionary) -> void:
 func _columns(S: Dictionary) -> void:
 	S.need = 1
 	for i in 3:
-		var at := _spot(S, S.turn + 1.0 + TAU * i / 3.0, S.r * 0.74, 1.1, 6.0)
-		var q := _stand(S, at, 0.0, 1.1, _cyl(0.86, 6.4), 3.2)
-		q["mi"] = _mesh(q.node, "column")
-		q["hp"] = 70.0
-		q["shake"] = 0.0
-		q["fall"] = 0.0
-		q["dir"] = Vector3.ZERO
-		if S.after:
-			continue
-		_react(q, {"material": "stone", "radius": 0.95, "height": 6.2, "on": {"hit": func(_r, el, power, info): _column_hit(S, q, el, power, info)}})
+		S.steps.append(_column.bind(S, i))
+
+
+func _column(S: Dictionary, i: int) -> void:
+	var at := _spot(S, S.turn + 1.0 + TAU * i / 3.0, S.r * 0.74, 1.1, 6.0)
+	var q := _stand(S, at, 0.0, 1.1, _cyl(0.86, 6.4), 3.2)
+	q["mi"] = _mesh(q.node, "column")
+	q["hp"] = 70.0
+	q["shake"] = 0.0
+	q["fall"] = 0.0
+	q["dir"] = Vector3.ZERO
+	if S.after:
+		return
+	_react(q, {"material": "stone", "radius": 0.95, "height": 6.2, "on": {"hit": func(_r, el, power, info): _column_hit(S, q, el, power, info)}})
 
 
 func _column_hit(S: Dictionary, q: Dictionary, el: String, power: float, info) -> void:
@@ -1314,25 +1415,29 @@ static func _under(q: Dictionary, p: Vector3, w: float) -> bool:
 func _braziers(S: Dictionary) -> void:
 	S.need = 3
 	for i in 3:
-		var at := _spot(S, S.turn + 0.8 + TAU * i / 3.0, S.r * 0.66, 0.6, 1.4)
-		var q := _stand(S, at, i * 1.4, 0.6, _cyl(0.30, 1.0), 0.5)
-		_mesh(q.node, "brazier")
-		q["coals"] = _mesh(q.node, "coals")
-		q.coals.visible = false
-		q["frost"] = []
-		q["fire"] = null
-		for k in 3:
-			var mi := MeshInstance3D.new()
-			mi.mesh = Stock.spike(k)
-			mi.material_override = Stock.spike_mat()
-			mi.scale = Vector3.ONE * (0.20 + 0.05 * k)
-			mi.position = Vector3(sin(k * 2.1 + i), -0.02, cos(k * 2.1 + i)) * 0.36
-			q.node.add_child(mi)
-			q.frost.append(mi)
-		if S.after:
-			continue
-		_react(q, {"kind": "lantern", "material": "metal", "radius": 0.85, "height": 1.2, "on": {"ignite": func(_i): return _brazier_lit(S, q),
-			"extinguish": func(_i): return _brazier_out(S, q)}})
+		S.steps.append(_brazier.bind(S, i))
+
+
+func _brazier(S: Dictionary, i: int) -> void:
+	var at := _spot(S, S.turn + 0.8 + TAU * i / 3.0, S.r * 0.66, 0.6, 1.4)
+	var q := _stand(S, at, i * 1.4, 0.6, _cyl(0.30, 1.0), 0.5)
+	_mesh(q.node, "brazier")
+	q["coals"] = _mesh(q.node, "coals")
+	q.coals.visible = false
+	q["frost"] = []
+	q["fire"] = null
+	for k in 3:
+		var mi := MeshInstance3D.new()
+		mi.mesh = Stock.spike(k)
+		mi.material_override = Stock.spike_mat()
+		mi.scale = Vector3.ONE * (0.20 + 0.05 * k)
+		mi.position = Vector3(sin(k * 2.1 + i), -0.02, cos(k * 2.1 + i)) * 0.36
+		q.node.add_child(mi)
+		q.frost.append(mi)
+	if S.after:
+		return
+	_react(q, {"kind": "lantern", "material": "metal", "radius": 0.85, "height": 1.2, "on": {"ignite": func(_i): return _brazier_lit(S, q),
+		"extinguish": func(_i): return _brazier_out(S, q)}})
 
 
 func _burn_on(q: Dictionary) -> void:
