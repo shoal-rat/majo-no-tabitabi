@@ -265,9 +265,9 @@ func _casters(t, w) -> void:
 	for k in w.grove._kinds.values():
 		for i in k.tiers.size():
 			var v = k.tiers[i].view
-			if v and (v.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) != (i == w.grove.SHADE):
+			if v and (v.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) != (i >= w.grove.SHADE):
 				shade += 1
-	t.eq(shade, 0, "of a tree's bodies only the shade tier casts")
+	t.eq(shade, 0, "of a tree's bodies only the two shades cast")
 	if plant == null or rock == null:
 		return
 	var h: Node = rock.get_parent()

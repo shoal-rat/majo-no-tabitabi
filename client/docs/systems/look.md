@@ -432,7 +432,10 @@ on world-fixed grids, and every cell turns or mirrors the patch by its own hash,
 broader blades need fewer), … 3.6 m × 26 blades out to 125 m.
 Rings hand over in a dithered band; the last one shrinks into the terrain's painted grass. From the broom the rings
 whose blades would be under a pixel wide are hidden (`Look.RING_TOP`: once the ground is farther below than 1.6 × the
-ring's radius, 22 to 120 m); near the ground they are back. Blades avoid water (ground < 0.3 m), footpaths, the floors
+ring's radius, 22 to 120 m); near the ground they are back. Every ring but the innermost is cut into 8 wedges, and each
+wedge's box is as high as the ground under it (`Look.grass_follow` asks `World.ground_span`, which keeps the lowest and
+highest ground by blocks of 16 m): the shader grows the blades, so the engine cannot know, and with a box as tall as the
+mountains it drew every wedge whenever the view tipped up or down. A wedge over the sea's bed is hidden. Blades avoid water (ground < 0.3 m), footpaths, the floors
 of rooms and open pool water (below).
 
 What grows is the land's ([lands.md](lands.md)): its height, thickness, droop, share of dry stalks, tip colour and
@@ -1012,16 +1015,15 @@ See [water.md](water.md): every open water, its mirror, the sky it reflects, and
 
 There is no TAA (the web decided against it; outlines shimmer less without it). Desktop only.
 
-**Frame cost** (round 10, `tools/perf/`, 1920×1080, Apple M5 under Metal, off-screen). Godot's GPU timers read 0
-on Metal, so the probe (`tools/perf/probe.gd`, run by `tools/perf/run.sh`, summed up by `tools/perf/report.py`) stands
-the heroine at fixed views (meadow noon, deep wood, City of Magic street, the river with the mirror, the flower sea,
-the city at night, the look test's wide view) and reads two GPU numbers per view: **own** = this process's GPU time
-per frame (ioreg's per-client `accumulatedGPUTime` read round 48 back-to-back draws, 3 times; steady to a few % over
-hours) and **burst** = the interval of back-to-back draws, the frame's GPU time on the shared GPU. On the dev Mac
-WindowServer holds ~60 % of the GPU all the time, so burst ≈ 2-2.5 × own and drifts up to 25 % within minutes: compare
-burst only between runs taken back to back. Own may miss vertex-only work (blades the shader clears: in the city, the
-grass rings cost 13 % of the frame by burst, 2 % by own), so trims of vertex work are judged by paired burst runs.
-CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
+**Frame cost** (`tools/perf/`, 1920×1080, Apple M5 under Metal, off-screen). Godot's GPU timers read 0 on Metal, so the
+probe (`tools/perf/probe.gd`, run by `tools/perf/run.sh`, summed up by `tools/perf/report.py`) stands the heroine at fixed
+views (meadow noon, deep wood, City of Magic street, the river with the mirror, the flower sea, the city at night, the look
+test's wide view) and times **bursts**: back-to-back draws of the same frame, whose interval is the frame's GPU time. The same
+frame takes up to 1.8 times as long on a warm Mac as on a cool one, and other programs take their share, so two runs, or two
+measures a few minutes apart, say nothing about each other. `--perf-pairs=10` draws a view with a part and without it within a
+second, ten times in turn; the median of the differences is what the part costs. The "own ms" of the older notes below were the
+process's own GPU time as ioreg counted it. It later read 1-4 ms for frames of 60, so the probe no longer asks for it: take
+those numbers for shares at most. CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
 
 - Look test wide view, own ms, before round 7 → after round 9: high 22.3 → 22.2, ultra 34.6 → 35.1 (low ~8 → ~10,
   med ~15 → ~16 from the 1 s ioreg samples). The old whole-frame numbers (low 10.0, med 16.7, high 28.3, ultra
@@ -1034,7 +1036,7 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
   does not test what stands between the camera and the water); the grass rings 1.6-3.0 ms (7-12 %, burst 5-16 %); SSAO 0.7-4.4 ms; the flower rings 0.7-1.9 ms (2-7 %,
   burst 3-12 %); surface detail, lamp pools and the mark map stay within the noise (< 0.6 ms).
 - Trimmed in round 10: grass rings and flower wedges wholly inside a bare box (the City of Magic, a room floor) are
-  hidden (`_grass_hide_bare`); the shader cleared every blade there but the vertices ran. City street: high burst
+  hidden (`_grass_hide_bare`) for as long as they stand there; the shader cleared every blade there but the vertices ran. City street: high burst
   58.4 → 52.1 ms (−11 %), low 25.1 → 19.9 ms (−21 %); the shots match outside the wind and the clouds.
 - Rice to the web's reach (round 12; the parity kit's ripe-paddies view on high, own ms, the round's shader at 16 m
   and the new one alternating per sample of 32-64 draws, 6-8 pairs; the GPU was shared with three other probes and
@@ -1049,10 +1051,36 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
   ~0.6 ms where walls fill the view and nothing in the meadow; the grade's look power and the thinning air are a few
   ALU per pixel. Low (no weathering): meadow 11.6 → 12.1, city 14.1 → 14.4 (+1..4 %, within the run-to-run spread
   of ~3 %). Draws, primitives and VRAM unchanged (the rich surface library has the web library's size and format).
+- Boxes as high as the ground for the wedges, and bare ones that stay hidden (high, five interleaved pairs in one process,
+  frame ms before → after): city 30.1 → 26.7, bay 39.7 → 37.3, water 39.5 → 37.2, frost 57.5 → 56.3, the flower sea the
+  same.
+- What the overhaul's three rounds for speed won: the ground in two bodies ("The ground, near and far" above), the houses'
+  far parts, shadow twins and painted normals (`districts.md`), the trees' cards, shades and outer light (`grove.md`, "What a
+  crown costs"), the grass wedges. Everything old against everything new in turn (24 December, high, eight pairs a view in
+  one process, frame ms, medians; won = the median of the pairs' differences):
+
+  | view of `probe.gd` | before | now | won |
+  |---|---|---|---|
+  | frost: a slope of firs | 54.2 | 37.2 | 17.2 (32 %) |
+  | bay: the pillars from the air | 31.4 | 24.2 | 6.9 (22 %) |
+  | wood | 43.9 | 39.0 | 4.9 (11 %) |
+  | flowers | 46.7 | 44.8 | 2.0 (4 %) |
+  | cliffs | 25.3 | 23.6 | 1.6 (6 %) |
+  | water | 26.5 | 25.6 | 0.8 (3 %) |
+  | meadow | 28.1 | 27.2 | 0.6 (2 %, within the noise) |
+  | city, by day | 24.2 | 19.8 | 4.4 (18 %) |
+  | citynight | 22.1 | 18.5 | 3.4 (15 %) |
+  | the town square at home | 21.7 | 19.5 | 2.3 (10 %) |
+  | the market | 25.4 | 20.4 | 5.0 (20 %) |
+  | over the city's roofs | 30.0 | 24.7 | 5.0 (17 %) |
+
+  What is left to win is written down where it was measured: the wood pays for its triangles (the common crowns 16 ms), a
+  slope of firs for the engine's light loops over leaf pixels inside the shadow maps (8-14 ms), every view for SSAO (2-4 ms,
+  7-9 %; its quality makes no difference, half size is on). The far ground lit at its corners like the outer crowns would
+  save 1-2 ms (4 %) over slopes and bays.
 - Open: the mirror where buildings or hills hide all the water (an occlusion test in `water_columns`); ultra (SDFGI + SSIL +
   volumetric fog) stays meant for desktop GPUs. Cheap wins for a later round:
-  fewer near-ring blades on med and high, a smaller sky radiance cubemap (it
-  is never sampled), ultra's SDFGI cascades.
+  fewer near-ring blades on med and high, ultra's SDFGI cascades.
 
 ## Verify
 
@@ -1065,9 +1093,10 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
 - Shots of the ground paint and the rice want the near terrain at full detail: give `tools/shot.sh` 400 frames (at
   200 the tile under a far start can still be a coarse level, and its hollows hide the short rice leaves).
 - Frame cost per tier: `tools/perf/run.sh .tmp/perf/runs/<name>.jsonl high --perf-views=meadow,wood,city,water,flowers`
-  (one tier per run; `--perf-parts=mirror,flowers,grass,surface,ssao,marks,lamps` switches each part off in turn), then
-  `tools/perf/report.py .tmp/perf/runs/*.jsonl [--parts | --growth=old,new] [--metric=own|burst]`. Check first that no
-  other Godot or headless Chrome runs (`pgrep -fl "godot|Godot|chrome-headless"`).
+  (one tier per run). What a part costs: the same with `--perf-pairs=10 --perf-parts=ssao,shadows,n:Grove_,…` (the parts, and
+  how to set one shader against another, are listed in the head of `probe.gd`), then
+  `tools/perf/report.py .tmp/perf/runs/*.jsonl --pairs`. Check first that no other Godot or headless Chrome runs
+  (`pgrep -fl "godot|Godot|chrome-headless"`).
 - One off-screen run for every view plus the per-tier timing:
   `tools/godot.sh --path . --resolution 1x1 --position -30000,-30000 -- --offscreen --size=1920x1080 --look-test --look-shots=name:hour:view,… [--look-perf]`
   (views hero / wide / water / props). The test patch sits at the web capture spot (−455, 150). The world-space
