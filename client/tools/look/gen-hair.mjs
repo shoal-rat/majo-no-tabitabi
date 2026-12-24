@@ -946,11 +946,11 @@ function man(seed, whorl = [150, 15], grey = false) {
   }
   for (let i = 0; i < 11; i++) {
     const th = mix(84, 276, i / 10) + S.j(-3, 3), a = away(th), e = a < 113 ? hem(th) + S.j(-3, 6) : Math.min(hem(th) - 6, [126, 114, 134, 121, 129, 111, 136, 118, 131, 115, 124][i]), w = [14, 18, 12, 17, 21, 11, 16, 20, 13, 18, 14][i];
-    L([[th - 6, 50, 10], [th - 2, mix(50, e, 0.5), 14], [th + 1, mix(50, e, 0.8), 12], [th + 5, e, 7]], { ...P, w, tile: any(S, [1, 5, 0]), tone: S.j(0.3, 0.65), depth: 0.75, batch: i % 2 ? dark : S.locks });
+    L([[th - 6, 50, 10], [th - 2, mix(50, e, 0.5), 14], [th + 1, mix(50, e, 0.8), 10], [th + 5, e, 3]], { ...P, w, tile: any(S, [1, 5, 0]), tone: S.j(0.3, 0.65), depth: 0.75, batch: i % 2 ? dark : S.locks });
   }
   for (let i = 0; i < 11; i++) {
-    const th = mix(76, 284, i / 10) + S.j(-3, 3), a = away(th), e = a < 113 ? hem(th) + S.j(-4, 4) : [90, 98, 84, 104, 92, 108, 87, 101, 94, 82, 90][i], from = (whorl[0] + (((th - whorl[0]) % 360 + 540) % 360 - 180) * 0.45), w = [18, 14, 21, 12, 23, 15, 19, 13, 22, 16, 18][i];
-    L([[from, whorl[1], 7], [mix(from, th, 0.7), 34, 21], [th, mix(34, e, 0.5), 22], [th + 3, mix(34, e, 0.8), 18], [th + 8, e, a < 113 ? 11 : 14]], { ...P, w, tile: any(S, [1, 0, 5]), tone: 0.35 + 0.5 * ((i * 5) % 3) / 2, depth: 0.95 });
+    const th = mix(76, 284, i / 10) + S.j(-3, 3), a = away(th), e = a < 113 ? hem(th) + S.j(-4, 4) : [94, 104, 89, 111, 97, 115, 92, 108, 99, 87, 95][i], from = (whorl[0] + (((th - whorl[0]) % 360 + 540) % 360 - 180) * 0.45), w = [18, 14, 21, 12, 23, 15, 19, 13, 22, 16, 18][i];
+    L([[from, whorl[1], 7], [mix(from, th, 0.7), 34, 21], [th, mix(34, e, 0.5), 21], [th + 3, mix(34, e, 0.8), 14], [th + 8, e, 5]], { ...P, w, tile: any(S, [1, 0, 5]), tone: 0.35 + 0.5 * ((i * 5) % 3) / 2, depth: 0.95 });
   }
   // the sides: from the parting or the top down in front of the ear, a barbed edge along the temple
   for (const s of [-1, 1]) {

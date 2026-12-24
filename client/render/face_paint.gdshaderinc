@@ -94,7 +94,9 @@ float face_lash(float at, vec2 drawn, vec4 f_lash) {
 // at: 0 inner end .. 1 outer end; high: over its middle (mm). Distance in mm, < 0 ink.
 float face_brow(float at, float high, vec4 f_brow) {
 	// (the ribbon's first joint is a corner: the stroke begins behind it)
-	float wide = 1.15 * f_brow.x * pow(smoothstep(0.045, 0.32, at), 0.55) * pow(1.0 - smoothstep(0.34, 1.03, at), 0.70);
+	// a heavy one (a man's) sets in blunt and keeps its breadth longer
+	float heavy = smoothstep(1.25, 1.55, f_brow.x);
+	float wide = 1.15 * f_brow.x * pow(smoothstep(0.045, mix(0.32, 0.17, heavy), at), 0.55) * pow(1.0 - smoothstep(mix(0.34, 0.42, heavy), 1.03, at), mix(0.70, 0.85, heavy));
 	return abs(high) - wide;
 }
 
@@ -271,10 +273,10 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4
 		float grown = smoothstep(0.45, 0.90, bridge);
 		float plane = smoothstep(-0.0003, 0.0003, aside) * (1.0 - smoothstep(0.20, 1.0, aside / mix(0.0030, 0.0066, down)));
 		plane *= smoothstep(1.3690, 1.3730, p.y) * (1.0 - smoothstep(1.3880, mix(1.4020, 1.4090, grown), p.y));
-		c *= mix(vec3(1.0), mix(vec3(0.86, 0.62, 0.56), vec3(0.74, 0.47, 0.41), grown), 0.70 * bridge * plane);
+		c *= mix(vec3(1.0), mix(vec3(0.86, 0.62, 0.56), vec3(0.62, 0.37, 0.32), grown), mix(0.70, 0.85, grown) * bridge * plane);
 		float dn = min(face_segment(n, vec2(-0.0022, 1.3930), vec2(-0.0046, 1.3738)), face_segment(n, vec2(-0.0046, 1.3738), vec2(-0.0014, 1.3702)));
-		float ridge = face_edge(dn - 0.00032, 0.00022) * (1.0 - smoothstep(1.3800, 1.3945, p.y));
-		c *= mix(vec3(1.0), vec3(0.52, 0.34, 0.30), 0.85 * min(1.35 * bridge, 1.0) * ridge);
+		float ridge = face_edge(dn - mix(0.00032, 0.00042, grown), 0.00022) * (1.0 - smoothstep(1.3800, 1.3945, p.y));
+		c *= mix(vec3(1.0), mix(vec3(0.52, 0.34, 0.30), vec3(0.36, 0.21, 0.19), grown), 0.85 * min(1.35 * bridge, 1.0) * ridge);
 		if (bridge > 0.5) {
 			// the bones of a man's face in thin washes: the hollow from the ear down to the corner of the mouth, the corner between
 			// brow and nose, the ball of the chin; deeper on the side away from the light
