@@ -148,6 +148,14 @@ func at(x: float, z: float) -> String:
 	return best
 
 
+## Water of a place's own stands here, on ground that is dry to the map: the paddies of a terraced hill.
+func wet(x: float, z: float) -> bool:
+	for id in places:
+		if places[id].awake and places[id].has_method("wet") and places[id].wet(x, z):
+			return true
+	return false
+
+
 func _process(dt: float) -> void:
 	if not ready_ok:
 		return

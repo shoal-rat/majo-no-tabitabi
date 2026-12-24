@@ -163,12 +163,11 @@ static func blob_damaged(e: Foe, _n: float, info: Dictionary) -> void:
 	var hp := maxf(8.0, roundf(e.hp * 0.55))
 	for sgn in [-1.0, 1.0]:
 		var at := Vector3(e.pos.x + cos(e.yaw) * 0.9 * sgn, e.pos.y + 0.3, e.pos.z - sin(e.yaw) * 0.9 * sgn)
-		var c: Foe = C.spawn("blob_small", at, {"aggro": true, "hp": hp, "camp": e.camp, "persistent": e.persistent, "wave": e.wave,
-			"no_appear": true, "snap": false})
+		var c: Foe = C.spawn("blob_small", at, {"aggro": true, "hp": hp, "camp": e.camp, "no_appear": true, "snap": false})
 		if c:
 			c.data["gen"] = 1
 			c.vel = Vector3(cos(e.yaw) * 4.0 * sgn, 6.0, -sin(e.yaw) * 4.0 * sgn)
-			c.encounter = e.encounter
+			C.encounters.join(c, e)
 	C.fx.burst("splash", e.center(), {"scale": 1.4})
 	if C.time - float(C.get_meta("split_tip", -99.0)) > 60.0:
 		C.set_meta("split_tip", C.time)
@@ -354,7 +353,7 @@ static func wolf_damaged(e: Foe, _n: float, info: Dictionary) -> void:
 			var a := randf() * TAU
 			var w: Foe = C.spawn("wolf", C.encounters.place("wolf", e.pos.x + cos(a) * 18.0, e.pos.z + sin(a) * 18.0), {"aggro": true, "camp": e.camp})
 			if w:
-				w.encounter = e.encounter
+				C.encounters.join(w, e)
 
 
 # ---- 啄星蝠 -----------------------------------------------------------------------------------------------------------

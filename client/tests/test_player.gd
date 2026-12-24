@@ -35,6 +35,8 @@ func run(t_) -> void:
 	await _jumps()
 	await _dodge()
 	await _climb()
+	await _wedged()
+	await _behind_a_face()
 	await _swim()
 	await _glide()
 	await _flight()
@@ -264,6 +266,75 @@ func _climb() -> void:
 	t.ok(grabbed, "walking into the 6 m wall starts a climb")
 	t.ok(topped, "she climbs to the top and mantles onto it (state %s, y %.2f)" % [P.state, P.pos.y])
 	I.sim_move(0, 0)
+
+
+## A rock's top inside a hill is no ledge: the face of the hill goes on up in front of it. She got into the land that way.
+## The hill is a sheet with nothing behind it, as the land is; the same rock with the face cut off above it is climbed.
+func _behind_a_face() -> void:
+	for tall: float in [12.0, 1.5]:
+		var hill := StaticBody3D.new()
+		t.root.add_child(hill)
+		hill.global_position = O + Vector3(-30, 0, 30)
+		var face := ConcavePolygonShape3D.new()
+		var a := Vector3(0, -1, -6)
+		var b := Vector3(0, -1, 6)
+		var up := Vector3(0, tall + 1.0, 0)
+		face.set_faces(PackedVector3Array([a, a + up, b, b, a + up, b + up]))
+		face.backface_collision = true
+		var sheet := CollisionShape3D.new()
+		sheet.shape = face
+		hill.add_child(sheet)
+		var rock := CollisionShape3D.new()
+		rock.shape = BoxShape3D.new()
+		rock.shape.size = Vector3(3, 1.45, 6)
+		rock.position = Vector3(1.55, 0.725, 0)
+		hill.add_child(rock)
+		P.teleport(hill.global_position + Vector3(-1.4, 0.1, 0), false)
+		cam.set_behind(PI / 2)
+		await _ticks(12)
+		I.sim_move(0, 1)
+		var farthest := -9.0
+		for i in 150:
+			await t.physics_frame
+			if i % 40 == 24:
+				I.sim_tap("jump")
+			farthest = maxf(farthest, P.pos.x - hill.global_position.x)
+		I.sim_release_all()
+		if tall > 3.0:
+			t.ok(farthest < 0.0, "a rock behind the face of a hill does not draw her in (%.2f m past it)" % farthest)
+		else:
+			t.ok(farthest > 0.5, "the same rock in the open is climbed (%.2f m on it)" % farthest)
+		hill.free()
+		await _ticks(2)
+	P.stam.fill()
+
+
+## Dropped between two rock faces too steep to stand on: she comes to stand where they hold her, and jumps out of it.
+func _wedged() -> void:
+	var rocks := StaticBody3D.new()
+	t.root.add_child(rocks)
+	rocks.global_position = O + Vector3(0, 40, 0)
+	rocks.set_meta("climb", false)   # nothing to take hold of, as on a boulder or in a tree
+	var steep := deg_to_rad(70.0)
+	for s: float in [-1.0, 1.0]:
+		var up := Vector3(s * cos(steep), sin(steep), 0)
+		var away := Vector3(s * sin(steep), -cos(steep), 0)
+		var box := BoxShape3D.new()
+		box.size = Vector3(1, 5, 5)
+		var cs := CollisionShape3D.new()
+		cs.shape = box
+		rocks.add_child(cs)
+		cs.transform = Transform3D(Basis(away, up, away.cross(up)), Vector3(s * 0.1, 0, 0) + up * 2.5 + away * 0.5)
+	P.teleport(rocks.global_position + Vector3(0.05, 3.6, 0), false)
+	await _ticks(90)
+	var held: Vector3 = P.pos
+	t.ok(P.state == "ground" and held.y > rocks.global_position.y - 0.5, "wedged between two steep faces she stands (%s, %.2f m up)" % [P.state, held.y - rocks.global_position.y])
+	await _ticks(60)
+	t.ok(P.state == "ground" and P.pos.distance_to(held) < 0.05, "and goes on standing")
+	I.sim_tap("jump")
+	await _ticks(14)
+	t.ok(P.pos.y > held.y + 0.4, "she can jump off them (%.2f m)" % (P.pos.y - held.y))
+	rocks.free()
 
 
 func _swim() -> void:

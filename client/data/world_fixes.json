@@ -774,6 +774,44 @@
    {"kit": "pot", "at": [-1230.25, 50, 459.83], "why": "flower pot at a house door"}
   ]
  },
+ "roofs": {
+  "3_11": [
+   {"at": [-1620, 330], "ridge": 34.23, "slope": 0.853, "over": [0.45, 0.65], "why": "the farm's houses"},
+   {"at": [-1618.997, 314.802], "ridge": 35.52, "slope": 0.743, "over": [0.45, 0.6], "why": "the farm's houses"},
+   {"at": [-1631.666, 335.283], "ridge": 32.25, "slope": 0.722, "over": [0.45, 0.65], "why": "the farm's houses"}
+  ],
+  "13_8": [
+   {"at": [1000, -480], "ridge": 27.23, "slope": 0.853, "over": [0.45, 0.65], "why": "the farm's houses"},
+   {"at": [1011.602, -489.869], "ridge": 28.59, "slope": 0.743, "over": [0.45, 0.6], "why": "the farm's houses"},
+   {"at": [988.082, -484.687], "ridge": 21.07, "slope": 0.722, "over": [0.45, 0.65], "why": "the farm's houses"}
+  ],
+  "14_10": [
+   {"at": [1150, 250], "ridge": 33.76, "slope": 0.853, "over": [0.4, 0.65], "why": "the farm's houses"},
+   {"at": [1165.231, 249.925], "ridge": 34.82, "slope": 0.743, "over": [0.4, 0.6], "why": "the farm's houses"},
+   {"at": [1143.905, 238.737], "ridge": 29.86, "slope": 0.722, "over": [0.4, 0.65], "why": "the farm's houses"}
+  ],
+  "6_6": [
+   {"at": [-1000, -850], "ridge": 43.0, "slope": 0.853, "over": [0.45, 0.65], "why": "the farm's houses"},
+   {"at": [-1014.807, -853.572], "ridge": 38.38, "slope": 0.743, "over": [0.45, 0.6], "why": "the farm's houses"},
+   {"at": [-996.776, -837.606], "ridge": 41.2, "slope": 0.722, "over": [0.45, 0.65], "why": "the farm's houses"}
+  ],
+  "18_8": [
+   {"at": [2230.83, -426.299], "ridge": 118.09, "slope": 0.679, "over": [0.45, 0.65], "why": "a lone house"}
+  ],
+  "19_9": [
+   {"at": [2350.994, -22.497], "ridge": 29.55, "slope": 0.709, "over": [0.45, 0.6], "why": "a lone house"}
+  ],
+  "7_7": [
+   {"at": [-740, -580], "ridge": 58.05, "slope": 0.833, "over": [0.45, 0.65], "why": "a lone house"}
+  ],
+  "5_12": [
+   {"at": [-1200, 590], "ridge": 10.31, "slope": 0.547, "over": [0.45, 0.6], "why": "a lone house"}
+  ],
+  "17_9": [
+   {"at": [1863.4, -77], "top": 19.35, "why": "the tower's platform"},
+   {"at": [1888.6, -77], "top": 19.31, "why": "the tower's platform"}
+  ]
+ },
  "own": ["wilds_chest", "wilds_beacon", "wilds_bramble", "wilds_rubble", "wilds_wheel", "wilds_lantern"],
  "grass_clear": [
   {"x": 2088, "z": -58, "r": 2.85, "band": [0.0, 1.65], "inside": 0.045, "why": "worn clearing under the loose timber and the chopping block, with a soft meadow edge"},

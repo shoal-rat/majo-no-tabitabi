@@ -149,9 +149,9 @@ func _finds(t, g, W, calf) -> void:
 			calf.tick(DT, away)
 		t.ok(f.state == "home" and calf._home(i) and calf._shelf[i].visible and not f.node.visible, "%s: thawed, on the shelf" % f.id)
 	t.ok(calf._all_home() and told.n == 1 and calf._song.size() > 20, "all five: told once, and the ice sings")
-	calf.state()["posted"] = calf._day()
+	calf.state()["posted"] = calf.today()
 	t.ok(not calf._answer_there(), "no answer on the same day")
-	calf.state()["posted"] = calf._day() - 1
+	calf.state()["posted"] = calf.today() - 1
 	t.ok(calf._answer_there(), "an answer on the next")
 	for i in 700:
 		calf.drift(DT)

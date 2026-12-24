@@ -17,6 +17,7 @@ const HOUR_SEC := 0.62         # s an hour takes to go by ..
 const LAPSE := Vector2(3.6, 7.5)      # .. and all of them at least and at most
 const EYE := Vector3(-1.25, 1.14, -4.45)      # the camera, in the fire's frame
 const LEFT := 0.245            # rad it looks to her side of the view
+const ROOF := 0.9              # m above or below her seat: she came in over the roof beside the fire and gets up on the ground
 
 var F
 var o: Dictionary
@@ -29,6 +30,7 @@ var b := Basis()               # +z the view over the fire
 var seat := Vector3.ZERO
 var _side := 1.0               # -1: she sits on the other side of it
 var guest
+var _sat := false
 var rng := RandomNumberGenerator.new()
 var _mat: MeshInstance3D
 var _steam: MultiMeshInstance3D
@@ -56,7 +58,9 @@ func run() -> void:
 		au.sfx("cloth_rustle", {"pos": P.pos, "vol": 0.6})
 	G.mode = "cutscene"
 	await ui.fade(1.0, 0.28)
-	if not alive or not _down():
+	if not alive:
+		return
+	if not _down():
 		await _up()
 		return
 	await _wait(0.12)
@@ -65,7 +69,10 @@ func run() -> void:
 	await ui.fade(0.0, 0.7)
 	var said := _greet()
 	while alive:
-		var ways := [["rest", G.t("campfire.do.rest")], ["cook", G.t("campfire.do.cook")]]
+		var ways := [["cook", G.t("campfire.do.cook")]]
+		var B = G.sys("byways")
+		if B and not B.sun_stands():
+			ways.push_front(["rest", G.t("campfire.do.rest")])
 		var K = G.sys("knots")
 		if K and K.owned() > 0:
 			ways.append(["knots", G.t("campfire.do.knots")])
@@ -91,6 +98,10 @@ func abort() -> void:
 	if not alive:
 		return
 	alive = false
+	Pot.shut()
+	var K = G.sys("knots")
+	if K:
+		K.shut()
 	ui.cancel_dialogue()
 	ui.fade(0.0, 0.0)
 	_undo()
@@ -111,6 +122,7 @@ func _down() -> bool:
 	_choose()
 	if not P.stage_seat(seat, _facing(), true):
 		return false
+	_sat = true
 	if not o.get("mat", false):
 		_mat = MeshInstance3D.new()
 		_mat.mesh = Props.piece("mat")
@@ -140,7 +152,11 @@ func _up() -> void:
 	if guest:
 		guest.leave()
 	await ui.fade(1.0, 0.25)
+	if not alive:
+		return
 	_undo()
+	if _sat and absf(P.pos.y - seat.y) > ROOF:
+		P.put(seat + U * 0.05)
 	await _wait(0.08)
 	await ui.fade(0.0, 0.45)
 

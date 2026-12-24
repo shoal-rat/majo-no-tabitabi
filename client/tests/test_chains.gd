@@ -142,6 +142,7 @@ func _go(id: String):
 	p.state().clear()
 	p.begin()
 	t.ok(p.awake and p.chain != null and p.chain.i == 0 and not p.solved, id + " is there, its knots dark")
+	t.eq(p.hung, p.chain.steps.size(), id + ": a knot on its cord for each thing that has to happen")
 	return p
 
 

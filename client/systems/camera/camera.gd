@@ -837,7 +837,8 @@ func _process(rdt: float) -> void:
 	# Orbit about the actual surface normal, including curved towers. The
 	# normal follows the hands around edges. Clamping the input accumulator
 	# avoids a 180-degree discontinuity when circling the back of a wall.
-	if P.state == "climb" and _cine == null and tpos == null:
+	# A vault has no wall to orbit: it is over the edge in half a second.
+	if P.state == "climb" and P.climb.kind != "mantle" and _cine == null and tpos == null:
 		var wall := atan2(P.climb.nx, P.climb.nz)
 		var arc := angle_difference(wall, yaw)
 		yaw += clampf(arc, -CLIMB_ARC, CLIMB_ARC) - arc

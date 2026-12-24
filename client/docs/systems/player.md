@@ -117,6 +117,8 @@ also sweep into overhangs. The hair and coat still have their own spring contact
 - Do: `put(p, snap = false)`, `teleport(p, snap = true)`, `rest_place()`, `set_control(on)`, `mount_broom()`, `dismount_broom(reason)`, `toggle_broom()`,
   `take_damage(amount, opts) -> float`, `heal(n)`, `spend_mana(n)`, `add_mana(n)`, `play_action(name, opts)`,
   `await set_outfit(id)`, `revive()`, `respawn()`, `recalc_stats()`.
+- `set_state` settles what one state owes the next: whatever holds her up (ground, wall, water, broom) gives the second jump
+  and the air dodge back, and whatever catches her in the air (wings, wall, water, broom) ends the fall and the dodge.
 - Command line: `-- --at=x,z | x,y,z`, `--yaw=r`, `--outfit=id`, `--god`, `--broom`, `--wings`, `--autostart`
   (abilities on), `--strip=kind` (captures), `--fly` (free camera), `--play` (start in play mode).
 - Mode: the title flow (`ui.show_title`, called by the story) moves `G.mode` from boot to play. With no ui system, or

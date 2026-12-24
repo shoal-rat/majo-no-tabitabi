@@ -11,7 +11,8 @@ extends Node
 ##   sv.started                    true once a journey runs (web G.started)
 ##
 ## Files (web localStorage keys): user://majo_no_tabitabi_episodes_save_v1.json (the state) and
-## user://majo_no_tabitabi_settings_v1.json (the settings, kept apart). Writes go to a .tmp file first, then rename.
+## user://majo_no_tabitabi_settings_v1.json (the settings, kept apart). Writes go to a .tmp file first, then rename; the
+## journey before the last write stays as .bak, and a journey that cannot be read is read from there.
 ## Headless runs, captures (--offscreen) and --autostart / --nosave never write (web: autostart writes no save) and read
 ## no settings from disk, so tests and captures never touch the player's files; tests that need a real round trip
 ## point `dir` at a scratch folder and set `disabled = false`.
@@ -19,6 +20,10 @@ extends Node
 const SAVE_KEY := "majo_no_tabitabi_episodes_save_v1"
 const SETTINGS_KEY := "majo_no_tabitabi_settings_v1"
 const AUTOSAVE := 45.0   # seconds of play between quiet autosaves (web AUTOSAVE_MS)
+## What a row of a table must be; anything else in it is left out (_row).
+const ROWS := {"quests": TYPE_DICTIONARY, "spells": TYPE_FLOAT, "inventory": TYPE_FLOAT, "upgrades": TYPE_FLOAT,
+	"abilities": TYPE_BOOL, "stamps": TYPE_BOOL}
+const UNWRITTEN := 300.0  # seconds between two words about a disk that takes no save
 ## desktop-only settings rows (systems/ui/mv_settings.gd) on top of the web defaultSettings()
 const DESKTOP_SETTINGS := {"display": "window", "vsync": true, "adaptive": true, "cap60": true, "vibration": true}
 
@@ -36,6 +41,9 @@ var loaded := false          # the running journey came from a save (game:start 
 var quality_stored := false  # a stored settings file named a quality tier (web qualityStored)
 var last_write := -1.0       # seconds (real clock) of the last write
 var writes := 0
+var older := false           # the journey was read from the copy before the last write
+var _whole := false          # the journey's file is one that can be read
+var _told := -INF            # when she was last told that nothing can be written
 var flow: Flow
 var _web
 
@@ -150,26 +158,24 @@ static func _num(v) -> bool:
 	return (v is float and is_finite(v)) or v is int
 
 
-static func sanitize_merge(base: Dictionary, extra: Dictionary) -> Dictionary:
+static func sanitize_merge(base: Dictionary, extra: Dictionary, table := "") -> Dictionary:
 	for k in extra:
 		var v = extra[k]
 		if not base.has(k):
-			base[k] = v   # fields a system added itself (state.story …) are kept as stored
+			v = _row(table, v)
+			if v != null or table == "":
+				base[k] = v   # fields a system added itself (state.story …) are kept as stored
 			continue
 		var d = base[k]
 		if d is Dictionary:
-			if not (v is Dictionary):
-				continue
-			if d.size() > 0:
-				sanitize_merge(d, v)
-			elif k == "quests":
-				for q in v:
-					if v[q] is Dictionary:
-						d[q] = v[q]
-			else:
-				for q in v:
-					if v[q] != null:
-						d[q] = v[q]
+			if v is Dictionary:
+				if d.size() > 0:
+					sanitize_merge(d, v, str(k))
+				else:
+					for q in v:
+						var row = _row(str(k), v[q])
+						if row != null:
+							d[q] = row
 		elif d is float or d is int:
 			if _num(v):
 				base[k] = float(v)
@@ -190,14 +196,21 @@ static func sanitize_merge(base: Dictionary, extra: Dictionary) -> Dictionary:
 	return base
 
 
-static func _deep_merge(base: Dictionary, extra: Dictionary) -> Dictionary:
-	for k in extra:
-		var v = extra[k]
-		if v is Dictionary and base.get(k) is Dictionary:
-			_deep_merge(base[k], v)
-		else:
-			base[k] = v
-	return base
+## A row of `table` as the game can read it, or null.
+static func _row(table: String, v):
+	match ROWS.get(table, TYPE_NIL):
+		TYPE_FLOAT:
+			return v if _num(v) else null
+		TYPE_BOOL:
+			return v if v is bool or _num(v) else null
+		TYPE_DICTIONARY:        # a quest: {state, step, vars}
+			if not (v is Dictionary and v.get("state") is String):
+				return null
+			if not _num(v.get("step")):
+				v["step"] = 0.0
+			if not v.get("vars") is Dictionary:
+				v["vars"] = {}
+	return v
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -217,10 +230,8 @@ func _read_json(path: String):
 		return JSON.parse_string(value) if value is String and not value.is_empty() else null
 	if not FileAccess.file_exists(path):
 		return null
-	var txt := FileAccess.get_file_as_string(path)
-	if txt == "":
-		return null
-	return JSON.parse_string(txt)
+	var json := JSON.new()
+	return json.data if json.parse(FileAccess.get_file_as_string(path)) == OK else null
 
 
 func _write_text(path: String, txt: String) -> bool:
@@ -232,13 +243,22 @@ func _write_text(path: String, txt: String) -> bool:
 	if f == null:
 		push_warning("[save] cannot write %s (%s)" % [tmp, error_string(FileAccess.get_open_error())])
 		return false
-	f.store_string(txt)
+	var bytes := txt.to_utf8_buffer()
+	var err := OK if f.store_buffer(bytes) else ERR_FILE_CANT_WRITE
 	f.close()
-	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
+	if FileAccess.get_size(tmp) != bytes.size():
+		err = ERR_FILE_CANT_WRITE     # a full disk: what stands there stays
+	if err == OK:
+		if path == save_path() and FileAccess.file_exists(path):
+			_move(path, path + (".bak" if _whole else ".broken"))
+		err = _move(tmp, path)
 	if err != OK:
-		push_warning("[save] rename failed for %s (%s)" % [path, error_string(err)])
-		return false
-	return true
+		push_warning("[save] %s is not written (%s)" % [path, error_string(err)])
+	return err == OK
+
+
+static func _move(from: String, to: String) -> Error:
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -250,19 +270,28 @@ func exists() -> bool:
 
 ## The draft used a different wardrobe key. Read either field without unlocking a story outfit.
 static func _migrate_outfit(v: Dictionary) -> void:
-	if v.get("outfit") == "nightgown":
+	if str(v.get("outfit")) == "nightgown":
 		v["outfit"] = "voile"
 	var story = v.get("story")
-	if story is Dictionary and story.get("ownOutfit") == "nightgown":
+	if story is Dictionary and str(story.get("ownOutfit")) == "nightgown":
 		story["ownOutfit"] = "voile"
 
 
-## The stored save without loading it (the title screen). null if none / unreadable.
+## The stored save without loading it (the title screen). null if none / unreadable. The machine may have stopped in the
+## middle of a write: then it is the file that was to follow, or the one before.
 func peek():
 	var v = _read_json(save_path())
-	if v is Dictionary:
-		_migrate_outfit(v)
-	return v if v is Dictionary else null
+	_whole = v is Dictionary and not v.is_empty()
+	older = false
+	for spare in [] if _whole or _web else [".tmp", ".bak"]:
+		v = _read_json(save_path() + spare)
+		older = v is Dictionary and not v.is_empty()
+		if older:
+			break
+	if not (_whole or older):
+		return null
+	_migrate_outfit(v)
+	return v
 
 
 ## A fresh journey in `state`.
@@ -292,21 +321,32 @@ func write(silent: bool = false) -> bool:
 		return false
 	var ok := _write_text(save_path(), JSON.stringify(state, "", false))
 	if ok:
+		_whole = true
 		last_write = _clock
 		writes += 1
 		_autosave_t = 0.0
 		if not silent:
 			G.emit("save:done", null)
+	elif _clock - _told > UNWRITTEN:
+		_told = _clock
+		_say("client.save.unwritten", 6.0)
 	return ok
 
 
+func _say(key: String, sec: float) -> void:
+	var ui = G.sys("ui")
+	if ui and ui.has_method("toast"):
+		ui.toast(G.t(key), {"dur": sec})
+
+
 func erase() -> void:
+	_whole = false
 	if _web and _web.storage():
 		_web.host.erase(SAVE_KEY)
 		return
-	var p := ProjectSettings.globalize_path(save_path())
-	if FileAccess.file_exists(save_path()):
-		DirAccess.remove_absolute(p)
+	for spare in ["", ".tmp", ".bak"]:
+		if FileAccess.file_exists(save_path() + spare):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path() + spare))
 
 
 ## The ui menu calls this before quitting to the title (web resume.clear(): phones only; nothing to clear here).
@@ -330,6 +370,7 @@ func import_web(path: String) -> bool:
 	state = sanitize_merge(default_state(), v)
 	_world_trial_lake(bool(flags().get("majo_trial_lake", false)))
 	if not disabled:
+		_whole = _read_json(save_path()) is Dictionary
 		_write_text(save_path(), JSON.stringify(state, "", false))
 	return true
 
@@ -468,7 +509,7 @@ func load_settings() -> Dictionary:
 	if settings_disk:
 		var stored = _read_json(settings_path())
 		if stored is Dictionary:
-			_deep_merge(settings, stored)
+			sanitize_merge(settings, stored)
 			quality_stored = stored.has("quality")
 	return settings
 

@@ -906,11 +906,6 @@ func sleep() -> void:
 	_letter = null
 
 
-func _day() -> int:
-	var save = G.sys("save")
-	return int(float(save.state.get("playTime", 0.0)) / 1440.0) if save and save.state is Dictionary else 0
-
-
 ## The ledger: the first time all of it, later what is still missing.
 func _read() -> void:
 	var st := state()
@@ -935,10 +930,10 @@ func _read() -> void:
 	dialogue.play(lines, {"id": "calf_ledger", "skippable": true})
 
 
-## The answer to the ice cutter's letter lies on the shelf a day after the post has gone on.
+## The answer to the ice cutter's letter lies on the shelf the day after the post has gone on.
 func _answer_there() -> bool:
 	var st := state()
-	return _home(0) and _day() > int(st.get("posted", 1 << 30)) and not bool(st.get("answered", false))
+	return _home(0) and st.has("posted") and today() != int(st.posted) and not bool(st.get("answered", false))
 
 
 func _answer() -> void:
@@ -1143,7 +1138,7 @@ func _bring_home(i: int) -> void:
 	var st := state()
 	st["home"] = int(st.get("home", 0)) | (1 << i)
 	if f.id == "bag":
-		st["posted"] = _day()
+		st["posted"] = today()
 	var fx = G.sys("fx")
 	if fx:
 		fx.burst("pickup", _place_on_shelf(i) + U_ * 0.2, {"scale": 1.2})
@@ -1237,10 +1232,10 @@ func _fall_on(l: Dictionary, dt: float) -> void:
 		var P = G.sys("player")
 		if fx and P:
 			fx.shake(clampf(1.0 - P.pos.distance_to(foot) / 260.0, 0.0, 1.0) * 0.5, 0.9)
-	if l.said == 2:
-		var q := s - 2.4
-		# it goes under, comes up again and rocks itself quiet; then it is one more berg and melts
-		sink = -2.6 * exp(-0.7 * q) * cos(q * 1.9) + 2.4 + minf(q * 0.03, 1.8)
+	var q := s - 2.92                                              # since it lies
+	if q > 0.0:
+		# it comes up again and rocks itself quiet; then it is one more berg and melts
+		sink = 2.4 * (1.0 - exp(-0.7 * q) * cos(q * 1.9)) + minf(q * 0.03, 1.8)
 		lean = 1.48 + 0.16 * exp(-0.5 * q) * sin(q * 1.7)
 	var drift := out * clampf(s - 3.0, 0.0, 40.0) * 0.35
 	node.transform = Transform3D(Basis(U_, yaw) * Basis(Vector3.RIGHT, lean), foot + drift + U_ * sink)
@@ -1256,7 +1251,7 @@ func drift(dt: float) -> void:
 	if sky == null:
 		return
 	# one night in three has northern lights; every clear one, once the lost things are home
-	var due := _all_home() or _day() % 3 == 1
+	var due := _all_home() or posmod(today(), 3) == 1
 	_show = move_toward(_show, 1.0 if due else 0.0, dt * 0.12)
 	lights.set_shader_parameter("show", _show)
 	var night: float = sky.weather.get("night", 0.0)
