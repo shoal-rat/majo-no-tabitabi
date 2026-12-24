@@ -25,7 +25,8 @@ is, the broom through `broom_air()`.
 | cold water | after dark | −2 | up to 40 m over it |
 
 In a town the houses break it up to their roofs (`still`); in a race, a lesson, a spar, a story scene and where a wind bell
-still sleeps there is none (`calm`).
+still sleeps there is none (`calm`), nor on the way of the light wings' five feathers while they still hang
+(`spells.sources.wants_calm`): they are laid out for a plain glide.
 
 **On the broom.** She takes at most +8 and −1, half of it when she stands still, 15 % while she is told to go down, and none
 of it within a metre of the ground (a landing stays a landing). Wind only ever pushes her aside, never along: a way from

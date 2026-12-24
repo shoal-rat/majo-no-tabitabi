@@ -241,6 +241,9 @@ func _is_calm() -> bool:
 	var bells = G.sys("windbells")
 	if bells and P and int(bells.locked_at(P.pos)) >= 0:
 		return true
+	var M = G.sys("spells")
+	if M and P and not P.on_broom and M.get("sources") and M.sources.wants_calm(P.pos):
+		return true
 	var C = G.sys("combat")
 	return C != null and C.get("spar") != null and C.spar.active
 
