@@ -222,7 +222,7 @@ func _hatch() -> void:
 	var top: Vector3 = S.anchor("c_e2_hatch")
 	await _on_foot(top + Vector3(12, 0, 40))
 	var man = C.get_npc("e2Hatchman")
-	t.ok(await R.until(func(): return man.holder != null, 8.0), "the neighbour has a model")
+	t.ok(await R.until(func(): return man.holder != null and stg._hatch_top != Vector3.ZERO, 8.0), "the neighbour has a model, and his window is there")
 	stg._hatch.phase = "gone"
 	await R.f(3)
 	C._erase(man)
@@ -236,7 +236,9 @@ func _applicant() -> void:
 	await _on_foot(S.anchor("c_e2_applicantSpot") + Vector3(-4, 0, 5))
 	var man = C.get_npc("e2Applicant")
 	t.ok(await R.until(func(): return man.actor != null, 8.0), "the applicant is there")
-	Lib2.stage().hold["e2Applicant"] = true
+	Lib2.stage().hold["e2Applicant"] = true      # as in the scene: she has steadied him, he stands on the road
+	C.air_pose("e2Applicant", S.anchor("c_e2_applicantSpot"), 0.0, false)
+	await R.f(5)
 	var live := [true]
 	var from: Vector3 = man.pos
 	Gate._walk_off(S, func(): return live[0])
@@ -274,11 +276,12 @@ func _mock() -> void:
 	var c: Vector3 = S.anchor("c_e2_mockSky")
 	await _on_foot(S.anchor("c_e2_mockSaya") + Vector3(0, 0, 1.6))
 	await R.until(func(): return R.g.sys("interact").current != null, 4.0)
+	Lib2.lset("mock", "")
 	S.interact()
 	await R.f(10)
 	var hp: float = P.hp
 	var end: float = R.game_time() + 60.0
-	while R.game_time() < end and not said.has("c_e2_mock_win") and not said.has("c_e2_mock_lose"):
+	while R.game_time() < end and str(Lib2.lget("mock", "")) == "":
 		if not P.on_broom and not S.dialogue.active:
 			await R.mount()
 		if P.on_broom and P.pos.y < c.y + 15.0 and not Lib2.stage() == null and _riders_up(c) > 0:
@@ -288,6 +291,7 @@ func _mock() -> void:
 			if to.length() > 0.5:
 				g.emit("spell:cast", {"spell": "wind", "caster": "player", "pos": P.pos, "dir": to.normalized(), "form": "small"})
 		await R.f(6)
+	await R.until(func(): return S.dialogue.active, 8.0)
 	t.ok(said.has("c_e2_mock_win"), "she has blown them all off their brooms (%s)" % [said])
 	t.ok(P.grounded and not P.on_broom and absf(P.pos.y - S.ground(P.pos.x, P.pos.z, P.pos.y + 1.0)) < 0.3, "she stands on the grass when Saya speaks (%.1f m up, on the broom: %s)" % [P.pos.y - S.ground(P.pos.x, P.pos.z, P.pos.y + 1.0), P.on_broom])
 	t.ok((C.pos_of("saya") as Vector3).distance_to(P.pos) < 6.0, "… before her")

@@ -94,10 +94,15 @@ static func _mock(S, ok: Callable) -> void:
 		return
 	var before: Vector3 = rs[0].out_at + Vector3(2.5, 0.0, -3.4)
 	before.y = S.ground(before.x, before.z, before.y + 2.0)
+	var P = X.player()
+	if P:
+		P.set_control(false)     # else she is off on her broom again before the light is back
 	await X.cut(before, atan2(-2.5, 3.4), 0.4, func():
 		if C:
 			for r in rs:
 				C.walk_pose(r.id, r.out_at, PI))
+	if P:
+		P.set_control(true)
 	if not ok.call():
 		return
 	await X.say("c_e2_mock_win" if st.end == "won" else "c_e2_mock_lose", {"npc": "saya"})
