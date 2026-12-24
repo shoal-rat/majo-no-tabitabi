@@ -143,8 +143,8 @@ vec3 silver_hair_lift(vec2 fibre, vec3 p, float n_dot_key, float day_k, vec3 bas
 // lock: r its tone, g 0 under others .. 1 on top, b its number, a looseness; run 0 at the root .. 1 at the tip; dark 1
 // for black hair, silver 1 for hers; outer: the side that faces away from the head. Returns the light's multiplier.
 vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, float facing_key, float dark, float silver, bool outer, out float gloss_out) {
-	vec3 lit = mix(mix(vec3(1.16, 1.08, 1.05), vec3(1.42, 1.30, 1.26), dark), vec3(1.46, 1.17, 1.26), silver);
-	vec3 mid = mix(mix(vec3(0.90, 0.78, 0.82), vec3(1.06, 0.95, 1.02), dark), vec3(1.16, 0.85, 1.12), silver);
+	vec3 lit = mix(mix(vec3(1.27, 1.18, 1.14), vec3(1.42, 1.30, 1.26), dark), vec3(1.46, 1.17, 1.26), silver);
+	vec3 mid = mix(mix(vec3(0.82, 0.69, 0.73), vec3(1.06, 0.95, 1.02), dark), vec3(1.16, 0.85, 1.12), silver);
 	vec3 deep = mix(mix(vec3(0.58, 0.44, 0.53), vec3(0.64, 0.55, 0.69), dark), vec3(0.70, 0.48, 0.78), silver);
 	if (!outer) deep *= mix(vec3(1.0), vec3(0.76, 0.86, 0.95), silver);   // the inside of her curtain is the bluest
 	vec3 line = mix(mix(vec3(0.54, 0.41, 0.47), vec3(0.46, 0.41, 0.54), dark), vec3(0.60, 0.48, 0.74), silver);
@@ -154,7 +154,7 @@ vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, f
 	float under = outer ? 0.75 * (1.0 - lock.g) : max(0.8, 1.0 - lock.g);
 	vec3 ink = mix(mix(lit, mid, shade), deep, under);
 	// every lock has a value of its own, the strands in it stay close together
-	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.62, 0.80, dark), 0.50, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.26, 0.36, dark), 0.26, silver);
+	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.82, 0.80, dark), 0.50, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.26, 0.36, dark), 0.26, silver);
 	// one light hair among them, most of all in black hair
 	ink *= 1.0 + smoothstep(0.86, 1.0, sheet.r) * mix(mix(0.18, 0.42, dark), 0.08, silver) * (0.35 + 0.65 * lock.g);
 	ink *= mix(vec3(1.0), line, sheet.g * 0.85);
