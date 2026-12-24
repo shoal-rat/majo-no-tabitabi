@@ -142,6 +142,9 @@ var safe := Vector3.ZERO
 var safe_t := 0.0
 var swim_t := 0.0
 var wade := false
+var mana_night := 1.6         # mana that comes back in a second without the sun ..
+var mana_day := 6.0           # .. and under it, when it stands high
+var sure_foot := false        # mud, frost and shallow water do not slow her
 var dead_t := 0.0
 var slide_t := 0.0
 var slide_on := false
@@ -185,12 +188,12 @@ var _arena: Node3D
 var _guarded := false        # _world streams its colliders (ground_ready): the loading guard is on
 var _hold_t := 0.0           # game seconds the loading guard has held her
 var _rq := PhysicsRayQueryParameters3D.new()
-var _kc := KinematicCollision3D.new()
-var _visual: Node3D          # top_level: yaw
-var _tilt: Node3D            # bank / pitch / squash
 var _low_q := PhysicsRayQueryParameters3D.new()
 var _lean := 0.0              # s she has been walking against a low wall
 var _hop := false             # this jump is a hop: its height does not hang on the key
+var _kc := KinematicCollision3D.new()
+var _visual: Node3D          # top_level: yaw
+var _tilt: Node3D            # bank / pitch / squash
 var _broom_holder: Node3D
 var _broom_guard: CollisionShape3D             # swept world contact on both ends, only while riding
 var _broom_col: SpringBoneCollisionCapsule3D   # the shaft for her cloth / hair springs while she rides (else parked)
@@ -604,6 +607,16 @@ func recalc_stats() -> void:
 	hp = minf(max_hp, hp if hp > 0.0 else hpf * max_hp)
 	mana = minf(max_mana, mana)
 	stam.recalc(upgrade("stamina"))
+
+
+## What a brew (campfire) or a knot on her broom (knots) has changed: asked when either changes.
+func recalc_gifts() -> void:
+	var F = G.sys("campfire")
+	var K = G.sys("knots")
+	var long: bool = K != null and K.on("long_night")
+	mana_night = 4.0 if long or F != null and F.has("night") else 1.6
+	mana_day = 4.5 if long else 6.0
+	sure_foot = F != null and F.has("road")
 
 
 ## Deal damage. opts { element, from (Vector3), knock (float m/s or Vector3), source, dot }. Returns damage taken.
@@ -1078,6 +1091,7 @@ func set_state(s: String) -> void:
 		if on_broom:
 			_ride_contact(yaw, 0.0)
 		_broom_guard.disabled = not on_broom
+		_feet(not on_broom)
 	var gl := s == "glide"
 	if gl != gliding:
 		gliding = gl
@@ -1091,20 +1105,6 @@ func set_state(s: String) -> void:
 	if s != "climb":
 		climb.kind = ""
 
-		_feet(not on_broom)
-
-func _splash(power: float) -> void:
-	if splash_cd > 0.0:
-		return
-	splash_cd = 0.25
-	var at := Vector3(pos.x, water_surface_at(pos.x, pos.z) + 0.1, pos.z)
-	var water = G.sys("water")
-	if water and water.has_method("spray"):
-		water.spray(at, clampf(power, 0.3, 2.0))
-	else:
-		fx("splash", at, {"power": clampf(power, 0.3, 2.0), "scale": 0.6 + power * 0.5})
-	sfx("splash", clampf(power, 0.3, 1.0))
-	G.emit("player:splash", {"pos": at, "power": power})
 
 ## Field walls and fences are there for her feet only. Coming down from the broom into one she stands on it.
 func _feet(on: bool) -> void:
@@ -1133,6 +1133,19 @@ func _low_ahead(dt: float, I: Dictionary) -> bool:
 	_lean += dt
 	return run > 2.0 or _lean > HOP_LEAN
 
+
+func _splash(power: float) -> void:
+	if splash_cd > 0.0:
+		return
+	splash_cd = 0.25
+	var at := Vector3(pos.x, water_surface_at(pos.x, pos.z) + 0.1, pos.z)
+	var water = G.sys("water")
+	if water and water.has_method("spray"):
+		water.spray(at, clampf(power, 0.3, 2.0))
+	else:
+		fx("splash", at, {"power": clampf(power, 0.3, 2.0), "scale": 0.6 + power * 0.5})
+	sfx("splash", clampf(power, 0.3, 1.0))
+	G.emit("player:splash", {"pos": at, "power": power})
 
 
 # ---- per tick -------------------------------------------------------------------------------------------------------
@@ -1356,7 +1369,8 @@ func _zero_input() -> Dictionary:
 func _stride_factor() -> float:
 	var elements = G.sys("elements")
 	if elements != null and elements.has_method("speed_mul"):
-		return elements.speed_mul(elements.player_r)
+		var k: float = elements.speed_mul(elements.player_r)
+		return 1.0 if sure_foot and k > 0.0 else k
 	return 1.0
 
 
@@ -1429,7 +1443,7 @@ func _step_ground(dt: float, I: Dictionary, pace: float = 1.0) -> void:
 	var max_v := SPRINT if sprint or (air and I.sprint and not winded) else WALK   # a running jump keeps its pace
 	if winded:
 		max_v *= 0.8
-	if wade:
+	if wade and not sure_foot:
 		max_v *= 0.68
 	if guarding:
 		max_v *= 0.45
@@ -1687,6 +1701,7 @@ func _try_jump(hop := false) -> bool:
 	if state == "ground" or coyote > 0.0:
 		buffer = 0.0
 		coyote = 0.0
+		_hop = hop
 		set_state("air")
 		vel.y = JUMP
 		jump_cut = false
@@ -1702,7 +1717,6 @@ func _try_jump(hop := false) -> bool:
 		return true
 	return false
 
-		_hop = hop
 
 func _air_jump(I: Dictionary) -> bool:
 	if air_jumps <= 0:
@@ -1961,7 +1975,7 @@ func _after_move(dt: float) -> void:
 		var light := 1.0
 		if env and "weather" in env:
 			light = clampf(float(env.weather.get("sunlight", 1.0)) * (1.0 - float(env.weather.get("night", 0.0))), 0.0, 1.0)
-		mana = minf(max_mana, mana + maxf(1.6, 6.0 * light) * dt)
+		mana = minf(max_mana, mana + maxf(mana_night, mana_day * light) * dt)
 	# stamina refills on firm ground and on the broom
 	stam.tick(dt, state == "ground" or state == "broom")
 

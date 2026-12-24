@@ -10,7 +10,7 @@ extends RefCounted
 ##   topple   推倒石柱   a cracked column falls the way she strikes it, 60 % of a golem's life
 ##   calm     点上火盆   frost-mad stags are deer again once three braziers burn
 ##   cub      放走小狼   the pack only wants its cub back
-## Afterwards the place is quiet for REST seconds of play (three days): the camp's own fire burns and gives tea, animals
+## Afterwards the place is quiet for REST seconds of play (three days): the camp's own fire burns for her (campfire), animals
 ## graze, what she did stays to be seen. Then somebody moves in again, with another goal where the row has a `then`.
 ## encounters.gd calls resting() and muster() before it spawns a camp, open() after; combat.gd calls update(). State:
 ## encounters.state.goals {id: {t: play time, n: times done}}, absent in older saves. Out: camp:goal {id, goal, how, pay,
@@ -27,7 +27,6 @@ const RING_R := 4.0
 const HOLD_SEC := 22.0
 const PICK_SEC := 2.2
 const LOAD_SEC := 1.1
-const TEA_EVERY := 480.0       # play time between two cups
 const FALL_SEC := 1.05
 const LANE := 7.4              # how far a column reaches
 const NEST := 1.5
@@ -655,29 +654,11 @@ func _light(S: Dictionary) -> void:
 	h.fire = _fire(h.node, 0.12, 0.66, 0.15, 0.12)
 	C.fx.burst("ignite", h.at + Vector3.UP * 0.3, {"scale": 0.8})
 	C.sfx("ignite", {"pos": h.at, "vol": 0.8})
-	var I = G.sys("interact")
-	if I:
-		var hot = I.add({"pos": h.at + Vector3.UP * 0.8, "radius": 2.4, "prompt": G.t("combat.goal.do.tea"),
-			"enabled": func(): return S.after and not C.in_combat, "on_interact": func(): _tea(S)})
-		S.keep.append(hot.remove)
-
-
-## A cup from the kettle: a third of her health and mana, once in eight hours of the day.
-func _tea(S: Dictionary) -> void:
-	var P = C.player
-	var g: Dictionary = E.state.goals.get(S.id, {})
-	var left: float = TEA_EVERY - (E.now() - float(g.get("tea", -1e9)))
-	if left > 0.0:
-		C.toast(G.t("combat.goal.tea.empty"), {"dur": 3.0})
-		return
-	g["tea"] = E.now()
-	P.hp = minf(P.max_hp, P.hp + P.max_hp * 0.35)
-	if P.get("mana") != null and P.get("max_mana") != null:
-		P.mana = minf(P.max_mana, P.mana + P.max_mana * 0.35)
-	C.fx.burst("heal", P.pos + Vector3.UP, {"scale": 1.0})
-	C.fx.burst("steam", S.hearth.at + Vector3.UP * 0.7, {"scale": 0.7})
-	C.sfx("heal", {"pos": P.pos, "vol": 0.7})
-	C.toast(G.t("combat.goal.tea.%d" % (int(g.get("n", 1)) % 3)), {"dur": 4.5})
+	var F = G.sys("campfire")
+	if F:
+		var side := PI * 0.5 if float(S.turn) < PI else -PI * 0.5          # between the two logs
+		S.keep.append(F.add({"id": S.id, "kind": "camp", "pos": h.at, "fire": h.fire, "spout": h.node.to_global(Vector3(0.23, 0.64, 0.0)),
+			"out": h.node.global_rotation.y + side, "enabled": func(): return S.after}).remove)
 
 
 # ---- afterwards --------------------------------------------------------------------------------------------------------------

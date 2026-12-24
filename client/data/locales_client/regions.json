@@ -640,5 +640,9 @@
   "regions.seal_rink.won": "{a} 比 {b}，赢了海豹。输的那只把脸埋进雪里，另外几只在拍手。",
   "regions.seal_rink.lost": "{a} 比 {b}，输给了海豹。它没多看一眼，又去叼下一只冰壶。",
   "regions.seal_rink.draw": "{a} 比 {b}，打平。两边都觉得是自己赢了。",
-  "regions.seal_rink.left": "走远了，这一局就到这里。海豹把冰壶推回了原处。"
+  "regions.seal_rink.left": "走远了，这一局就到这里。海豹把冰壶推回了原处。",
+  "regions.fireside.meet": "路边有个朝火开口的草顶棚子。壶还热着，柴垛是满的，人已经走了。",
+  "regions.fireside.do.seeds": "摘葵花籽",
+  "regions.fireside.do.shrooms": "采萤茸",
+  "regions.fireside.all": "八处路边的火都坐过了。八把壶，没有一把是空的。"
 }

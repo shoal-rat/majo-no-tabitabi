@@ -459,16 +459,14 @@ func _quiet() -> void:
 	t.ok(S.hearth.fire != null and S.hearth.fire.is_visible_in_tree(), "after: a fire burns")
 	P.teleport(S.hearth.at + Vector3(1.5, 0.2, 0.0))
 	await _ticks(3)
-	var it = _hot("combat.goal.do.tea")
-	t.ok(it != null, "after: with a kettle on it")
-	if it != null:
-		P.hp = P.max_hp * 0.3
-		it.on_interact.call()
-		t.ok(P.hp > P.max_hp * 0.6, "after: a cup of tea helps")
-		P.hp = P.max_hp * 0.3
-		it.on_interact.call()
-		t.ok(P.hp < P.max_hp * 0.31, "after: the second has to boil first")
-		P.hp = P.max_hp
+	var F = g.sys("campfire")
+	t.ok(_hot("campfire.do.sit") != null and F.spots.any(func(s): return s.id == S.id), "after: she can sit down at it")
+	F.cstate().erase("cup")
+	P.hp = P.max_hp * 0.3
+	t.ok(F.cup() and P.hp > P.max_hp * 0.6, "after: a cup of tea helps")
+	P.hp = P.max_hp * 0.3
+	t.ok(not F.cup() and P.hp < P.max_hp * 0.31, "after: the second has to boil first")
+	P.hp = P.max_hp
 	await _secs(4.0)
 	C.camps_enabled = true
 	var c: Dictionary = S.camp
