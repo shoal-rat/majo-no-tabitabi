@@ -428,7 +428,7 @@ func _fog() -> MultiMeshInstance3D:
 	mat.set_shader_parameter("middle", ISLAND)
 	if _sky:
 		mat.set_shader_parameter("cloud_billow", _sky.banks.mat.get_shader_parameter("cloud_billow"))
-	var small := _billows(puffs, 14, mat)
+	var small := _billows(puffs, 16, mat)
 	var great := _billows(heads, 36, mat)
 	great.position = ISLAND
 	great.add_child(small)

@@ -90,6 +90,10 @@ func _do(R, o: Dictionary) -> String:
 		RenderingServer.force_draw(false, 0.0)
 		RenderingServer.force_draw(false, 0.0)
 		R.get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.tmp/sweep/img/%s%s.png" % [pre, row.name]))
+		if row.has("mirror"):      # what the water's mirror holds
+			var M = G.sys("water").mirror
+			M.vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.tmp/sweep/img/%s%s_mirror.png" % [pre, row.name]))
+			said.append("mirror %s level %.2f near %.2f far %.0f fov %.1f eye %s look %s crop %s" % [M.vp.size, M.level, M.cam.near, M.cam.far, M.cam.size, M.cam.global_position, -M.cam.global_basis.z, M.crop])
 		var vr: RID = R.sky.view.get_viewport_rid()
 		said.append("%s%s prims %d + %d" % [pre, row.name,
 			RenderingServer.viewport_get_render_info(vr, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),

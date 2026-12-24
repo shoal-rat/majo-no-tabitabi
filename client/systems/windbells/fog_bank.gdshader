@@ -14,7 +14,8 @@ uniform float opening = 0.0;
 uniform sampler3D cloud_billow : filter_linear_mipmap, repeat_enable;
 varying vec3 v_wp;
 varying vec3 v_n;               // outward from its own billow
-varying vec3 v_state;           // the light the other heads let through, how open it lies, how much of the billow is there
+varying vec4 v_state;           // the light the other heads let through, how open it lies, how much of the billow is there,
+                                // how far its growth stands out
 
 // the finer growth on a billow (m), as on the clouds in the sky (cloud_density.gdshaderinc LOBES_FINE)
 float growth(vec3 p, float lod) {
@@ -27,9 +28,10 @@ void vertex() {
 	float d = distance(CAMERA_POSITION_WORLD, c), k = smoothstep(0.0, 1.0, opening * 1.5 - 0.5 * own);
 	float there = (1.0 - k) * smoothstep(16.0, 72.0, d - r) * (1.0 - smoothstep(820.0, 950.0, distance(CAMERA_POSITION_WORLD, middle)));
 	vec2 out_way = normalize(c.xz - middle.xz + vec2(1e-3, 0.0));
-	vec3 at = vec3(c.x, c.y * there, c.z) + vec3(out_way.x * 74.0, -24.0, out_way.y * 74.0) * k + vec3(1.5, 1.0, 1.5) * sin(mv_wind.w * vec3(0.11, 0.17, 0.13) + own * 40.0);
+	vec3 at = vec3(c.x, c.y * there - 5.0, c.z) + vec3(out_way.x * 74.0, -24.0, out_way.y * 74.0) * k + vec3(1.5, 1.0, 1.5) * sin(mv_wind.w * vec3(0.11, 0.17, 0.13) + own * 40.0);
 	u = normalize(mat3(MODEL_MATRIX) * u);
-	v_wp = at + u * vec3(1.0, 0.9, 1.0) * there * (r + growth(c + u * r, 0.5) * clamp(r / 22.0, 0.3, 1.5));
+	float lumps = clamp(r / 11.0, 0.5, 2.8);
+	v_wp = at + u * vec3(1.0, 0.9, 1.0) * there * (r + growth(c + u * r, 0.5) * lumps);
 	vec3 key = mv_fog.xyz, p = c + u * r;
 	float free = 1.0, open = 1.0;
 	for (int i = 0; i < HEADS; i++) {
@@ -39,7 +41,7 @@ void vertex() {
 		if (far > 0.0) free *= mix(1.0, smoothstep(0.55, 1.10, length(v - key * far) / R), smoothstep(0.0, 0.5 * R, far));
 		open *= mix(0.42, 1.0, smoothstep(-0.10 * R, 0.42 * R, off - R));
 	}
-	v_state = vec3(free, open, there);
+	v_state = vec4(free, open, there, lumps);
 	v_n = u;
 	VERTEX = (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * u);
@@ -52,17 +54,24 @@ void fragment() {
 	vec3 dir = to / far;
 	for (int i = 0; i < 4; i++) g += K[i] * growth(v_wp + K[i] * e, lod);
 	g /= 4.0 * e;
-	vec3 n = normalize(u - 1.25 * (g - u * dot(g, u)));
-	float rim = dot(u, -dir), crest = clamp(0.86 + growth(v_wp, lod) * 0.075, 0.40, 1.0);
+	float near = 1.0 - smoothstep(140.0, 420.0, far), grey = mv_sky.z;
+	if (near > 0.01) {      // close by the billows carry smaller ones
+		vec3 f = vec3(0.0);
+		for (int i = 0; i < 4; i++) f += K[i] * growth((v_wp + K[i] * e * 0.4) * 3.3 + 71.0, lod);
+		g += f * (0.30 * near / (4.0 * e * 0.4 * 3.3));
+	}
+	vec3 n = normalize(u - 0.95 * min(v_state.w, 2.0) * (1.0 - 0.45 * grey) * (g - u * dot(g, u)));
+	float rim = dot(u, -dir), crest = clamp(0.86 + growth(v_wp, lod) * 0.075, mix(0.40, 0.70, grey), 1.0);
 	float sun = smoothstep(-0.20, 1.16, mix(dot(u, key), dot(n, key), 0.62)) * v_state.x * crest * mix(0.72, 1.0, v_state.y);
 	float behind = max(dot(dir, key), 0.0);
 	sun += 0.75 * behind * behind * (1.0 - smoothstep(0.05, 0.55, rim)) * v_state.x;      // against the light the edges glow
-	float sky = v_state.y * (0.62 + 0.38 * n.y) * crest * mix(0.62, 1.0, smoothstep(0.0, 34.0, v_wp.y));
+	float sky = mix(v_state.y, 1.0, 0.5 * grey) * (0.62 + 0.38 * n.y) * crest * mix(0.62, 1.0, smoothstep(0.0, 34.0, v_wp.y)) + 0.22 * grey;
 	vec3 air = mv_dome(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)));
-	vec3 c = cloud_colour(vec3(0.5 * sun, clamp(sky, 0.0, 1.0), cloud_code(far)), air);
-	float foot = 1.0 - smoothstep(-2.0, 20.0, v_wp.y + 0.8 * growth(v_wp * vec3(1.0, 0.4, 1.0) + 60.0, lod));
-	ALBEDO = mv_surface_out(mix(c, mix(c, air, 0.65), foot));
-	ALPHA = smoothstep(0.03, 0.34, rim) * (1.0 - 0.85 * foot * foot);
+	vec3 c = cloud_colour(vec3(0.5 * sun * (1.0 - 0.5 * grey), clamp(sky, 0.0, 1.0), cloud_code(far)), air);
+	// its foot stands in the haze it sheds over the sea
+	float foot = 1.0 - smoothstep(-2.0, 22.0, v_wp.y + 0.8 * growth(v_wp * vec3(1.0, 0.4, 1.0) + 60.0, lod));
+	ALBEDO = mv_surface_out(mix(c, air, mix(0.18, 0.62, smoothstep(160.0, 520.0, far)) * foot + 0.25 * grey * (1.0 - foot)));
+	ALPHA = smoothstep(0.03, 0.34 + 0.20 * near, rim);
 	ALPHA_SCISSOR_THRESHOLD = 0.18;
 	ALPHA_ANTIALIASING_EDGE = 0.55;
 }

@@ -32,6 +32,7 @@ uniform vec3 bark_col = vec3(0.12, 0.08, 0.05);
 uniform vec3 fruit_col = vec3(0.55, 0.03, 0.02);
 uniform float blossom = 0.0;              // 1: petals (paler, brighter, less hue shift)
 uniform float leafy = 0.0;                // the share of a blossoming crown's cards that are young leaves
+uniform float bounce = 1.0;               // how much of the engine's bounced light it takes: light() holds the sky's already
 uniform float shut = 1.25;                // how fast the sun dies inside the crown (per mean radius)
 uniform vec2 cut = vec2(0.10, 0.32);      // alpha scissor and edge: their sum is the atlas' cut-off; the first below it lets
                                           // MSAA soften a leaf's edge, (0.42, 0) without MSAA
@@ -46,6 +47,14 @@ varying vec4 v_season;     // winter, autumn, bare, the tree's number
 varying flat int v_solid;  // 0 leaf card, 1 fruit, 2 stem
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+// The sun falls into a wood through wells: columns along its rays, a stride or three across, where no clump of leaves
+// throws a shade. Every tree keeps the same ones free, so they reach the ground as pools of light and touch the leaves on
+// their way.
+bool sun_well(vec3 wp) {
+	vec2 at = wp.xz - mv_fog.xz * (wp.y / max(mv_fog.y, 0.2));
+	return textureLod(look_noise, at / 41.0, 0.0).g + 0.45 * (textureLod(look_noise, at / 190.0, 0.0).r - 0.5) > 0.625;
+}
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -89,6 +98,18 @@ void vertex() {
 				if (v_solid == 1 || season_kind == 3 || fract(number * 13.7) > 0.5) keep = 0.0;
 				else UV = (fract(UV * 4.0) + vec2(1.0, 1.0)) * 0.25;
 			}
+		}
+
+		if (ortho && v_solid == 0 && sun_well((MODEL_MATRIX * vec4(axial ? mix(CUSTOM1.xyz, VERTEX, 0.6) : VERTEX, 1.0)).xyz)) keep = 0.0;
+		// before the lens whole branches give way, never leaf by leaf: those in its face and those between it and the rider
+		if (main_view && v_solid == 0) {
+			vec3 cam = CAMERA_POSITION_WORLD, mid = (MODEL_MATRIX * vec4(axial ? CUSTOM1.xyz : VERTEX, 1.0)).xyz;
+			if (axial) {
+				vec3 way = M * NORMAL;
+				mid += way * clamp(dot(cam - mid, way) / max(dot(way, way), 1e-4), 0.0, 2.2);
+			}
+			float room = clamp(sc, 0.8, 1.6);
+			keep *= smoothstep(0.9 * room, 2.7 * room, distance(cam, mid)) * (1.0 - mv_leaf_fade((VIEW_MATRIX * vec4(mid, 1.0)).xyz, CAMERA_VISIBLE_LAYERS, 0.35 * room));
 		}
 
 		vec3 at = VERTEX, off = vec3(0.0);
@@ -151,8 +172,8 @@ void vertex() {
 }
 
 void fragment() {
-	if (v_solid < 2 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
-	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
+	if (v_solid == 1 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
+	if (v_solid > 0 && mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
 	vec4 tx = texture(atlas, UV);
 	float sky = v_data.x, h = clamp(v_data.y, 0.0, 1.0), alpha = tx.a;
 	vec3 c;
@@ -197,7 +218,8 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = cut.y;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
-	AO_LIGHT_AFFECT = 0.25 * (1.0 - smoothstep(30.0, 90.0, length(VERTEX)));
+	AO = bounce;
+	AO_LIGHT_AFFECT = bounce < 1.0 ? 0.0 : 0.25 * (1.0 - smoothstep(30.0, 90.0, length(VERTEX)));
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	mv_key_layer = mv_key_terms(FOG, vec3(0.0));
