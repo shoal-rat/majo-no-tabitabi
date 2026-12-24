@@ -293,6 +293,23 @@ func spawn_group(g: Dictionary, kinds: Array):
 	return made
 
 
+## `c` is born of `e` or came at its call: it counts wherever `e` counts (camp, elite's band, roadside spot, wave, trial),
+## goes when that goes, and leaves nothing behind where `e` leaves nothing. Call it while `e` still stands.
+func join(c: Foe, e: Foe) -> void:
+	c.encounter = e.encounter
+	c.wave = e.wave
+	c.persistent = e.persistent
+	c.no_drop = e.no_drop
+	c.phantom = e.phantom
+	for g in [e.encounter, e.camp]:
+		if g is Dictionary and g.has("alive") and not g.alive.has(c):
+			g.alive.append(c)
+	if e.wave is Dictionary:
+		e.wave.members.append(c)
+	if C.trials.members.has(e):
+		C.trials.members.append(c)
+
+
 func despawn_group(g: Dictionary) -> void:
 	var alive: Array = g.alive
 	while not alive.is_empty():

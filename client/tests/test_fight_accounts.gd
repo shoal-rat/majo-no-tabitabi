@@ -34,6 +34,8 @@ func run(t_) -> void:
 	await _cut_spells()
 	await _beam()
 	await _stolen()
+	await _halves()
+	await _called()
 	await _on_foot()
 	C.clear()
 	g.sys("input").sim_release_all()
@@ -183,6 +185,52 @@ func _camp(id: String, kinds: Array) -> Dictionary:
 
 func _split(e: Foe) -> void:
 	C.damage(e, e.max_hp * 0.4, {"element": "wind", "source": P})
+
+
+func _halves() -> void:
+	C.clear()
+	var c := _camp("test_blob", [["blob", 1]])
+	_split(c.alive[0])
+	E._prune(c)
+	t.eq(c.alive.size(), 2, "a split blob leaves two in the camp")
+	E.despawn_group(c)
+	t.eq(C.enemies.size(), 0, "and they go when the camp does")
+	# a wave ends with the halves
+	var ended := [false]
+	(func(): ended[0] = await C.spawn_wave([["blob", 1]], base + Vector3(0, 0, 10), {"stagger": 0.0})).call()
+	await _ticks(2)
+	var e: Foe = C.enemies[0]
+	_split(e)
+	await _ticks(2)
+	t.ok(e.dead and C.enemies.size() == 2 and not ended[0], "a wave is not over while the halves stand")
+	for h: Foe in C.enemies.duplicate():
+		C.kill(h, "hit")
+	await _ticks(2)
+	t.ok(ended[0], "it is when they are down")
+	# Fran's trial: phantoms like the one they came from, swept up at the end
+	C.trials.members.clear()
+	e = C.spawn("blob", _at(0, 10))
+	e.no_drop = true
+	e.phantom = true
+	C.trials.members.append(e)
+	_split(e)
+	t.ok(C.trials.members.size() == 3 and C.enemies.all(func(q: Foe) -> bool: return q.no_drop and q.phantom), "the halves of a phantom are phantoms")
+	C.trials._cleanup()
+	t.eq(C.enemies.size(), 0, "none stays behind in the ring")
+	C.clear()
+	await _ticks(2)
+
+
+func _called() -> void:
+	var c := _camp("test_pack", [["wolf", 1]])
+	var e: Foe = c.alive[0]
+	e.data["pack_leader"] = true
+	C.damage(e, e.max_hp * 0.6, {"element": "earth", "source": P})
+	t.eq(c.alive.size(), 3, "the wolves a leader calls belong to the camp")
+	E.despawn_group(c)
+	t.eq(C.enemies.size(), 0, "and leave with it")
+	C.clear()
+	await _ticks(2)
 
 
 # ---- the raider ----------------------------------------------------------------------------------------------------------

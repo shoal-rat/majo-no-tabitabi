@@ -172,6 +172,8 @@ exposed 2.2 s); one that finds her in dodge i-frames opens the attacker (「看�
 - `encounters`: `armed()` (camps spawn once quest "apprentice" is done, or `force_armed`, or `--foes=1`), `calm()`
   (story busy, the finale, dialogue, the spar, the eclipse crossing), `stats()`, `force_ambush()`, `force_thief()`.
   Events `combat:ambush {kind, count}`, `combat:firstMeet {type}`, `combat:elite {id}`, `combat:campCleared {id}`.
+  `join(foe, other)`: a foe born of another (a blob's halves) or called by it (a wolf's howl) counts wherever that one
+  counts (camp, band, roadside spot, wave, trial) and goes when that goes.
 - `make_elite(foe, affixes)`, `cycle_lock()`, `nearest(pos, r, filter)`, `within(pos, r)`, `after(sec, fn, owner)`,
   `hitstop(sec)`, `text(pos, s, o)` (floating text: `kind` dmg | word | call, `target`, `color`, `size`, `dur`; the
   labels themselves are `ctext`), `clear()`, `stats()`.
