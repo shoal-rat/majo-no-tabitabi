@@ -125,6 +125,19 @@ func has(id: String) -> bool:
 	return _brew == id
 
 
+## What is in her now, "" when nothing is.
+func brewed() -> String:
+	return _brew
+
+
+func tint(id: String) -> Color:
+	return Color(str(Brews.row(data, id).get("tint", "#ffffff")))
+
+
+func span(id: String) -> float:
+	return maxf(1.0, Brews.lasts(data, Brews.row(data, id)))
+
+
 func left() -> float:
 	return maxf(0.0, _till - now()) if _brew != "" else 0.0
 

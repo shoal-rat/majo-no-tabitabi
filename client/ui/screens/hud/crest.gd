@@ -30,6 +30,10 @@ var life_of: Label
 var mana_num: Label
 var status_row: HBoxContainer
 var chips := {}                       # status -> {node, on, t}
+var brew: Control
+var _brew_id := ""
+var _brew_f := 1.0
+var _brew_col := Color.WHITE
 var low := false
 var _t := 0.0
 var rest_k := 0.0
@@ -77,6 +81,37 @@ func build() -> void:
 	bars.add_child(status_row)
 	for s in T.STATUS:
 		chips[s] = {"node": _chip(s), "on": false, "t": 1.0}
+	_build_brew()
+
+
+## What she drank at a fire (systems/campfire): its name, and a ring round a dot of its colour that runs out with it.
+func _build_brew() -> void:
+	brew = Control.new()
+	brew.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	brew.set_meta("bg", MvBox.make(brew, "status", Rect2()))
+	brew.set_meta("ring", U.drawer(brew, Rect2(6, 4, 13, 13), func(ci):
+		ci.draw_circle(Vector2(6.5, 6.5), 2.6, _brew_col, true, -1.0, true)
+		ci.draw_arc(Vector2(6.5, 6.5), 5.4, -PI * 0.5, -PI * 0.5 + TAU * maxf(0.02, _brew_f), 28, _brew_col, 1.7, true)))
+	brew.set_meta("lb", U.label(brew, "", "display", 11.5, T.STAR, 600, 0.08, true, 1.0))
+	status_row.add_child(brew)
+	brew.visible = false
+
+
+func _update_brew() -> void:
+	var F = G.sys("campfire")
+	var id: String = F.brewed() if F else ""
+	if id != _brew_id:
+		_brew_id = id
+		brew.visible = id != ""
+		if id != "":
+			_brew_col = F.tint(id)
+			brew.get_meta("lb").text = G.t("campfire.brew.%s.name" % id)
+			_size_chip(brew)
+	if id != "":
+		var f := snappedf(F.left() / F.span(id), 0.01)
+		if f != _brew_f:
+			_brew_f = f
+			brew.get_meta("ring").queue_redraw()
 
 
 func _chip(s: String) -> Control:
@@ -109,6 +144,7 @@ func _size_chip(chip: Control) -> void:
 func relabel() -> void:
 	for s in chips:
 		_size_chip(chips[s].node)
+	_brew_id = ""
 
 
 ## web setArc: the fill follows at once; the ghost trails a drop (≥ .05/s, faster for big drops)
@@ -131,6 +167,7 @@ static func _step_arc(b: Dictionary, frac: float, rdt: float) -> bool:
 
 func update(v: Dictionary, veil: float, rest_on: bool, rdt: float) -> void:
 	_t += rdt
+	_update_brew()
 	var dirty := _step_arc(life, v.hp / v.max_hp, rdt)
 	dirty = _step_arc(mana, v.mana / v.max_mana, rdt) or dirty
 	var is_low: bool = v.hp / v.max_hp < 0.3 and not v.dead
