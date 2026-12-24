@@ -31,6 +31,12 @@ func _bus(name: String) -> float:
 
 ## What the game does just now, one number or word per row.
 func _does() -> Dictionary:
+	var last := -1.0
+	for i in 40:                       # a jingle holds the music down for a while: wait until its level stands
+		if is_equal_approx(last, _bus("Music")):
+			break
+		last = _bus("Music")
+		await frames(20)
 	return {"master": _bus("Master"), "music": _bus("Music"), "sfx": _bus("Sfx"), "sens": await _turn(true), "invertY": await _turn(false), "quality": g.quality.name,
 		"look": g.sys("sky").look_name, "shake": cam._motion, "cinematic": _breath(), "hints": _hint(), "sprintMode": await _sprint(),
 		"trackpadMode": I.trackpad.enabled, "trackpadSwipe": I.trackpad.swipe_enabled, "trackpadReverse": I.trackpad.get("reverse"), "trackpadThreshold": I.trackpad.get("threshold"),
