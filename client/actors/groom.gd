@@ -30,6 +30,7 @@ const OWN := {
 const NEAR := 14.0
 static var _files := {}    # style → its header and arrays
 static var _meshes := {}   # asset/style/part → ArrayMesh
+static var _fringes := {}  # style → Texture2D
 
 
 static func comb(root: Node, id: String, own := "") -> void:
@@ -37,6 +38,9 @@ static func comb(root: Node, id: String, own := "") -> void:
 		return
 	var row: Dictionary = WORN[id]
 	var style: String = own if own else row.style
+	var face := root.find_child("akari_face", true, false)
+	if face:
+		face.set_meta(&"cut", style)   # whose shade lies on it (actors/faces.gd)
 	for part in ["locks", "under", "fine", "tie"]:
 		var mi := root.find_child(row.get(part, ""), true, false) as MeshInstance3D if row.has(part) else null
 		if mi == null or mi.skin == null or mi.mesh == null:
@@ -68,6 +72,18 @@ static func _read(style: String) -> Dictionary:
 				head["raw"] = raw.slice(4 + n).decompress(int(head.size), FileAccess.COMPRESSION_DEFLATE)
 				_files[style] = head
 	return _files[style]
+
+
+## Where a style hangs before the face, seen from the front (1 open, 0 covered; tools/look/gen-hair.mjs, fringe).
+static func fringe(style: String) -> Texture2D:
+	if not _fringes.has(style):
+		var file := _read(style)
+		var at = file.get("fringe")
+		_fringes[style] = null
+		if at is Dictionary:
+			var n := int(at.n)
+			_fringes[style] = ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_L8, file.raw.slice(int(at.at), int(at.at) + n * n)))
+	return _fringes[style]
 
 
 static func _build(mi: MeshInstance3D, style: String, part: String) -> ArrayMesh:

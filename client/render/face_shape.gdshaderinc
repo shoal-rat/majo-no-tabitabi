@@ -72,10 +72,9 @@ vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw
 	// this reaches further back than the rest: there the open ring lies behind z -0.03.
 	vec2 g = vec2(0.0);
 	g.y = f_grow.x * smoothstep(1.336, 1.388, y) * (1.0 - smoothstep(1.432, 1.500, y)) - f_grow.z * (1.0 - smoothstep(1.296, 1.346, y));
-	// a woman's chin draws in to a soft point; a man's jaw (his share of the ridge) stays wide below the mouth and turns in
-	// one curve from the ear to a broad chin
+	// a woman's chin draws in to a soft point; a man's jaw (his share of the ridge) runs from the ear straight to a broad chin
 	float under = 0.40 * clamp((1.336 - y) / 0.036, 0.0, 1.0);
-	float broad = 0.10 * (1.0 - smoothstep(1.322, 1.352, y)) - 0.34 * (1.0 - smoothstep(1.302, 1.334, y));
+	float broad = 0.22 * (1.0 - smoothstep(1.318, 1.372, y)) - 0.30 * (1.0 - smoothstep(1.298, 1.326, y));
 	g.x = -x * f_grow.y * (mix(under, broad, f_grow.w) + 0.035 * exp(-pow((y - 1.372) / 0.022, 2.0)));
 	g.y += min(2.0 * f_grow.y, 1.0) * f_grow.w * 0.0008 * (1.0 - smoothstep(1.302, 1.324, y)) * (1.0 - smoothstep(0.0, 0.016, x));
 	// the bridge of the nose lies deeper than the forehead it moves up to: bring it forward between the brows

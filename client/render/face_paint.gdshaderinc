@@ -74,11 +74,10 @@ float face_lash(float at, vec2 drawn, vec4 f_lash) {
 	float line = f_lash.x * (0.45 + 1.65 * smoothstep(0.02, 0.40, at) + 0.95 * smoothstep(0.45, 0.84, at)) * mix(1.0, 0.25, smoothstep(0.90, 1.0, at));
 	vec2 q = vec2(at * 49.0, drawn.y);
 	float d = q.y - line;
-	d = min(d, face_hair(q, vec2(45.8, 0.5), line + 4.3 * l, 0.90));
-	d = min(d, face_hair(q, vec2(41.8, 1.2), line + 5.2 * l, 1.10));
-	d = min(d, face_hair(q, vec2(37.4, 1.3), line + 4.0 * l, 1.05));
-	d = min(d, face_hair(q, vec2(32.6, 1.1), line + 2.3 * l, 0.90));
-	d = min(d, face_hair(q, vec2(8.0, -0.9), line + 1.6 * l, 0.60));
+	d = min(d, face_hair(q, vec2(45.6, 0.8), line + 4.6 * l, 1.15));
+	d = min(d, face_hair(q, vec2(41.2, 1.6), line + 5.2 * l, 1.30));
+	d = min(d, face_hair(q, vec2(36.2, 1.8), line + 3.4 * l, 1.25));
+	d = min(d, face_hair(q, vec2(8.0, -0.9), line + 1.2 * l, 0.70));
 	return d;
 }
 
@@ -172,10 +171,21 @@ vec3 face_ear(vec3 c, vec3 at, vec3 base, float close) {
 	return c * mix(vec3(1.0), vec3(0.46, 0.31, 0.28), 0.80 * lobe * close * side);
 }
 
+// The shade the hair throws on the skin: the locks before the face as seen from the front (1 open, 0 covered; actors/groom.gd),
+// moved away from the light, soft at its edge, a second fainter one close to the hair. at: on the face as it is shaped (m).
+vec3 face_fringe(sampler2D locks, vec3 at, vec3 key) {
+	vec2 from = vec2(clamp(key.x, -0.7, 0.7) * 0.010, 0.0050 + 0.0065 * clamp(key.y, 0.0, 1.0));
+	vec2 q = vec2(at.x + 0.096, 1.500 - at.y);
+	float thrown = smoothstep(0.75, 0.25, texture(locks, (q + vec2(from.x, -from.y)) / 0.192).r);
+	float close = smoothstep(0.95, 0.10, texture(locks, (q + vec2(from.x, -from.y) * 0.40) / 0.192).r);
+	float front = smoothstep(-0.010, 0.030, at.z);
+	return mix(vec3(1.0), vec3(0.93, 0.74, 0.74), 0.92 * thrown * front) * mix(vec3(1.0), vec3(0.93, 0.86, 0.90), 0.6 * close * front);
+}
+
 // The skin of the face. line: the line map; base: the skin's own colour; mood.x: joy or shyness.
 //   face_k  blush, grown lines, old lines, lips    face_more  beard, pupil, lights in the eye, -
-//   bridge: 1 a drawn nose with a ridge, 0 a child's
-vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4 f_skin, vec4 f_more, float bridge, vec4 mood, float far) {
+//   bridge: 1 a drawn nose with a ridge, 0 a child's    high: how much rose shade the top of the forehead has by itself
+vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4 f_skin, vec4 f_more, float bridge, vec4 mood, float far, float high) {
 	vec2 p = vec2(abs(uv.x * 0.24 - 0.12), 1.515 - uv.y * 0.24);
 	float sx = uv.x * 0.24 - 0.12;
 	vec3 c = base;
@@ -201,7 +211,7 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4
 	vec2 e = (p - vec2(0.0350, 1.4010)) / vec2(0.0270, 0.0210);
 	c *= mix(vec3(1.0), vec3(1.0, 0.905, 0.895), 0.55 * exp(-1.6 * dot(e, e)));
 	// the fringe keeps the top of the forehead in a soft rose shade
-	c *= mix(vec3(1.0), vec3(0.95, 0.79, 0.79), 0.90 * smoothstep(1.4140, 1.4500, p.y + 0.10 * p.x));
+	c *= mix(vec3(1.0), vec3(0.95, 0.79, 0.79), 0.90 * high * smoothstep(1.4140, 1.4500, p.y + 0.10 * p.x));
 	// nose: one light, one short shade on the side away from the key
 	float side = key.x < 0.0 ? -1.0 : 1.0;
 	float close = 1.0 - smoothstep(0.0009, 0.0026, fwidth(uv.y) * 0.24);
