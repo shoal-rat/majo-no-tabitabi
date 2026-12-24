@@ -278,9 +278,9 @@ vec3 mv_hay(vec3 c, vec2 p, float above, float fw) {
 }
 
 // Leaves on the wall: m = how deep inside the plant's mass (> 0), kind 0 ivy, 1 creeper turning red, 2 wisteria,
-// 3 climbing rose. nz = brush and noise values here, rich: leaf by leaf near by. Returns the leaf colour and its cover.
-vec4 mv_leaves(vec2 q, float m, int kind, float px, vec4 nz, bool rich) {
-	float near_k = rich ? 1.0 - smoothstep(0.022, 0.070, px) : 0.0;
+// 3 climbing rose. nz = brush and noise values here, each_leaf: leaf by leaf near by. Returns the leaf colour and its cover.
+vec4 mv_leaves(vec2 q, float m, int kind, float px, vec4 nz, bool each_leaf) {
+	float near_k = each_leaf ? 1.0 - smoothstep(0.022, 0.070, px) : 0.0;
 	vec3 dark = vec3(0.014, 0.052, 0.030), body = vec3(0.045, 0.142, 0.038), high = vec3(0.170, 0.300, 0.070);
 	if (kind == 1) { float t = smoothstep(0.40, 0.66, nz.g); body = mix(body, vec3(0.300, 0.062, 0.036), t); high = mix(high, vec3(0.560, 0.170, 0.055), t); }
 	float clump = smoothstep(0.30, 0.72, 0.65 * nz.b + 0.35 * nz.a + 0.12 * m);        // the plant hangs in lit bunches

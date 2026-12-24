@@ -127,18 +127,24 @@ two inns, which are rooms of `parts.json`, take the same way.
 - The two inns share one plan and one hand (`inn()` in the same tool, `house_kit.gd` `_inn`): oak posts, rails and
   crooked braces carry the timber of the upper storeys down to the street, field stones along the foot, a rose up the
   street corner, a lantern on either side of the wide door, benches, casks and tubs where nobody walks.
-- `house_kit.gd` holds the shapes, `house_parts.gd` joins them on a worker thread into a few still meshes a chunk:
-  roofline, lived-in things, window trim, fine parts (leaves, slats, handles) and a shadow mesh with a tenth of the
-  triangles. Each layer has its own range by tier (`REACH`); low keeps the roofline only. Crates, casks, tubs, wood
-  piles, benches, buttresses, chimneys, dormers, lofts, turrets and stair towers are solid and not climbable.
+- `house_kit.gd` holds the shapes, `house_parts.gd` joins them into still meshes: roofline, lived-in things, window trim,
+  fine parts (leaves, slats, handles), a shadow mesh with a tenth of the triangles, and the crest, the roofline's large
+  faces, which stands in for it from 64 m on (40, 50, 110 on low, med, ultra). Each layer has its own range by tier
+  (`REACH`) and its own squares, 4 to 10 to a side of a chunk. A square is built on a worker thread, the nearest first,
+  when the camera is within its range and 56 m, and goes again 112 m beyond it: a cup on a sill is seen to 24 m and need
+  not lie in the video memory for a whole town. Low keeps roofline and crest only. Crates, casks, tubs, wood piles, benches,
+  buttresses, chimneys, dormers, lofts, turrets and stair towers are solid and not climbable.
 - The bake's houses have no backs to their walls, so a camera inside one looks out through them. Sills, bands, hoods and
   buttresses follow suit (`house_kit.gd` `OUTER`): their hidden side is not drawn.
 - `street.gd`, `shopfront.gd`, `window_trim.gd` and `place_detail.gd` keep the street floor: shops, doors, lamps, carts.
 - **Streaming**: a chunk of houses is fitted out one thing a frame, in the order one notices them. `window_trim.gd` keeps
   the queue (`prepare`): fronts, far body, rooms behind the panes, shop windows, doors, joinery, book carts, gardens, the
   street. The fronts of a City chunk are laid house by house for 2.5 ms a frame (`facades.gd` `SPELL`), the modelled parts
-  are joined on a worker thread. Behind a curtain (`prepare(true)`) everything is done at once, and so is a chunk that
-  comes up within 60 m of the camera (after a teleport); `pending()` counts what is still to come.
+  are joined on a worker thread. Behind a curtain (`prepare(true, at)`) everything within reach of `at` is done at once. A
+  chunk that comes up within 190 m of the camera with no curtain takes its turn first, 5 ms a frame (`HASTE`), and its
+  houses show once they have their fronts; `pending()` counts what is still to come.
+- The joinery round the bake's windows (`window_trim.gd`) hangs in squares of 64 m: whole and with its shadow to 62 m, its
+  ten large bars alone to 300 m.
 
 **A town from further off** (`far_town.gd`, `data/far_town.*`, `tools/world/far_town.py`): a tile or a baluster draws its
 own shadow only within 30 m of the camera at high (14, 20, 48 on low, med, ultra). Beyond that a sub-mesh of the bake
@@ -147,6 +153,14 @@ From 160 m on (90, 125, 240) it hands over altogether: to its faces of more than
 there, to the beams and string courses that draw its fronts, to smaller faces in bright paint (awnings, shutters, signs,
 gilt), and to one painted face per slope of a roof in the mean colour of its tiles. The six chunks of the city and the two
 of the villages have 2.66 M triangles near and 0.32 M far. Plaster, rock and the lamps stay as they are.
+
+**What throws the shadow** (`still_shadow.gd`): a solid sub-mesh of the bake casts none itself, a twin of the same mesh in a
+plain paint does it for it (child `Cast`, shadows only). The engine draws a shadow from the welded points of a mesh, a third of
+those the picture needs, as long as its paint neither moves nor drops them; `render/toon` thins out before the camera, so it
+was drawn whole, fragment by fragment. Tiles have a paint of their own there (`render/roof_shadow.gdshader`): it lets a roof
+sag as the picture does (`render/old_roof.gdshaderinc`), or the ribs would shade themselves in stripes. What is cut from a
+texture and what follows a field keeps casting for itself. `StillShadow.throw(mesh, on)` switches a shadow off and on, whoever
+throws it.
 
 After a new world bake run `city_houses.py`, `wall_frames.py`, `city_parts.py`, `village_parts.py`, `window_rooms.py` and
 `far_town.py` in that order. Each file keeps the hash of the chunk it was made from; a chunk that has changed falls back

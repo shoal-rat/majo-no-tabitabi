@@ -20,6 +20,7 @@ uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 #include "res://render/country_rock.gdshaderinc"
 #include "res://render/field_stone.gdshaderinc"
 #include "res://render/wall.gdshaderinc"
+#include "res://render/old_roof.gdshaderinc"
 uniform int field_layer = 0;
 uniform float season_snow = 0.0;
 uniform float season_bark = 0.0;   // a tree's trunk (the instanced site trees): its summer green cast goes grey in winter
@@ -55,6 +56,9 @@ varying vec3 v_wp;
 varying float v_det_h;   // the surface pattern's height at the fragment (0.5 flat): shifts the cel band in light()
 varying vec2 v_wall;     // how much of the sky (x) and of the sun (y) eave, balcony and ground leave a wall, for light()
 varying float v_low;     // 1 all over a face: a kerb of the City's streets, no higher than a finger: its side is paving too
+// The painted normal, for light(). In NORMAL the pass before the picture would need it too (the occlusion reads normals),
+// and every wall would be painted twice a frame
+varying vec3 v_bent;
 
 float fl_h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fl_n(vec2 p) {
@@ -198,10 +202,7 @@ bool in_star(vec3 p) { return distance(p.xz, vec2(-2165.0, -516.0)) < 6.6; }
 
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (surf.x == 6.0 && weather_k > 0.0) {        // old rafters: no ridge runs quite straight
-		float sag = sin(v_wp.x * 0.83 + 1.7 * sin(v_wp.z * 0.31)) * sin(v_wp.z * 0.71 + 1.3 * sin(v_wp.x * 0.27));
-		VERTEX.y += 0.04 + 0.04 * sag;             // never under the boards the tiles lie on
-	}
+	if (surf.x == 6.0 && weather_k > 0.0) VERTEX.y += mv_sag(v_wp);
 	v_low = 0.0;
 	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0) {
 		v_low = step(v_wp.y, 30.12);
@@ -223,7 +224,7 @@ void fragment() {
 	float v_glass = 0.0;   // 0..1 how much of the fragment is a pane (its light is mostly the reflection)
 	vec3 glass_refl = vec3(0.0);
 	vec3 glass_c = c.rgb;
-	vec3 glass_n = NORMAL;
+	vec3 glass_n = NORMAL, bent = NORMAL;
 	if (glass_k > 0.0 && !field_paint) {
 		float blue = smoothstep(1.2, 1.55, c.b / max(c.r, 0.01)) * smoothstep(0.95, 1.1, c.b / max(c.g, 0.01))
 			* smoothstep(0.06, 0.14, c.b);   // not the near-black navy of iron lamp posts
@@ -262,7 +263,7 @@ void fragment() {
 	vec3 face_n = normalize(mat3(INV_VIEW_MATRIX) * glass_n);
 	if (v_low > 0.999) {
 		face_n = vec3(0.0, 1.0, 0.0);
-		NORMAL = mat3(VIEW_MATRIX) * face_n;
+		bent = mat3(VIEW_MATRIX) * face_n;
 	}
 	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0 && abs(v_wp.y - JOINT_BARS + 0.0055) < 0.0072 && face_n.y < 0.5) discard;
 	vec2 floor_fw = fwidth(v_wp.xz);
@@ -385,11 +386,11 @@ void fragment() {
 	if (hand) {
 		// nothing more: no relief on a painted wall
 	} else if (surf.y > 0.0 && !field_paint) {
-		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(bent, 0.0)).xyz);
 		vec3 cc = c.rgb;
 		v_det_h = mv_surface(surf_tex, look_noise, v_wp, length(VERTEX), surf, surf_fine, cc, wn);
 		c.rgb = cc;
-		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+		bent = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	} else {
 		float wash = field_paint ? 0.0 : mv_fbm4(look_noise, v_wp.xz / 37.0) - 0.5;
 		c.rgb *= vec3(1.0 + 0.05 * wash, 1.0, 1.0 - 0.05 * wash);
@@ -406,7 +407,7 @@ void fragment() {
 		}
 	}
 	if (hoodoo) {
-		vec3 gorge_n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+		vec3 gorge_n = normalize(mat3(INV_VIEW_MATRIX) * bent);
 		vec3 gorge_rock = country_rock(v_wp, gorge_n, length(VERTEX), c.rgb);
 		float gorge_bed = v_wp.y * 0.82 + 0.11 * sin(v_wp.x * 0.8) + 0.07 * sin(v_wp.z * 1.3);
 		float gorge_ash = smoothstep(0.76, 0.91, sin(gorge_bed + 0.53 * sin(gorge_bed * 0.71)));
@@ -420,18 +421,19 @@ void fragment() {
 	}
 	if (v_glass > 0.0) {   // a pane: no brush strokes, a flat face, a dark room behind it
 		c.rgb = mix(c.rgb, glass_c * 0.3, v_glass);
-		NORMAL = normalize(mix(NORMAL, glass_n, v_glass));
+		bent = normalize(mix(bent, glass_n, v_glass));
 	}
 	if (season_snow > 0.0 && mv_season.x > 0.001) {
 		vec4 sm = mv_season_at(v_wp.xz);
 		float w = sm.x * mv_season.x * step(sm.z + 0.05, v_wp.y);
 		if (w > 0.001) {
 			c.rgb = mix(c.rgb, vec3(mv_lum(c.rgb)) * vec3(1.02, 0.94, 0.86), 0.75 * w * season_bark);
-			float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+			float up = (INV_VIEW_MATRIX * vec4(bent, 0.0)).y;
 			float nz = mv_fbm4(look_noise, v_wp.xz / 2.3 + v_wp.y * 0.21) - 0.5;
 			c.rgb = mix(c.rgb, MV_SNOW, smoothstep(0.42, 0.68, up + nz * 0.35) * smoothstep(0.2, 0.6, w) * season_snow);
 		}
 	}
+	v_bent = bent;
 	ALBEDO = c.rgb;
 	if (alpha_scissor > 0.0) { ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = alpha_scissor; }
 	EMISSION = mv_linear_input(emission_col) * emission_k + glass_refl * v_glass;
@@ -448,7 +450,7 @@ void fragment() {
 }
 
 void light() {
-	vec3 N = NORMAL, L = LIGHT, V = VIEW;
+	vec3 N = v_bent, L = LIGHT, V = VIEW;
 	float ndl = dot(N, L);
 	if (LIGHT_IS_DIRECTIONAL) {
 		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp);
