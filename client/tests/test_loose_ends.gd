@@ -30,6 +30,7 @@ func run(t_) -> void:
 	_sheep()
 	await _rain()
 	_frame()
+	_spray()
 	g.mode = mode
 	P.teleport(home)
 
@@ -201,3 +202,20 @@ func _frame() -> void:
 
 
 ## Spray torn off a lake falls back onto the lake, however high it lies.
+func _spray() -> void:
+	var water = g.sys("water")
+	var top := -INF
+	var at := Vector2.ZERO
+	for x in range(-2400, 2400, 24):
+		for z in range(-1600, 1600, 24):
+			var y: float = water.surface_at(x, z)
+			if is_finite(y) and y > top:
+				top = y
+				at = Vector2(x, z)
+	t.ok(top > water.sea_level + 3.0, "there is water above the sea (%.1f m at %s)" % [top, at])
+	var landed: int = water.drops.landings
+	water.drops._cool = 0.0
+	water.drops.add(Vector3(at.x, top + 0.2, at.y), Vector3(0.0, 0.6, 0.0), 0.03, false)
+	for i in 24:
+		water.drops.step(1.0 / 60.0, 0.0, null, water)
+	t.eq(water.drops.landings, landed + 1, "a drop over it lands on it")
