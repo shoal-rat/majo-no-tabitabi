@@ -209,7 +209,7 @@ func _leave() -> void:
 	await _secs(0.3)
 	t.ok(F.sitting.is_empty() and g.mode == "play" and g.sys("camera").rig == null, "a fire taken away puts her back on her feet")
 	h = F.add({"id": "test", "kind": "camp", "pos": at})
-	var foe = g.sys("combat").spawn("slime", {"x": at.x + 6.0, "z": at.z})
+	var foe = g.sys("combat").spawn("slime", at + Vector3(6, 0, 0))
 	if foe:
 		foe.aggro = true
 		await _secs(0.4)

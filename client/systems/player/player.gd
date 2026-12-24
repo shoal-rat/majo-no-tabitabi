@@ -1119,7 +1119,7 @@ func _feet(on: bool) -> void:
 
 ## Running at a field wall or a fence she hops over it in stride; leaning against one, after a moment.
 func _low_ahead(dt: float, I: Dictionary) -> bool:
-	if state != "ground" or I.wish < 0.5 or guarding or wade or dodge_t > 0.0 or not control:
+	if state != "ground" or I.wish < 0.5 or guarding or dodge_t > 0.0 or not control:
 		_lean = 0.0
 		return false
 	var from := pos + Vector3.UP * (STEP + 0.12)

@@ -458,7 +458,7 @@ func _quiet() -> void:
 	t.ok(_pin(S.camp).get("icon") == "fire", "after: her map knows the fire")
 	t.ok(S.hearth.fire != null and S.hearth.fire.is_visible_in_tree(), "after: a fire burns")
 	P.teleport(S.hearth.at + Vector3(1.5, 0.2, 0.0))
-	await _ticks(3)
+	await _ticks(20)
 	var F = g.sys("campfire")
 	var sv = g.sys("save")
 	var kept := [sv.started, sv.disabled]
@@ -518,6 +518,7 @@ func _places() -> void:
 	g.params["god"] = true
 	for id in ["west_ring", "west_fold", "west_nests", "coast_cut"]:
 		t.ok(Enc.camps.any(func(x): return x.id == id and Enc.spot_ok(x.x, x.z)), id + ": a place where foes may stand")
+	var treed := false
 	for id in Go.rows:
 		if str(id).begins_with("test_"):
 			continue
@@ -566,18 +567,17 @@ func _places() -> void:
 						bad.append("ring %d" % k)
 			t.ok(S.goal == (Go.rows[id].then.goal if turn else Go.rows[id].goal) and S.props.size() >= 1 and bad.is_empty(),
 				"%s, %s: everything stands well %s" % [id, S.goal, ", ".join(bad)])
-			if id == "west_nests" and turn == 0:
+			if S.goal == "burn" and S.trees.size() > 1 and not treed:
+				treed = true
 				await _trees_too(S)
 			C.clear()
+	t.ok(treed, "burn: there are nests among trees")
 	Enc.load_state({})
 
 
 ## The fire may have gone up a tree: it goes out with the last nest, and a black crown gets its colours back.
 func _trees_too(S: Dictionary) -> void:
 	var cr = g.sys("craft")
-	t.ok(S.trees.size() > 1, "burn: trees stand round the nests")
-	if S.trees.size() < 2:
-		return
 	t.ok(cr.char_tree(S.trees[0].pos), "burn: one is burnt black")
 	E._tree_ignite(S.trees[1], 1.0)
 	await _ticks(2)

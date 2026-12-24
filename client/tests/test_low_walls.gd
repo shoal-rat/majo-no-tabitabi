@@ -4,7 +4,7 @@ extends RefCounted
 ## for every ray of the world it is not there.
 
 const Low := preload("res://systems/world/low_walls.gd")
-const NEAR := {"flora_drywall": Vector2(116.7, -513.5), "flora_fence": Vector2(1016.6, 143.4)}
+const KINDS := ["flora_drywall", "flora_fence"]
 
 var t
 var g
@@ -32,8 +32,9 @@ func run(t_) -> void:
 		n += c
 		most = maxi(most, c)
 	t.ok(n > 2500 and most < 400, "%d pieces of wall and fence are solid, %d at most in one chunk" % [n, most])
-	for kind in NEAR:
+	for kind in KINDS:
 		await _one(kind)
+	await _in_the_brook()
 	I.sim_release_all()
 	for k in [["broom", 2], ["god", 3]]:
 		if before[k[1]] == null:
@@ -50,23 +51,36 @@ func _ticks(n: int) -> void:
 		await t.physics_frame
 
 
-## A piece with open, level ground on both sides: [its middle at the foot, the way across].
-func _pick(kind: String) -> Array:
-	var c: Vector2 = NEAR[kind]
-	for q: Array in Low.boxes(W.pieces("%d_%d" % [W._ci(c.x), W._ci(c.y)], [kind], false)):
-		var tr: Transform3D = q[0]
-		var out := tr.basis.z * Vector3(1, 0, 1)
-		if q[1].x < 0.7 or out.length() < 0.98 or Vector2(tr.origin.x, tr.origin.z).distance_to(c) > 110.0:
-			continue
-		out = out.normalized()
-		var ok := true
-		var foot: float = W.height_at(tr.origin.x, tr.origin.z)
-		for k in [-5.0, -3.5, -2.2, -1.2, 1.2, 2.2, 3.5]:
-			var p: Vector3 = tr.origin + out * k
-			p.y = W.height_at(p.x, p.z)
-			ok = ok and absf(p.y - foot) < 0.16 * absf(k) + 0.12 and W.fit(p, 0.4, 1.6)
+## A piece with open, level ground on both sides, the levellest of the country first: [its middle at the foot, the way
+## across, its top]. wet: one that stands in water she can wade through.
+func _pick(kind: String, wet := false) -> Array:
+	var all := []
+	for key: String in W._inst:
+		for q: Array in Low.boxes(W.pieces(key, [kind], false)):
+			var tr: Transform3D = q[0]
+			var out := tr.basis.z * Vector3(1, 0, 1)
+			if q[1].x < 0.7 or out.length() < 0.98:
+				continue
+			out = out.normalized()
+			var foot: float = W.height_at(tr.origin.x, tr.origin.z)
+			var rough := 0.0
+			for k in [-9.0, -5.0, -3.5, -2.2, -1.2, 1.2, 2.2, 3.5]:
+				rough = maxf(rough, absf(W.height_at(tr.origin.x + out.x * k, tr.origin.z + out.z * k) - foot) / absf(k))
+			var deep: float = P.water_surface_at(tr.origin.x, tr.origin.z) - foot
+			if foot > 1.0 and rough < 0.14 and (deep > 0.3 and deep < 0.9 if wet else deep < -0.1):
+				all.append([rough, [Vector3(tr.origin.x, foot, tr.origin.z), out, tr.origin.y + q[1].y]])
+	all.sort_custom(func(x, y): return x[0] < y[0])
+	for one: Array in all.slice(0, 12):
+		var mid: Vector3 = one[1][0]
+		P.teleport(mid + one[1][1] * 4.0 + Vector3.UP * 0.2)
+		await W.settle(P.pos)
+		await _ticks(4)
+		var ok: bool = W.ground_ready(mid.x, mid.z)
+		for k in [-9.0, -5.0, -3.5, -2.2, -1.2, 1.2, 2.2, 3.5]:
+			var p: Vector3 = mid + one[1][1] * k
+			ok = ok and W.fit(Vector3(p.x, W.height_at(p.x, p.z), p.z), 0.4, 1.6)
 		if ok:
-			return [Vector3(tr.origin.x, foot, tr.origin.z), out, tr.origin.y + q[1].y]
+			return one[1]
 	return []
 
 
@@ -81,15 +95,27 @@ func _stand(at: Vector3, way: Vector3) -> void:
 	await _ticks(8)
 
 
-func _one(kind: String) -> void:
-	var c: Vector2 = NEAR[kind]
-	P.teleport(Vector3(c.x, W.height_at(c.x, c.y) + 0.2, c.y))
-	await W.settle(P.pos)
-	for i in 60:
-		if W.ground_ready(c.x, c.y):
+## A wall that runs through a brook stops nobody either.
+func _in_the_brook() -> void:
+	var q := await _pick("flora_drywall", true)
+	if q.is_empty():
+		return
+	await _stand(q[0] - q[1] * 1.6, q[1])
+	I.sim_move(0, 1)
+	var waded := false
+	var over := -1
+	for i in 150:
+		await t.physics_frame
+		waded = waded or P.wade
+		if (P.pos - q[0]).dot(q[1]) > 0.8:
+			over = i
 			break
-		await _ticks(2)
-	var q := _pick(kind)
+	I.sim_release_all()
+	t.ok(waded and over > 0, "wading she gets over a wall in the water (after %d ticks)" % over)
+
+
+func _one(kind: String) -> void:
+	var q := await _pick(kind)
 	t.ok(not q.is_empty(), kind + ": there is one with level ground on both sides")
 	if q.is_empty():
 		return
