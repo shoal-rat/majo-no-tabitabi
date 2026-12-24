@@ -139,6 +139,7 @@ func mount(on_land := false, returning := false) -> bool:
 	speed = Vector2(P.vel.x, P.vel.z).length() * 0.8
 	vy = 0.0 if launch else maxf(P.vel.y, 0.0) + 1.5
 	strafe = 0.0; bank = 0.0; pitch = 0.0
+	carried = 0.0; _round = 0.0; air = Vector3.ZERO
 	glow = 0.0
 	if returning:
 		flight_t = 0.7

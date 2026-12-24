@@ -49,34 +49,45 @@ A stranger has to read it as air from 200 m, without a glowing pillar and withou
   meadows, eagles over rock, gulls by the sea, crows over fields and roofs. They never get smaller than 24 mrad.
 - What lies about goes up in two loose ribbons from the foot: seeds, petals, heather, leaves, chaff, dust, ash; pale strokes
   beside them. One MultiMesh for the three nearest columns; the shader works a copy's place out from its number, and three
-  uniforms follow twice a second. A column keeps its third of the copies and its birds for as long as it is in sight.
-- The strokes climb with the spiral when one looks at a column from afar. Round her they are shorter, go round more than up,
-  have a wave in them, and three in five turn over once: a line that only climbs is a scratch on the lens for somebody who
-  hangs in it at a slant, and an arc at her own height is a straight line.
-  Strokes keep the same thinness in the picture at any distance (3–4 mrad) and are gone within 7 m of the lens.
+  uniforms follow when something changes. A column keeps its third of the copies and its birds for as long as it is in
+  sight, and another one takes them only when it is 60 m nearer (`STAYS`); either way they come and go within 1.2 s (`FADE`).
+- The strokes go round more than up and have a wave in them: a line that only climbs is a scratch on the lens for somebody who
+  hangs in it at a slant, and an arc at her own height is a straight line. From outside each bows towards the one who looks (up
+  when it is over her, down when she is over it), and one sees only those that pass before the column (on its other side they
+  run the other way, and crossed strokes are hatching); from 60 m on they grow fainter,
+  from 90 m on thinner, beyond 380 m there are none. Round her they are shorter, and three in five turn over once; those fade
+  out by 87 m (a loop made smaller instead is a bump). All are gone within 7 m of the lens.
+- Strokes, seeds, breaths and the storm's curtain of rain have `render_priority` 1: the crowns of the trees are drawn as glass
+  too (alpha to coverage), and would come out over whatever stands before them.
 - A small cloud over each of the six nearest, larger with the sun, from 1700 m off. Round her feet the grass leans in when
   she stands at the foot of one.
 - The birds' cries within 260 m. Inside, two of them come over and fly before her on her circle.
 - She banks, the coat lifts, the wind in her ears opens, the lens leans back. At the top (80 % of the height) it opens wide
   for four seconds, stray stars within 900 m are marked, and the place has its line in her voice, once.
 - On a windward slope short breaths of wind run up from below her and over the edge: three strokes that wind loosely round
-  one another and curl over once on their way, a few seeds and leaves among them. Along a brook they go with the wind of its
-  valley, lower, slower, fewer.
+  one another, waver, and curl over once on their way, fainter close to the lens, a few seeds and leaves among them. Along a
+  brook they go with the wind of its valley, lower, slower, fewer.
+- What to do in a column she is told in one line, at the first and, as long as she only flies straight through (four seconds;
+  seven count as having stayed), at two more of them, 45 s apart at least.
 
 ## What crosses her way
 
-`sky.gd`: after 40 s of flight the first, then one every 75–140 s of flight, in turn (a shuffled bag). Never under 14 m,
+`sky.gd`: after 40 s of flight the first, then one every 75–140 s of flight, in turn (a shuffled bag; the same kind not again
+within seven minutes of flight, for a night has only two to choose from). Never under 14 m,
 never where `byways.quiet_at` says no (story scenes, eclipse, within 250 m of the story's goal, foes near), never within
-250 m of an open byway's goal, never in a town, a fight, a race. All six end by themselves when she does not care. The
-day's purse is 60 stardust for all of them together (`PURSE`).
+250 m of an open byway's goal, never in a town, a fight, a race. All six end by themselves when she does not care. Where they
+have no place any more (a race, a spar, the border of a sleeping wind bell) they go the way they go by themselves (`part()`):
+the geese call and turn away, the storm rains itself out, the wind takes the rest of the letter; a kite she has by its string
+stays with her. Only a scene or a journal opened again takes them away at once (`leave()`). The day's purse is 60 stardust for
+all of them together (`PURSE`).
 
 | Kind | When | What she sees and does | What it gives |
 |---|---|---|---|
-| geese | day, dry | they come up from behind, honking, and keep level 8.5 m to her right for 18 s; the short arm has a place free between two threads of air. Four seconds in it and they turn towards something she has not found (within 900 m) | 4 mana a second in the line; the way there |
-| kite | day, dry | a red paper kite against the sky with a loose string, a child running under it. Twelve seconds to have it by the string (3.6 m), then back down to the child | 15 stardust, and a byway's rumour if there is one left |
+| geese | dry; at night with a clear sky | they come up from behind, honking, and keep level 8.5 m to her right for 18 s; the short arm has a place free between two threads of air. Four seconds in it and they turn towards something she has not found (within 900 m) | 4 mana a second in the line; the way there |
+| kite | day, dry | a red paper kite against the sky with a loose string, a child running after it through the grass (26 m, then it is out of breath). Twelve seconds to have it by the string (3.6 m), then back down to the child, who comes to meet her | 15 stardust, and a byway's rumour if there is one left |
 | sparks | clear nights | a slow fireball crosses the sky and breaks; its five pieces hang there and come down one after the other before her, a tone higher each (6 m) | 3 stardust each |
 | storm | cloudy, or afternoons | one cloud a quarter of a kilometre wide with its own rain: round it or through it. Feelers show 1.2 s ahead where it strikes (6.5 m, 18 damage); three to five drops of glass hang in it; its middle lifts 6 m/s | 4 stardust a drop |
-| courier | 6:30–19:30, on the broom | the ring courses' letter carrier draws level and names the next landmark (460–920 m): first there rings the bell. She flies 16.3 m/s, a little slower when far ahead, a little faster when behind | 20 stardust, or a rumour |
+| courier | 6:30–19:30, on the broom | the ring courses' letter carrier draws level and names the next landmark (460–920 m): first there rings the bell. She flies 16.3 m/s, a little slower when far ahead, a little faster when behind, and names no place with land more than 45 m over her on the straight way there | 20 stardust, or a rumour; half a gingerbread when the purse is empty |
 | letter | not at night | four pieces of a torn letter in a whirl of shreds, one after the other; the words come together on a strip | a byway's rumour and its place on the map; else a stranger's letter |
 
 The storm has the weather system's own rain, light and wet ground under it (`weather.cell`).
@@ -102,7 +113,6 @@ On one breath from the top of a column, over whatever lies between:
 | `lake` | the southern cairn, and a stray star 93 m up |
 | `crag` | the hermit's cottage on its rock (51 m) |
 | `cliff` | the Stone Crown (36 m) |
-| `pass` | the western tor |
 | `crown` | a stray star 120 m over the high ground, at 249 m |
 
 On the broom every place could be reached before; now the mana for it comes with the way up.
@@ -116,7 +126,7 @@ times a second. On foot at a column's foot the leaning grass adds a gust of 0.3 
 in one patch, see `_grass`).
 
 Pictures: eight draws at most with everything there is (birds of three columns, the two beside her or a crossing's birds,
-drift, strokes, clouds, breaths of wind), 35,000 to 50,000 triangles, most of them birds of 618; none beyond 760 m but the
+drift, strokes, clouds, breaths of wind), 40,000 to 55,000 triangles, most of them birds of 618; none beyond 760 m but the
 clouds' one draw up to 1.7 km. None of it casts a shadow, and a lake shows the birds and the clouds, but no drift, strokes
 or breaths (`Mirror.SKIP_LAYER`). Counted in the whole frame with everything of the winds shown and hidden in turn (means of 40 frames,
 eight turns, high): +10 draws with a column 210 m ahead, +4 at 70 m, +2 inside, where single means differ by 30 anyway, since
