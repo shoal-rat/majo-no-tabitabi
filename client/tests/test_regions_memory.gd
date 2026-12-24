@@ -38,6 +38,7 @@ func run(t_) -> void:
 	_rain()
 	_tower()
 	_cloth()
+	_rink()
 	sky.set_hour(hour)
 	g.mode = mode
 	sv.state = kept
@@ -168,6 +169,12 @@ func _scarecrow() -> void:
 
 
 ## One night waited through (systems/byways rest) is one more day for everything that counts days.
+func _wait_a_night() -> void:
+	flags["journey_sun_offset"] = float(flags.get("journey_sun_offset", 0.0)) + 1440.0
+	var B = g.sys("byways")
+	B.bstate().slept = float(B.bstate().slept) + 1440.0
+
+
 func _days() -> void:
 	var slept: float = g.sys("byways").bstate().slept
 	var p = _come("gorge_bridge")
@@ -314,3 +321,14 @@ func _cloth() -> void:
 
 
 ## She walked off with the stone in her hand: the next time the prompt asks her to play, not to push.
+func _rink() -> void:
+	var p = _come("seal_rink")
+	var hack := Vector3(p.HACK.x, p.LEVEL + 0.5, p.HACK.y)
+	p.use()
+	for i in 30 * 30:
+		p.tick(1.0 / 30.0, hack)
+		if p.phase == p.AIM:
+			break
+	t.ok(p.phase == p.AIM and p._grip.o.prompt == g.t("regions.seal_rink.push"), "it is her turn to push")
+	p.tick(1.0 / 30.0, hack + Vector3(200.0, 0.0, 200.0))
+	t.ok(p.phase == p.IDLE and p._grip.o.prompt == g.t("regions.seal_rink.play"), "she has left, the game is over and can be begun")
