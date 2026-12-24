@@ -10,6 +10,9 @@ const ROWS := 32
 const BRIM := 66
 var _net := PackedVector3Array()
 var _rim := PackedVector3Array()          # the brim's outer edge
+var _inner := PackedVector3Array()        # the lower sheet's edge at the crown,
+var _outer := PackedVector3Array()        # the one outside,
+var _gap := PackedVector3Array()          # and how far that one rises
 
 
 static func layers(part: MeshInstance3D) -> Dictionary:
@@ -29,6 +32,11 @@ static func layers(part: MeshInstance3D) -> Dictionary:
 		var under := lining.mesh.surface_get_arrays(0)
 		if cutter._lining(under):
 			out[lining.name] = under
+			var dust := part.get_parent().get_node_or_null(role + "_starDust") as MeshInstance3D
+			if dust and dust.mesh:
+				var stars := dust.mesh.surface_get_arrays(0)
+				cutter._dust(stars)
+				out[dust.name] = stars
 	return out
 
 
@@ -76,21 +84,43 @@ func _crown(a: Array) -> bool:
 func _lining(a: Array) -> bool:
 	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-	var gap := PackedVector3Array()
-	gap.resize(BRIM + 1)
-	var seen := 0
+	_inner.resize(BRIM + 1)
+	_outer.resize(BRIM + 1)
+	_gap.resize(BRIM + 1)
 	for i in p.size():
+		var x := roundi(uv[i].x * BRIM)
 		if uv[i].y < 0.001:
-			var x := roundi(uv[i].x * BRIM)
-			gap[x] = _rim[x] - p[i]
-			seen += 1
-	if seen != BRIM + 1 or _rim.has(Vector3.ZERO):
+			_outer[x] = p[i]
+			_gap[x] = _rim[x] - p[i]
+		elif uv[i].y > 0.999:
+			_inner[x] = p[i]
+	if _inner.has(Vector3.ZERO) or _outer.has(Vector3.ZERO) or _rim.has(Vector3.ZERO):
 		return false
 	for i in p.size():
 		var out := 1.0 - uv[i].y
-		p[i] += gap[roundi(uv[i].x * BRIM)] * out * out
+		p[i] += _gap[roundi(uv[i].x * BRIM)] * out * out
 	a[Mesh.ARRAY_VERTEX] = p
 	return true
+
+
+## The star dust under Fran's brim (ten vertices a star) goes with the cloth it lies on.
+func _dust(a: Array) -> void:
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in range(0, p.size(), 10):
+		var near := INF
+		var lift := Vector3.ZERO
+		for x in BRIM + 1:
+			var from := Vector2(_inner[x].x, _inner[x].z)
+			var along := Vector2(_outer[x].x, _outer[x].z) - from
+			var to := Vector2(p[i].x, p[i].z) - from
+			var out := to.dot(along) / along.length_squared()
+			var off := (to - along * out).length()
+			if out > 0.0 and off < near:
+				near = off
+				lift = _gap[x] * minf(out * out, 1.0)
+		for k in range(i, mini(i + 10, p.size())):
+			p[k] += lift
+	a[Mesh.ARRAY_VERTEX] = p
 
 
 func _silk(a: Array, role: String) -> bool:

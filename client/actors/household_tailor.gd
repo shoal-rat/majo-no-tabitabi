@@ -42,7 +42,7 @@ static func fit(root: Node, fine := false) -> void:
 	var key := NEAR if fine else KEY
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
-		var hat := part.name.ends_with("_hat") or part.name.ends_with("_hatRibbon") or part.name.ends_with("_hatUnder")
+		var hat := str(part.name).get_slice("_", 1) in ["hat", "hatRibbon", "hatUnder", "starDust"]
 		if not hat and not PALETTE.has(part.name) and not LOCKS.has(part.name) and not Folds.takes(part.name):
 			continue
 		var src := part.mesh as ArrayMesh
