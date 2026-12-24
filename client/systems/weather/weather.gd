@@ -56,6 +56,10 @@ var _rings := 0.0
 var _rings_target := 0.0
 var _rings_t := 0.0
 var _wq := Vector4(-1, -1, 0, 0)
+var _woods: Image            # the floor under the crowns (R8, the whole island)
+var _deep := 0.0             # how deep in a wood the camera stands 0..1
+var _deep_target := 0.0
+var _deep_from := Vector3.INF
 var _tier := 1.0
 var _ray: PhysicsRayQueryParameters3D
 var _rain_mi: MeshInstance3D
@@ -85,6 +89,7 @@ func setup() -> void:
 	_tier = _quality_tier()
 	_ray = PhysicsRayQueryParameters3D.new()
 	_ray.collide_with_areas = false
+	_woods = preload("res://systems/world/woods.gd").floor_image()
 	G.on("game:start", func(_e = null): _resync())
 
 
@@ -99,7 +104,7 @@ func set_enabled(on: bool) -> void:
 		if _rain_mi:
 			_rain_mi.visible = false
 		_show_veil(false, INF)
-		_send_globals(0.0, 0.0)
+		_send_globals(0.0, 0.0, 0.0)
 		_set_column_box(Vector4(_col_box.x, _col_box.y, _col_box.z, 0.0))
 
 
@@ -418,18 +423,35 @@ func _wet(dt: float, here: float) -> void:
 		var cam := get_viewport().get_camera_3d() if get_viewport() else null
 		var c: Vector3 = cam.global_position if cam else _focus(G.sys("player"))
 		_rings_target = 1.0 if (_tier > 0.4 and rain_at(c.x, c.z) >= 0.34) else 0.0
+		_deep_target = _wood_at(c)
+		if c.distance_squared_to(_deep_from) > 900.0:      # a cut
+			_deep = _deep_target
+		_deep_from = c
 	_rings += (_rings_target - _rings) * minf(1.0, dt * 0.8)
+	_deep = move_toward(_deep, _deep_target, dt * 0.6)
 	var soak := clampf((here - 0.2) / 0.4, 0.0, 1.0)
 	var w: float = state.wet
 	w = move_toward(w, soak, dt / 40.0) if soak > w else move_toward(w, soak, dt / 150.0)
 	state.wet = w
-	_send_globals(_rings, w)
+	_send_globals(_rings, w, _deep)
 
 
-func _send_globals(rings: float, wet: float) -> void:
-	if absf(rings - _wq.x) < 0.002 and absf(wet - _wq.y) < 0.002:
+## How deep in a wood a point lies, 0..1: the floor under the crowns, and nothing above them.
+func _wood_at(p: Vector3) -> float:
+	var W = G.sys("world") if G.has_sys("world") else null
+	if _woods == null or W == null:
+		return 0.0
+	var n := _woods.get_width()
+	var at := (Vector2(p.x, p.z) / 5120.0 + Vector2(0.5, 0.5)) * n
+	if at.x < 1.0 or at.y < 1.0 or at.x >= n - 1.0 or at.y >= n - 1.0:
+		return 0.0
+	return smoothstep(0.45, 0.9, _woods.get_pixelv(Vector2i(at)).r) * (1.0 - smoothstep(9.0, 20.0, p.y - W.height_at(p.x, p.z)))
+
+
+func _send_globals(rings: float, wet: float, deep: float) -> void:
+	if absf(rings - _wq.x) < 0.002 and absf(wet - _wq.y) < 0.002 and absf(deep - _wq.z) < 0.004 and (deep > 0.0 or _wq.z == 0.0):
 		return
-	_wq = Vector4(rings, wet, 0.0, 0.0)
+	_wq = Vector4(rings, wet, deep, 0.0)
 	RenderingServer.global_shader_parameter_set("mv_weather", _wq)
 
 

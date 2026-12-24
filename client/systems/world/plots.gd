@@ -13,6 +13,7 @@ extends RefCounted
 
 const TreeKit := preload("res://systems/world/tree_kit.gd")
 const Lands := preload("res://systems/world/lands.gd")
+const FieldStones := preload("res://systems/world/field_stones.gd")
 const NEAR := 0
 const FAR := 1
 const SQUARE := 32.0
@@ -126,6 +127,10 @@ func read(kind: int, key: String, wet: bool) -> Plot:
 	for bi in row.blocks.size():
 		var b: Dictionary = row.blocks[bi]
 		var proto := str(b.proto)
+		if FieldStones.BAKED.has(proto):
+			if proto == FieldStones.BAKED[0]:
+				plot.blocks.append_array(W.field_stones.blocks(W, key))
+			continue
 		var stride := int(b.stride)
 		var ids := PackedInt32Array()
 		var buf: PackedFloat32Array = W.fix_block(key, proto, _block(bytes, b), stride, ids)

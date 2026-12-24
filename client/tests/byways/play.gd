@@ -1556,6 +1556,8 @@ func _k_forage(_r, o, how: String) -> void:
 	for i in o._n.size():
 		if o._has("got", i):
 			continue
+		if not is_instance_valid(o._n[i]):       # the journey was loaded under her hands (careless reader): the step begins anew
+			return
 		var p: Vector3 = o._n[i].global_position
 		var by := str(o.d.beds[i].by)
 		await go(p + Vector3(3.2, 0, 2.0), {"r": 0.8})

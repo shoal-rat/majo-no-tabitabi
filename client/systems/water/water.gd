@@ -129,6 +129,7 @@ func setup() -> void:
 	var sk = G.sys("sky") if G.has_sys("sky") else null
 	sky_probe.setup(sk, sk.view if sk and sk.get("view") else get_viewport())
 	sky_probe.mats = _mats
+	sky_probe.mirror = mirror
 	pressure = PRESSURE.new()
 	pressure.name = "Pressure"
 	add_child(pressure)

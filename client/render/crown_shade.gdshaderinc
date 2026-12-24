@@ -7,6 +7,7 @@
 
 uniform float crown_top = 8.0;            // the crown's upper edge (model)
 uniform int season_kind = 2;
+uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -24,6 +25,7 @@ void vertex() {
 			else if (winter == 2) keep = 0.45;   // twigs cover a fifth of what leaves do
 #endif
 		}
+		if (solid == 0 && sun_well((MODEL_MATRIX * vec4(CUSTOM1.w > 3.5 ? CUSTOM1.xyz + NORMAL : VERTEX, 1.0)).xyz, sc, look_noise)) keep = 0.0;
 		vec3 at, side;
 		vec3 wp = crown_corner(VERTEX, NORMAL, UV2, CUSTOM1, number, solid, keep, crown_top, season_kind,
 			MODEL_MATRIX, sc, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, true, at, side);

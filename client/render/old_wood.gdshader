@@ -40,7 +40,7 @@ void fragment() {
 			if (dot(q, q) < 1.0) discard;
 		}
 	}
-	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
+	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y) || mv_drowned(v_wp.y, CAMERA_VISIBLE_LAYERS)) discard;
 	float dist = length(VERTEX), near = 1.0 - smoothstep(20.0, 55.0, dist);
 	vec3 b = texture(bark, vec3(UV, layer)).rgb;
 	if (near > 0.01) {
