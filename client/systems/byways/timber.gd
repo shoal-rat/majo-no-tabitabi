@@ -75,6 +75,17 @@ static func pile(run, at: Vector3, yaw: float, gone := 0) -> void:
 		part(run, "bw_deck", at + b * Vector3(1.15, 0.08 + i * 0.105, -1.2), b * Basis(Vector3.UP, 0.05 * sin(i * 2.0)))
 
 
+## A part that is no more (it fell out of the world while she was far off) lies on the pile again: two beams, six planks.
+static func refill(run, at: Vector3, yaw: float) -> void:
+	run.things = run.things.filter(func(p): return is_instance_valid(p))
+	var beams: int = run.things.filter(func(p): return p.type == "bw_beam").size()
+	var b := Basis(Vector3.UP, yaw)
+	for i in 2 - beams:
+		part(run, "bw_beam", at + b * Vector3(-0.55 + i * 0.6, 0.18, 0), b)
+	for i in 8 - run.things.size():
+		part(run, "bw_deck", at + b * Vector3(1.15, 0.08 + i * 0.105, -1.2), b * Basis(Vector3.UP, 0.05 * sin(i * 2.0)))
+
+
 ## A journey loaded after she had built: {a, b, pile, broad (the variable that says how)}. The broad way, or the one beam
 ## and the rest of the timber where it was.
 static func again(run, d: Dictionary) -> void:
