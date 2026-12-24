@@ -133,7 +133,8 @@ void vertex() {
 		wall_at = p;
 		wall_up = vec2(UV.y, mv_hash2(floor(COLOR.rg * 97.0)));
 	} else if (kind == 9.0) {
-		stone = 2.0;
+		stone = UV.y < -0.5 ? 2.0 : 1.8;                // in its bark, or sawn
+		wall_at = vec3(UV.y, COLOR.a * 2.0, 0.0);
 	} else if (kind == 8.0) {
 		// A single phase for the whole seed. Follow the breeze by day,
 		// pulse in pockets under trees and over the pond at dusk.
@@ -203,6 +204,16 @@ vec3 rubbed_stone(vec3 p, vec3 n, float px, vec3 tint, float sinter) {
 		c *= 1.0 + 0.14 * (1.0 - smoothstep(0.012, 0.095, abs(run - 0.28))) * smoothstep(0.03, 1.09, warp + 0.49 * sin(z.x - 3.93 * run)) * (1.0 - smoothstep(0.014, 0.050, px));
 	}
 	return c * (1.0 - 0.11 * smoothstep(0.31, 1.0, mv_weather.y) * smoothstep(0.55, 0.98, n.y));
+}
+
+// Sawn wood. g: metres along the board and across it (systems/world/atelier_mesh.gd grain()): long pulls of lighter and darker
+// wood, thin winding veins, the plane's lines when she stands close. px = metres per pixel.
+vec3 timber(vec3 tint, vec2 g, vec3 at, float px) {
+	vec4 broad = texture(wall_tex, (at.xz + at.y * vec2(0.9, 0.4)) / 5.7), pull = texture(wall_tex, g / vec2(8.0, 0.66) + 0.19), line = texture(wall_tex, g / vec2(2.8, 0.15) + 0.57);
+	float board = step(0.99, g.x), close = board * (1.0 - smoothstep(0.002, 0.009, px));      // (a turned or bent piece has no long way)
+	vec3 c = tint * mix(vec3(0.90, 0.97, 1.09), vec3(1.09, 1.015, 0.89), clamp(mix(0.5, pull.g, 0.62 * board) + 0.38 * (broad.g - 0.5), 0.0, 1.0));
+	c *= 1.0 + 0.40 * (pull.r - 0.5) * board + 0.24 * (broad.r - 0.5) + 0.34 * (line.r - 0.5) * close;
+	return c * (1.0 - 0.20 * board * (1.0 - smoothstep(0.03, 0.11, abs(fract(pull.a * 2.0) - 0.5))) * (1.0 - smoothstep(0.006, 0.022, px)));
 }
 
 void fragment() {
@@ -287,6 +298,8 @@ void fragment() {
 		}
 	} else if (stone > 5.5) {
 		ALBEDO = rubbed_stone(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), pigment, wall_up.x);
+	} else if (stone > 1.5 && stone < 1.9) {
+		ALBEDO = timber(pigment, wall_at.xy, world_pos, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
 	} else if (stone > 1.5) {
 		float run = world_pos.x - world_pos.z;
 		float bark = 1.4 * world_pos.y + 0.71 * (world_pos.x + world_pos.z);
