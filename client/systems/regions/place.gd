@@ -24,6 +24,7 @@ extends RefCounted
 
 const Kit := preload("res://systems/world/wonder_mesh.gd")
 const Forms := preload("res://systems/regions/forms.gd")
+const Shop := preload("res://systems/collect/shop.gd")      # (its day)
 const FABRIC := preload("res://render/ornament.gdshader")
 
 var sys                         # regions.gd
@@ -234,6 +235,23 @@ func numbers(key: String) -> Array:
 				whole.append(int(v))
 		st[key] = whole
 	return st[key]
+
+
+## Seconds of the game's time so far, the hours she has waited through included (systems/byways rest()).
+func clock() -> float:
+	var B = G.sys("byways")
+	return B.clock() if B else 0.0
+
+
+## The number of the game day, as the shops count it (systems/collect/shop.gd day()): a night waited through counts, and it
+## turns at dawn. From the save, which knows it before the sky has followed a load. The story may set the sun back, and the
+## number with it: ask whether it is another day, not whether it is a later one.
+func today() -> int:
+	var sv = G.sys("save")
+	if sv == null or not (sv.state is Dictionary):
+		return 0
+	var s := float(sv.state.get("playTime", 0.0)) + float(sv.flags().get("journey_sun_offset", 0.0))
+	return floori((Shop.DAWN + s * TAU / Shop.DAY) / TAU)
 
 
 ## A line on the slip at the screen's edge: regions.<tongue>.<what>.

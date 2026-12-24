@@ -28,6 +28,7 @@ func run(t_) -> void:
 	var mode: String = g.mode
 	_loaded_lists()
 	await _hamlet()
+	_days()
 	sky.set_hour(hour)
 	g.mode = mode
 	sv.state = kept
@@ -122,6 +123,44 @@ func _knock(p) -> void:
 
 ## The letter boat is where it is: flying past the spring again does not throw it back to where she let it go.
 ## One night waited through (systems/byways rest) is one more day for everything that counts days.
+func _days() -> void:
+	var slept: float = g.sys("byways").bstate().slept
+	var p = _come("gorge_bridge")
+	p._tie()
+	t.ok(p.near_root.get_node("hers").visible, "her thread on the bridge is new")
+	_wait_a_night()
+	p._show()
+	t.ok(not p.near_root.get_node("hers").visible, "after a night it has faded")
+	p = _come("white_combs")
+	p.state()["plaited"] = p.today()
+	p.begin()
+	t.eq(p._plait, 1.0, "what she has plaited today hangs there")
+	_wait_a_night()
+	p.begin()
+	t.eq(p._plait, 0.0, "after a night the wind has undone it")
+	for id: String in R.places:
+		if R.places[id].tongue == "milestone":
+			p = _come(id)
+			break
+	p.state()["done"] = true
+	p.state()["asked"] = p.today()
+	t.ok(p.talk().is_empty(), "the stone has answered for today")
+	_wait_a_night()
+	t.ok(not p.talk().is_empty(), "after a night it talks again")
+	p = _come("calf_water")
+	p.state()["home"] = 1
+	p.state()["posted"] = p.today()
+	t.ok(not p._answer_there(), "no answer to the ice cutter's letter yet")
+	_wait_a_night()
+	t.ok(p._answer_there(), "after a night it lies on the shelf")
+	p = _come("blossom_cove")
+	p._write(0)
+	t.ok(not p._answered(), "nor to the line she wrote in the sand")
+	_wait_a_night()
+	t.ok(p._answered(), "after a night the sea has written back")
+	g.sys("byways").bstate().slept = slept
+
+
 ## Beasts that keep their hours come by the sun's clock.
 ## She has played half a phrase and stands there: the sea says it again.
 ## The sleeper she left behind waits by its flower until she comes there on foot.

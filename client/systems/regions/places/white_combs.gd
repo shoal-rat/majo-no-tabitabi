@@ -478,15 +478,10 @@ func wet_cells() -> PackedByteArray:
 
 func begin() -> void:
 	var st := state()
-	_plait = 1.0 if _today() == int(st.get("plaited", -9)) else 0.0
+	_plait = 1.0 if today() == int(st.get("plaited", -9)) else 0.0
 	_woven = 6 if _plait > 0.5 else 0
 	if _strands:
 		_strands.set_shader_parameter("plait", _plait)
-
-
-static func _today() -> int:
-	var save = G.sys("save")
-	return int(float(save.state.get("playTime", 0.0)) / 1440.0) if save else 0
 
 
 # ---- the sledge ------------------------------------------------------------------------------------------------------
@@ -670,7 +665,7 @@ func _went_through(i: int, way: int, at: Vector3) -> void:
 	if _woven < 6:
 		return
 	var st := state()
-	st["plaited"] = _today()
+	st["plaited"] = today()
 	st["plaits"] = int(st.get("plaits", 0)) + 1
 	say("plaited" if int(st.plaits) == 1 else "plaited_again", {}, 7.0)
 	sound("chime", at, 0.8, 0.75)
@@ -700,7 +695,7 @@ func tick(dt: float, her: Vector3) -> void:
 	if _hum <= 0.0:
 		_hum = 9.0
 		var st := state()
-		if int(st.get("plaited", -9)) != -9 and int(st.plaited) != _today() and _woven >= 6:
+		if int(st.get("plaited", -9)) != -9 and int(st.plaited) != today() and _woven >= 6:
 			_woven = 0                                                # a new day: the wind has shaken it loose
 		if not _seen and not bool(st.get("told", false)) and her.z > 820.0 and Vector2(her.x - 571.0, her.z - 1010.0).length() < 260.0:
 			_seen = true
