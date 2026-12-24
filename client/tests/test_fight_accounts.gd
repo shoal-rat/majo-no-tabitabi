@@ -121,6 +121,18 @@ func _cut_spells() -> void:
 		g.mode = "play"
 		t.ok(P.mana >= P.max_mana - 0.01, "%s swallowed by a talk costs no mana (%.1f of %.1f)" % [q[0], P.mana, P.max_mana])
 		t.ok(S.cooldown(q[0], q[1]) == 0.0 and S.gauge == 1.0, "nor its cooldown, nor the gauge")
+	# a gust that was hers for nothing (systems/knots, the return wind)
+	S.free_gust = true
+	S.try_cast("wind", "big")
+	t.ok(not S.free_gust and not S._pending.is_empty(), "the free gust is in the gesture")
+	g.mode = "cutscene"
+	for i in 120:
+		await t.physics_frame
+		if S._pending.is_empty():
+			break
+	g.mode = "play"
+	t.ok(S.free_gust, "cut off, it is still hers")
+	S.free_gust = false
 
 
 func _lit() -> bool:

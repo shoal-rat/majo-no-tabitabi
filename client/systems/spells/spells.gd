@@ -463,6 +463,8 @@ func _refund(q: Dictionary) -> void:
 	var p = G.sys("player")
 	if p and q.cost > 0.0:
 		p.add_mana(q.cost)
+	elif q.id == "wind":             # it was the free one (systems/knots)
+		free_gust = true
 	_cd.erase(q.id + ":" + q.form)
 	if q.id == "kinkan":
 		gauge = 1.0
