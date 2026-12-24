@@ -636,17 +636,17 @@ function her(hat) {
     L(curl([body.over(d, 22, 14), body.over(d - 2, 48, 20), body.over(d - 4, 76, 19), [-0.104, 1.345, 0.036], ...way], turn, r, 0.1), { kind: 'right', w, tile: any(S, [2, 5, 1]), tone, depth: dep, step: 0.017, free: 0.6, dense: 0.35, ...WHOLE });
   }
 
-  // ---- single hairs: off the crown, off the outline of the long back, a few over the fringe
+  // ---- single hairs: off the outline of the long back, below the jaw. On the crown they read as wires
   const H = (pts, o) => S.hair(pts, { cut, w: 0.55, root: 0.8, taper: [0.7, 1], tip: 0.35, ...o });
-  // thin locks that spring off the outline of the head and turn back to it
-  for (const [th, bow, w, up, low] of [[118, 14, 2.4, 27, 96], [152, 12, 2.0, 26, 88]]) {
+  // one thin lock that springs off the outline of the head and turns back to it
+  for (const [th, bow, w, up, low] of [[118, 14, 2.6, 27, 96]]) {
     S.lock([body.over(th - bow, 16, 16), body.over(th - bow * 0.4, 38, mix(20, up, 0.7)), body.over(th + bow * 0.2, 60, up), body.over(th + bow * 0.5, low - 10, up - 2), body.over(th + bow * 0.3, low + 4, up - 9), body.over(th - bow * 0.2, low + 12, up - 15)],
       { kind: 'head', cut, w, tile: 7, v: [0, 0.4], cols: 2, tone: 0.85, taper: [0.4, 1], tip: 0.06, root: 0.25, rise: 0.4, free: 0.7, gap: 6 });
   }
   for (const s of [-1, 1]) {
     for (let i = 0; i < 2; i++) {
       const d = S.j(72, 118), out = S.j(0.016, 0.040), low = S.j(1.14, 1.29), T = s > 0 ? d : 360 - d, x = 0.112 * Math.sin(d * RAD), z = 0.100 * Math.cos(d * RAD) - 0.012;
-      H(curl([body.over(T, 48, 24), body.over(T, 74, 28), [s * (x + 0.012 + out * 0.3), 1.35, z - 0.006], [s * (x + 0.012 + out), mix(1.35, low, 0.45), z - 0.020], [s * (x + 0.006 + out * 0.7), mix(1.35, low, 0.8), z - 0.028 - out * 0.3], [s * (x + 0.010 + out * 1.1), low, z - 0.030 - out * 0.4]], s, S.j(0.020, 0.036)), { kind: 'back', chain: s > 0 ? 4 : 5 });
+      H(curl([[s * (x - 0.010), 1.392, z], [s * (x + 0.006), 1.352, z - 0.004], [s * (x + 0.012 + out), mix(1.35, low, 0.45), z - 0.020], [s * (x + 0.006 + out * 0.7), mix(1.35, low, 0.8), z - 0.028 - out * 0.3], [s * (x + 0.010 + out * 1.1), low, z - 0.030 - out * 0.4]], s, S.j(0.020, 0.036)), { kind: 'back', chain: s > 0 ? 4 : 5 });
     }
     for (let i = 0; i < 2; i++) {
       const y0 = S.j(1.18, 1.32), y1 = S.j(0.95, 1.08), x = S.j(0.11, 0.150), z = -S.j(0.11, 0.20), out = S.j(0.016, 0.050);
@@ -685,7 +685,7 @@ function fran() {
   // n locks of one flow
   const T = (way, ends, n, o) => S.tuft([...way.map((w) => body.over(...w)), ...ends], n, { cut, kind: 'head', gap: 4, step: 0.0125, free: 0.25, taper: [0.5, 1], ...o });
   // (cloth: a turned head swings them a centimetre nearer to the wing of the collar)
-  const tress = (way, ends, o) => T(way, ends, 3, { kind: 'long', step: 0.0205, cloth: 19, free: 0.7, wide: 15, part: 9, wave: [S.j(2, 5), S.j(0.7, 1.1), S.R()], tiles: [5, 4, 1, 0], ...o });
+  const tress = (way, ends, o) => T(way, ends, 3, { kind: 'long', step: 0.0205, cloth: 19, free: 0.7, wide: 15, part: 9, wave: [S.j(3, 7), S.j(0.8, 1.2), S.R()], tiles: [5, 2, 1, 0], ...WHOLE, taper: [0.55, 1], uneven: 0.30, dense: 0.15, ...o });
   const run = (th, lift, hem, out = 0, sway = 0) => {
     const a = th * RAD, side = Math.sin(a), rear = -Math.cos(a);
     const X = (y) => side * mix(0.110, 0.152, smooth(1.40, 1.12, y)) * mix(1, 0.9, smooth(1.08, 0.92, y)), Z = (y) => -mix(0.118, 0.180, smooth(1.41, 1.20, y)) * mix(0.42, 1, clamp(rear * 1.25)) - (lift - 8) / 1000 * 0.8;
@@ -694,11 +694,26 @@ function fran() {
     ends.push([X(hem) + out * 0.016 - sway * 0.010, hem, Z(hem)]);
     return [[[180 + (th - 180) * 0.9, 20, lift], [th, 38, lift], [th, 62, lift + 2], [th, 86, lift + 2]], ends];
   };
-  const back = (th, w, lift, hem, o = {}) => long(...run(th, lift, hem, o.out), { w, wave: [S.j(1, 4), S.j(0.6, 1.1), S.R()], cloth: 8 + lift * 0.3, ...o });
-  const hem = (th) => 0.925 + 0.06 * Math.pow(Math.abs(th - 180) / 100, 2);
-  for (let i = 0; i < 12; i++) { const th = mix(80, 280, i / 11); back(th, 24, 9, hem(th) + S.j(0, 0.03), { depth: 0.15, tone: S.j(0.25, 0.5), cols: 3, batch: S.under, free: 0.25 }); }
-  for (let i = 0; i < 13; i++) { const th = mix(74, 286, i / 12) + S.j(-3, 3); back(th, S.j(14, 18), 15, hem(th) + S.j(-0.01, 0.04), { depth: 0.65, tone: S.j(0.35, 0.7), out: S.j(-1, 1), tile: any(S, [4, 5]) }); }
-  for (let i = 0; i < 7; i++) { const th = mix(90, 270, i / 6) + S.j(-5, 5); tress(...run(th, 20, hem(th) + S.j(-0.03, 0.05) + (i % 3 === 1 ? 0.07 : 0), Math.sin(th * RAD) * S.j(0.5, 1.6), S.j(-1, 1)), { wide: S.j(15, 19), part: S.j(9, 15), cloth: 14, tone: S.j(0.5, 0.85), wave: [S.j(3, 6), S.j(0.8, 1.2), S.R()] }); }
+  // the long back: a dark layer that ends first, a full one, then broad tresses. Each narrows like a brush to one point at a
+  // height of its own, in one slow shallow wave, and leans its end to one side; slim ones run between them
+  const hem = (th) => 0.915 + 0.07 * Math.pow(Math.abs(th - 180) / 100, 2);
+  const tail = (th, w, lift, low, { amp = 0.009, turns = 0.9, ph = 0, out = 0, ...o } = {}) => {
+    const [way, ends] = run(th, lift, low), a = th * RAD, sx = Math.sin(a), n = 7, pts = way.map((q) => body.over(...q)), first = ends[0], last = ends.at(-1), mid = ends[Math.min(1, ends.length - 2)];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, y = mix(1.36, low, t), k = smooth(0.05, 0.6, t), v = (t * turns + ph) * Math.PI * 2, u = smooth(0, 0.35, t);
+      pts.push([mix(mix(first[0], mid[0], u), last[0], smooth(0.3, 1, t)) + amp * k * Math.sin(v) + out * smooth(0.55, 1, t), y, mix(mix(first[2], mid[2], u), last[2], smooth(0.3, 1, t)) - amp * 0.4 * k * Math.cos(v) - 0.006 * smooth(0.8, 1, t)]);
+    }
+    return S.lock(pts, { kind: 'long', cut, w, gap: 4, step: 0.023, cloth: 8 + lift * 0.4, free: 0.6, dense: 0.2, ...WHOLE, ...o });
+  };
+  const beat = (th) => 0.10 + 0.24 * Math.sin(th * RAD * 1.4);   // where in the wave a lock is, by its place on the head
+  for (let i = 0; i < 12; i++) { const th = mix(80, 280, i / 11); tail(th, 25, 9, hem(th) + 0.075 + S.j(-0.01, 0.02), { depth: 0.12, tone: S.j(0.25, 0.45), tile: 4, v: [0, 1], cols: 3, batch: S.under, free: 0.25, taper: [0.72, 1], tip: 0.45, ph: beat(th) }); }
+  const lean = (th) => (S.R() < 0.72 ? Math.sign(Math.sin(th * RAD)) || 1 : -(Math.sign(Math.sin(th * RAD)) || 1));
+  for (let i = 0; i < 11; i++) { const th = mix(76, 284, i / 10) + S.j(-3, 3); tail(th, S.j(20, 24), 15, hem(th) + S.j(0.00, 0.07), { depth: 0.55, tone: S.j(0.35, 0.6), tile: any(S, [4, 5, 0]), taper: [0.58, 1], ph: beat(th) + S.j(-0.05, 0.05), out: lean(th) * S.j(0.006, 0.020) }); }
+  for (let i = 0; i < 12; i++) {
+    const th = mix(80, 280, i / 11) + S.j(-3, 3), ph = beat(th) + S.j(-0.06, 0.06), low = hem(th) + [-0.030, 0.045, 0.005, 0.075][i % 4] + S.j(-0.012, 0.012), by = S.R() < 0.5 ? -7 : 7;
+    tail(th, i % 2 ? S.j(14, 17) : S.j(18, 21), 20, low, { tone: i % 2 ? S.j(0.7, 0.9) : S.j(0.5, 0.65), tile: any(S, [2, 1, 5, 3]), taper: [0.52, 1], amp: 0.014, turns: S.j(0.95, 1.2), ph, out: lean(th) * S.j(0.010, 0.032), cloth: 18, free: 0.8 });
+    tail(th + by, S.j(5, 8), 23, low + S.j(0.02, 0.10), { tone: S.j(0.55, 0.95), tile: 2, v: [0, 0.45], cols: 3, taper: [0.42, 1], amp: 0.016, turns: S.j(0.95, 1.25), ph: ph + S.j(0.04, 0.12), out: lean(th) * S.j(0.010, 0.040), cloth: 23, free: 0.9 });
+  }
 
   // beside the neck, dark: seen from the side the front and the back are one mass
   for (const s of [-1, 1]) for (const [d, z] of [[84, 0.006], [100, -0.030]]) sweep(S, [[s * d, 26, 9], [s * d, 54, 12], [s * d, 80, 12]], [[s * 0.088, 1.345, z], [s * 0.080, 1.305, z - 0.004], [s * 0.077, 1.278, z - 0.008]], { cut, kind: 'short', w: 23, tile: 5, cols: 3, depth: 0.2, tone: 0.3, free: 0.25, batch: S.under });
@@ -712,7 +727,7 @@ function fran() {
   sweep(S, [[-4, 22, 11], [20, 42, 15]], [[0.044, 1.452, 0.088], [0.066, 1.402, 0.076], [0.084, 1.350, 0.060], [0.098, 1.290, 0.052]], { cut, w: 21, tile: 5, depth: 0.45, tone: 0.4, batch: S.under });
   T([[-37, 22, 11], [-22, 42, 15]], [[-0.002, 1.456, 0.104], [0.020, 1.404, 0.104], [0.043, 1.357, 0.095], [0.076, 1.314, 0.072]], 3, { wide: 14, part: 8, tone: 0.6, uneven: 0.16, tiles: [0, 5, 1] });
   T([[-27, 22, 14], [-9, 42, 19]], [[0.019, 1.458, 0.107], [0.042, 1.408, 0.101], [0.065, 1.356, 0.085], [0.098, 1.302, 0.055]], 3, { wide: 15, part: 9, tone: 0.8, uneven: 0.18, tiles: [0, 1, 5] });
-  tress([[-12, 22, 17], [10, 42, 24]], [[0.046, 1.456, 0.102], [0.070, 1.406, 0.090], [0.093, 1.352, 0.070], [0.109, 1.296, 0.058], [0.121, 1.226, 0.072]], { wide: 14, tone: 0.55, taper: [0.4, 1], tiles: [2, 0, 1] });
+  tress([[-12, 22, 17], [10, 42, 24]], [[0.046, 1.456, 0.102], [0.070, 1.406, 0.090], [0.093, 1.352, 0.070], [0.109, 1.296, 0.058], [0.121, 1.226, 0.072]], { wide: 14, tone: 0.55, taper: [0.45, 1], tiles: [2, 0, 1] });
   tress([[8, 22, 18], [30, 42, 26], [48, 62, 28]], [[0.097, 1.394, 0.054], [0.111, 1.336, 0.046], [0.124, 1.270, 0.060], [0.134, 1.190, 0.090], [0.150, 1.075, 0.096]], { tone: 0.75 });
   tress([[34, 24, 18], [56, 46, 25], [70, 66, 27]], [[0.110, 1.386, 0.024], [0.121, 1.330, 0.022], [0.135, 1.272, 0.036], [0.148, 1.200, 0.066], [0.163, 1.090, 0.070]], { wide: 14, tone: 0.5 });
   tress([[52, 24, 15], [74, 46, 21], [86, 66, 23]], [[0.112, 1.384, -0.004], [0.121, 1.326, -0.034], [0.134, 1.250, -0.092], [0.142, 1.150, -0.116], [0.140, 1.030, -0.112]], { wide: 17, tone: 0.65 });
@@ -725,7 +740,7 @@ function fran() {
 
   // single hairs, light on the locks and loose beside them
   const H = (pts, o) => S.hair(pts, { cut, kind: 'long', w: 0.6, root: 0.8, taper: [0.7, 1], tip: 0.35, ...o });
-  for (let i = 0; i < 7; i++) { const th = S.j(70, 290), sd = Math.sin(th * RAD), y1 = S.j(1.02, 1.24), k = S.j(1.0, 1.05); H([body.over(th, 40, 22), body.over(th, 64, 25), body.over(th, 88, 25), [sd * 0.120 * k, 1.32, -0.150 + 0.09 * (1 - Math.abs(Math.cos(th * RAD)))], [sd * 0.142 * k, mix(1.32, y1, 0.6), -0.178 + 0.10 * (1 - Math.abs(Math.cos(th * RAD)))], [sd * 0.150 * k, y1, -0.186 + 0.10 * (1 - Math.abs(Math.cos(th * RAD)))]], { w: 0.7, free: 0.5 }); }
+  for (let i = 0; i < 7; i++) { const th = S.j(70, 290), sd = Math.sin(th * RAD), y1 = S.j(1.02, 1.24), k = S.j(1.0, 1.05); H([body.over(th, 88, 20), [sd * 0.120 * k, 1.32, -0.150 + 0.09 * (1 - Math.abs(Math.cos(th * RAD)))], [sd * 0.142 * k, mix(1.32, y1, 0.6), -0.178 + 0.10 * (1 - Math.abs(Math.cos(th * RAD)))], [sd * 0.150 * k, y1, -0.186 + 0.10 * (1 - Math.abs(Math.cos(th * RAD)))]], { w: 0.7, free: 0.5 }); }
   for (const k of [0, 6, 12]) H([body.over(-24 + k, 40, 22), [0.012 + k / 1000, 1.462, 0.109], [0.034 + k / 1000, 1.412, 0.104], [0.060 + k / 800, 1.352, 0.088], [0.090 + k / 900, 1.296, 0.062]], { kind: 'head', w: 0.7, free: 0.2 });
   // two slim locks a side leave the mass below the shoulder and hang free in a bow
   for (const s of [-1, 1]) for (const [x, out, y1, z, w, tone] of [[0.112, 0.034, 1.10, -0.012, 3.6, 0.8], [0.116, 0.052, 0.99, -0.050, 4.4, 0.5]]) {
@@ -780,7 +795,7 @@ function saya() {
   S.horn([[-0.004, 1.498, -0.006], [0.004, 1.520, -0.002], [0.003, 1.541, 0.006], [-0.014, 1.558, 0.014], [-0.040, 1.560, 0.022], [-0.063, 1.545, 0.028], [-0.078, 1.520, 0.031]], { w: 6.4, tone: 0.7 });
 
   const H = (way, ends, o) => S.hair([...way.map(([th, ph, lift]) => body.over(th, ph, band(th, ph, lift))), ...ends], { kind: 'short', ...o });
-  for (let i = 0; i < 4; i++) { const th = S.j(80, 280), r = S.j(0.104, 0.130); H([[th, 40, 20], [th, 62, 24], [th, 86, 24]], [at(th, 1.345, 0.125), at(th + S.j(-6, 6), S.j(1.272, 1.310), r)], { w: 0.55, root: 0.8, taper: [0.7, 1], tip: 0.35 }); }
+  for (let i = 0; i < 4; i++) { const th = S.j(80, 280), r = S.j(0.104, 0.130); H([[th, 84, 19]], [at(th, 1.345, 0.122), at(th + S.j(-6, 6), S.j(1.272, 1.310), r)], { w: 0.55, root: 0.8, taper: [0.7, 1], tip: 0.35 }); }
   return S;
 }
 
