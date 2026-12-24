@@ -450,8 +450,9 @@ class Style {
       for (let i = 0; i < B.p.length; i += 3) {
         const p = B.p.slice(i, i + 3), ph = phOf(p), r = len(sub(p, C));
         const cloth = ph < 75 ? ray(C, norm(sub(p, C)), this.body.felt, false) : 1, room = Math.min(ph < 70 ? over(thOf(p), ph) - 0.0065 : 1, cloth - 0.004);
-        // but never into the head: below the edge of a hat one sees her crown from behind, and it was bare skin
-        const least = ph < 75 ? Math.min(this.body.skull.at(thOf(p), ph) + 0.0022, cloth - 0.0015) : 0, to = Math.max(Math.min(r, room), least);
+        // but never into the head: from behind and below one sees her crown under the brim (its inner edge lies 65 mm over C), and it was bare skin
+        const skin = ph < 75 ? this.body.skull.at(thOf(p), ph) + 0.0022 : 0, least = skin * Math.cos(ph * RAD) < 0.0745 ? skin : Math.min(skin, cloth - 0.0015);
+        const to = Math.max(Math.min(r, room), least);
         if (to !== r) { const q = add(C, mul(sub(p, C), to / r)); for (let k = 0; k < 3; k++) B.p[i + k] = q[k]; }
       }
     }
