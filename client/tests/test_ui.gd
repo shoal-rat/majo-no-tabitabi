@@ -18,6 +18,7 @@ func run(tt) -> void:
 	if ui == null:
 		return
 	_basics()
+	_letters()
 	var updates := preload("res://ui/desktop_update.gd")
 	if updates.home() != "" and updates.home().contains("/.tmp/"):
 		var enabled := updates.enabled()
@@ -48,6 +49,34 @@ func _wait(sec: float) -> void:
 func _press(code: String) -> void:
 	ui.input.press(code)
 	await t.frames(2)
+
+
+## The letters of a heading are equally heavy, also those the serif lacks and the kai face lends it.
+func _letters() -> void:
+	var F := preload("res://ui/theme/mv_fonts.gd")
+	var lent := 0
+	for ch in "落雁结蓝尾巴的贼染坊七口缸":
+		lent += int(not F.base("display").has_char(ch.unicode_at(0)))
+		var k := _ink(F.display(700), ch) / _ink(F.body(), ch)
+		t.ok(k > 1.25 and k < 1.8, "%s in a heading: %.2f times the ink of the text face" % [ch, k])
+	print("  letters lent to the serif: %d of 13" % lent)
+
+
+## How much of a letter's square is black.
+static func _ink(f: Font, ch: String) -> float:
+	var line := TextLine.new()
+	line.add_string(ch, f, 48)
+	var TS := TextServerManager.get_primary_interface()
+	var sz := Vector2i(48, 0)
+	var sum := 0.0
+	for q in TS.shaped_text_get_glyphs(line.get_rid()):
+		TS.font_render_glyph(q.font_rid, sz, q.index)
+		var page: Image = TS.font_get_texture_image(q.font_rid, sz, TS.font_get_glyph_texture_idx(q.font_rid, sz, q.index))
+		var r := Rect2i(TS.font_get_glyph_uv_rect(q.font_rid, sz, q.index))
+		for y in r.size.y:
+			for x in r.size.x:
+				sum += page.get_pixel(r.position.x + x, r.position.y + y).a
+	return sum / (48.0 * 48.0)
 
 
 func _basics() -> void:

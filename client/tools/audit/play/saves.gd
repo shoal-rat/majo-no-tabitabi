@@ -4,6 +4,7 @@ extends "res://tools/audit/play/states.gd"
 ##   odd      written in every one of her states (states.gd) and loaded again: same purse, bag, quests; she walks
 ##   five     five times to the title and back in one session: the same place, purse, quests; no more nodes than before
 ##   anew     a new journey after a finished one, against the first new journey of the session
+##   parts    which parts of the systems outlive a start (a leak per load), by their scripts
 ##   wrong    this game's own save with one field after another of the wrong kind
 ##   broken   files that are no save
 ## After each load: no script error, she is in play, stands somewhere and walks.
@@ -23,6 +24,8 @@ func sweep() -> void:
 		await _odd()
 	if picked("five"):
 		await _five()
+	if picked("parts"):
+		await _parts()
 	if picked("wrong"):
 		await _wrong()
 	if picked("broken"):
@@ -169,11 +172,72 @@ func _five() -> void:
 					found("five loads: %s %d → %d" % [k, first[k], n[k]])
 		if P.pos.distance_to(at) > 1.5:
 			found("load %d: she stood at %s, is at %s" % [i + 1, at, P.pos])
-		if str(_goods()) != str(goods):
+		if i == 0:
+			goods = _goods()               # the first load gives a finished journey its arts
+		elif str(_goods()) != str(goods):
 			found("load %d: goods %s → %s" % [i + 1, goods, _goods()])
 		sv.disabled = false
 		sv.write(true)
 	await _alive("five")
+
+
+## What of the systems is still there after they have been thrown away by a start: parts that hold each other, by their scripts.
+func _parts() -> void:
+	await rich()
+	await _race()
+	await _byway()
+	await stand()
+	sv.disabled = false
+	sv.write(true)
+	var had: Array = _held()
+	print("[saves] parts: %d" % had.size())
+	await by_title(DIR)
+	await wait(2.0)
+	var left := {}
+	for r in had:
+		if r[0].get_ref() != null:
+			left[r[1]] = int(left.get(r[1], 0)) + 1
+	var rows: Array = left.keys()
+	rows.sort_custom(func(x, y): return left[x] > left[y])
+	for k in rows:
+		print("[saves] outlives a start: %4d × %s" % [left[k], k])
+
+
+func _holds(v) -> bool:
+	return typeof(v) in [TYPE_ARRAY, TYPE_DICTIONARY] or typeof(v) == TYPE_OBJECT and is_instance_valid(v)
+
+
+func _held() -> Array:
+	var seen := {}
+	var out := []
+	var todo: Array = []
+	todo.append_array(g.get_children())      # an array of its own: get_children() takes nothing but nodes
+	while not todo.is_empty():
+		var o = todo.pop_back()
+		if o is Array:
+			for v in o:
+				if _holds(v):
+					todo.append(v)
+			continue
+		if o is Dictionary:
+			todo.append(o.keys())
+			todo.append(o.values())
+			continue
+		if o is Resource or seen.has(o.get_instance_id()):
+			continue
+		seen[o.get_instance_id()] = true
+		var scr = o.get_script()
+		if o is RefCounted:
+			out.append([weakref(o), "%s %s" % [o.get_class(), scr.resource_path if scr else ""]])
+		if scr:
+			for p in o.get_property_list():
+				if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+					var v = o.get(p.name)
+					if _holds(v):
+						todo.append(v)
+		if o is Node:
+			todo.append_array(o.get_children())
+	return out
 
 
 ## What a journey that begins has round it.

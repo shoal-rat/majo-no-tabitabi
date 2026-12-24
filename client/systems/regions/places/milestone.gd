@@ -262,8 +262,10 @@ func _ask() -> void:
 	for i in said.size():                                    # its own lines show its face
 		if str(said[i].who).begins_with("milestone"):
 			shots[i] = {"eye": foot + b * Vector3(0.62, _brow() + 0.10, 1.75), "aim": foot + b * Vector3(-0.06, _brow() - 0.10, 0.1), "object_only": true, "fov": 38.0}
-	await story.dialogue.play(said, {"id": id, "skippable": true, "inserts": shots})
+	var r: Dictionary = await story.dialogue.play(said, {"id": id, "skippable": true, "inserts": shots})
 	_talk = false
+	if r.get("aborted", false):                              # the journey was left or read again in the middle of it
+		return
 	if mail >= 0:
 		sys.state(_kin_id(mail))["passed"] = true
 	if int(st.get("asked", -1)) != today():

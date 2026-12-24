@@ -33,7 +33,7 @@ func run(t) -> void:
 		match id:
 			"thousand_ring": await _tree(t, g, W, p)
 			"hollow_cedars": await _relay(t, g, W, R, p)
-			"moss_spring": _jar(t, g, W, p)
+			"moss_spring": await _jar(t, g, W, p)
 			"hammocks": await _beds(t, g, W, p)
 		p.state().clear()
 		p.begin()
@@ -108,6 +108,10 @@ func _relay(t, g, W, R, p) -> void:
 	t.ok(p.at[-1].distance_to(p.door()) < 60.0, "the last is near the tree (%.0f m)" % p.at[-1].distance_to(p.door()))
 	for i in p.IN_BROOK:
 		t.ok(W.height_at(p.at[i].x, p.at[i].z) < 0.3, "stone %d stands in the brook" % i)
+	for i in 3:
+		await t.physics_frame
+	var soft := range(p.at.size()).filter(func(i: int) -> bool: return absf(_down(g, p.at[i] + Vector3(0, 4, 0)).get("position", Vector3.ZERO).y - p.at[i].y) > 0.45)
+	t.ok(soft.is_empty(), "every one of them holds her (%s do not)" % [soft])
 	p.state().clear()
 	p.begin()
 	var tree = R.place("thousand_ring")
@@ -178,6 +182,15 @@ func _jar(t, g, W, p) -> void:
 	var ws = g.sys("water")
 	t.ok(absf(ws.level_at(p.C.x, p.C.y) - p.level) < 0.02, "the pool stands at its level")
 	t.ok(W.height_at(p.C.x, p.C.y) < p.level - 0.25, "and has a bottom")
+	for i in 3:
+		await t.physics_frame
+	var soft := []
+	for i in 9:
+		var a := lerpf(-2.9, -0.35, i / 8.0)
+		var foot: Vector3 = p.on_ground(p.C.x + cos(a) * (p.R + 2.4), p.C.y + sin(a) * (p.R + 2.4))
+		if _down(g, foot + Vector3(0, 5, 0)).get("position", Vector3.ZERO).y < foot.y + 0.45:
+			soft.append(i)
+	t.ok(soft.is_empty(), "the boulders it comes out of are solid (%s are not)" % [soft])
 	for i in 4:
 		p.pour()
 		for q in 8 * 30:

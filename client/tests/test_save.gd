@@ -64,9 +64,9 @@ func _sanitize() -> void:
 	t.eq(s.story, {"trialLakeEdition": 1}, "fields a system added itself are kept as stored")
 	t.eq(s.selectedSpell, "wind", "nullable fields take a stored value")
 	t.eq(s.outfit, "apprentice", "a wrong-typed string falls back")
-	s = SaveSys.sanitize_merge(SaveSys.default_state(), {"spells": {"wind": 1, "fire": [], "ice": "2"}, "abilities": {"guard": true, "moon": {}},
+	s = SaveSys.sanitize_merge(SaveSys.default_state(), {"spells": {"wind": 1, "fire": [], "ice": "2"}, "abilities": {"guard": true, "wings": 1, "moon": {}},
 		"inventory": {"stardust": 12, "dango": null}, "quests": {"apprentice": {"state": "active", "step": "x"}, "mages": {"step": 2}, "flowers": 3}})
-	t.eq([s.spells, s.abilities], [{"wind": 1}, {"guard": true}], "rows of the wrong kind are left out")
+	t.eq([s.spells, s.abilities], [{"wind": 1}, {"guard": true, "wings": true}], "rows of the wrong kind are left out")
 	t.eq([s.inventory.stardust, s.inventory.dango], [12.0, SaveSys.default_state().inventory.dango], "a purse of the wrong kind falls back to the first one")
 	t.eq(s.quests, {"apprentice": {"state": "active", "step": 0.0, "vars": {}}}, "a quest without a state is none, one without a step begins")
 	var set_: Dictionary = SaveSys.sanitize_merge(SaveSys.default_settings(), {"master": "loud", "invertY": true, "keys": {"map": "KeyN"}})

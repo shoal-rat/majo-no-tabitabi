@@ -202,7 +202,7 @@ static func _row(table: String, v):
 		TYPE_FLOAT:
 			return v if _num(v) else null
 		TYPE_BOOL:
-			return v if v is bool or _num(v) else null
+			return v if v is bool else v != 0 if _num(v) else null
 		TYPE_DICTIONARY:        # a quest: {state, step, vars}
 			if not (v is Dictionary and v.get("state") is String):
 				return null

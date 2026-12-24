@@ -975,7 +975,7 @@ static func sack(k, at: Vector3, half: Vector3, b: Basis, col: Color, seed: int,
 				var p := _sack(q, half, edge, noise, off, lumps)
 				var nrm := (_sack(q + u * 0.04, half, edge, noise, off, lumps) - p).cross(_sack(q + v * 0.04, half, edge, noise, off, lumps) - p).normalized()
 				k.point(at + b * p, (b * nrm).normalized(), tone, 0, 0.0)
-				if i * 2 % n == 0 and j * 2 % n == 0:
+				if (i == 0 or i == n / 2 or i == n) and (j == 0 or j == n / 2 or j == n):
 					hull.append(at + b * p)
 		for j in n:
 			for i in n:

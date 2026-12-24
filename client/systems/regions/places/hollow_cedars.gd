@@ -49,7 +49,8 @@ var _run := 0.0                                # s since she took it
 var _whole := false              # it was taken at the first stone: only such a run counts for the best time
 var _told := 0.0
 var _hung := false
-var _hard := PackedVector3Array()
+var _hard := PackedVector3Array()             # the fallen cedar's faces
+var _boulders: Array[PackedVector3Array] = [] # the stones' hulls
 var _glade := PackedVector3Array()
 
 
@@ -166,23 +167,22 @@ func far() -> void:
 	_lay()
 	var k := part("stones", {"to": 900.0, "finish": stone})
 	k.rng.seed = 40
-	var hard := PackedVector3Array()
+	_boulders.clear()
 	for i in at.size():
 		var from: int = k._p.size()
 		var p := at[i]
 		var wet := i < IN_BROOK
 		var half := Vector3(2.0, 1.95, 1.75) * (1.0 + 0.16 * sin(i * 3.7)) if wet else Vector3(0.95, 0.82, 0.86)
 		var foot := 0.0 if wet else ground(p.x, p.z)
-		hard.append_array(F.sack(k, Vector3(p.x, p.y - half.y * 0.96, p.z), half, Basis(U_, i * 1.9), Color("7c8478") if wet else Color("868a7a"), 200 + i, 9 if not low else 6, 3.2, 1.1))
+		_boulders.append(F.sack(k, Vector3(p.x, p.y - half.y * 0.96, p.z), half, Basis(U_, i * 1.9), Color("7c8478") if wet else Color("868a7a"), 200 + i, 9 if not low else 6, 3.2, 1.1))
 		if wet:                                              # two lesser ones lean on it
 			for s in 2:
 				var a := i * 1.3 + s * 2.6
 				var h: Vector3 = half * [0.52, 0.40][s]
-				hard.append_array(F.sack(k, Vector3(p.x + cos(a) * half.x * 1.05, 0.55 - h.y, p.z + sin(a) * half.z * 1.05), h * Vector3(1.1, 1.0, 1.0), Basis(U_, a), Color("747c72"), 260 + i * 2 + s, 6 if not low else 4, 3.2, 1.0))
+				_boulders.append(F.sack(k, Vector3(p.x + cos(a) * half.x * 1.05, 0.55 - h.y, p.z + sin(a) * half.z * 1.05), h * Vector3(1.1, 1.0, 1.0), Basis(U_, a), Color("747c72"), 260 + i * 2 + s, 6 if not low else 4, 3.2, 1.0))
 		for q in range(from, k._p.size()):
 			k._uvs[q] = Vector2(i, maxf(0.0, (k._p[q] as Vector3).y - foot + (0.12 if wet else 0.0)))
 	var b := Bark.new()
-	b.faces = hard
 	_log(b)
 	surface("fallen", b.arrays(), {"finish": wood, "to": 1000.0})
 	_hard = b.faces
@@ -275,6 +275,8 @@ func _skin(b: Bark, pts: PackedVector3Array, nx: int, info: Array, kind: float, 
 func near() -> void:
 	_lay()
 	solid_faces(_hard)
+	for corners: PackedVector3Array in _boulders:
+		solid_hull(corners)
 	var b := Bark.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9

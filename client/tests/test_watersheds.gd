@@ -91,6 +91,19 @@ func _fords(t,w) -> void:
 				"solid underfoot at %s" % str(p))
 			count += 1
 	t.eq(count,10,"two creeks have crossings")
+	var rocks := 0                                 # she walked through the boulders at the foot of the chalk and of the bays
+	var soft := 0
+	for child in body.get_children():
+		if not str(child.name).begins_with("rocks_"):
+			continue
+		var faces: PackedVector3Array = child.shape.get_faces()
+		for k in range(0,faces.size(),45*7):           # 15 faces a boulder, the third has its top for a corner
+			var probe := faces[k+7].lerp(faces[k+6],0.2)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(probe+Vector3.UP*0.5,probe-Vector3.UP))
+			rocks += 1
+			if hit.is_empty() or hit.position.y < probe.y-0.03:
+				soft += 1
+	t.ok(rocks > 40 and soft == 0,"the big boulders of the shores hold her (%d of %d do not)" % [soft,rocks])
 
 
 func _connections(t,w) -> void:
