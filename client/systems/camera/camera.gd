@@ -47,6 +47,7 @@ const WALL_W := 0.7
 ## a conversation's shot goes along with somebody who has moved this far from her mark, and no further than that (m)
 const GO_FROM := 0.12
 const GO_FAR := 5.0
+const GO_BEHIND := 0.3
 const PEEK := 1.16
 const PEEK_DEPTH := 2.24
 ## Lock-on never tilts the look more than this above level (rad): a rider high overhead is framed by craning up and
@@ -451,7 +452,8 @@ func shot_drift() -> Vector3:
 
 
 ## The lens leaves its place once she is further from her mark than a shift of weight, and goes along until it has caught up.
-## It stays out of the walls, and does not run after somebody who flies off.
+## It stays out of the walls, and does not run after somebody who flies off. Beside a rider with way on her it keeps step:
+## trailing behind her it would end in her hat.
 func _go_along(c: Dictionary, dt: float) -> void:
 	var at = c.with.call() if c.with.is_valid() else null
 	if not at is Vector3:
@@ -462,7 +464,7 @@ func _go_along(c: Dictionary, dt: float) -> void:
 		c.going = false
 		return
 	c.going = true
-	var to: Vector3 = c.drift + rest * (1.0 - exp(-7.0 * dt))
+	var to: Vector3 = gone - (rest * exp(-7.0 * dt)).limit_length(GO_BEHIND)
 	if not dialogue_blocked(c.to_look + to, c.to_pos + to):
 		c.drift = to
 

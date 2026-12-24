@@ -320,10 +320,12 @@ func stage(force := false) -> void:
 			# The cast updates before the path. On the handover frame the
 			# new home must not interrupt a mounted loop, restart the fade
 			# or put the instructor on the ground until the path runs.
-			var carry: bool = lesson and st.get("npc") == n.id and n.air and n.mounted
+			# The pupil who flew behind her stays on her broom for the words of the last lesson (scenes.gd brings her up).
+			var pupil: bool = n.id == "saya" and step == "letGo"
+			var carry: bool = n.air and n.mounted and (pupil or lesson and st.get("npc") == n.id)
 			var hover: Vector3 = n.pos
 			_locate(n, spots.get(n.id))
-			if carry and n.anchor != null and hover.distance_squared_to(n.pos) < 6.25:
+			if carry and n.anchor != null and (pupil or hover.distance_squared_to(n.pos) < 6.25):
 				n.air = true
 				n.pos = hover
 

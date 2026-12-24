@@ -765,6 +765,7 @@ func _build_inn(n: Node3D) -> void:
 	for id in DINERS.values():
 		_stool(n, place(id))
 	_stool(n, place("c_e2_table"))
+	_stool(n, place("c_e2_sayaSeat"))
 	# bowls and cups
 	for t in [["c_e2_tableRivals", 0.45], ["c_e2_tableRivals", -0.45], ["c_e2_tableParent", 0.0], ["c_e2_tableOld", 0.0]]:
 		var c := place(t[0])
@@ -825,9 +826,16 @@ func _people() -> void:
 			var npc = C.get_npc(id)
 			if npc == null or npc.anchor == null:
 				continue
-			var at := place(DINERS[id])
-			npc.pose = "sit"
-			C.walk_pose(id, at + Vector3(0, 0.06, 0), S.layer.face(DINERS[id]))
+			_sit_down(C, npc, DINERS[id])
+	if step == "c_e2_breakfast" and not hold.has("saya"):
+		var saya = C.get_npc("saya")
+		if saya and saya.anchor != null:
+			_sit_down(C, saya, "c_e2_sayaSeat")
+
+
+func _sit_down(C, npc, seat: String) -> void:
+	npc.pose = "sit"
+	C.walk_pose(npc.id, place(seat) + Vector3(0, 0.06, 0), S.layer.face(seat))
 
 
 func _wobble(id: String, anchor_id: String, amount: float) -> void:
@@ -1062,7 +1070,7 @@ func _build_town(n: Node3D) -> void:
 		for j in 4:
 			var t := 0.18 + j * 0.2
 			var c := a0.lerp(b0, t) + Vector3(0, -0.45, 0)
-			X.box(Vector3(0.7 if j % 2 else 1.1, 0.8 if j % 2 else 1.0, 0.04), ["cloth_b", "red", "plaster", "cloth"][(j + k) % 4], c, lg)
+			X.box(Vector3(0.04, 0.8 if j % 2 else 1.0, 0.7 if j % 2 else 1.1), ["cloth_b", "red", "plaster", "cloth"][(j + k) % 4], c, lg)
 	# the grand inn's terrace: a table under a white cloth, two chairs
 	var gt := place("c_e2_terrace")
 	X.box(Vector3(1.2, 0.06, 1.2), "paper", Vector3(gt.x, gt.y + 0.76, gt.z), n)

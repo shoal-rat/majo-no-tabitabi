@@ -405,6 +405,25 @@ func _training(v: Dictionary) -> void:
 		C.air_pose("saya", following, yaw, true)
 
 
+## The words before the third lesson fall in the air, straight after the second one: the pupil comes up beside her on her
+## broom and stops there, facing her.
+func _pull_up(dt: float) -> void:
+	var P = G.sys("player")
+	var C = G.sys("cast")
+	var W = G.sys("world")
+	var n = C.get_npc("saya") if C else null
+	if P == null or W == null or n == null or not P.on_broom or not n.air:
+		return
+	var ahead := Vector3(sin(P.yaw), 0, cos(P.yaw))
+	for hand: float in [1.0, -1.0]:
+		var to: Vector3 = P.pos + ahead * 1.2 + ahead.cross(Vector3.UP) * hand * 1.9
+		if W.fit(to, 0.45, 1.5):
+			var at: Vector3 = n.pos
+			at = at.move_toward(to, minf(14.0, 3.0 * at.distance_to(to) + 0.3) * dt)
+			C.air_pose("saya", at, atan2(P.pos.x - at.x, P.pos.z - at.z), true)
+			return
+
+
 # ---- the repair (episode two) -------------------------------------------------------------------------------------------------
 
 func repair() -> void:
@@ -512,6 +531,8 @@ func tick(dt: float) -> void:
 	# Saya rides a length behind her through all three broom lessons
 	if (id == "course" or id == "stopStart" or id == "letGo") and G.mode == "play":
 		_training(v)
+	elif id == "letGo":
+		_pull_up(dt)
 	if id == "repair":
 		_animate_repair(dt)
 	if _shake_t > 0.0:

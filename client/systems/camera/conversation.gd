@@ -184,6 +184,12 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 	var best_side := side
 	var picked := {}
 	var cost := INF
+	# Beside somebody on a seat the listener stands head and shoulders over the speaker: from farther off and higher, over
+	# her shoulder, the picture has room for both heads.
+	var over := partner.y - speaking.y if pair else 0.0
+	var steps: Array = [1.0,0.82,0.67] if pair else [1.0]
+	if over > 0.24 and over < 0.9:
+		steps = [1.3] + steps
 	# A last-resort profile can hide every feature behind a curl or
 	# the edge of a bonnet. Look across the line before accepting it.
 	var angles := [0.52,0.79,0.31]
@@ -199,12 +205,13 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 			var axis := (forward * cos(fan[k]) + cross * float(hand) * sin(fan[k])).normalized()
 			# The listener stands wholly in the picture or out of it. Where its
 			# edge would run through her face, the lens comes nearer and past her.
-			for step: float in ([1.0,0.82,0.67] if pair else [1.0]):
+			for step: float in steps:
 				var reach := radius * step
+				var lift := UP * (over * 0.62) if step > 1.0 else Vector3.ZERO
 				var price := 0.7 * i + 0.11 * k + 0.4 * (1.0 - step)
 				if price >= cost:
 					break
-				var eye := speaking + axis * reach + UP * (0.012 if brim else 0.12)
+				var eye := speaking + axis * reach + UP * (0.012 if brim else 0.12) + lift
 				if (pair and masks_face(eye, speaking, partner)) or obscured(eye, speaking, others):
 					continue
 				var safe: Vector3 = camera.dialogue_eye(speaking, eye)
@@ -218,12 +225,12 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 					continue
 				var angle := maxf(31.0, rad_to_deg(2.0*atan(0.575/reach)))
 				if pair:
-					price += cut(eye, target, angle, aspect, partner)
+					price += cut(eye, target + lift, angle, aspect, partner)
 				if stacked(eye, speaking, others):
 					price += 3.0
 				if price < cost:
 					cost = price
-					picked = {eye = eye, aim = target, fov = angle, side = hand, wide = false}
+					picked = {eye = eye, aim = target + lift, fov = angle, side = hand, wide = false}
 	if picked:
 		return picked
 	if best_room >= 0.97:
@@ -235,14 +242,20 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 
 
 ## How far the picture's left or right edge runs through a head: 1 through the middle of the face, 0 with all of it in or out.
+## Worse is somebody whose body is in the picture and whose eyes are over its upper edge (2).
 static func cut(eye: Vector3, aim: Vector3, fov: float, aspect: float, head: Vector3) -> float:
 	var ray := (aim - eye).normalized()
 	var to := head - eye
 	var depth := to.dot(ray)
 	if depth < 0.05:
 		return 0.0
-	var edge := absf(to.dot(ray.cross(UP).normalized())) - depth * tan(deg_to_rad(fov) * 0.5) * aspect
-	return maxf(0.0, 1.0 - absf(edge + 0.02) / 0.17)
+	var half := depth * tan(deg_to_rad(fov) * 0.5)
+	var across := ray.cross(UP).normalized()
+	var edge := absf(to.dot(across)) - half * aspect
+	var through := maxf(0.0, 1.0 - absf(edge + 0.02) / 0.17)
+	if edge < -0.1:
+		through = maxf(through, 2.0 * clampf((to.dot(across.cross(ray)) + 0.04 - half) / 0.1, 0.0, 1.0))
+	return through
 
 
 static func obscured(eye: Vector3, face: Vector3, others: Array[Vector3]) -> bool:
