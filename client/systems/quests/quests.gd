@@ -13,6 +13,9 @@ extends Node
 ##   Q.active() · Q.step_id(id) · Q.step_index(id) · Q.passed(id, step_id) · Q.at(id, step_id) · Q.tracked_id()
 ##   Q.tracker() → {title, objective, progress} | {} · Q.targets(id) → [Vector3] · Q.journal() · Q.refresh()
 ##   Q.restore_all() · Q.debug_skip_to(id, step) · Q.defs
+## The tracker card and the pins are drawn here for everybody: a followed byway (systems/byways) comes first, then a wind
+## bell's detour, the errand she is near (or follows), the main quest. tracked_id() speaks of quests only and does not
+## change while a byway is followed.
 ## Events: "quest:started" {id}, "quest:updated" {id, step}, "quest:completed" {id}.
 
 const Defs = preload("res://systems/quests/questdefs.gd")
@@ -550,14 +553,20 @@ func _sync_ui(dt: float) -> void:
 	var lesson := ""
 	if at("mages", "c_e2_lesson") and story and story.busy and story.layer:
 		lesson = story.layer.module_objective("c_e2_lesson")
-	var detour: Dictionary = bells.guidance() if bells and lesson.is_empty() else {}
+	# what she follows (the journal; "" = the game chooses: a near errand first, else the main quest)
+	var byways = G.sys("byways")
+	var follow: String = byways.pinned() if byways else ""
+	var aside: Dictionary = byways.tracker() if byways and lesson.is_empty() else {}
+	var detour: Dictionary = bells.guidance() if bells and lesson.is_empty() and aside.is_empty() else {}
 	var errand := ""
-	var tr: Dictionary = detour.get("card", {})
+	var tr: Dictionary = detour.get("card", aside)
 	if not lesson.is_empty():
 		tr = {"title": title("mages"), "objective": lesson, "keep_open": true}
 	var er = G.sys("errands")
-	if tr.is_empty() and er and er.has_method("tracker"):
+	if tr.is_empty() and er and er.has_method("tracker") and follow != "main":
 		var e = er.tracker()
+		if follow != "" and er.step_of(follow) != null:
+			e = {"source_id": follow, "title": er.tt("title." + follow), "objective": er.objective(follow)}
 		if e is Dictionary:
 			tr = e
 			errand = str(e.get("source_id", ""))
@@ -584,7 +593,7 @@ func _sync_ui(dt: float) -> void:
 			var p: Vector3 = tg[i]
 			var y: float = p.y if p.y == p.y else ((w.height_at(p.x, p.z) if w else 0.0) + 2.0)
 			list.append({"id": "q_%s_%d" % [id, i], "pos": Vector3(p.x, y, p.z), "icon": "main" if main else "side",
-				"kind": "quest", "label": title(id), "color": "#ffd77c" if main else "#ffe2a0"})
+				"kind": "quest", "label": title(id), "color": ("#ffd77c" if main else "#ffe2a0") + ("" if aside.is_empty() else "70")})
 			if precise:
 				var point: Dictionary = list.back()
 				point.aim_pin = true

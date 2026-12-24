@@ -36,6 +36,7 @@ const SUMMITS: Array[AABB] = [
 
 var enabled := true
 var follow_save := true
+var day_runs := false      # the clock goes on during the story's `lake` step too (byways: somebody waits for the evening)
 var state := {"cover": 0.36, "rain": 0.0, "warmth": 0.32, "wind": 1.0, "night": 0.0, "sunlight": 1.0, "eclipse": 0.0,
 	"eclipse_age": null, "sheltered": false, "wet": 0.0, "rain_here": 0.0, "lake_scene": false, "stage": ""}
 
@@ -273,7 +274,7 @@ func _process(dt: float) -> void:
 		_stage_t = 0.25
 		_prepare(sky, P)
 	var f := _flags()
-	state.lake_scene = state.stage == "lake" or bool(f.get("journey_eclipse_running", false))
+	state.lake_scene = (state.stage == "lake" and not day_runs) or bool(f.get("journey_eclipse_running", false))
 	sky.lake_scene = state.lake_scene
 	var p := _focus(P)
 	sky.clearing = lake_clearing(p.x, p.z) if state.lake_scene else 0.0

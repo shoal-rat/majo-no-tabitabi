@@ -391,6 +391,11 @@
  "story.quests.mages.steps.c_e2_applicant": "城门里面有人正在接受入城测试。过去看看",
  "story.prompt.c_e2_watch": "在一旁看看",
  "story.ep2.coach.steady": "行商的扫帚晃得厉害。要不要用一阵轻轻的风（{cast}）扶他一把？",
+ "story.ep2.coach.scale": "秤杆晃个不停。等它晃到正中，再添砝码（{interact}）",
+ "story.ep2.coach.scaleHint": "看中间那根指针。它快要经过正中的时候，手就该动了",
+ "story.ep2.coach.pane": "天窗的玻璃上积了一层灰。对准它，用风（{cast}）吹一吹",
+ "story.ep2.coach.paneHint": "站近一点，镜头压低，风要落在玻璃上",
+ "story.ep2.coach.tiles": "有三片瓦的缝比别处宽。掀开看看（{interact}）",
  "story.dlg.client.c_e2_applicant_a": [
   {
    "who": "gateGuard",
@@ -1223,6 +1228,8 @@
  "story.quests.mages.steps.c_e2_deskBell": "前台没有人。柜台上有一只铃",
  "story.prompt.c_e2_bell": "摇铃",
  "story.prompt.c_e2_bellAgain": "再摇一次",
+ "story.prompt.c_e2_weigh": "添一枚砝码",
+ "story.prompt.c_e2_liftTile": "掀开这片瓦",
  "story.dlg.client.c_e2_deskBell_a": [
   {
    "who": "narrator",

@@ -1,0 +1,133 @@
+[
+	{
+		"id": "blue_tail",
+		"giver": "bw_lotta",
+		"rumour_r": 60,
+		"offer": { "when": { "passed": "mages.repair", "hour": [6, 19] }, "start": "chase" },
+		"nodes": {
+			"chase": {
+				"music": "town",
+				"all": [
+					{
+						"k": "chase",
+						"prop": "magpie",
+						"stay": 2.6,
+						"shy": 8,
+						"v": 13,
+						"catch": 3.2,
+						"hold": 0.5,
+						"lose": 75,
+						"loop": false,
+						"path": [
+							{ "p": [-2174, -526], "top": true },
+							{ "p": [-2178, -538], "top": true },
+							{ "p": [-2212, -526], "top": true },
+							{ "p": [-2212, -510], "top": true },
+							{ "p": [-2196, -489], "top": true },
+							{ "p": [-2175, -485], "top": true }
+						]
+					}
+				],
+				"fail": { "to": "feathers", "do": [{ "toast": "byways.blue_tail.lost" }] },
+				"next": [{ "to": "nest" }]
+			},
+			"feathers": {
+				"all": [
+					{
+						"k": "trail",
+						"prop": "blue_feather",
+						"marks": "glints",
+						"r": 6,
+						"lost": 60,
+						"path": [
+							{ "p": [-2191, -533] },
+							{ "p": [-2196, -526], "top": true },
+							{ "p": [-2212, -512], "top": true },
+							{ "p": [-2196, -489], "top": true },
+							{ "p": [-2178, -486], "top": true }
+						]
+					}
+				],
+				"next": [{ "to": "nest" }]
+			},
+			"nest": {
+				"all": [{ "k": "talk", "at": { "p": [-2174, -482], "top": true }, "lift": 0.5, "r": 3.4, "dlg": "blue_tail_nest", "prompt": "nest", "var": "how" }],
+				"next": [{ "if": "how==trade", "to": "shells" }, { "to": "home" }]
+			},
+			"shells": {
+				"all": [
+					{
+						"k": "search",
+						"n": 5,
+						"prop": "walnut",
+						"lift": 0.03,
+						"prompt": "shell",
+						"sfx": "coin",
+						"reach": 2.4,
+						"area": { "p": [-2164, -522], "r": 34 },
+						"spots": [
+							{ "p": [-2158, -529] },
+							{ "p": [-2170, -508] },
+							{ "p": [-2181, -512] },
+							{ "p": [-2150, -514] },
+							{ "p": [-2163, -535] },
+							{ "p": [-2139.3, -506.3] },
+							{ "p": [-2168, -546] },
+							{ "p": [-2184, -519] }
+						]
+					}
+				],
+				"next": [{ "to": "swap" }]
+			},
+			"swap": {
+				"all": [{ "k": "talk", "at": { "p": [-2174, -482], "top": true }, "lift": 0.5, "r": 3.4, "dlg": "blue_tail_swap", "prompt": "nest" }],
+				"next": [{ "to": "race" }]
+			},
+			"race": {
+				"music": "flight",
+				"all": [
+					{
+						"k": "race",
+						"prop": "magpie",
+						"var": "place",
+						"secs": "secs",
+						"v": 13.6,
+						"r": 5.5,
+						"mount": 14,
+						"start": { "p": [-2176, -486], "top": true },
+						"gates": [
+							{ "p": [-2190, -520], "y": 62, "abs": true },
+							{ "p": [-2218, -560], "y": 78, "abs": true },
+							{ "p": [-2226, -606], "y": 88, "abs": true },
+							{ "p": [-2214, -652], "y": 95, "abs": true },
+							{ "p": [-2192, -704], "y": 101, "abs": true },
+							{ "p": [-2160, -730], "y": 103, "abs": true },
+							{ "p": [-2126, -706], "y": 99, "abs": true },
+							{ "p": [-2106, -660], "y": 91, "abs": true },
+							{ "p": [-2106, -612], "y": 84, "abs": true },
+							{ "p": [-2118, -566], "y": 76, "abs": true },
+							{ "p": [-2140, -526], "y": 78, "abs": true },
+							{ "p": [-2168, -492], "y": 54, "abs": true }
+						]
+					}
+				],
+				"next": [{ "to": "home" }]
+			},
+			"home": {
+				"all": [{ "k": "talk", "npc": "bw_lotta", "dlg": "blue_tail_home" }],
+				"next": [{ "if": "how==take", "to": "end:taken" }, { "if": "how==trade", "to": "end:swapped" }, { "to": "end:guests" }]
+			}
+		},
+		"ends": {
+			"taken": { "reward": { "dust": 40, "items": { "button_biscuit": 1 } }, "effects": [{ "world": "thimbles" }, { "world": { "id": "magpie_nest", "v": "none" } }] },
+			"swapped": {
+				"reward": { "dust": 45, "items": { "button_biscuit": 2 } },
+				"effects": [{ "world": { "id": "lost_line", "v": "swapped" } }, { "world": { "id": "magpie_nest", "v": "shells" } }]
+			},
+			"guests": {
+				"reward": { "dust": 45, "items": { "button_biscuit": 2 } },
+				"effects": [{ "world": { "id": "lost_line", "v": "guests" } }, { "world": { "id": "magpie_nest", "v": "cups" } }]
+			}
+		}
+	}
+]

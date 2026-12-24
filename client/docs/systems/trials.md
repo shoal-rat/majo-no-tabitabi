@@ -10,6 +10,7 @@ puzzles; r3-wilds) only through `G.sys("wilds")` with local fallbacks.
 |---|---|
 | `systems/trials/trials.gd` | `G.sys("trials")`: builds, ticks and starts the three parts; shared helpers; providers |
 | `systems/trials/rings.gd` | `TrialRings`: the three ring courses, the run, medals, best times, pay |
+| `systems/trials/ring_company.gd` | what a course has for someone with a medal on it: the ghost, the night, the letter carrier (`data/ring_variants.json`) |
 | `systems/trials/pages.gd` | `TrialPages`: the six page sites (marker stone, mechanism, glint, page), sighting → read |
 | `systems/trials/page_lessons.gd` | `TrialLessons`: 残页之课, the tier-2 lessons at the first page trial |
 | `systems/trials/sculpt.gd` | `TrialSculpt`: sculpted activity props (LOD plan, toon look, glow surfaces) — errands use it too |
@@ -31,6 +32,15 @@ puzzles; r3-wilds) only through `G.sys("wilds")` with local fallbacks.
   a finish.
 - Finish: `state.wilds.rings[id] = {best, medal}` (medal 0 gold … 3 none); a better medal pays the difference of
   RING_PAY (gold 100 / silver 60 / bronze 35 stardust) through `wilds.grant` or straight into the inventory.
+- Once she has a medal on a course by day there is more to it. The plain run, its times, medals and pay stay as they are:
+  - **Her own ghost**: the best run is kept as at most 120 points (`trace`, `dt` in the record) and flies beside the next one as a
+    pale rider. A slower run does not replace it. Not on the mobile tier.
+  - **By night** (19:30–5:00) the last ring lights up blue; through it the course goes backwards, times × 1.12, record `<id>:night`.
+  - **The letter carrier** waits by the first ring from 7:00 to 17:30. Asked to, she flies the next run along, 3 s behind, at 15.5
+    (`rc_heart`), 17 (`rc_coast`) or 18.5 m/s (`rc_vale`); who is through the last ring first has won. Record `<id>:rival`.
+    Her line runs from ring to ring; over a hill, a rock or a roof that stands on it she keeps 3 m.
+  - Both are paid as day work (`byways.md`): 40 the first time, 10 after that, at most 60 a game day together with the boards.
+    `race:start` and `race:finish` carry `kind` (`""`, `night`, `rival`). Test: `tests/test_ring_company.gd`.
 - **Races**: the web's `races.js` (RACES in placements.js) is never created in the journey; the ring courses are the
   races. `race_running` (the course id, `""` when none) is the web's `G.gameplay.raceRunning`: quests keep their tracker
   off while it runs, errands do not talk.

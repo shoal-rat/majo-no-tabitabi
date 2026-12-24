@@ -607,6 +607,9 @@ On the base:
 - Badges: teardrop pins with a white rim and a glyph. Quests are gold, places teal, races blue, finds amber. Quest
   badges carry their name in a dark pill below. Loose finds (chests, lanterns) are small diamonds. Every badge bobs
   gently.
+- A marker with `area` (m) means "somewhere in here": a thin wash and a pencil line gone round one and a half times,
+  never smaller than its badge. With `quiet` it is weather on its way: a wash with slanted strokes and its name, no
+  badge. The byways use both.
 - Her arrow is a gold wedge with a white rim inside a pale ring.
 - Zoom .8–12: the wheel steps ×1.2, + / − step ×1.3, drag pans. Enter flies to her: 560 ms ease-out, log zoom,
   zoom ≥ 1.6.
@@ -621,6 +624,10 @@ print; one she lacks is a dashed outline with the name in ink3. Names are balanc
 **Journal, notes, wilds.** A 400u list beside the detail.
 - List: sub-tabs with counts and filter chips (all | active | done). Chapters follow `episodes.json`, active first
   and main first. Each has a seal and a strike-through when done. Objectives get 16u ring / tick marks.
+- 路边的事 (`menu/roadside.gd`): a chapter of the [byways](byways.md) and the errands under way, after the episode that
+  is under way. Its page has who asked and where, their words, what is left, what came of it. Any quest under way can
+  be followed (Enter, or the button; a pin marks its row, the page opens on it); a byway can also be set aside (X),
+  taken up again or left, which asks first.
 - Detail: a 280u ghost glyph at 7 %.
 - Notes and wilds: rows and details as on the web.
 

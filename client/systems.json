@@ -32,5 +32,6 @@
   { "name": "travel_notes", "script": "res://systems/travel_notes/travel_notes.gd" },
   { "name": "windbells", "script": "res://systems/windbells/windbells.gd" },
   { "name": "regions", "script": "res://systems/regions/regions.gd" },
+  { "name": "byways", "script": "res://systems/byways/byways.gd" },
   { "name": "debug", "script": "res://systems/debug/debug.gd" }
 ]
