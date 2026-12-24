@@ -48,6 +48,7 @@ var encounter = null
 var persistent := false
 var grounded := true
 var inverse_mass := 0.0
+var shoved := 0.0              # m/s: how fast the others push it along (contacts.gd); it steps aside instead of gliding
 var skirt_t := 0.0
 var skirt := 1.0
 var atk_mul := 1.0
@@ -295,6 +296,7 @@ func step(dt: float, C) -> float:
 	# integrate: AI move (horizontal, slowed by statuses) + external velocity (knockback, leaps)
 	var mv := 0.0 if fr else _stride()
 	skirt_t = maxf(0.0, skirt_t - kd)
+	shoved = maxf(0.0, shoved - kd * 9.0)
 	var delta := Vector3(move.x * mv + vel.x, 0, move.z * mv + vel.z) * kd
 	if delta.length_squared() > 1e-10:
 		var run := rush()

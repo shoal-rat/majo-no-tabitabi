@@ -106,8 +106,11 @@ func separate(a: Foe, b: Foe) -> void:
 	var share := depth * wa / (wa + wb)
 	var da := travel(a, -axis * share) if wa > 0.0 else Vector3.ZERO
 	a.pos += da
+	a.shoved = maxf(a.shoved, da.length() * Engine.physics_ticks_per_second)
 	if wb > 0.0:
-		b.pos += travel(b, axis * maxf(0.0, depth + da.dot(axis)))
+		var db := travel(b, axis * maxf(0.0, depth + da.dot(axis)))
+		b.pos += db
+		b.shoved = maxf(b.shoved, db.length() * Engine.physics_ticks_per_second)
 
 
 ## A radius at the feet cannot represent a galloping body. The second

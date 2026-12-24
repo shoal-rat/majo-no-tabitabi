@@ -88,7 +88,7 @@ static func wander(e: Foe, dt: float, speed := 1.2) -> void:
 static func anim(e: Foe, moving: bool, run := false) -> void:
 	if e.atk != null or e.stun_t > 0.0 or e.busy:
 		return
-	e.play(("run" if run else "move") if moving else ("fly" if e.fly else "idle"))
+	e.play(("run" if run else "move") if moving or e.shoved > 1.2 else ("fly" if e.fly else "idle"))
 
 
 static func speed_of(e: Foe, fallback := 2.0) -> float:
