@@ -310,12 +310,12 @@ class Style {
   /**
    * One lock. pts: its spine (m). o: w half width (mm), tile, rows, cols, arc (how far the edges bend in, x w), fan (how
    * far the normals turn across it), taper [from, to] of the width's fall toward the tip, tip width there, root width at
-   * the root, wave [mm, turns, phase], tone, depth, gap (mm off the head), cloth (mm off the coat), hub (the middle its
-   * normals lean from, else the head's), free (0..1 of the
-   * wind at the tip), hold (weights as if at this point's side), lean: share of the head's own normal
+   * the root, rise: the share of its length over which it gets to the full width, wave [mm, turns, phase], tone, depth,
+   * gap (mm off the head), cloth (mm off the coat), hub (the middle its normals lean from, else the head's), free (0..1
+   * of the wind at the tip), hold (weights as if at this point's side), lean: share of the head's own normal
    */
   lock(pts, o = {}) {
-    const { w = 12, tile = 0, cols = 4, arc = 0.42, fan = 0.95, taper = [0.55, 1], tip = [0.60, 0.62, 0.42, 0.50, 0.66, 0.64, 0.5, 0.4][tile], root = 0.45, wave = null, tone = 0.5, depth = 1,
+    const { w = 12, tile = 0, cols = 4, arc = 0.42, fan = 0.95, taper = [0.55, 1], tip = [0.60, 0.62, 0.42, 0.50, 0.66, 0.64, 0.5, 0.4][tile], root = 0.45, rise = 0.24, wave = null, tone = 0.5, depth = 1,
       gap = 3, cloth = 6, free = 0, lean = 0.36, twist = 0, hub = null, across = [0.012, 0.988], batch = this.locks, v = [0, 1], cut = null, swell = 0, dull = false, thread = false } = o;
     const rough = curve(pts, 12), out = (q) => (hub ? norm(sub(q, hub)) : this.hull(q));
     const rows = o.rows || clamp(Math.round(rough.length / (o.step || 0.019)), 7, 30);
@@ -343,7 +343,7 @@ class Style {
       let nn = norm(sub(H, mul(t, dot(H, t))));
       if (twist) { const s0 = norm(cross(t, nn)), a = twist * smooth(0.15, 1, s); nn = norm(add(mul(nn, Math.cos(a)), mul(s0, Math.sin(a)))); }
       const side = norm(cross(t, nn));
-      const wide = w / 1000 * mix(root, 1, smooth(0, 0.24, s)) * (1 + swell * Math.sin(Math.PI * s)) * mix(1, tip, smooth(taper[0], taper[1], s));
+      const wide = w / 1000 * mix(root, 1, smooth(0, rise, s)) * (1 + swell * Math.sin(Math.PI * s)) * mix(1, tip, smooth(taper[0], taper[1], s));
       const hide = cut && cut(q);
       for (let k = 0; k <= cols; k++) {
         const x = k / cols * 2 - 1;
@@ -904,6 +904,9 @@ function bun(hat) {
   return S;
 }
 
+/** How far an older man's forehead stands off the skull (mm; render/face_shape.gdshaderinc, "grow"): roots that show start on it. */
+const skin = (ph) => 8.2 * Math.exp(-(((ph - 59.5) / (ph < 59.5 ? 15 : 11)) ** 2));
+
 /**
  * Men's short cuts. The base every one of them has: the sides run in front of the ear, stop over it and go down behind
  * it, close on the skull into the neck. What the top does is each cut's own. whorl: [th, ph]; grey: the temples alone
@@ -937,9 +940,9 @@ function man(seed, whorl = [150, 15], grey = false) {
     L([[s * 74, 28, 16], [s * 96, 54, 18], [s * 106, 76, 14], [s * 110, 92, 6]], { w: 16, tone: 0.4, depth: 0.9, tile: 1 });
     for (const [a, h, d, l] of [[58, 50, 9, 17], [62, 60, 8, 16], [66, 70, 7, 16], [70, 80, 5, 16], [73, 89, 3, 15]]) L([[s * a, h - 8, 5], [s * (a - d * 0.4), h + l * 0.35, 4], [s * (a - d), h + l * S.j(0.85, 1.1), 0.8]], { w: 5, cols: 3, tile: 7, tone: S.j(0.4, 0.65), depth: 0.7, batch: S.under });
   }
-  // single hairs that stand off the crown; his model has no part of its own for them
+  // single hairs that stand off the crown, none along the parting; his model has no part of its own for them
   const H = (way, o) => S.hair(way.map((w) => body.over(...w)), { kind: 'head', gap: 1.5, w: 0.5, free: 0.5, batch: S.locks, ...o });
-  for (let i = 0; i < 9; i++) { const th = S.j(-110, 250), d = S.j(-26, 26); H([[th + d, 16, 20], [th + d * 0.4, 34, 25], [th, 52, S.j(20, 27)], [th - d * 0.4, 66, S.j(12, 24)]]); }
+  for (let i = 0; i < 9; i++) { const at = S.j(-110, 250), d = S.j(-26, 26), th = Math.abs(at - 36) < 18 ? at + 40 : at; H([[th + d, 16, 20], [th + d * 0.4, 34, 25], [th, 52, S.j(20, 27)], [th - d * 0.4, 66, S.j(12, 24)]]); }
   // short roots along the hairline, which leave the skin at its edge and go the way the top does
   const roots = (turn, line, n = 20) => {
     for (let i = 0; i < n; i++) {
@@ -980,23 +983,28 @@ function parted(seed, low, full, grey = false) {
 function short() {
   const { S, L, H, roots } = man(7004, [70, 16]);   // written with the parting on his left
   roots(24, (th) => 56 + 5 * smooth(20, 50, Math.abs(th - 26)));
-  for (const [a, b, c, y] of [[38, 24, 12, 50], [30, -2, -26, 66], [44, -30, -50, 74]]) L([[a, 36, 10], [mix(a, b, 0.6), 30, 23], [b, 44, 25], [c, y - 10, 12]], { w: 20, tile: 5, tone: 0.3, depth: 0.4, batch: S.under });
+  for (const [a, b, c, y, up] of [[38, 24, 12, 50, 14], [30, -2, -26, 66, 24], [44, -30, -50, 74, 24]]) L([[a, 36, 10], [mix(a, b, 0.6), 30, up - 1], [b, 44, up + 1], [c, y - 10, 12]], { w: 20, tile: 5, tone: 0.3, depth: 0.4, batch: S.under });
   for (const [way, w, tone, tile] of [
     [[[118, 15, 9], [-128, 20, 28], [-104, 46, 29], [-98, 70, 20], [-95, 87, 8]], 19, 0.45, 1],
     [[[88, 14, 9], [-92, 14, 32], [-84, 40, 34], [-77, 66, 26], [-74, 92, 11]], 18, 0.8, 5],
     [[[66, 17, 9], [-34, 13, 35], [-60, 38, 38], [-62, 64, 31], [-58, 92, 15]], 18, 0.4, 4],
     [[[54, 22, 9], [8, 17, 37], [-34, 34, 42], [-48, 60, 34], [-46, 88, 16]], 17, 0.85, 1],
     [[[44, 34, 8], [22, 24, 37], [-12, 34, 44], [-31, 57, 35], [-32, 83, 16]], 15.5, 0.45, 5],
-    [[[32, 50, 3], [27, 38, 30], [6, 36, 43], [-13, 54, 35], [-19, 75, 17]], 13, 0.9, 1],
-    [[[28, 55, 1], [25, 45, 22], [15, 43, 32], [3, 53, 27], [-3, 65, 15]], 9, 0.62, 2],
-  ]) L(way.map(([a, b, c]) => [a + S.j(-2, 2), b, c]), { w, tone, tile, cols: 6, swell: 0.12, depth: 1, taper: [0.66, 1] });
+    [[[34, 52, 7], [28, 40, 28], [6, 36, 43], [-13, 54, 35], [-19, 75, 17]], 13, 0.9, 1],
+    [[[31, 57, 9], [27, 47, 22], [15, 43, 32], [3, 53, 27], [-3, 65, 15]], 9, 0.62, 2],
+  ]) L(way.map(([a, b, c]) => [a + S.j(-2, 2), b, c]), { w, tone, tile, cols: 6, swell: 0.12, depth: 1, taper: [0.66, 1], root: way[0][1] > 40 ? 0.13 : 0.45 });
   for (const e of [44, 54]) L([[30, e, 4], [44, e - 10, 13], [64, e + 2, 13], [82, e + 22, 7]], { w: 17, tile: 5, tone: 0.3, depth: 0.4, batch: S.under });
   // the other way: back over the side
   for (const [way, w, tone, tile] of [
-    [[[32, 55, 1], [37, 45, 19], [50, 42, 26], [66, 54, 21], [78, 76, 8]], 11, 0.8, 3],
-    [[[38, 48, 4], [48, 36, 27], [68, 42, 29], [84, 60, 22], [92, 82, 9]], 14, 0.42, 1],
+    [[[33, 57, 9], [38, 47, 20], [50, 42, 27], [66, 54, 21], [78, 76, 8]], 11, 0.8, 3],
+    [[[37, 50, 8], [47, 37, 27], [68, 42, 29], [84, 60, 22], [92, 82, 9]], 14, 0.42, 1],
     [[[50, 28, 9], [74, 28, 27], [94, 50, 25], [104, 76, 13]], 16, 0.85, 5],
-  ]) L(way, { w, tone, tile, cols: 6, depth: 1 });
+  ]) L(way, { w, tone, tile, cols: 6, depth: 1, root: way[0][1] > 40 ? 0.13 : 0.45 });
+  // the parting itself: strands combed straight back along it and over the whorl, a little lower than its two sides
+  for (const [a, b, up, tone, end] of [[27, 34, 25, 0.5, 22], [36, 50, 23, 0.7, 36], [32, 43, 27, 0.6, 29]]) {
+    L([[a, 58, skin(58) + 0.5], [a, 50, 17], [mix(a, b, 0.4), 41, up], [mix(a, b, 0.8), 30, up], [b + 14, 20, 23], [b + 62, 15, 20], [b + 92, end, 19]], { w: 11, cols: 4, tile: 5, tone, depth: 0.7, root: 0.13, rise: 0.09, taper: [0.7, 1], tip: 0.4, dull: true });
+  }
+  L([[31, 57, skin(57) + 0.5], [29, 49, 17], [25, 42, 25], [12, 39, 33], [-5, 50, 29]], { w: 11, cols: 4, tile: 5, tone: 0.5, depth: 0.6, root: 0.13, rise: 0.15, dull: true });   // under the front arch
   for (const [a, b, y] of [[0, -22, 74], [-24, -44, 82], [14, -4, 66]]) H([[36, 32, 30], [a, 32, 43], [b, y, 15]]);
   S.mirror();
   return S;
@@ -1025,8 +1033,6 @@ function spikes() {
 function back() {
   const { S, L } = man(7012, [180, 14]);
   const edge = (th) => 57 - 9 * smooth(4, 26, Math.abs(th)) + 17 * smooth(34, 66, Math.abs(th));
-  // the forehead of an older man stands this far off the skull (mm; render/face_shape.gdshaderinc, "grow"): the roots start on it
-  const skin = (ph) => 8.2 * Math.exp(-(((ph - 59.5) / (ph < 59.5 ? 15 : 11)) ** 2));
   // the hairline: fine dark hairs that go up and back
   for (let i = 0; i < 32; i++) {
     const th = mix(66, -66, i / 31) + S.j(-1.5, 1.5), e = edge(th) + S.j(-1.5, 1.5);

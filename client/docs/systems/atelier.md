@@ -116,7 +116,10 @@ combed nylon from a dialogue's distance.
 - `render/face_shape.gdshaderinc` moves a grown face in the shader, where the generator cannot see it: the forehead stands
   off the skull by some two millimetres on a woman and by eight on an older man, most of all just below the hairline. What
   lies on it therefore keeps off by eight to ten (the cap, the locks at a parting), and roots that must be seen start on
-  the raised skin (`skin()` in the combed-back cut). A face that grows by another measure needs another look here.
+  the raised skin (`skin()`: the combed-back cut, the father's parting), or the skin cuts them off bluntly. A face that
+  grows by another measure needs another look here.
+- A parting between two locks that arch away is a valley with the dark layer at its bottom, from the front a bald patch:
+  strands combed back along it fill it to just below its two sides (`short()`).
 - Styles follow the portraits. `Groom.WORN` says what a model wears: `her` (apprentice, gown), `her_hat` (travelling, low
   under the crown), `fran`, `saya` (with the plait and its band; the flower girl wears it too), `bob` (the mother, the
   innkeeper), `bob_hat` (the examiner), `short` (the father: parted on his right, swept up and over to the left).
