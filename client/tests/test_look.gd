@@ -474,7 +474,7 @@ func run(t) -> void:
 		if str(c.name).begins_with("Flowers"):
 			fl.append(c)
 	var fr: Array = Look.FLOWER_RINGS.get(tier, Look.FLOWER_RINGS.high)
-	t.ok(fl.size() >= fr.size() * 4 and fl.size() <= fr.size() * Look.FLOWER_SECTORS, "the flower rings are in wedges (%d)" % fl.size())
+	t.ok(fl.size() >= fr.size() * 4 and fl.size() <= fr.size() * Look.FLOWER_SECTORS + 1, "the flower rings are in wedges, the sprays at her feet by themselves (%d)" % fl.size())
 	var fm: ShaderMaterial = (fl[0] as MultiMeshInstance3D).material_override if fl.size() > 0 else null
 	t.ok(fm != null and fm.get_shader_parameter("flowers") == true and fm.shader == Look.shader("grass"),
 		"a flower ring is the grass shader in its flower mode")
@@ -507,6 +507,8 @@ func run(t) -> void:
 		if not (c as Node3D).visible:
 			hid.append(str(c.name))
 	t.ok(hid.has("Ring0") and hid.has("Ring1"), "in the city square the bare near rings are hidden (%s)" % ", ".join(hid))
+	Look.grass_follow(grass, Vector3(-2157.6, 20.0, -609.0))
+	t.ok(not (grass.get_child(0) as Node3D).visible, "... and stay hidden as she walks on")
 	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
 	var shown := true
 	for c in grass.get_children():
@@ -522,7 +524,24 @@ func run(t) -> void:
 	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
 	t.ok((grass.get_child(0) as Node3D).visible, "... and near the ground all of them")
 	t.eq(ring.get_shader_parameter("clear_n"), 0, "in the open meadow the shader tests no zone")
-	t.eq(ring.get_shader_parameter("settle_n"), 0, "... no settlement")
+	# a wedge's box is as high as its ground, so the view leaves out what lies over, under and beside it
+	for at: Vector3 in [Vector3(-455.0, 15.0, 150.0), Vector3(-449.5, 15.0, 144.5), Vector3(900.0, 200.0, -900.0)]:
+		Look.grass_follow(grass, at, 0.0, w.ground_span)
+		var out := 0
+		var tall := 0.0
+		for wedge: GeometryInstance3D in grass.get_children():
+			var box := wedge.global_transform * wedge.custom_aabb
+			tall = maxf(tall, box.size.y)
+			var lo: Vector2 = wedge.get_meta("cells_lo")
+			var hi: Vector2 = wedge.get_meta("cells_hi")
+			for x in range(int(lo.x), int(hi.x) + 1, 3):
+				for z in range(int(lo.y), int(hi.y) + 1, 3):
+					var foot := wedge.global_position + Vector3(x, 0.0, z)
+					foot.y = w.height_at(foot.x, foot.z)
+					out += int(foot.y > Look.GRASS_SEA and (not box.grow(-1.0).has_point(foot) or not wedge.visible and not wedge.get_meta("bare", false)))
+		t.eq(out, 0, "every blade near %.0f %.0f stands in its wedge's box (the tallest %.0f m)" % [at.x, at.z, tall])
+	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
+	t.eq(ring.get_shader_parameter("settle_n"), 0, "in the meadow there is no settlement")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 0.0, "... and no farm")
 	# the flooded trial lake: the blades stand on the bake's height patch (on the dry field they hung 12 m over the water)
 	if w.has_method("set_flooded") and not bool(w.get("flooded")):

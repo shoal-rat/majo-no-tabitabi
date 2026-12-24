@@ -95,6 +95,11 @@ const FLOWER_RINGS := {"high": [[2.2, 21.0, 0.0, 8.0], [3.4, 74.0, 13.0, 28.0]],
 ## Episode three's flower sea grows its own flowers (web data/journey-map.js FLOWER_SEA x, z, r): no wild spray in it.
 const FLOWER_SEA := Vector3(-1330.0, 255.0, 64.0)
 const FLOWER_SECTORS := 8
+## A wedge's box is as high as the ground under it (_grass_box): m under its lowest and over its highest spot, and how far
+## a ring goes before its boxes are taken anew.
+const GRASS_ROOM := Vector2(2.0, 5.0)
+const GRASS_STRIDE := 6.0
+const GRASS_SEA := 0.3            # render/grass.gdshader water_y: nothing grows on ground below this
 ## Where grass stays off (Look.grass_clear): at most 32 boxes / discs and 8 settlements near the camera
 ## (render/grass.gdshader arrays), regrowth band [0, 1] m (web grass.js homeEdge), picked again every 16 m she moves;
 ## a farm ring reaches 200 m from its village (web paddyFarm).
@@ -903,13 +908,14 @@ static func grass_patch(cell: float, blades: int, segs: int, seed := 7, ridged :
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	# blades are grown in the shader (ground height from the field): a tall box keeps the patch from being culled
+	# blades are grown in the shader (ground height from the field): a tall box keeps the patch from being culled until
+	# grass_follow knows the ground
 	mesh.custom_aabb = AABB(Vector3(-1.5, -200.0, -1.5), Vector3(cell + 3.0, 800.0, cell + 3.0))
 	return mesh
 
 
-## Keep shared materials, meshes and deterministic cell origins. Outer grass receives the same
-## sector culling as flowers, while the two inner rings retain a single draw each.
+## Keep shared materials, meshes and deterministic cell origins. Grass receives the same sector culling as flowers, only
+## the innermost ring stays a single draw.
 static func _batches(node: Node3D, wedges: Array, patch: Mesh, m: ShaderMaterial, cell: float, label: String, top: float) -> void:
 	for w in wedges.size():
 		var cells: Array = wedges[w]
@@ -937,7 +943,7 @@ static func _batches(node: Node3D, wedges: Array, patch: Mesh, m: ShaderMaterial
 ## field = the bake's field texture (r height, g path m, b river m) over field_rect (x0, z0, w, d); without one the
 ## blades stand on ground_y. Rings past q.grass_range are dropped; q.flora_density scales the blades per cell.
 ## ground_noise = the bake's terrain noise (web gNoise: plaza rims, yard islands, vegetable tones), else the look's.
-## Keep it centred with grass_follow(node, camera_pos) (cheap: moves each ring by whole cells).
+## Keep it centred with grass_follow(node, camera_pos, …) (cheap: moves each ring by whole cells).
 static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y := 0.0, ground_noise: Texture2D = null) -> Node3D:
 	var tier := "med" if str(q.get("name", "high")) in ["low", "med"] else "high"
 	var reach := float(q.get("grass_range", 125.0))
@@ -965,7 +971,7 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 		var reach_out := hi + band_hi * 0.5 + cell * 1.5
 		node.set_meta("reach", maxf(float(node.get_meta("reach", 0.0)), reach_out))
 		var n := int(ceil(reach_out / cell))
-		var sectors := FLOWER_SECTORS if i >= 2 else 1
+		var sectors := FLOWER_SECTORS if i >= 1 else 1
 		var wedges := []
 		for w in sectors:
 			wedges.append([])
@@ -1026,16 +1032,17 @@ static func grass(field: Texture2D, field_rect: Vector4, q: Dictionary, ground_y
 			m.set_shader_parameter("field_rect", field_rect)
 		_set_wood(m)
 		# the ring's cells in FLOWER_SECTORS wedges, one MultiMesh each: the camera's frustum culls the wedges behind
-		# and beside it (the web draws only the view cone's range of its angle-sorted cells)
+		# and beside it (the web draws only the view cone's range of its angle-sorted cells). The cells at her feet are a
+		# draw of their own: with them every wedge would reach into the view.
 		var n := int(ceil(r_out / cell)) + 2
 		var wedges: Array = []
-		for w in FLOWER_SECTORS:
+		for w in FLOWER_SECTORS + 1:
 			wedges.append([])
 		for j in range(-n, n + 1):
 			for k in range(-n, n + 1):
 				var dist := Vector2(k + 0.5, j + 0.5).length() * cell
 				if dist >= r_in - 1.5 * cell and dist <= r_out + 1.5 * cell + 3.0:
-					var w := int(floor((atan2(j + 0.5, k + 0.5) + PI) / TAU * FLOWER_SECTORS)) % FLOWER_SECTORS
+					var w := int(floor((atan2(j + 0.5, k + 0.5) + PI) / TAU * FLOWER_SECTORS)) % FLOWER_SECTORS if dist > 2.5 * cell else FLOWER_SECTORS
 					wedges[w].append(Vector3(k * cell, 0.0, j * cell))
 		_batches(node, wedges, mesh, m, cell, "Flowers%d" % i, clampf(1.6 * r_out, RING_TOP[0], RING_TOP[1]))
 	return node
@@ -1147,23 +1154,42 @@ static func _fp_ribbon(g: Dictionary, bl: Array, a: Vector3, b: Vector3, w: floa
 
 
 ## Re-centre grass rings on a point (the camera): each ring snaps to its own cell grid, so blades never swim. above = its
-## height over the ground: the rings too small to see from there are hidden (RING_TOP).
-static func grass_follow(node: Node3D, pos: Vector3, above := 0.0) -> void:
-	for i in node.get_child_count():
-		var ring := node.get_child(i) as Node3D
-		ring.visible = above < float(ring.get_meta("top", INF)) * (1.05 if ring.visible else 0.95)
-		var cell: float = ring.get_meta("cell", 1.0)
-		var next := Vector3(floorf(pos.x / cell) * cell, 0.0, floorf(pos.z / cell) * cell)
-		if ring.global_position != next:
-			ring.global_position = next
+## height over the ground: the rings too small to see from there are hidden (RING_TOP). ground = World.ground_span: with
+## it every wedge gets a box as high as its ground, so the view leaves out what lies over, under and beside it.
+static func grass_follow(node: Node3D, pos: Vector3, above := 0.0, ground := Callable()) -> void:
 	var p := Vector2(pos.x, pos.z)
 	node.set_meta("follow_at", p)
 	if node.has_meta("clear_zones") and p.distance_to(node.get_meta("clear_at", Vector2.INF)) > GRASS_CLEAR_STEP:
 		_grass_clear_near(node, p)
+	var turns := 8                    # boxes a call: a ring's reach far enough round it to wait for their turn
+	for i in node.get_child_count():
+		var ring := node.get_child(i) as GeometryInstance3D
+		var cell: float = ring.get_meta("cell", 1.0)
+		var next := Vector3(floorf(pos.x / cell) * cell, 0.0, floorf(pos.z / cell) * cell)
+		if ring.global_position != next:
+			ring.global_position = next
+		if ground.is_valid():
+			var gone := next.distance_to(ring.get_meta("boxed", Vector3.INF))
+			if gone > GRASS_STRIDE * 2.0 or (gone > GRASS_STRIDE and turns > 0):
+				turns -= 1
+				_grass_box(ring, next, ground)
+		ring.visible = above < float(ring.get_meta("top", INF)) * (1.05 if ring.visible else 0.95) \
+			and not ring.get_meta("bare", false) and not ring.get_meta("sunk", false)
 	var now := Time.get_ticks_msec()
 	if now - _hold_ms >= GRASS_HOLD_STEP or now < _hold_ms:
 		_hold_ms = now
 		_grass_hold_near(node, p)
+
+
+## The box of a wedge whose ring stands at `at`, over the ground it may cover until the next one is due.
+static func _grass_box(mi: GeometryInstance3D, at: Vector3, ground: Callable) -> void:
+	var lo: Vector2 = mi.get_meta("cells_lo") - Vector2(2.0, 2.0)
+	var hi: Vector2 = mi.get_meta("cells_hi") + Vector2(2.0, 2.0)
+	var pad := GRASS_STRIDE * 2.0
+	var y: Vector2 = ground.call(Rect2(at.x + lo.x - pad, at.z + lo.y - pad, hi.x - lo.x + 2.0 * pad, hi.y - lo.y + 2.0 * pad))
+	mi.custom_aabb = AABB(Vector3(lo.x, y.x - GRASS_ROOM.x, lo.y), Vector3(hi.x - lo.x, y.y - y.x + GRASS_ROOM.x + GRASS_ROOM.y, hi.y - lo.y))
+	mi.set_meta("sunk", y.y < GRASS_SEA - 0.3)
+	mi.set_meta("boxed", at)
 
 
 static var _holds: Array = []
@@ -1336,6 +1362,7 @@ static func _grass_hide_bare(node: Node3D, p: Vector2, zones: Array) -> void:
 				if lo.x >= c.x - h.x and lo.y >= c.y - h.y and hi.x <= c.x + h.x and hi.y <= c.y + h.y:
 					bare = true
 					break
+		mi.set_meta("bare", bare)
 		mi.visible = not bare
 
 

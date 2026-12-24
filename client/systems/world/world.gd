@@ -31,6 +31,7 @@ extends Node
 const DIR := "res://assets/world/"
 const HALF := 2560.0          # the baked square is [-HALF, HALF]² (web ATLAS_HALF)
 const STEP := 2.0             # height grid spacing (m)
+const SPAN := 8               # grid steps: ground_span keeps the lowest and highest ground by blocks of 16 m
 const CHUNK := 256.0          # streaming chunk / terrain tile size (m)
 const NC := 20                # chunks per side
 const TILE_Q := 128           # grid steps per tile at terrain LOD 0
@@ -76,6 +77,7 @@ var _meta: Dictionary = {}
 var _h := PackedFloat32Array()
 var _n := 0
 var _patch := PackedFloat32Array()
+var _spans := PackedVector2Array()  # per block (lowest, highest), x > y: not asked for yet
 var _pi0 := 0
 var _pj0 := 0
 var _pnx := 0
@@ -526,6 +528,38 @@ func height_at(x: float, z: float) -> float:
 	var fv := v - j
 	var h := lerpf(lerpf(_hs(i, j), _hs(i + 1, j), fu), lerpf(_hs(i, j + 1), _hs(i + 1, j + 1), fu), fv)
 	return maxf(h, _mp.deck_at(x, z)) if _cut else h
+
+
+## The lowest and highest ground in a rect (m, world), the trial lake dry or full: how tall a box has to be for what grows
+## there. From blocks of SPAN grid steps, each looked through once.
+func ground_span(rect: Rect2) -> Vector2:
+	var m := (_n + SPAN - 1) / SPAN
+	if _spans.size() != m * m:
+		_spans.resize(m * m)
+		_spans.fill(Vector2(1.0, -1.0))
+	var a := Vector2i(((rect.position + Vector2(HALF, HALF)) / (STEP * SPAN)).floor()).clampi(0, m - 1)
+	var b := Vector2i(((rect.end + Vector2(HALF, HALF)) / (STEP * SPAN)).floor()).clampi(0, m - 1)
+	var out := Vector2(INF, -INF)
+	for bz in range(a.y, b.y + 1):
+		for bx in range(a.x, b.x + 1):
+			var s := _spans[bz * m + bx]
+			if s.x > s.y:
+				s = _block_span(bx * SPAN, bz * SPAN)
+				_spans[bz * m + bx] = s
+			out = Vector2(minf(out.x, s.x), maxf(out.y, s.y))
+	return out
+
+
+func _block_span(i0: int, j0: int) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for j in range(j0, mini(j0 + SPAN, _n - 1) + 1):
+		for i in range(i0, mini(i0 + SPAN, _n - 1) + 1):
+			var h := _h[j * _n + i]
+			out = Vector2(minf(out.x, h), maxf(out.y, h))
+			if i >= _pi0 and j >= _pj0 and i < _pi0 + _pnx and j < _pj0 + _pnz:
+				h = _patch[(j - _pj0) * _pnx + (i - _pi0)]
+				out = Vector2(minf(out.x, h), maxf(out.y, h))
+	return out
 
 
 ## Higher of the walker's bilinear sample and the fine terrain triangles.
@@ -1424,7 +1458,7 @@ func _process(dt: float) -> void:
 	_lamps.update(p, maxf(float(sk.weather.night), float(sk.weather.eclipse) * 0.8) if sk else 0.0, dt, self)
 	if _grass and (absf(p.x - _grass_at.x) > 0.5 or absf(p.z - _grass_at.z) > 0.5 or absf(p.y - _grass_at.y) > 1.0):
 		_grass_at = p
-		_look_cls.grass_follow(_grass, p, p.y - height_at(p.x, p.z))
+		_look_cls.grass_follow(_grass, p, p.y - height_at(p.x, p.z), ground_span)
 	if water_node and (absf(p.x - water_node.position.x) > 64.0 or absf(p.z - water_node.position.z) > 64.0):
 		water_node.position = Vector3(snappedf(p.x, 64.0), SEA, snappedf(p.z, 64.0))
 	if _bench > 0.0 and _bench_n < _bench_dt.size():

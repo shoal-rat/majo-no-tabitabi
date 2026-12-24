@@ -432,7 +432,10 @@ on world-fixed grids, and every cell turns or mirrors the patch by its own hash,
 broader blades need fewer), … 3.6 m × 26 blades out to 125 m.
 Rings hand over in a dithered band; the last one shrinks into the terrain's painted grass. From the broom the rings
 whose blades would be under a pixel wide are hidden (`Look.RING_TOP`: once the ground is farther below than 1.6 × the
-ring's radius, 22 to 120 m); near the ground they are back. Blades avoid water (ground < 0.3 m), footpaths, the floors
+ring's radius, 22 to 120 m); near the ground they are back. Every ring but the innermost is cut into 8 wedges, and each
+wedge's box is as high as the ground under it (`Look.grass_follow` asks `World.ground_span`, which keeps the lowest and
+highest ground by blocks of 16 m): the shader grows the blades, so the engine cannot know, and with a box as tall as the
+mountains it drew every wedge whenever the view tipped up or down. A wedge over the sea's bed is hidden. Blades avoid water (ground < 0.3 m), footpaths, the floors
 of rooms and open pool water (below).
 
 What grows is the land's ([lands.md](lands.md)): its height, thickness, droop, share of dry stalks, tip colour and
@@ -1014,7 +1017,7 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
   does not test what stands between the camera and the water); the grass rings 1.6-3.0 ms (7-12 %, burst 5-16 %); SSAO 0.7-4.4 ms; the flower rings 0.7-1.9 ms (2-7 %,
   burst 3-12 %); surface detail, lamp pools and the mark map stay within the noise (< 0.6 ms).
 - Trimmed in round 10: grass rings and flower wedges wholly inside a bare box (the City of Magic, a room floor) are
-  hidden (`_grass_hide_bare`); the shader cleared every blade there but the vertices ran. City street: high burst
+  hidden (`_grass_hide_bare`) for as long as they stand there; the shader cleared every blade there but the vertices ran. City street: high burst
   58.4 → 52.1 ms (−11 %), low 25.1 → 19.9 ms (−21 %); the shots match outside the wind and the clouds.
 - Rice to the web's reach (round 12; the parity kit's ripe-paddies view on high, own ms, the round's shader at 16 m
   and the new one alternating per sample of 32-64 draws, 6-8 pairs; the GPU was shared with three other probes and
@@ -1029,6 +1032,9 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
   ~0.6 ms where walls fill the view and nothing in the meadow; the grade's look power and the thinning air are a few
   ALU per pixel. Low (no weathering): meadow 11.6 → 12.1, city 14.1 → 14.4 (+1..4 %, within the run-to-run spread
   of ~3 %). Draws, primitives and VRAM unchanged (the rich surface library has the web library's size and format).
+- Boxes as high as the ground for the wedges, and bare ones that stay hidden (high, five interleaved pairs in one process,
+  frame ms before → after): city 30.1 → 26.7, bay 39.7 → 37.3, water 39.5 → 37.2, frost 57.5 → 56.3, the flower sea the
+  same.
 - Open: the mirror where buildings or hills hide all the water (an occlusion test in `water_columns`); ultra (SDFGI + SSIL +
   volumetric fog) stays meant for desktop GPUs. Cheap wins for a later round:
   fewer near-ring blades on med and high, a smaller sky radiance cubemap (it
