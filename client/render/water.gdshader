@@ -562,7 +562,7 @@ void fragment() {
 	vec3 R = reflect(view, normalize(vec3(-g.x, 1.0, -g.y) * vec3(1.0, 1.0 + 2.8 * fresh * smoothstep(5.0, 45.0, dist), 1.0)));
 	R.y = sqrt(R.y * R.y + 0.0064) + rough * 0.55;
 	R = normalize(R);
-	vec3 refl;
+	vec3 refl = vec3(0.0);
 	if (fresh < 0.99) {
 		// open water: every face takes the dome's own colour at its angle, while the clouds come along a calmer ray, spread
 		// up and down. With the true ray each small wave cut its scrap out of a cloud's edge and the sea turned to grain
@@ -576,7 +576,7 @@ void fragment() {
 		refl = wide * min(deep, vec3(1.6)) * mix(mix(vec3(0.62, 0.90, 1.04), vec3(0.86, 0.93, 0.98), grey), vec3(1.00, 0.90, 0.92), low);
 	}
 	// still water mirrors the sky from the probe alone: patches of the screen's own sky left outlines at dusk
-	if (fresh > 0.01) refl = mix(refl, w_sky(R), fresh);
+	if (fresh > 0.01) refl = mix(refl, w_sky(R), fresh < 0.99 ? fresh : 1.0);
 	// what stands round the water: rgb its light, a how much of the ray it takes. At a flat angle only the faces tilted
 	// toward the eye show, so the ray always turns up: banks draw out into upright strokes, and no strip of sky opens
 	// along a far waterline. Sideways it hardly moves, or trunks and masts turn into zigzags
