@@ -57,8 +57,8 @@ func setup(quality: String) -> void:
 	_stood_on()
 
 
-## The pedlar's waysides, the wells and the hour plates (data/shops.json, arts_sources.json) and the fires beside the road
-## (data/regions.json): nothing grows up through them.
+## The pedlar's waysides, the wells and the hour plates (data/shops.json, arts_sources.json), the fires beside the road and
+## the ground that feet keep bare (data/regions.json): nothing grows up through them.
 func _stood_on() -> void:
 	_taken.clear()
 	var toby: Dictionary = G.data("shops", {}).get("pedlar", {})
@@ -73,6 +73,9 @@ func _stood_on() -> void:
 	for r in G.data("regions", {}).values():
 		if r is Dictionary and r.get("script") == "fireside":
 			_taken.append(Vector3(r.site[0] + 1.4 * cos(r.yaw), r.site[1] - 1.4 * sin(r.yaw), 4.1 ** 2))
+		for c: Array in r.get("bare", []) if r is Dictionary else []:
+			var p := Basis(Vector3.UP, float(r.get("yaw", 0.0))) * Vector3(c[0], 0, c[1])
+			_taken.append(Vector3(r.site[0] + p.x, r.site[1] + p.z, float(c[2]) ** 2))
 
 
 static func _on(taken: Array[Vector3], x: float, z: float) -> bool:

@@ -927,6 +927,15 @@ func set_grass_zone(id: String, zone) -> void:
 	_grass_clear_refresh()
 
 
+## Ground that somebody keeps bare: a fire in the meadow finds nothing there either.
+func bare_at(x: float, z: float) -> bool:
+	for id in _camps:
+		var c: Dictionary = _camps[id]
+		if c.get("kind") == "paved" and (x - float(c.x)) ** 2 + (z - float(c.z)) ** 2 < float(c.r) ** 2:
+			return true
+	return false
+
+
 func _grass_clear_refresh(_payload = null) -> void:
 	if _grass and is_instance_valid(_grass) and _look_cls and _look_cls.has_method("grass_clear"):
 		_look_cls.grass_clear(_grass, grass_clear_zones())
