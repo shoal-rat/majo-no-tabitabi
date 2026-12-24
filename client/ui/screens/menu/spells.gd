@@ -14,6 +14,8 @@ const D_ = preload("res://ui/widgets/mv_draw.gd")
 const MvArt = preload("res://ui/theme/mv_art.gd")
 const K = preload("res://ui/screens/menu/kit.gd")
 
+const Cords = preload("res://systems/knots/cords.gd")
+
 const ARTS: Array[String] = ["charm", "dodge", "broom", "guard", "wings", "thread", "rewind", "shikigami", "kinkan"]
 const INNATE := ["charm", "dodge"]
 const EL_COLS := 4
@@ -42,6 +44,7 @@ class Cell extends Control:
 	var name_lb: Label
 	var cur_seal: Control
 	var od := 49.0
+	var cord := false                       # a knot off her broom: drawn, not looked up
 
 	func _init(is_art: bool, id: String, lv: int, nm: String, c: Color, is_cur: bool) -> void:
 		art = is_art
@@ -99,6 +102,9 @@ class Cell extends Control:
 	func _draw_icon(ci: Control) -> void:
 		var s := 21.0 if art else 26.0
 		var c := ci.size * 0.5
+		if cord:
+			Cords.draw(ci, ic_name, c, 13.5, col)
+			return
 		var ic_col := T.INK if art else (Color("#77728a") if locked else col)
 		if not art and not locked:
 			# drop-shadow(0 0 5u var(--sc)): a soft halo of the element colour
@@ -187,6 +193,10 @@ func _gather() -> Array:
 		out.append({"kind": "art", "id": id, "level": 1 if known else 0,
 			"name": str(pv.get("name", "")) if str(pv.get("name", "")) != "" else G.t("ui.spells.art." + id + ".name"),
 			"desc": str(pv.get("desc", "")) if str(pv.get("desc", "")) != "" else G.t("ui.spells.art." + id + ".desc")})
+	var knots = G.sys("knots")
+	for id: String in (knots.ids if knots else []):         # the knots she owns; they are changed at a fire
+		if knots.has(id):
+			out.append({"kind": "knot", "id": id, "level": 1, "name": G.t("knots.%s.name" % id), "desc": G.t("knots.%s.does" % id), "on": knots.on(id)})
 	return out
 
 
@@ -238,6 +248,23 @@ func render() -> void:
 		var c := Cell.new(true, s.id, s.level, s.name, T.INK, false)
 		g2.add_child(c)
 		cells.append(c)
+	var knots = G.sys("knots")
+	if data.any(func(s): return s.kind == "knot"):
+		K.gap(box, 2)
+		K.head(box, G.t("knots.section"))
+		K.gap(box, 6)
+		var g3 := GridContainer.new()
+		g3.columns = ART_COLS
+		g3.mouse_filter = Control.MOUSE_FILTER_PASS
+		g3.add_theme_constant_override("h_separation", 4)
+		g3.add_theme_constant_override("v_separation", 2)
+		box.add_child(g3)
+		for s in data:
+			if s.kind == "knot":
+				var c := Cell.new(true, s.id, 1, s.name, knots.tint(s.id), s.on)
+				c.cord = true
+				g3.add_child(c)
+				cells.append(c)
 	for i in cells.size():
 		var idx := i
 		cells[i].gui_input.connect(func(e):
@@ -270,6 +297,9 @@ func _detail(i: int) -> void:
 	K.clear(flow)
 	var s: Dictionary = data[i]
 	var v := K.det_flow(flow)
+	if s.kind == "knot":
+		_knot(v, s)
+		return
 	var gk: String = "ui.glyph." + str(s.id)
 	if G.has_text(gk):
 		K.ghost(flow, G.t(gk))
@@ -312,6 +342,18 @@ func _detail(i: int) -> void:
 			var use := U.button(K.hbox(v), G.t("client.ui.equip"), s.id, false, false, 16)
 			use.set_sel(true)
 			use.picked.connect(_equip.bind(i))
+
+
+func _knot(v: Control, s: Dictionary) -> void:
+	var knots = G.sys("knots")
+	K.kick(v, [G.t("knots.section")] + ([G.t("knots.page.on")] if s.on else []))
+	K.big(v, str(s.name))
+	K.gap(v, 6)
+	var pic := U.drawer(v, Rect2(0, 0, 150, 150), func(ci): Cords.draw(ci, s.id, Vector2(75, 75), 62.0, knots.tint(s.id)))
+	pic.custom_minimum_size = Vector2(150, 150)
+	K.txt(v, str(s.desc))
+	_keys(v, G.t("knots.%s.how" % s.id, {"thread": ui.input.key_label("thread")}))
+	K.txt(v, G.t("knots.page.at_fire"), 12).add_theme_color_override("font_color", T.INK3)
 
 
 ## How it is played: the art's keys as they are bound now, on a brass-washed slip.

@@ -23,8 +23,8 @@ func _water_y(x: float, z: float) -> float:
 	return Immersion.level(x, z)
 
 
-## freeze a floe on open water at (x, z); null when (x, z) is not deep enough water
-func freeze(x: float, z: float, r := 4.0, duration := 30.0):
+## freeze a floe on open water at (x, z); null when (x, z) is not deep enough water. quiet: one of many, no burst, no sound
+func freeze(x: float, z: float, r := 4.0, duration := 30.0, quiet := false):
 	var W = G.sys("world")
 	if W == null:
 		return null
@@ -61,11 +61,12 @@ func freeze(x: float, z: float, r := 4.0, duration := 30.0):
 	if floes.size() > MAX:
 		_kill(floes[0], true)
 	var at := Vector3(x, wy, z)
-	E.burst("hit_ice", at)
-	var fx = G.sys("fx")
-	if fx and fx.has_method("ring"):
-		fx.ring(at + Vector3(0, 0.05, 0), {"color": Color("cff4ff"), "radius": r * 1.6, "dur": 0.6})
-	E.sfx("freeze", at)
+	if not quiet:
+		E.burst("hit_ice", at)
+		var fx = G.sys("fx")
+		if fx and fx.has_method("ring"):
+			fx.ring(at + Vector3(0, 0.05, 0), {"color": Color("cff4ff"), "radius": r * 1.6, "dur": 0.6})
+		E.sfx("freeze", at)
 	G.emit("element:reaction", {"type": "freeze", "pos": at, "power": 1.0, "floe": f})
 	return f
 
@@ -73,6 +74,14 @@ func freeze(x: float, z: float, r := 4.0, duration := 30.0):
 func at(x: float, z: float) -> Dictionary:
 	for f in floes:
 		if not f.dead and Vector2(f.x - x, f.z - z).length() < f.pr:
+			return f
+	return {}
+
+
+## The floe that will bear a foot at (x, z) once it has grown.
+func reach(x: float, z: float) -> Dictionary:
+	for f in floes:
+		if not f.dead and Vector2(f.x - x, f.z - z).length() < f.r * 0.86 - 0.1:
 			return f
 	return {}
 

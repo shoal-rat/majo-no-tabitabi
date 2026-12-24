@@ -117,7 +117,7 @@ func drop_stock(id: String, key: String) -> void:
 static func key_of(row: Dictionary) -> String:
 	if row.has("key"):
 		return str(row.key)
-	for f in ["item", "up", "news"]:
+	for f in ["item", "up", "news", "knot"]:
 		if row.has(f):
 			return str(row[f]) if f != "up" else "up_" + str(row[f])
 	return ""
@@ -139,6 +139,14 @@ func stock(id: String) -> Array:
 			row = row.duplicate()
 			row["item"] = all[posmod(day(), all.size())]
 			row.erase("dish")
+		if row.has("knot"):                      # the one she lacks today (systems/knots)
+			var K = G.sys("knots")
+			var lacks: String = K.for_sale(day()) if K else ""
+			if lacks == "":
+				continue
+			row = row.duplicate()
+			row["knot"] = lacks
+			row["price"] = K.price()
 		var k := key_of(row)
 		if k == "" or seen.has(k) or (row.has("item") and not C.ITEMS.has(row.item)):
 			continue
@@ -176,7 +184,9 @@ func view(id: String, r: Dictionary) -> Dictionary:
 		if r.has("to") and lv >= mx and lv < int(C.UPGRADES[k].get("max", 5)):
 			v["out_text"] = G.t("client.shop.betterInCity")
 		return v
-	if r.has("news"):
+	if r.has("knot"):
+		v.merge({"name": G.t("knots.%s.name" % r.knot), "desc": G.t("knots.%s.does" % r.knot), "icon": "thread", "tells": true})
+	elif r.has("news"):
 		v.merge({"name": G.t("client.shop.news.name"), "desc": G.t("client.shop.news.desc"), "icon": "news", "tells": true,
 			"out_text": G.t("client.shop.news.told")})
 		if C.pedlar and C.pedlar.treat():
@@ -231,6 +241,9 @@ func buy(id: String, key: String) -> bool:
 				return false
 		elif r.has("news"):
 			if not C.pedlar or not C.pedlar.tell():
+				return false
+		elif r.has("knot"):
+			if not G.sys("knots").give(str(r.knot)):
 				return false
 		else:
 			sv.add_item(str(r.item), 1)

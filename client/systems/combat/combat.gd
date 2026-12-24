@@ -45,6 +45,7 @@ var camps_enabled := true
 var wildlife_enabled := true    # web wildlifeEnabled: the world's animals (wildlife.gd)
 var hush := false               # her steps make no sound (campfire brew "soft")
 var fed_beasts := false         # wild beasts let her be (campfire brew "feed")
+var veiled := false             # nobody sees her while she stands still (knot "heron")
 var force_armed := false
 var time := 0.0
 var frame := 0

@@ -226,9 +226,9 @@ static func front(e: Foe, dt: float) -> String:
 		return "idle"
 	if e.step_attack(dt):
 		return "busy"
-	# a steam cloud hides her
+	# a steam cloud hides her, or the heron's knot
 	var el_sys = G.sys("elements")
-	if el_sys and el_sys.has_method("concealed_at") and el_sys.concealed_at(Pl.pos):
+	if C.veiled or el_sys and el_sys.has_method("concealed_at") and el_sys.concealed_at(Pl.pos):
 		if not e.aggro and e.data.get("seek") == null:
 			wander(e, dt, speed_of(e) * 0.4)
 			anim(e, e.move.length_squared() > 0.05)

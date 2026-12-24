@@ -8,6 +8,7 @@ const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
 const HK = preload("res://ui/screens/hud/hk.gd")
+const Cords = preload("res://systems/knots/cords.gd")
 
 const D := 96.0                       # crest size (u)
 const ARC_K := 0.96                   # svg viewBox 100 → 96u
@@ -31,6 +32,10 @@ var mana_num: Label
 var status_row: HBoxContainer
 var chips := {}                       # status -> {node, on, t}
 var brew: Control
+var knot: Control
+var _knot_id := ""
+var _knot_k := 1.0
+var _knot_t := 0.0
 var _brew_id := ""
 var _brew_f := 1.0
 var _brew_col := Color.WHITE
@@ -82,6 +87,50 @@ func build() -> void:
 	for s in T.STATUS:
 		chips[s] = {"node": _chip(s), "on": false, "t": 1.0}
 	_build_brew()
+	_build_knot()
+
+
+## The knot that works just now (systems/knots): its cord, its name, and a line under them as long as its time.
+func _build_knot() -> void:
+	knot = Control.new()
+	knot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	knot.set_meta("bg", MvBox.make(knot, "status", Rect2()))
+	knot.set_meta("ring", U.drawer(knot, Rect2(4, 0, 21, 21), func(ci):
+		if _knot_id != "":
+			Cords.draw(ci, _knot_id, Vector2(10.5, 10.5), 9.0, G.sys("knots").tint(_knot_id).lightened(0.25))))
+	knot.set_meta("lb", U.label(knot, "", "display", 11.5, T.STAR, 600, 0.08, true, 1.0))
+	knot.set_meta("time", U.drawer(knot, Rect2(0, 18, 10, 3), func(ci):
+		if _knot_id != "":
+			ci.draw_line(Vector2(9, 1.5), Vector2(9 + (ci.size.x - 18) * _knot_k, 1.5), T.a(G.sys("knots").tint(_knot_id).lightened(0.3), 0.95), 1.6, true)))
+	status_row.add_child(knot)
+	knot.visible = false
+
+
+func _update_knot(rdt: float) -> void:
+	var N = G.sys("knots")
+	var id: String = N.sign_id if N else ""
+	if id != _knot_id:
+		_knot_id = id
+		knot.visible = id != ""
+		_knot_t = 0.0
+		if id != "":
+			knot.get_meta("lb").text = G.t("knots.%s.name" % id)
+			var w := HK.place(knot.get_meta("lb"), 29, 0, 21) + 38.0
+			knot.custom_minimum_size = Vector2(w, 21)
+			knot.size = Vector2(w, 21)
+			knot.pivot_offset = Vector2(w, 21) * 0.5
+			knot.get_meta("bg").size = Vector2(w, 21)
+			knot.get_meta("time").size = Vector2(w, 3)
+			knot.get_meta("ring").queue_redraw()
+	if id == "":
+		return
+	if _knot_t < 1.0:
+		_knot_t = minf(1.0, _knot_t + rdt / 0.25)
+		knot.scale = Vector2.ONE * lerpf(0.5, 1.0, HK.ease_back(_knot_t, 2.2))
+	var k := snappedf(N.sign_k, 0.02)
+	if k != _knot_k or _knot_t < 1.0:
+		_knot_k = k
+		knot.get_meta("time").queue_redraw()
 
 
 ## What she drank at a fire (systems/campfire): its name, and a ring round a dot of its colour that runs out with it.
@@ -145,6 +194,7 @@ func relabel() -> void:
 	for s in chips:
 		_size_chip(chips[s].node)
 	_brew_id = ""
+	_knot_id = ""
 
 
 ## web setArc: the fill follows at once; the ghost trails a drop (≥ .05/s, faster for big drops)
@@ -168,6 +218,7 @@ static func _step_arc(b: Dictionary, frac: float, rdt: float) -> bool:
 func update(v: Dictionary, veil: float, rest_on: bool, rdt: float) -> void:
 	_t += rdt
 	_update_brew()
+	_update_knot(rdt)
 	var dirty := _step_arc(life, v.hp / v.max_hp, rdt)
 	dirty = _step_arc(mana, v.mana / v.max_mana, rdt) or dirty
 	var is_low: bool = v.hp / v.max_hp < 0.3 and not v.dead
@@ -213,7 +264,7 @@ func update(v: Dictionary, veil: float, rest_on: bool, rdt: float) -> void:
 		var k := 1.0 - vl
 		moon.position = Vector2(21 - 10.5 + k * 21.0, 21 - 10.5 - k * 9.0)
 	# rest: .6 s
-	var rk := HK.tw(rest_k, 1.0 if rest_on else 0.0, 0.6, rdt)
+	var rk := HK.tw(rest_k, 1.0 if rest_on and _knot_id == "" else 0.0, 0.6, rdt)
 	if rk != rest_k:
 		rest_k = rk
 		var e := HK.ease(rk)

@@ -62,6 +62,7 @@ const PLAYER_LAYER := 2
 ## her (in the springs' space) while she walks, so it never touches her cloth.
 const BROOM_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, 0.05))
 const TWIGS_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, -0.82))   # bundle -0.46 … -1.15
+const NIGHT_ALOFT := 2.5        # mana a second by night on the broom, whatever gives her more of it on her feet
 const BROOM_COL_PARK := Vector3(0.0, -1000.0, 0.0)
 const LIE_T := 2.8       # s she lies there after a lost fight before she is carried back
 const SINK_T := 2.3      # s from the last breath in deep water to the same
@@ -310,6 +311,15 @@ static func _tag_rider(root: Node3D) -> void:
 	for mesh: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
 		if mesh.layers == 1:
 			mesh.layers = RIDER_LAYER
+
+
+## The broom as it is drawn; what somebody hangs on it is to be tagged afterwards (systems/knots/charms.gd).
+func broom_node() -> Node3D:
+	return _broom_holder
+
+
+func tag_rider(root: Node3D) -> void:
+	_tag_rider(root)
 
 
 ## The actor (rig) that draws her; the wardrobe calls this when an outfit's model is in.
@@ -1975,7 +1985,8 @@ func _after_move(dt: float) -> void:
 		var light := 1.0
 		if env and "weather" in env:
 			light = clampf(float(env.weather.get("sunlight", 1.0)) * (1.0 - float(env.weather.get("night", 0.0))), 0.0, 1.0)
-		mana = minf(max_mana, mana + maxf(mana_night, mana_day * light) * dt)
+		# (what gives mana by night gives little of it in the air: the roads stay as long as they are)
+		mana = minf(max_mana, mana + maxf(minf(mana_night, NIGHT_ALOFT) if on_broom else mana_night, mana_day * light) * dt)
 	# stamina refills on firm ground and on the broom
 	stam.tick(dt, state == "ground" or state == "broom")
 
