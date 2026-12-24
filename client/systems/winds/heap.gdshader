@@ -88,6 +88,7 @@ void fragment() {
 	// broad light first, then the lobes': as soft as the sky's own; and its foot lies in its own shade
 	float sun = smoothstep(-0.28, 0.92, 0.32 * dot(n, key) + 0.34 * dot(n0, key) + 0.34 * dot(v_out.xyz, key) + 0.55 * (l - 0.55)) * smoothstep(0.0, 0.40, up);
 	float open = clamp(0.10 + 0.64 * up + 0.16 * n.y + 0.18 * n0.y + 0.6 * (l - 0.55), 0.0, 1.0);
+	sun *= 1.0 - 0.94 * mv_sky.z * (1.0 - wrath);      // (no sun finds it under a closed deck: a rag of the deck itself)
 	vec3 low = cloud_belly, shade = cloud_sh;
 	if (wrath > 0.0) {
 		float grey = mv_lum(cloud_sh);

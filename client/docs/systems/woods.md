@@ -30,7 +30,9 @@ A baked tree stays where something depends on it: 9 m round every story anchor, 
 errands and byways, every coordinate a script names, the wind bells' roads, the home orchard's tile (indexed after its
 trees) and the old beeches of the deep wood. Four things overrule that: footpaths (`trails.json`) and `clear` floors, which
 nothing stands on, `ways`, lines of sight and flight kept open, and `trees`, single plants put exactly where a place wants
-one. The last three are written by hand in `data/regions.json`. Nothing new grows within a wider ring round the same places, on a road, in
+one. The last three are written by hand in `data/regions.json`. A tree
+whose boughs would hang across a footpath lower than she is tall is left out too: `tools/map/gen-boughs.py` finds them in the bake
+and in the plan (`data/map/boughs.json`), and `trails.gd` counts their ground as the path's own. Nothing new grows within a wider ring round the same places, on a road, in
 water, within 1.5 m of a field wall or a fence (a shrub: 0.5 m), or where a district, a brook or a paved road has taken the ground since (`Woods._rows` asks the world for those).
 
 ## Data
@@ -53,7 +55,7 @@ offsets and `tile → [species, first, count]`.
 
 ## Run it again
 
-After `gen-map.mjs`, `gen-banks.mjs` and `gen-trails.mjs` (in this order), or a change to the lands: `node tools/map/gen-woods.mjs [--preview=<file.ppm>]`, then
+After `gen-map.mjs`, `gen-banks.mjs` and `gen-trails.mjs` (in this order), or a change to the lands: `node tools/map/gen-woods.mjs [--preview=<file.ppm>]` and `python3 tools/map/gen-boughs.py`, then
 `tools/map/bake.sh` for the map picture. Same input, same bytes; about 8 s. It moves nearly every tree, and a new site does not
 need it: the circle its row in `data/regions.json` keeps clear (`open`) is taken out of the plan while it is laid (`_keep_clear`).
 

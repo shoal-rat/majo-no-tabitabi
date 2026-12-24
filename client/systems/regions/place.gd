@@ -458,10 +458,8 @@ func _set_out(p: Array, holder: Node3D) -> GeometryInstance3D:
 	mi.material_override = _finish(o.get("finish", "paint"))
 	mi.visibility_range_begin = float(o.get("from", 0.0))
 	mi.visibility_range_end = float(o.get("to", 0.0))
-	if mi.visibility_range_begin > 0.0:
-		mi.visibility_range_begin_margin = 12.0
-	if mi.visibility_range_end > 0.0:
-		mi.visibility_range_end_margin = 12.0
+	# (no margins: a pair that meets at a border would both keep away from whoever arrives within them, off a broom or out
+	# of a saved game)
 	mi.extra_cull_margin = float(o.get("margin", 0.0))     # m its shader may move it out of its place
 	if not bool(o.get("shadow", true)):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

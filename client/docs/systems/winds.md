@@ -9,7 +9,7 @@ that goes up and down, and now and then somebody else who is up there.
 | `air.gd` | every number, pure: warmth by the hour, slopes, cold water, valleys, what the broom takes, how one circles |
 | `winds.gd` | which places are warm now, what the air does at her place, the first time up to a top, the journal pages |
 | `signs.gd`, `column.gdshader`, `breath.gdshader` | how one sees and hears it: birds, seeds and strokes, the clouds, breaths of wind on slopes and in valleys; coat, sound and lens |
-| `heap.gd`, `heap.gdshader` | clouds one can fly up to: round lobes on cards, worn by the sky's own cloud volume, in the sky's colours |
+| `heap.gd`, `heap.gdshader` | clouds one can fly up to: round lobes on cards, worn by the sky's own cloud volume, in the sky's colours; under a closed deck no sun finds them and they are rags of its own slate |
 | `sky.gd`, `crossings/<kind>.gd` | the six things that cross her way, one at a time |
 
 ## The air

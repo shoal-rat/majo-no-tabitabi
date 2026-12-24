@@ -603,8 +603,10 @@ checks (`questdefs.gd` `mages.*`). The flight course is the five rings from data
 
 API: `reset(id, restore)` · `tick(dt)` · `targets(c)` → points or null · `count(map)` · `await heal()` · `await
 ladder()` · `hour(name, fade)` → false when it is that hour already (dusk, night, morning, afternoon, dawn; sets the
-flag `journey_sun_offset` and `sky.clock_offset`) · `stop_ring()` · `bottle()` · `built` · `plaques` · `glints` ·
-`lesson`. Dialogue hooks: `coin`, `glow:who`, `pose:who=clip`. Numbers come from `data/gen/story.mages-beats.json`
+flag `journey_sun_offset` and `sky.clock_offset`) · `await relight()` when a scene begins (story.gd `interact()`, ep3's
+`say` with `still` or `opens`): she has slept by a fire or been about since the step began and the light is plainly another one (`FITS`) →
+the story's hour again under a black cut, as after a load; an evening two hours on goes on · `stop_ring()` · `bottle()` ·
+`built` · `plaques` · `glints` · `lesson`. Dialogue hooks: `coin`, `glow:who`, `pose:who=clip`. Numbers come from `data/gen/story.mages-beats.json`
 (`ROOF_SIGNS`, `SEARCH_SPOTS`, `RESIDENTS`, `STOP_RING`, `LETGO_MIN`, `HOURS`), with the web's values as fallback.
 One hour differs from the web on purpose: `dusk` (`DUSK` in `mages_beats.gd`, at 3.05, band 2.98-3.27 on the journey
 angle). The web's 2.9 stands the sun 6.5 degrees up at 17.1 h (sky.gd's arc: (cos a, .5 sin a, .42)), so every dusk
@@ -743,8 +745,10 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
   on `systems/story/client/kit_sample_stage.gd`; then the route driver: `c_kitWays` and the whole sample again from a new
   journey, every step by `tests/story/kit_route.gd` alone, no misses. `user://test_story_kit/`.
 - `tests/test_story_hands.gd` — what no route does: a scene left in the middle and gone on with (a breakfast, the crown, the
-  brazier), an hour away from the lesson, the way of a flight that leads back over its own marks, a gust that arrives twice,
-  a flower brought on the broom, ice before anybody has asked for it, bodies of what is hidden. Nothing is written.
+  brazier, the girl's favourite, the flower of ice, the night at the inn), an hour away from the lesson, the way of a flight
+  that leads back over its own marks, a gust that arrives twice, a flower brought on the broom, ice before anybody has asked
+  for it, a branch flung down the road, a tray of cups through a frame that takes long, hours slept away before a scene of
+  the night, bodies of what is hidden. Nothing is written.
 - `tests/test_story_clock.gd` — counts in play, not idle / menus / credits / paused / title; chapter ends; saved.
 - `tests/test_story_assets.gd` — every speaker's portrait and name, cast models, `do` hooks, gestures, step places,
   client places, weather cues, sound ids and scene scripts named by the story resolve.

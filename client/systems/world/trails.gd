@@ -44,6 +44,11 @@ func load_all() -> bool:
 		if _cm.decode_s16(i * 2) < CLEAR:
 			var k := _at[i]
 			_kept[k >> 3] |= 1 << (k & 7)
+	# the trees that would hang their boughs across a path (tools/map/gen-boughs.py)
+	var b = JSON.parse_string(FileAccess.get_file_as_string(DIR + "boughs.json")) if FileAccess.file_exists(DIR + "boughs.json") else null
+	for q: Array in (b.at if b is Dictionary else []):
+		var k := int((float(q[1]) + HALF) * 0.5) * _dn + int((float(q[0]) + HALF) * 0.5)
+		_kept[k >> 3] |= 1 << (k & 7)
 	return true
 
 

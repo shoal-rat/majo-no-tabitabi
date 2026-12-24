@@ -82,6 +82,12 @@ func setup() -> void:
 	G.booted.connect(_open_shops, CONNECT_ONE_SHOT)
 
 
+## The journey is over: a worker may still be laying out the wagon.
+func _exit_tree() -> void:
+	if pedlar:
+		pedlar.dispose()
+
+
 ## With every system up: the counter needs the story's places, the wagon the cast and the map.
 func _open_shops() -> void:
 	shop.place()
