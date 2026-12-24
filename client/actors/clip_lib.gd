@@ -119,6 +119,8 @@ static func _retarget(src: Animation, mask: PackedByteArray, heroine: bool) -> A
 	var mode := _mode_of(src.resource_name) if heroine else ""
 	var free: Array = EMPTY_HANDS.get(str(src.resource_name), ["", 1.0])
 	var easy := _easy_stand(src, heroine) if EASY_STAND.has(str(src.resource_name)) else {}
+	var raise := _raise(src, mode, float(CARRIAGE[str(src.resource_name)])) if CARRIAGE.has(str(src.resource_name)) else {}
+	var gain := _leg_gain(src) if _soft(src) else 0.0
 	for row in _tracks[src]:
 		if not mask[row[2]]:
 			continue
@@ -147,18 +149,102 @@ static func _retarget(src: Animation, mask: PackedByteArray, heroine: bool) -> A
 		if mode != "" and src.track_get_type(t) == Animation.TYPE_ROTATION_3D and _corrects(mode, bone):
 			for i in src.track_get_key_count(t):
 				a.track_set_key_value(nt, i, _heroine_rot(mode, bone, src.track_get_key_value(t, i)))
+		if raise.has(bone) and ty == Animation.TYPE_ROTATION_3D:
+			for i in a.track_get_key_count(nt):
+				a.track_set_key_value(nt, i, (a.track_get_key_value(nt, i) as Quaternion) * raise[bone])
+		if gain > 0.0 and (ty == Animation.TYPE_POSITION_3D or bone.ends_with("Leg") or bone.ends_with("Foot")):
+			for i in a.track_get_key_count(nt):
+				var key = a.track_get_key_value(nt, i)
+				a.track_set_key_value(nt, i, key + Vector3.UP * gain if ty == Animation.TYPE_POSITION_3D else _straight(bone, key))
 	return a
+
+
+# ---- straight legs -----------------------------------------------------------------------------------------------------
+
+## The library's standing clips keep both knees bent by some twenty degrees from the first frame to the last: seen from the side
+## people stood as if about to sit down. Such a clip gets most of it back. Thigh and shin share it, the soles stay as they were
+## and the hips rise by what the leg gains.
+const SOFT_KNEES := Vector2(14.0, 25.0)
+const STRAIGHTER := 13.0         # degrees
+const THIGH := 0.332             # m, the library's own leg
+const SHIN := 0.390
+
+
+static func _soft(src: Animation) -> bool:
+	var legs := 0
+	for row in _tracks[src]:
+		if str(row[1]).ends_with("LowerLeg") and src.track_get_type(row[0]) == Animation.TYPE_ROTATION_3D:
+			legs += 1
+			for i in src.track_get_key_count(row[0]):
+				var bend := rad_to_deg(2.0 * acos(minf(absf((src.track_get_key_value(row[0], i) as Quaternion).w), 1.0)))
+				if bend < SOFT_KNEES.x or bend > SOFT_KNEES.y:
+					return false
+	return legs == 2
+
+
+static func _straight(bone: String, q: Quaternion) -> Quaternion:
+	var half := Quaternion(Vector3.RIGHT, deg_to_rad(STRAIGHTER * 0.5))
+	if bone.ends_with("UpperLeg"):
+		return q * half
+	if bone.ends_with("LowerLeg"):
+		return half.inverse() * q * half.inverse()
+	return half * q if bone.ends_with("Foot") else q
+
+
+## How much longer the straightened leg reaches down (m, the mean of the two at the clip's start).
+static func _leg_gain(src: Animation) -> float:
+	var out := 0.0
+	for side: String in ["J_Bip_L_", "J_Bip_R_"]:
+		var q := {}
+		for row in _tracks[src]:
+			if str(row[1]).begins_with(side) and str(row[1]).ends_with("Leg") and src.track_get_type(row[0]) == Animation.TYPE_ROTATION_3D:
+				q[str(row[1]).trim_prefix(side)] = src.rotation_track_interpolate(row[0], 0.0)
+		if q.size() < 2:
+			return 0.0
+		var reach := func(thigh: Quaternion, shin: Quaternion) -> float: return -(thigh * (Vector3.DOWN * THIGH + shin * (Vector3.DOWN * SHIN))).y
+		out += 0.5 * (reach.call(_straight("UpperLeg", q["UpperLeg"]), _straight("LowerLeg", q["LowerLeg"])) - reach.call(q["UpperLeg"], q["LowerLeg"]))
+	return out
+
+
+# ---- how the head is carried -------------------------------------------------------------------------------------------
+
+## Clips in which people look ahead of them, and how far down (degrees) the face may point on the average of the clip. The source
+## pokes the neck forward and drops the face by 13-20 degrees: everybody studied the ground, and a listener the speaker's collar.
+const CARRIAGE := {"Idle": 2.0, "Idle_No": 2.0, "Yes": 3.0, "Idle_Talking": 2.0, "Idle_FoldArms": 2.0, "Idle_Torch": 2.0, "Explain_A": 2.0, "Explain_B": 2.0,
+	"Offer": 4.0, "Listen": 2.0, "Wave": 1.0, "Walk": 3.0, "Walk_Formal": 1.0, "Walk_Carry": 4.0, "Jog_Fwd": 6.0, "Sprint": 8.0}
+const ON_NECK := 0.55            # the part of it the neck takes back, the head the rest
+const HEAD_CHAIN := ["J_Bip_C_Hips", "J_Bip_C_Spine", "J_Bip_C_Chest", "J_Bip_C_UpperChest", "J_Bip_C_Neck", "J_Bip_C_Head"]
+
+
+## The turns of neck and head that bring the clip's mean pitch of the face to `down` degrees. The nods in it stay.
+static func _raise(src: Animation, mode: String, down: float) -> Dictionary:
+	var chain := {}
+	for row in _tracks[src]:
+		if row[1] in HEAD_CHAIN and src.track_get_type(row[0]) == Animation.TYPE_ROTATION_3D:
+			chain[row[1]] = row[0]
+	if not (chain.has("J_Bip_C_Neck") and chain.has("J_Bip_C_Head")):
+		return {}
+	var mean := 0.0
+	for i in 17:
+		var q := Quaternion.IDENTITY
+		for bone: String in HEAD_CHAIN:
+			if chain.has(bone):
+				var turn := src.rotation_track_interpolate(chain[bone], src.length * i / 16.0)
+				q = q * (_heroine_rot(mode, bone, turn) if mode != "" and _corrects(mode, bone) else turn)
+		mean += rad_to_deg(asin(clampf(-(q * Vector3.BACK).y, -1.0, 1.0))) / 17.0
+	var lift := minf(down - mean, 0.0)
+	return {"J_Bip_C_Neck": Quaternion(Vector3.RIGHT, deg_to_rad(lift * ON_NECK)), "J_Bip_C_Head": Quaternion(Vector3.RIGHT, deg_to_rad(lift * (1.0 - ON_NECK)))}
 
 
 # ---- standing at ease --------------------------------------------------------------------------------------------------
 
 ## Clips whose source stands as if braced for a push: feet a pace apart, both knees bent. They take the legs of the library's
-## other family of clips instead (feet side by side, knees straight), with one knee let go; everything from the waist up stays
+## other family of clips instead (feet side by side, knees straightened below), with one knee let go; everything from the waist up stays
 ## where the clip had it.
 const EASY_STAND := ["Idle", "Idle_No", "Yes", "Idle_Talking", "Idle_FoldArms", "Idle_Lantern", "Idle_TalkingPhone", "Idle_Torch", "Interact", "Consume"]
 const EASY_FROM := "Explain_A"
 const EASY_TURN := 0.55          # how much of the clip's turned hips stays: feet and hips a little aside, the face ahead
-const EASY_KNEE := 8.0           # degrees: the free knee
+const EASY_KNEE := 5.0           # degrees: the free knee
 const EASY_WIDE := 2.8           # degrees each leg stands out from the hips, her own excepted: she keeps her feet together
 
 
@@ -183,13 +269,14 @@ static func _easy_stand(src: Animation, heroine: bool) -> Dictionary:
 				above_bone = row[1]
 	if hips < 0 or above < 0:
 		return out
+	var gain := _leg_gain(from)
 	for row in _tracks[from]:
 		var bone: String = row[1]
 		var ty := from.track_get_type(row[0])
 		if ty == Animation.TYPE_POSITION_3D:
-			out[[bone, ty]] = [[0.0, from.position_track_interpolate(row[0], 0.0)]]
+			out[[bone, ty]] = [[0.0, from.position_track_interpolate(row[0], 0.0) + Vector3.UP * gain]]
 		elif bone.ends_with("Leg") or bone.ends_with("Foot") or bone.ends_with("ToeBase"):
-			var q := from.rotation_track_interpolate(row[0], 0.0)
+			var q := _straight(bone, from.rotation_track_interpolate(row[0], 0.0))
 			var let_go := {"J_Bip_L_UpperLeg": -1.0, "J_Bip_L_LowerLeg": 2.0, "J_Bip_L_Foot": 0.9}   # the heel comes up, the toe stays down
 			if let_go.has(bone):
 				q = q * Quaternion(Vector3.RIGHT, deg_to_rad(EASY_KNEE * float(let_go[bone])))

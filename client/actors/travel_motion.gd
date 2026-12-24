@@ -305,7 +305,7 @@ func body(m, sk: Skeleton3D) -> void:
 	# The imported idle root crouches about 4 cm below the measured rest
 	# height. Leave knee travel for the weight transfer and spell recoil.
 	if m.support > 0.001 and m.reach.FL == null and m.reach.FR == null:
-		var tall := sk.get_bone_global_rest(b.hips).origin.y - 0.015
+		var tall := sk.get_bone_global_rest(b.hips).origin.y - 0.005      # a centimetre here bends both knees by 19 degrees
 		if steps:
 			tall -= maxf(0.0, 0.129 - steps.boot)
 		hip.origin.y = lerpf(hip.origin.y, tall + 0.002 * breath - dip * 0.72, minf(rest * _weight, 1.0))
