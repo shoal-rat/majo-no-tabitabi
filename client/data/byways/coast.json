@@ -562,6 +562,7 @@
 			"top": {
 				"music": "flight",
 				"when": { "hour": [9.0, 15.2] },
+				"holds": true,
 				"all": [
 					{
 						"k": "beam",
@@ -572,7 +573,8 @@
 						"reach": { "at": { "p": [957.5, -809.5] }, "r": 46 },
 						"v": 12.0,
 						"eye": [0, 17, 21],
-						"sfx": "crystal_chime"
+						"sfx": "crystal_chime",
+						"dark": "byways.borrowed_sun.dark"
 					}
 				],
 				"done": [{ "world": { "id": "rim_turned", "v": "on" } }, { "toast": "byways.borrowed_sun.up" }],
@@ -582,6 +584,7 @@
 			"yard": {
 				"music": "sun",
 				"when": { "hour": [9.0, 15.2] },
+				"holds": true,
 				"all": [
 					{
 						"k": "beam",
@@ -593,7 +596,8 @@
 						"v": 5.0,
 						"eye": [3.2, 7.4, 9.0],
 						"var": "spot",
-						"sfx": "chime"
+						"sfx": "chime",
+						"dark": "byways.borrowed_sun.darkYard"
 					}
 				],
 				"next": [{ "if": "spot==window", "to": "window" }, { "to": "bench" }]

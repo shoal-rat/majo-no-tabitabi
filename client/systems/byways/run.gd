@@ -127,17 +127,20 @@ func _instead(o) -> void:
 func tick(dt: float, near: bool) -> void:
 	if closed:
 		return
-	if waiting != "":
+	if waiting != "" or def.get("holds", false):
 		_wait_t -= dt
 		if _wait_t <= 0.0:
 			_wait_t = 0.5
 			var w := Cond.first_unmet(_when(), self)
-			if w != waiting:
+			if w != waiting and not (waiting == "" and live()):
 				waiting = w
 				if w == "":
 					_begin(false)
+				else:
+					_drop("left")          # its hour is over: it waits for the next one
 				B.dirty()
-		return
+		if waiting != "":
+			return
 	rec["nt"] = float(rec.get("nt", 0.0)) + dt
 	var here := node
 	for i in objs.size():

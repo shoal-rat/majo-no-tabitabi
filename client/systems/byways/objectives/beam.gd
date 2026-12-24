@@ -1,8 +1,8 @@
 extends "res://systems/byways/objective.gd"
 ## beam — turn a mirror and see where its light goes: {mark (marks/mirror.gd), stand, start: place (where the light lies at first),
 ## goals: [{at, r = 2.4, as}, …], reach: {at, r} (it stays inside), v = 10 (m/s), eye: [dx, up, dz] (the camera, seen from
-## the light), var?, sfx?}. The stick or the movement keys lead the light over the ground; the mirror is heavy and swings on. Where
-## it comes to rest on one of the goals, there it stays, and `var` keeps which.
+## the light), var?, sfx?, dark? (a line while there is no sun to send)}. The stick or the movement keys lead the light over the
+## ground; the mirror is heavy and swings on. Where it comes to rest on one of the goals, there it stays, and `var` keeps which.
 
 const Lens := preload("res://systems/byways/lens.gd")
 const HOLD := 1.0
@@ -21,7 +21,7 @@ func enter(_restore: bool) -> void:
 	B.marks.need(str(d.mark))
 	var s := place("start")
 	_p = Vector2(s.x, s.z)
-	hot(place("stand") + Vector3(0, 0.9, 0), "mirror", _sit, {"radius": 3.0, "priority": 6, "enabled": func(): return not _on and B.can_talk() and not over and _mirror() != null and _mirror().sunny()})
+	hot(place("stand") + Vector3(0, 0.9, 0), "mirror", _sit, {"radius": 3.0, "priority": 6, "enabled": func(): return not _on and B.can_talk() and not over and _mirror() != null})
 
 
 func _mirror():
@@ -29,8 +29,14 @@ func _mirror():
 
 
 func _sit() -> void:
+	if _mirror() == null:
+		return
+	if not _mirror().sunny():
+		if d.has("dark"):
+			B.toast(str(d.dark), run)
+		return
 	_frame(true)
-	if _mirror() == null or not Lens.on(_eye, _look, place("stand"), 1.4):
+	if not Lens.on(_eye, _look, place("stand"), 1.4):
 		return
 	_on = true
 	_rest = 0.0
