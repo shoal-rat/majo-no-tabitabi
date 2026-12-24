@@ -11,6 +11,7 @@ const FALL := 999.0
 const ON_BENCH := [[50.0, 100.0, 150.0], [85.0, 170.0, FALL], [158.0, FALL, FALL], [FALL, FALL, FALL], [FALL, FALL, FALL]]
 const ON_GROUND := [[52.0, 74.0, 84.0], [72.0, 88.0, 95.0], [100.0, 108.0, 110.0], [140.0, 143.0, 145.0], [170.0, 171.0, 172.0]]
 const UNDER := [0.080, 0.095, 0.105]
+const OVER := [0.045, 0.045, 0.025, 0.0, 0.0]   # and how much higher its front lies at the first joint: on the skirt, not under it
 const SEAT := 0.123                       # m from her hips down to the board …
 const FLOOR := 0.107                      # … and to the ground
 var weight := 0.0
@@ -209,7 +210,7 @@ func _spread(sk: Skeleton3D) -> void:
 			else:
 				var angle := deg_to_rad(row[k])
 				var out := aside * (sin(angle) * hand) + ahead * cos(angle)
-				var drop := clampf((at.y - (seat - UNDER[k])) / length, -0.6, 0.95)
+				var drop := clampf((at.y - (seat - UNDER[k] + (OVER[absi(_turn[c]) - 1] if k == 0 else 0.0))) / length, -0.6, 0.95)
 				to = out * sqrt(1.0 - drop * drop) - Vector3.UP * drop
 			# the cloth's face at rest is away from the middle, along the chain's own direction
 			var old := v / length
