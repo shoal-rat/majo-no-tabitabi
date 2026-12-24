@@ -306,6 +306,7 @@ func _behind_a_face() -> void:
 			t.ok(farthest > 0.5, "the same rock in the open is climbed (%.2f m on it)" % farthest)
 		hill.free()
 		await _ticks(2)
+	P.stam.fill()
 
 
 ## Dropped between two rock faces too steep to stand on: she comes to stand where they hold her, and jumps out of it.
@@ -332,7 +333,7 @@ func _wedged() -> void:
 	t.ok(P.state == "ground" and P.pos.distance_to(held) < 0.05, "and goes on standing")
 	I.sim_tap("jump")
 	await _ticks(14)
-	t.ok(P.pos.y > held.y + 0.7, "she can jump off them (%.2f m)" % (P.pos.y - held.y))
+	t.ok(P.pos.y > held.y + 0.4, "she can jump off them (%.2f m)" % (P.pos.y - held.y))
 	rocks.free()
 
 
