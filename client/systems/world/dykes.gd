@@ -9,7 +9,7 @@ const DYKES := {"id": "dykes", "at": Vector2(-1665, -1290), "dip": Vector2.ZERO,
 const CONE := Vector2(-1665, -1290)
 const HORN := Vector2(-1528, -1290)
 const NOTCH := Vector2(-1742, -1146)
-const RAYS := 19
+const RAYS := 15
 const DARK := 0.56          # basalt, darker and colder than the cinder it stands in (the paint's shade, v_col.a)
 
 
@@ -95,7 +95,7 @@ func build() -> void:
 			if W.height_at(c.x + d.x * r, c.y + d.y * r) > W.height_at(c.x + d.x * rim, c.y + d.y * rim):
 				rim = r
 		var q := c + d * (rim + rng.randf_range(10.0, 80.0))
-		_run(q, d, rng.randf_range(60.0, 220.0), rng.randf_range(5.0, 10.0), rng.randf_range(11.0, 27.0), rng)
+		_run(q, d, rng.randf_range(70.0, 240.0), rng.randf_range(3.4, 6.5), rng.randf_range(9.0, 21.0), rng)
 	for b: Array in blocks:
 		_stone(b[0], b[1], rng)
 	_strip()
@@ -112,8 +112,8 @@ func _run(q: Vector2, dir: Vector2, length: float, thick: float, high: float, rn
 		var steep := g.length()
 		if y < 7.0 or steep < 0.28 or steep > 1.7:
 			return
-		dir = (dir * 0.86 - g / steep * 0.14).normalized()
-		var long := rng.randf_range(7.0, 14.0)
+		dir = (dir * 0.94 - g / steep * 0.06).normalized()       # (they run out from the middle, whichever way the slope turns)
+		var long := rng.randf_range(4.0, 15.0)
 		# (it swells and sinks along its way, and tapers off at both ends)
 		var h := high * minf(1.0, 0.25 + 0.05 * minf(gone, length - gone)) * (0.62 + 0.38 * sin(beat + gone * 0.085)) * rng.randf_range(0.5, 1.15)
 		var at := Vector3(q.x, y, q.y)
@@ -148,7 +148,7 @@ func _block(at: Vector3, dir: Vector2, long: float, thick: float, high: float, s
 		for k in plan.size():
 			var o: Vector2 = plan[k] * float(level[1]) * (rng.randf_range(0.93, 1.07) if up > 0.0 and level[1] > 0.0 else 1.0)
 			var p := Vector2(at.x, at.z) + dir * o.x + side * o.y + lean * up
-			var y := at.y - steep * o.x * lerpf(1.0, 0.45, up) + high * up
+			var y := at.y - steep * o.x * lerpf(1.0, 0.9, up) + high * up      # (its crest falls with the slope: a fin, no flight of stairs)
 			if up == 0.0:
 				y = minf(W.height_at(p.x, p.y), y) - 2.0
 			else:
