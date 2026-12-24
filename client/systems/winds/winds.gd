@@ -11,7 +11,9 @@ extends Node
 
 const Air := preload("res://systems/winds/air.gd")
 const Signs := preload("res://systems/winds/signs.gd")
+const Crossings := preload("res://systems/winds/sky.gd")
 
+const KINDS := ["air", "ridge", "geese", "kite", "sparks", "storm", "courier", "letter"]   # as they stand in the journal
 const NEAR := 60.0           # m round a column within which it is one of the elements' winds
 const SEEN := 760.0          # its birds and seeds
 const FAR := 1700.0          # its cloud
@@ -30,6 +32,7 @@ class Spot:
 	var mark := ""
 	var power := 0.0         # now, 0…1
 	var d := INF             # from her, over the ground
+	var kettle := 0.0        # the height its birds are at (signs.gd)
 	var field = null         # the elements' wind while she is about
 
 
@@ -38,14 +41,18 @@ var close: Array[Spot] = []      # those that show birds and seeds, nearest firs
 var column: Spot = null
 var deep := 0.0
 var lift := 0.0                  # what the air under her does, smoothed (the camera and the sound follow it)
+var slope := 0.0                 # what of it the slope under her gives
 var calm := true
+var here := Vector3.ZERO
 var signs
+var sky                          # what crosses her way (sky.gd)
 var _still: Array = []
 var _brooks: Array = []          # PackedVector2Array, downstream
 var _look_t := 0.0
 var _feel_t := 0.0
 var _base := Vector3.ZERO        # slopes, valley and cold water at her place
 var _want := Vector3.ZERO
+var _ridge_t := 0.0              # s a slope has been carrying her
 var _none := {}                  # the state while there is no journey
 var _ready_ok := false
 
@@ -76,10 +83,9 @@ func setup() -> void:
 			line.reverse()
 		_brooks.append(line)
 	signs = Signs.new(self)
-	if G.world_root:
-		G.world_root.add_child(signs.root)
-	else:
-		add_child(signs.root)
+	sky = Crossings.new(self)
+	for n: Node3D in [signs.root, sky.root]:
+		(G.world_root if G.world_root else self).add_child(n)
 	_ready_ok = true
 
 
@@ -88,9 +94,11 @@ func start(_loaded := false) -> void:
 	deep = 0.0
 	lift = 0.0
 	_look_t = 0.0
+	sky.stop()
+	sky.rng.randomize()
 
 
-## save.state.winds: tops (warm spots she has been carried up), met (what has crossed her way, how often).
+## save.state.winds: tops (warm spots she has been carried up), met (what has crossed her way, how often), sky (the day's purse).
 func wstate() -> Dictionary:
 	var sv = G.sys("save")
 	var st: Dictionary = sv.state if sv and sv.state is Dictionary else _none
@@ -119,19 +127,25 @@ func under(pos: Vector3) -> Vector3:
 
 
 ## What of it reaches the broom: x, z a push aside, y lift.
-func broom_air(pos: Vector3, course: float, above: float, down: bool, carried: float) -> Vector3:
+func broom_air(pos: Vector3, course: float, speed: float, above: float, down: bool, carried: float) -> Vector3:
 	if calm:
 		return Vector3.ZERO
 	var air := under(pos)
 	var push := Air.aside(Vector2(_base.x, _base.z), course)
 	if column and carried > 0.01:
 		push += Air.draw(Vector2(column.at.x - pos.x, column.at.z - pos.z), column.r) * carried
-	return Vector3(push.x, Air.broom(air.y, above, down), push.y)
+	return Vector3(push.x, Air.broom(air.y, speed, above, down), push.y)
 
 
-## The turn the column gives a broom that leans into it (rad/s, 0 outside).
-func round_turn(speed: float) -> float:
-	return Air.round_turn(absf(speed), column.r) * smoothstep(0.15, 0.4, deep) if column and not calm else 0.0
+## The turn a column gives a broom that leans into it (rad/s; 0 outside): side +1 to her right.
+func round_turn(pos: Vector3, course: float, speed: float, side: float) -> float:
+	if column == null or calm:
+		return 0.0
+	return Air.round_turn(Vector2(column.at.x - pos.x, column.at.z - pos.z), course, speed, column.r, side)
+
+
+func round_speed() -> float:
+	return Air.round_speed(column.r) if column else 0.0
 
 
 ## In a town the houses break the wind, up to their roofs.
@@ -157,15 +171,17 @@ func _feel(p: Vector3) -> Vector3:
 	var above := p.y - floor_y
 	if still(p.x, p.z, above):
 		return Vector3.ZERO
-	var night := _sky("night")
+	var night := weather("night")
 	var out := Vector3.ZERO
+	slope = 0.0
 	if wet:
 		out.y += Air.sink(night, above)
 	elif above < Air.RIDGE_HIGH:
-		var slope := Vector2(W.height_at(p.x + PITCH, p.z) - W.height_at(p.x - PITCH, p.z),
+		var steep := Vector2(W.height_at(p.x + PITCH, p.z) - W.height_at(p.x - PITCH, p.z),
 				W.height_at(p.x, p.z + PITCH) - W.height_at(p.x, p.z - PITCH)) / (2.0 * PITCH)
 		var b: Vector3 = E.breeze()
-		out.y += Air.ridge(Vector2(b.x, b.z), slope, above)
+		slope = Air.ridge(Vector2(b.x, b.z), steep, above)
+		out.y += slope
 	var here := Vector2(p.x, p.z)
 	for line: PackedVector2Array in _brooks:
 		var best := INF
@@ -180,17 +196,19 @@ func _feel(p: Vector3) -> Vector3:
 			var v := Air.valley(down.normalized(), sqrt(best), night) * (1.0 - smoothstep(50.0, 110.0, above))
 			out.x += v.x
 			out.z += v.y
+	if sky.now and sky.now.has_method("push"):
+		out += sky.now.push(p)
 	return out
 
 
-func _sky(key: String, fallback := 0.0) -> float:
+func weather(key: String, fallback := 0.0) -> float:
 	var W = G.sys("weather")
 	return float(W.state.get(key, fallback)) if W else fallback
 
 
 func hour() -> float:
-	var sky = G.sys("sky")
-	return sky.hour() if sky else 12.0
+	var K = G.sys("sky")
+	return K.hour() if K else 12.0
 
 
 func _is_calm() -> bool:
@@ -215,13 +233,15 @@ func _is_calm() -> bool:
 func _survey(p: Vector3) -> void:
 	calm = _is_calm()
 	var h := hour()
-	var cover := _sky("cover", 0.3)
-	var rain := _sky("rain")
+	var cover := weather("cover", 0.3)
+	var rain := weather("rain")
 	var B = G.sys("byways")
 	close.clear()
 	for s in spots:
 		s.d = Vector2(s.at.x - p.x, s.at.z - p.z).length()
 		s.power = 0.0 if s.d > FAR else Air.warmth(h, cover, rain, s.own)
+		if s.d > SEEN:
+			s.kettle = 0.0
 		if s.mark != "" and s.power > 0.0 and (B == null or B.mark(s.mark) == null):
 			s.power = 0.0
 		if s.d < SEEN and s.power > 0.05:
@@ -232,6 +252,7 @@ func _survey(p: Vector3) -> void:
 		_blow(s)
 	if close.size() > Signs.MOST:
 		close.resize(Signs.MOST)
+	signs.clouds()
 
 
 ## Within reach it is one of the elements' winds.
@@ -255,6 +276,7 @@ func _physics_process(dt: float) -> void:
 	if P == null or P.body == null:
 		return
 	var p: Vector3 = P.pos
+	here = p
 	_look_t -= dt
 	if _look_t <= 0.0:
 		_look_t = 0.5
@@ -264,10 +286,19 @@ func _physics_process(dt: float) -> void:
 	if _feel_t <= 0.0:
 		_feel_t = 0.1
 		_want = _feel(p) if flying else Vector3.ZERO
+		if not flying:
+			slope = 0.0
 	_base = _base.lerp(_want, 1.0 - exp(-3.0 * dt))
+	_ridge_t = _ridge_t + dt if flying and column == null and sky.now == null and _base.y > 1.8 else 0.0
+	if _ridge_t > 5.0:
+		_ridge_t = -40.0
+		met("ridge")
 	_inside(p if flying else Vector3.INF, dt)
 	if flying and lift >= Air.REFRESH and not (P.on_broom and P.broom.boosting):
 		P.mana = minf(P.max_mana, P.mana + Air.MANA * dt)
+		if P.gliding and not P.stam.winded:
+			P.stam.value = minf(P.stam.max, P.stam.value + Air.BREATH * dt)
+	sky.tick(dt, p, flying)
 
 
 func _inside(p: Vector3, dt: float) -> void:
@@ -336,11 +367,30 @@ func met(kind: String) -> void:
 		G.emit("winds:met", {"kind": kind})
 
 
+## The pages under "sights": the warm air with the places she has been up from, and whatever has crossed her way.
+func journal() -> Array:
+	var out: Array = []
+	var w := wstate()
+	for k: String in KINDS:
+		if int(w.met.get(k, 0)) == 0:
+			continue
+		var text := G.t("winds.met.%s.text" % k)
+		if k == "air" and not w.tops.is_empty():
+			var names: Array = []
+			for s in spots:
+				if w.tops.has(s.id):
+					names.append(G.t("winds.place." + s.id))
+			text += "\n\n" + G.t("winds.met.tops", {"n": names.size(), "of": spots.size(), "list": "、".join(names)})
+		out.append({"id": "winds_" + k, "title": G.t("winds.met.%s.title" % k), "text": text})
+	return out
+
+
 func _process(dt: float) -> void:
 	if _ready_ok:
 		signs.tick(dt)
 
 
 func _exit_tree() -> void:
-	if signs and is_instance_valid(signs.root):
-		signs.root.queue_free()
+	for k in [signs, sky]:
+		if k and is_instance_valid(k.root):
+			k.root.queue_free()

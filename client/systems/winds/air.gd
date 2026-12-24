@@ -17,7 +17,11 @@ const BROOM_UP := 8.0        # what the broom takes of it at most, either way
 const BROOM_DOWN := -1.0
 const REFRESH := 3.0         # m/s of lift that give mana back
 const MANA := 4.0            # per second
+const BREATH := 8.0          # stamina a second her wings get in the same lift: twice what they cost, so the way up is free
 const DRAW := 2.4             # m/s towards the middle while she circles
+const RING := 0.5             # of a column's radius: there she goes round
+const TIGHT := 1.9            # rad/s, the tightest turn
+const STAND := 0.5            # a broom that stands in the air gets this share of the lift
 const TOP := 0.80            # of a column's height: from here on she is at its top
 
 
@@ -49,9 +53,11 @@ static func valley(down: Vector2, off: float, night: float) -> Vector2:
 	return -down * VALLEY * (1.0 - 2.0 * night) * (1.0 - smoothstep(VALLEY_WIDE * 0.4, VALLEY_WIDE, off))
 
 
-## What the broom takes of the lift: little near the ground (a landing stays a landing) and little while it is told to go down.
-static func broom(lift: float, above: float, down: bool) -> float:
-	return clampf(lift, BROOM_DOWN, BROOM_UP) * smoothstep(1.0, 7.0, above) * (0.15 if down and lift > 0.0 else 1.0)
+## What the broom takes of the lift: little near the ground (a landing stays a landing), little while it is told to go down,
+## half of it when it stands: one has to fly to be carried.
+static func broom(lift: float, speed: float, above: float, down: bool) -> float:
+	var share := lerpf(STAND, 1.0, smoothstep(2.0, 9.0, absf(speed))) * (0.15 if down else 1.0) if lift > 0.0 else 1.0
+	return clampf(lift, BROOM_DOWN, BROOM_UP) * smoothstep(1.0, 7.0, above) * share
 
 
 ## A wind pushes the broom aside and never along: it has no part in how long a way takes.
@@ -66,6 +72,18 @@ static func draw(to: Vector2, r: float) -> Vector2:
 	return to / maxf(d, 0.01) * DRAW * smoothstep(r * 0.10, r * 0.45, d)
 
 
-## The turn (rad/s) that keeps a flight of that speed inside a column of radius r.
-static func round_turn(speed: float, r: float) -> float:
-	return clampf(speed / (r * 0.52), 0.55, 1.15)
+## The turn (rad/s) that takes a flight of that speed round the middle of a column, on the side she leans to (+1 her right).
+## Too far in it opens the circle, too far out it closes it, and it never turns her the other way. to = from her to the middle.
+static func round_turn(to: Vector2, course: float, speed: float, r: float, side: float) -> float:
+	var ring := r * RING
+	var v := maxf(absf(speed), 6.0)
+	var along := atan2(to.x, to.y) + side * (PI * 0.5 - atan(0.7 * (to.length() - ring) / ring))
+	var turn := angle_difference(along, course) * side
+	if turn < -1.75:                 # the short way would be against her lean: round the long one
+		turn += TAU
+	return clampf(v / ring + 3.0 * turn, 0.25, maxf(TIGHT, v / ring * 1.25))
+
+
+## How fast she goes round: as slow as the circle is small.
+static func round_speed(r: float) -> float:
+	return clampf(r * RING, 6.0, 12.5)

@@ -17,6 +17,7 @@ var I
 func run(t_) -> void:
 	t = t_
 	_numbers()
+	_ring()
 	await t.boot()
 	g = t.root.get_node("G")
 	P = g.sys("player")
@@ -59,8 +60,39 @@ func _numbers() -> void:
 	for c: float in [0.0, 0.7, 2.1, -1.9]:
 		var w := Air.aside(Vector2(3, -2), c)
 		t.ok(absf(w.dot(Vector2(sin(c), cos(c)))) < 1e-5, "the wind pushes a broom aside, never along (%.1f)" % c)
-	t.ok(Air.broom(20.0, 50.0, false) == Air.BROOM_UP and Air.broom(-9.0, 50.0, false) == Air.BROOM_DOWN, "the broom takes no more than its share")
-	t.ok(Air.broom(8.0, 0.5, false) == 0.0 and Air.broom(8.0, 50.0, true) < 1.5, "a landing stays a landing")
+	t.ok(Air.broom(20.0, 13.0, 50.0, false) == Air.BROOM_UP and Air.broom(-9.0, 13.0, 50.0, false) == Air.BROOM_DOWN, "the broom takes no more than its share")
+	t.ok(Air.broom(8.0, 13.0, 0.5, false) == 0.0 and Air.broom(8.0, 13.0, 50.0, true) < 1.5, "a landing stays a landing")
+	t.ok(Air.broom(8.0, 0.0, 50.0, false) == 4.0 and Air.broom(-1.0, 0.0, 50.0, false) == -1.0, "a broom that stands in the air takes half of what lifts")
+
+
+## A flight at cruise that comes in from any side and leans either way finds its circle and stays in the column.
+func _ring() -> void:
+	for r: float in [11.0, 22.0, 28.0, 34.0]:
+		var worst := 0.0
+		var late := 0.0
+		var back := 0
+		for side: float in [1.0, -1.0]:
+			for k in 16:
+				for in_: float in [-0.7, 0.0, 0.7]:
+					var a := TAU * k / 16.0
+					var p := Vector2(sin(a), cos(a)) * r * 0.8        # she leans as she comes over the rim, past the middle or straight at it
+					var c := a + PI + in_
+					var v := 15.0
+					var w := 0.0
+					for i in 60 * 14:
+						var turn := Air.round_turn(-p, c, v, r, side)
+						if turn <= 0.0:
+							back += 1
+						w = lerpf(w, turn, 1.0 - exp(-5.0 / 60.0))        # the bank takes its time
+						v = lerpf(v, Air.round_speed(r), 1.0 - exp(-1.7 / 60.0))
+						c -= side * w / 60.0
+						p += Vector2(sin(c), cos(c)) * v / 60.0
+						worst = maxf(worst, p.length() / r)
+						if i > 60 * 6:
+							late = maxf(late, p.length() / r)
+		t.eq(back, 0, "r %.0f: never turned against her lean" % r)
+		t.ok(worst < 1.35, "r %.0f: the way to the circle does not lose the column (%.2f r)" % [r, worst])
+		t.ok(late < 0.72, "r %.0f: after six seconds she goes round in its best half (%.2f r)" % [r, late])
 
 
 func _spots() -> void:
@@ -120,30 +152,41 @@ func _day() -> void:
 	t.ok(c.power > 0.6, "the charcoal kiln goes on at night (%.2f)" % c.power)
 
 
-## On the broom: into the middle, then forward and one side held.
+## On the broom, at cruise from outside: over the rim she leans to one side and holds it.
 func _circle_broom() -> void:
 	fair(13.0)
-	var s = spot("home")
-	put(s.at + Vector3(0, 26, -s.r * 0.5), PI * 0.5)
-	P.set_state("air")
-	P.mount_broom()
-	P.mana = 20.0
-	I.sim_move(1, 1)
-	var y0: float = P.pos.y
-	var out := 0.0
-	var turned := 0.0
-	var last: float = P.yaw
-	for i in 60 * 14:
-		await t.physics_frame
-		out = maxf(out, Vector2(P.pos.x - s.at.x, P.pos.z - s.at.z).length())
-		turned += absf(angle_difference(last, P.yaw))
-		last = P.yaw
-	I.sim_move(0, 0)
-	print("SAY broom column: up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", mana ", snappedf(P.mana, 0.1))
-	t.ok(P.state == "broom", "she is still on it (%s)" % P.state)
-	t.ok(P.pos.y - y0 > 55.0, "fourteen seconds of circling without the climb key: 55 m and more (%.1f)" % (P.pos.y - y0))
-	t.ok(out < s.r * 1.25, "the circle stays in the column (%.1f of %.0f)" % [out, s.r])
-	t.ok(turned > TAU * 1.4, "she goes round (%.2f turns)" % (turned / TAU))
+	for side: float in [1.0, -1.0]:
+		var s = spot("home")
+		if P.on_broom:
+			P.broom.dismount("dive")
+		put(s.at + Vector3(0, 34, -70), 0.0)
+		P.vel = Vector3(0, 0, 15)
+		P.set_state("air")
+		P.mount_broom()
+		P.broom.speed = 15.0
+		P.mana = 20.0
+		I.sim_move(0, 1)
+		for i in 600:
+			await t.physics_frame
+			if P.pos.z > s.at.z - s.r * 0.6:
+				break
+		I.sim_move(side, 1)
+		var y0: float = P.pos.y
+		var out := 0.0
+		var turned := 0.0
+		var last: float = P.yaw
+		for i in 60 * 14:
+			await t.physics_frame
+			out = maxf(out, Vector2(P.pos.x - s.at.x, P.pos.z - s.at.z).length())
+			turned += angle_difference(last, P.yaw) * -side
+			last = P.yaw
+		I.sim_move(0, 0)
+		print("SAY broom column, side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1))
+		t.ok(P.state == "broom", "she is still on it (%s)" % P.state)
+		t.ok(P.pos.y - y0 > 60.0, "fourteen seconds of circling without the climb key: 60 m and more (%.1f)" % (P.pos.y - y0))
+		t.ok(out < s.r, "the circle stays in the column (%.1f of %.0f)" % [out, s.r])
+		t.ok(turned > TAU * 1.5, "she goes round, the way she leans (%.2f turns)" % (turned / TAU))
+		t.ok(P.mana > 55.0, "and her mana comes back (%.0f)" % P.mana)
 	t.ok(int(S.met_n("air")) >= 1, "the journal knows")
 
 
@@ -161,12 +204,14 @@ func _circle_wings() -> void:
 	await ticks(24)
 	t.ok(P.state == "glide", "her wings are open (%s)" % P.state)
 	var y0: float = P.pos.y
+	P.stam.value = 60.0
 	for i in 60 * 8:
 		await t.physics_frame
 		if P.state != "glide":
 			break
 	print("SAY wings column: up ", snappedf(P.pos.y - y0, 0.1), " m, state ", P.state)
 	t.ok(P.pos.y - y0 > 15.0, "eight seconds of circling on her wings: she is higher (%.1f)" % (P.pos.y - y0))
+	t.ok(P.stam.value > 75.0, "and less tired than before: the air carries them (%.0f of 60)" % P.stam.value)
 	I.sim_up("jump")
 	I.sim_move(0, 0)
 	await ticks(4)
