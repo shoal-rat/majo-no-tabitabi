@@ -8,7 +8,7 @@ extends RefCounted
 ##   other  another byway is taken up          aside  the byway is set aside and taken up again
 ##   giver  back to the one who asked          chat   a word with somebody else
 ##   wild   every element once, right there    mash   every key there is, for two seconds
-##   wind   a round in the nearest warm air
+##   wind   a round in the nearest warm air  camp   a fire two steps on: she sits down, sleeps till the next hour, gets up
 ##
 ## After each: mode, control, time scale, pause, her health and her place must be those of a player who can go on. What is
 ## not goes into `faults` as "<where>, <act>: <what>", and is set right, so that the sweep goes on.
@@ -20,7 +20,7 @@ const PAGES := ["KeyM", "KeyJ", "KeyB", "Escape"]
 const MASH := ["jump", "dodge", "attack", "interact", "guard", "lock", "heal", "summon", "interact", "thread", "rewind", "wheel",
 	"attack", "cast", "ultimate", "descend", "interact", "jump"]
 const BESIDE := ["mill_song", "loose_pages", "two_bakers", "crossroad_soup", "unseen_dog"]
-const ALL := ["pages", "broom", "away", "load", "die", "hours", "other", "aside", "giver", "chat", "wild", "mash", "wind"]
+const ALL := ["pages", "broom", "away", "load", "die", "hours", "other", "aside", "giver", "chat", "wild", "mash", "wind", "camp"]
 const ANY_TIME := ["pages", "load", "die", "mash"]     # these need no free hands
 
 
@@ -343,3 +343,23 @@ func _wind() -> void:
 	await wait(4.0)
 	inp.sim_move(0.0, 0.0)
 	P.dismount_broom("ground")
+
+
+## A flame of her own kept, whatever the ground is like: down, "rest", the first of the hours, up.
+func _camp() -> void:
+	var F = g.sys("campfire")
+	if F == null or P.on_broom or not P.grounded:
+		return
+	var h = F.add({"id": "careless", "kind": "own", "pos": P.pos + Vector3(sin(P.yaw), 0.0, cos(P.yaw)) * 2.0})
+	await frames(4)
+	if F.can_sit(h.spot):
+		var words = ui.scr("dialogue")
+		F.sit(h.spot)
+		for pick in ["Digit1", "Digit1", ""]:
+			if not await until(func(): return words.choosing or F.sitting.is_empty(), 20.0) or F.sitting.is_empty():
+				break
+			ui.input.press(pick if pick != "" else "Digit%d" % words.cur.choices.size())
+			await wait(0.6)
+		if not await until(func(): return F.sitting.is_empty(), 20.0):
+			_fault("a fire", "camp", "she does not get up again: %s" % [words.cur.choices if words.cur else "-"])
+	h.remove()
