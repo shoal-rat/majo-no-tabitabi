@@ -208,8 +208,9 @@ static func _swing(a: Array, rows: int, morphs: Array[Array] = []) -> void:
 		out -= 0.95 * smoothstep(0.62, 0.72, p.y) * smoothstep(0.7, 1.0, absf(th)) * smoothstep(2.4, 1.9, absf(th))
 		step[i] = Vector3(sin(th), 0.0, cos(th)) * (amp * out * smoothstep(0.49, 0.91, absf(th)))
 		if not morphs.is_empty():
-			# the cloak's top goes in under the jacket's waist, and its front edge comes out of the skirt (on her right the satchel is in the way)
-			step[i] -= Vector3(p.x, 0.0, p.z) * (0.09 * smoothstep(0.945, 0.985, p.y))
+			# the cloak's top goes in under the jacket's waist, behind far enough for a sprint, where the jacket leans with her spine and
+			# the cloak stays with the hips; its front edge comes out of the skirt (on her right the satchel is in the way)
+			step[i] -= Vector3(p.x, 0.0, p.z) * ((0.09 + 0.13 * smoothstep(0.02, 0.10, -p.z)) * smoothstep(0.945, 0.985, p.y))
 			if th > 0.0:
 				step[i] += Vector3(sin(th), 0.0, cos(th)) * (0.024 * smoothstep(1.75, 1.15, th) * smoothstep(0.56, 0.70, p.y) * smoothstep(0.955, 0.86, p.y))
 		step[i] += _under_satchel(p + step[i])
