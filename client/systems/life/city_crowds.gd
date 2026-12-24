@@ -33,14 +33,14 @@ const COAT_HEX := ["#5a4636", "#3f4a3c", "#2f3a52", "#6b5a43", "#4a3d48", "#7a6a
 const TRIM_HEX := ["#e8dfcc", "#c9a24f", "#9e3b35", "#3d5f8c", "#f0ebe0"]
 const ROBE_HEX := ["#1f2130", "#3b2a55", "#2a3d63", "#5a2534", "#2e4a3e", "#e2dccf"]
 
-## mage-folk.js residents. palette slots: [robe (skirt / coat / robe), hat, hair, trim (sash / ribbon)]
+## mage-folk.js residents. palette slots: [robe (skirt / coat / robe), hat (a townswoman's shawl), hair, trim (sash / ribbon)]
 const RES_LOOKS := {
 	"traveller": [1, "#2f3f73", "#2a385f", "#7a5232", "#d6b35f"],
 	"apprentice": [0, "#23212b", "#23212b", "#4a3326", "#a33a35"],
 	"elder": [2, "#3b2a4f", "#33264a", "#e8e4dc", "#d8b866"],
-	"marketA": [3, "#a8553f", "#a8553f", "#7a5232", "#e8dfcc"],
-	"marketB": [3, "#5b6f8f", "#5b6f8f", "#2b2320", "#c9a24f"],
-	"marketC": [3, "#6f7f5a", "#6f7f5a", "#b88a52", "#f0ebe0"],
+	"marketA": [3, "#a8553f", "#4f6b63", "#7a5232", "#e8dfcc"],
+	"marketB": [3, "#5b6f8f", "#d9c08a", "#2b2320", "#c9a24f"],
+	"marketC": [3, "#6f7f5a", "#8a5a6e", "#b88a52", "#f0ebe0"],
 	"merchant": [4, "#6b5a43", "#6b5a43", "#4a3326", "#9e3b35"],
 	"townsman": [4, "#2f3a52", "#2f3a52", "#55463c", "#e8dfcc"],
 	"carter": [4, "#3f4a3c", "#3f4a3c", "#8c3b2a", "#c9a24f"],

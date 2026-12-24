@@ -161,7 +161,8 @@ func _make(pool: Bodies.Pool, street: Street) -> Resident:
 	a.scale = 0.92 + (i % 9) * 0.018
 	a.clip_t = i * 0.35
 	var coat := Color(DYES[(i * 3) % 8]).srgb_to_linear()
-	pool.set_palette(i, coat, coat.darkened(0.13),
+	var over := Color(DYES[(i * 3 + 3) % 8]).srgb_to_linear() if a.body == 3 else coat.darkened(0.13)      # her shawl | the hat
+	pool.set_palette(i, coat, over,
 		Color(HAIR[(i * 5) % 7]).srgb_to_linear(), Color(TRIM[i % 4]).srgb_to_linear())
 	street.people.append(a)
 	return a

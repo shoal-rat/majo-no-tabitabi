@@ -118,7 +118,7 @@ static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 			s.p[i] = Vector3(out.x * wide, y, out.z * reach - 0.010) + out * (0.0032 + 0.0026 * open * pleat)
 			s.uv[i] = Vector2(4.0 * j / (s.cols - 1), 1.0 - float(r) / (s.rows - 1))
 			_trunk(s, i, y, binds, 1.0)
-			tone.append(_inked(Color.WHITE.lerp(VALLEY.srgb_to_linear(), open * maxf(-pleat, 0.0) * 0.8), 1.0 - smoothstep(24.0, 40.0, deg) if r < 3 else 1.0))
+			tone.append(_inked(Color.WHITE.lerp(VALLEY.srgb_to_linear(), open * maxf(-pleat, 0.0) * 0.8), 0.0 if r < 3 else 1.0))
 	s.dress()
 	if s.n[s.cols * 3 + s.cols / 2].z < 0.0:
 		s.turn = true

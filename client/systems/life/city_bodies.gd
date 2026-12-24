@@ -16,7 +16,7 @@ extends RefCounted
 ##   var b := await Bodies.bake(index, host)      # host: a Node in the tree (the model is parented there while baking)
 ##   var pool := Bodies.Pool.new(root, bodies, tier, cap_scale)
 ##   pool.begin(cam_pos) · pool.put(agent, lod) · pool.end()     # every frame, no allocation
-##   pool.set_palette(id, robe, hat, hair, trim)                  # per agent (rarely)
+##   pool.set_palette(id, robe, hat, hair, trim)                  # per agent (rarely); the townswoman's hat slot is her shawl
 
 const People := preload("res://systems/life/people_pack.gd")
 const Vat := preload("res://systems/life/vat.gd")
@@ -638,6 +638,7 @@ class Pool:
 		m.set_shader_parameter("pal_tex", pal)
 		m.set_shader_parameter("look_a", Vector4(0.5, 0.0, 0.5, 0.8))
 		m.set_shader_parameter("look_noise", Look.noise())
+		m.set_shader_parameter("shawled", b.id == "char_innkeeper")
 		return m
 
 	func set_palette(id: int, robe: Color, hat: Color, hair: Color, trim: Color) -> void:

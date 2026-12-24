@@ -20,16 +20,16 @@ const HOME := Vector2(2220, 50)     # poi hometown
 const NEAR := 600.0                 # bake / draw within this of the town (m)
 const FAR := 150.0                  # not drawn beyond (m)
 
-## palette slots: [body, robe (dress / coat), hat, hair, trim]
+## palette slots: [body, robe (dress / coat), hat (a woman's shawl), hair, trim]
 const LOOKS := {
-	"wifeA": [3, "#a8553f", "#a8553f", "#7a5232", "#e8dfcc"],
-	"wifeB": [3, "#6f7f5a", "#6f7f5a", "#b88a52", "#f0ebe0"],
-	"wifeC": [3, "#5b6f8f", "#5b6f8f", "#2b2320", "#c9a24f"],
-	"elderW": [3, "#8a5a6e", "#8a5a6e", "#e8e4dc", "#d8b866"],
+	"wifeA": [3, "#a8553f", "#3e5568", "#7a5232", "#e8dfcc"],
+	"wifeB": [3, "#6f7f5a", "#c98f6b", "#b88a52", "#f0ebe0"],
+	"wifeC": [3, "#5b6f8f", "#c2ab8c", "#2b2320", "#c9a24f"],
+	"elderW": [3, "#8a5a6e", "#584a63", "#e8e4dc", "#d8b866"],
 	"farmer": [4, "#6b5a43", "#6b5a43", "#4a3326", "#9e3b35"],
 	"elderM": [4, "#3f4a3c", "#3f4a3c", "#cfcac2", "#c9a24f"],
 	"carter": [4, "#2f3a52", "#2f3a52", "#55463c", "#e8dfcc"],
-	"girl": [3, "#d6c7a6", "#d6c7a6", "#d9c08a", "#3d5f8c"],
+	"girl": [3, "#d6c7a6", "#a8553f", "#d9c08a", "#3d5f8c"],
 	"boy": [4, "#7d6450", "#7d6450", "#8c3b2a", "#e8dfcc"],
 }
 ## [x, z, heading, stretch (m, 0 = stands), look, role, partner index (-1 none), scale], by importance
