@@ -126,6 +126,20 @@ static func petal(k, from: Vector3, tip: Vector3, wide: float, col: Color, up :=
 	k.face(from, mid - side, tip, mid + side, col, k.GREEN)
 
 
+## A blade of grass, rice or rush: two triangles from its foot along d, bent a little, dark at the foot and light at the tip.
+## For what is sown by the thousand (a leaf of the kit has six).
+static func blade(k, foot: Vector3, d: Vector3, wide: float, col: Color, facing := Vector3.BACK) -> void:
+	var across := d.cross(facing).normalized()
+	var n := across.cross(d).normalized()
+	var i: int = k._p.size()
+	var knee := foot + d * 0.45 + U * d.length() * 0.05
+	k.point(foot, n, col.darkened(0.24), k.GREEN, 0.0)
+	for s: float in [-1.0, 1.0]:
+		k.point(knee + across * wide * s, (n + across * s * 0.5).normalized(), col.lightened(0.02), k.GREEN, 0.45)
+	k.point(foot + d, n, col.lightened(0.17), k.GREEN, 0.82)
+	k._tri.append_array(PackedInt32Array([i, i + 1, i + 2, i + 1, i + 3, i + 2]))
+
+
 ## Four or five stone steps up to a door or a platform. out: the way they come down.
 static func steps(k, top: Vector3, yaw: float, width: float, count: int, rise := 0.17, tread := 0.34) -> void:
 	var b := basis(yaw)

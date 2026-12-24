@@ -117,8 +117,9 @@ void fragment() {
 	c = mix(c, vec3(0.83, 0.95, 0.99), white * mix(0.45, 0.85, smoothstep(0.2, 0.8, blue)));
 	// thin edges carry the light
 	c = mix(c, vec3(0.70, 0.93, 0.98), 0.50 * edge * (1.0 - flute));
-	// a frozen fall is white with air; blue only between its strings
-	c = mix(c, mix(mix(vec3(0.20, 0.55, 0.78), vec3(0.62, 0.83, 0.93), smoothstep(0.05, 0.55, COLOR.b)), vec3(0.88, 0.95, 0.98), smoothstep(0.40, 0.68, 0.7 * run.g + 0.3 * big.g)), flute);
+	// a frozen fall is white with air, blue between its strings, and clear and blue all through where it is young (COLOR.r)
+	vec3 string_ = mix(mix(vec3(0.10, 0.42, 0.70), vec3(0.20, 0.55, 0.78), smoothstep(0.62, 0.90, COLOR.r)), vec3(0.62, 0.83, 0.93), smoothstep(0.05, 0.55, COLOR.b));
+	c = mix(c, mix(string_, vec3(0.88, 0.95, 0.98), smoothstep(0.40, 0.68, 0.7 * run.g + 0.3 * big.g) * mix(0.35, 1.0, smoothstep(0.62, 0.92, COLOR.r))), flute);
 	// old snow on what looks up
 	float firn = clamp(COLOR.g * smoothstep(0.10, 0.55, up + 0.42 * (a.r - 0.5) + 0.20 * (big.b - 0.5)) * 1.25, 0.0, 1.0) * (1.0 - clear);
 	float blown = texture(look_noise, vec2(dot(v_p.xz, vec2(0.8645, 0.5026)) / 31.0, dot(v_p.xz, vec2(-0.5026, 0.8645)) / 6.5)).g;

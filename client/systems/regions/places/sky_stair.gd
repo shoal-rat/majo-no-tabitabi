@@ -759,16 +759,16 @@ func _lamps(k) -> void:
 ## Rice and irises as plants, in rows along the banks, near her only.
 func _plant() -> void:
 	var rice = Kit.new()
-	for i in 5:
+	for i in 7:
 		var d: Vector3 = rice.radial(i * 2.4)
-		rice.leaf(Vector3.ZERO, d * 0.15 + Vector3.UP * (0.52 + 0.08 * sin(i * 3.0)), 0.036, Color("a9c84e") if i % 2 else Color("8db544"), d)
+		F.blade(rice, Vector3.ZERO, d * (0.12 + 0.05 * (i % 3)) + Vector3.UP * (0.50 + 0.09 * sin(i * 3.0)), 0.026, Color("a9c84e") if i % 2 else Color("8db544"), d)
 	var iris = Kit.new()
 	for i in 5:
 		var d: Vector3 = iris.radial(i * 2.4)
-		iris.leaf(Vector3.ZERO, d * 0.13 + Vector3.UP * (0.58 + 0.10 * sin(i * 2.0)), 0.042, Color("4f8f63"), d)
+		F.blade(iris, Vector3.ZERO, d * 0.13 + Vector3.UP * (0.58 + 0.10 * sin(i * 2.0)), 0.036, Color("4f8f63"), d)
 	for i in 2:
 		var c: Vector3 = Vector3(0.07 - 0.13 * i, 0.66 - 0.10 * i, 0.03 * i)
-		iris.beam(c * Vector3(0.4, 0, 0.4), c, 0.014, Color("4f8f63"), iris.GREEN)
+		F.blade(iris, c * Vector3(0.4, 0, 0.4), c * Vector3(0.6, 1, 0.6), 0.008, Color("4f8f63"))
 		for j in 3:
 			var d: Vector3 = iris.radial(j * TAU / 3.0 + i)
 			F.petal(iris, c, c + d * 0.15 - Vector3.UP * 0.05, 0.12, Color("8f78d2") if i else Color("a58ee0"))
@@ -806,22 +806,22 @@ func _plant() -> void:
 					continue
 				var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.25)), Vector3(x + rng.randf_range(-0.1, 0.1), y, z + rng.randf_range(-0.1, 0.1)))
 				(b if crop == 2 else a).append_array(row_of(xf))
-	var o := {"to": 58.0 if not low else 34.0, "cell": 36.0, "shadow": false}
+	var o := {"to": 58.0 if not low else 34.0, "cell": 44.0, "shadow": false}
 	sow("rice", rice.build(), a, o)
 	sow("iris", iris.build(), b, o)
 	# grass and flowers on the banks
 	var grass = Kit.new()
 	for i in 7:
 		var d: Vector3 = grass.radial(i * 2.4)
-		grass.leaf(d * 0.07 * (i % 3), d * (0.16 + 0.03 * (i % 4)) + Vector3.UP * (0.26 + 0.07 * sin(i * 3.0)), 0.028, Color("8fbe45") if i % 2 else Color("6fa23a"), d)
+		F.blade(grass, d * 0.07 * (i % 3), d * (0.16 + 0.03 * (i % 4)) + Vector3.UP * (0.26 + 0.07 * sin(i * 3.0)), 0.023, Color("97b84a") if i % 2 else Color("769c40"), d)
 	var bloom = Kit.new()
 	for i in 4:
 		var d: Vector3 = bloom.radial(i * 2.4)
-		bloom.leaf(Vector3.ZERO, d * 0.12 + Vector3.UP * 0.30, 0.03, Color("6fa23a"), d)
+		F.blade(bloom, Vector3.ZERO, d * 0.12 + Vector3.UP * 0.30, 0.024, Color("769c40"), d)
 	for i in 3:
 		var d: Vector3 = bloom.radial(i * 2.1 + 0.4)
 		var c: Vector3 = d * 0.10 + Vector3.UP * (0.42 - 0.05 * i)
-		bloom.beam(d * 0.02, c, 0.012, Color("6fa23a"), bloom.GREEN)
+		F.blade(bloom, d * 0.02, c - d * 0.02, 0.007, Color("769c40"))
 		for j in 4:
 			F.petal(bloom, c, c + bloom.radial(j * TAU / 4.0 + i) * 0.085 + Vector3.UP * 0.045, 0.075, Color("f6ecff"))
 	var ga := PackedFloat32Array()
@@ -845,7 +845,7 @@ func _plant() -> void:
 			var at := deck[int(u)].lerp(deck[int(u) + 1], u - int(u)) + hands[int(u)] * hand * rng.randf_range(_hem(u, d, hand) + 0.03, 1.02)
 			var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.45, 0.95)), at + Vector3.UP * 0.01)
 			(ba if rng.randf() < 0.06 else ga).append_array(row_of(xf))
-	var near_only := {"to": 46.0 if not low else 26.0, "cell": 32.0, "shadow": false}
+	var near_only := {"to": 46.0 if not low else 26.0, "cell": 40.0, "shadow": false}
 	sow("bank grass", grass.build(), ga, near_only)
 	sow("bank flowers", bloom.build(), ba, near_only)
 

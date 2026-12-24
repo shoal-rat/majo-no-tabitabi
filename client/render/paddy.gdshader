@@ -37,7 +37,15 @@ const vec3 IRIS = vec3(0.330, 0.200, 0.720);
 const vec3 IRIS_LEAF = vec3(0.090, 0.270, 0.160);
 const vec3 WEED = vec3(0.560, 0.150, 0.165);
 const vec3 STONE = vec3(0.430, 0.365, 0.295);
-const vec3 TURF = vec3(0.300, 0.480, 0.080);
+const vec3 TURF = vec3(0.285, 0.410, 0.088);
+
+// No two banks are one green: sunburnt here, deep and lush there, a swath that was mown last week.
+vec3 turf_at(vec2 p, float level) {
+	vec4 a = texture(look_noise, p * 0.0137 + level * 0.11), b = texture(look_noise, p * 0.071 + level * 0.37);
+	vec3 c = mix(TURF, vec3(0.170, 0.330, 0.082), smoothstep(0.50, 0.66, 0.6 * a.r + 0.4 * b.g));
+	c = mix(c, vec3(0.455, 0.440, 0.135), smoothstep(0.52, 0.70, 0.65 * a.b + 0.35 * b.r) * 0.75);
+	return c * (0.86 + 0.28 * b.b);
+}
 
 float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
@@ -177,7 +185,9 @@ void fragment() {
 		float hang = 0.46 + 1.25 * smoothstep(0.33, 0.72, texture(look_noise, vec2(along * 0.052, UV2.x * 0.37)).r) + 0.22 * texture(look_noise, vec2(along * 1.9, 0.7)).g * show;
 		float grass = 1.0 - smoothstep(hang - 0.06 - px, hang + 0.06 + px, lip);
 		float blade = texture(look_noise, vec2(along * 2.6, lip * 0.35)).b;
-		vec3 turf = mix(TURF * vec3(0.70, 0.80, 0.72), TURF * vec3(1.30, 1.18, 0.95), clamp(1.0 - lip / 0.9 + (blade - 0.5) * 0.8 * show, 0.0, 1.0));
+		// (light on the lip, deep and cool where it hangs in its own shade; its tussocks lie over one another)
+		float tuss = texture(look_noise, vec2(along * 0.61, lip * 0.42 + UV2.x * 0.13)).r;
+		vec3 turf = turf_at(wp.xz, UV2.x) * mix(vec3(0.46, 0.60, 0.68), vec3(1.34, 1.20, 0.92), clamp(1.06 - lip / 0.95 + (blade - 0.5) * 0.9 * show + (tuss - 0.5) * 1.3, 0.0, 1.0));
 		col = mix(col * (1.0 - 0.28 * smoothstep(hang + 0.45, hang, lip)), turf, grass);
 		float bloom = texture(look_noise, vec2(along * 0.031, UV2.x * 0.59 + 0.2)).g;
 		// five petals round a yellow eye, no two alike in place, size and turn
@@ -211,7 +221,7 @@ void fragment() {
 		// ---- the bank: trodden earth in the middle, turf on both sides
 		vec4 nb = texture(look_noise, wp.xz * 0.22);
 		float path = smoothstep(0.25, 0.75, UV.y) * (1.0 - smoothstep(1.35, 1.85, UV.y)) * smoothstep(0.36, 0.60, nb.r);
-		col = mix(TURF * (0.72 + 0.56 * nb.g), vec3(0.330, 0.245, 0.150) * (0.8 + 0.4 * nb.b), path * 0.8);
+		col = mix(turf_at(wp.xz, UV2.x) * (0.80 + 0.50 * nb.g), vec3(0.330, 0.245, 0.150) * (0.8 + 0.4 * nb.b), path * 0.8);
 		float wetness = 1.0 - smoothstep(0.0, 0.5, UV.y);
 		col = mix(col, MUD * 1.1, wetness * 0.7);
 	}

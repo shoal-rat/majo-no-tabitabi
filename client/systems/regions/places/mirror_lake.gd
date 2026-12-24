@@ -403,7 +403,8 @@ func _lamps(k) -> void:
 
 
 ## A clump of lotus round the origin at the water's level: leaves that float, leaves that stand, now and then a flower.
-func _clump(flowers: int, seed: int) -> ArrayMesh:
+## A group of lotus leaves with its flowers. plain: as it is drawn from afar, a leaf of three triangles, a flower of one ring.
+func _clump(flowers: int, seed: int, plain := false) -> ArrayMesh:
 	var k = Kit.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -414,10 +415,10 @@ func _clump(flowers: int, seed: int) -> ArrayMesh:
 		var c: Vector3 = k.radial(a) * r * 1.35 + Vector3.UP * up
 		var size := rng.randf_range(0.30, 0.46)
 		var tone := Color("5f9a55").lerp(Color("8dbb62"), rng.randf())
-		if up > 0.2:
-			k.beam(Vector3(c.x * 0.8, -0.5, c.z * 0.8), c, 0.022, Color("6d9b52"), k.GREEN)
+		if up > 0.2 and not plain:
+			F.blade(k, Vector3(c.x * 0.8, -0.3, c.z * 0.8), c * Vector3(0.2, 1, 0.2) + Vector3.UP * 0.3, 0.016, Color("6d9b52"))
 		var lean := Basis(Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized(), 0.0 if up < 0.2 else rng.randf_range(0.10, 0.34))
-		var n := 9
+		var n := 9 if not plain else 5
 		var from := rng.randf() * TAU
 		for q in n:
 			if up < 0.2 and q == n - 1:
@@ -429,14 +430,18 @@ func _clump(flowers: int, seed: int) -> ArrayMesh:
 			var m1: Vector3 = lean * (d1 * size * 0.55 + Vector3.UP * dish * 0.25)
 			var e0: Vector3 = lean * (d0 * size + Vector3.UP * dish)
 			var e1: Vector3 = lean * (d1 * size + Vector3.UP * dish)
-			k.face(c, c + m0, c + m1, c, tone.lightened(0.10), k.GREEN)
+			if plain:
+				F.tri(k, c, c + e0, c + e1, tone.lightened(0.03), k.GREEN)
+				continue
+			F.tri(k, c, c + m0, c + m1, tone.lightened(0.10), k.GREEN)
 			k.face(c + m0, c + e0, c + e1, c + m1, tone, k.GREEN)
 	for i in flowers:
 		var a := 1.1 + i * 2.7
 		var c: Vector3 = k.radial(a) * 0.36 + Vector3.UP * (0.52 + 0.22 * i)
-		k.beam(Vector3(c.x * 0.7, -0.5, c.z * 0.7), c, 0.02, Color("6d9b52"), k.GREEN)
-		k.bead(c + Vector3.UP * 0.05, 0.05, 0.05, Color("f0cf62"))
-		for ring in 3:
+		if not plain:
+			F.blade(k, Vector3(c.x * 0.7, -0.3, c.z * 0.7), c * Vector3(0.3, 1, 0.3) + Vector3.UP * 0.3, 0.014, Color("6d9b52"))
+			k.lathe(c, PackedVector2Array([Vector2(0.02, 0.0), Vector2(0.05, 0.05), Vector2(0.03, 0.09), Vector2(0.004, 0.09)]), Color("f0cf62"), 6)
+		for ring in [1] if plain else [0, 1, 2]:
 			var many: int = [8, 7, 5][ring]
 			for q in many:
 				var d: Vector3 = k.radial(TAU * (q + 0.5 * ring) / many)
@@ -473,7 +478,7 @@ func _lotus() -> void:
 				rows[pick].append_array(row_of(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.5)), Vector3(at.x, 0.03, at.y))))
 			z += gap
 	for i in 3:
-		sow("lotus %d" % i, _clump(i, 31 + i), rows[i], {"to": 190.0 if not low else 90.0, "cell": 40.0, "shadow": false})
+		sow("lotus %d" % i, _clump(i, 31 + i), rows[i], {"to": 190.0 if not low else 90.0, "cell": 90.0, "shadow": false, "lite": _clump(i, 31 + i, true), "fine": 48.0})
 
 
 ## Distance from the line the stones take over the water (m); large behind the beach.
@@ -484,16 +489,20 @@ func _off_line(p: Vector2) -> float:
 	return absf(v.cross(d)) - along * 0.16 if along > 0.0 and along < 90.0 else 99.0
 
 
-func _reeds() -> void:
+func _reed(plain := false) -> ArrayMesh:
 	var k = Kit.new()
-	for i in 9:
+	for i in 5 if plain else 9:
 		var d: Vector3 = k.radial(i * 2.4)
-		k.leaf(d * 0.10 * (i % 3), d * (0.18 + 0.06 * (i % 4)) + Vector3.UP * (1.15 + 0.28 * sin(i * 3.0)), 0.035, Color("7fa64a") if i % 2 else Color("a3b75c"), d)
-	for i in 3:
+		F.blade(k, d * 0.10 * (i % 3), d * (0.18 + 0.06 * (i % 4)) + Vector3.UP * (1.15 + 0.28 * sin(i * 3.0)), 0.045 if plain else 0.031, Color("7fa64a") if i % 2 else Color("a3b75c"), d)
+	for i in 1 if plain else 3:
 		var d: Vector3 = k.radial(i * 2.1 + 0.4)
 		var c: Vector3 = d * 0.16 + Vector3.UP * (1.42 - 0.13 * i)
-		k.beam(d * 0.05, c, 0.014, Color("93a854"), k.GREEN)
-		k.lathe(c - Vector3.UP * 0.04, PackedVector2Array([Vector2(0.012, 0), Vector2(0.034, 0.03), Vector2(0.034, 0.21), Vector2(0.008, 0.25), Vector2(0.005, 0.36)]), Color("7b4f2f"), 6)
+		F.blade(k, d * 0.05, c - d * 0.05, 0.010, Color("93a854"))
+		k.lathe(c - Vector3.UP * 0.04, PackedVector2Array([Vector2(0.012, 0), Vector2(0.034, 0.03), Vector2(0.034, 0.21), Vector2(0.006, 0.27)]), Color("7b4f2f"), 3 if plain else 5)
+	return k.build()
+
+
+func _reeds() -> void:
 	var rows := PackedFloat32Array()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 40
@@ -516,7 +525,7 @@ func _reeds() -> void:
 				continue
 			rows.append_array(row_of(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1, 1, 1) * rng.randf_range(0.75, 1.35)), Vector3(at.x, y - 0.05, at.y))))
 		z += gap
-	sow("reeds", k.build(), rows, {"to": 120.0 if not low else 60.0, "cell": 40.0, "shadow": false})
+	sow("reeds", _reed(), rows, {"to": 120.0 if not low else 60.0, "cell": 90.0, "shadow": false, "lite": _reed(true), "fine": 48.0})
 
 
 ## The stair as a slope to walk on.
