@@ -42,12 +42,13 @@ The page says what a pair is once she has cooked it, before that only that it ha
 
 ## The scene
 
-`sitting.gd`. A blink of 0.28 s and she sits on a mat, turned to the fire and a little out to the view; the camera stands behind
-her shoulder at 43°: she on the left, the fire in the middle, the land above it. A wayside says where its view is (`yaw`); elsewhere it is the widest of 24 directions (`widest()`: the
-horizon to 500 m, what stands within 30 m, the sun or the moon as a small extra), and seat and camera move round the fire
-until both have room. Only what is drawn of her sits (`player.stage_seat`), her body stays where she stood. While the hours
-go by the camera sinks and looks up, and what it is that passes stands in the lower dark bar. Everything is undone in one function, whether she gets up, the save is left or the
-fire is taken away.
+`sitting.gd`. A blink of 0.28 s and she sits on a mat, turned to the fire and a little out to the view; the camera
+stands behind her shoulder at 43°: she on the left, the fire in the middle, the land above it. A wayside says where its
+view is (`yaw`); elsewhere it is the widest of 24 directions (`widest()`: the horizon to 500 m, what stands within 30 m,
+the sun or the moon as a small extra), and seat and camera move round the fire until both have room. Only what is drawn
+of her sits (`player.stage_seat`), her body stays where she stood. While the hours go by the camera sinks and looks up,
+and what it is that passes stands in the lower dark bar. Everything is undone in one function, whether she gets up, the
+save is left or the fire is taken away.
 
 - **Thoughts** (`thoughts.gd`, `campfire.think.<set>.<n>`): sets for the kind of place, the land (shore, wet, snow, high, woods,
   field), rain, a clear night and the hour, and one for anywhere; 84 lines. The last 48 she has had do not come again.
