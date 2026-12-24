@@ -233,6 +233,9 @@ func _crown(P, dt: float) -> void:
 	_glow(want)
 	if X.S.busy:
 		return
+	if want.is_empty():        # all three in her hand: the journey was left in the middle of the last words
+		_crown_done()
+		return
 	var b := _pick(P, dt, want)
 	if b < 0:
 		return
