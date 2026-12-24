@@ -319,8 +319,11 @@ func near() -> void:
 	k.flowers(c + Vector3(-5.0, 0.2, -3.0), 0.5, 7, Color("f0cc48"))
 
 
-func wake() -> void:
+func begin() -> void:                 # the cloth is seen from afar, long before she comes
 	Dyes.show()
+
+
+func wake() -> void:
 	for i in 8:
 		var at: Vector3 = _pockets[i]
 		hotspot(at + U_ * 0.5, 2.3, "regions.painted_downs.take", _take.bind(i), func() -> bool: return not Dyes.has("found", i))

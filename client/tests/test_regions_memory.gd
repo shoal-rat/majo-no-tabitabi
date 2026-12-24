@@ -37,6 +37,7 @@ func run(t_) -> void:
 	_sleeper()
 	_rain()
 	_tower()
+	_cloth()
 	sky.set_hour(hour)
 	g.mode = mode
 	sv.state = kept
@@ -297,4 +298,19 @@ func _tower() -> void:
 
 
 ## The long cloths over the downs are seen from far off, so they have their colours before she is near.
+func _cloth() -> void:
+	var Dyes = load("res://systems/regions/dyes.gd")
+	for id: String in ["painted_downs", "dye_yard"]:
+		var p = R.place(id)
+		var c: Array = p.row.centre if p.row.has("centre") else p.row.site
+		R.settle(Vector3(float(c[0]) + 2400.0 * (1.0 if float(c[0]) < 0.0 else -1.0), 60.0, float(c[1])))
+		Dyes.state().erase("dyed")
+		Dyes.show()
+		Dyes.put("dyed", 2)
+		p.begin()                                            # a journey was loaded
+		t.ok(Dyes._have[2] == 1.0 and Dyes._have[1] == 0.0, id + ": the cloth hangs in the colours she has given it")
+	Dyes.state().clear()
+	Dyes.show()
+
+
 ## She walked off with the stone in her hand: the next time the prompt asks her to play, not to push.

@@ -178,8 +178,11 @@ func _tag(i: int) -> Vector3:
 	return on_ground(MIDDLE.x + cos(t) * (VATS - 1.15), MIDDLE.y + sin(t) * (VATS - 1.15))
 
 
-func wake() -> void:
+func begin() -> void:                 # the cloth is seen from afar, long before she comes
 	Dyes.show()
+
+
+func wake() -> void:
 	G.on("spell:cast", _cast)
 	for i in 8:
 		var o := out(turn_of(i))
