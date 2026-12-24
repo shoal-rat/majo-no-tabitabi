@@ -62,5 +62,13 @@
   "logan_3": {"site": [-1222, -700], "script": "logan", "k": 2, "r": 32, "near": 150, "named": true, "yaw": -0.4, "open": 52},
   "logan_4": {"site": [1266, -1050], "script": "logan", "k": 3, "r": 32, "near": 150, "named": true, "yaw": 1.17, "open": 52},
   "logan_5": {"site": [-302, -358], "script": "logan", "k": 4, "r": 32, "near": 150, "named": true, "yaw": -0.33, "open": 52},
-  "long_edge": {"site": [633, -458], "r": 46, "near": 190, "named": true, "open": 10, "trees": [[645.5, -470.5, "pine3", 7.5], [650, -446, "pine1", 8.5], [641, -486, "pine2", 6.0]], "ways": [[[633, -458], [560, -462]]], "trails": [[[672, -466], [660, -463], [648, -460], [638.5, -458.3]]], "clear": [[633.5, -457.5, 5.2, 1], [637.5, -460.5, 2.6, 1]], "glades": [[558, -450, 34], [499, -436, 46], [431, -418, 54], [377, -381, 58]]}
+  "long_edge": {"site": [633, -458], "r": 46, "near": 190, "named": true, "open": 10, "trees": [[645.5, -470.5, "pine3", 7.5], [650, -446, "pine1", 8.5], [641, -486, "pine2", 6.0]], "ways": [[[633, -458], [560, -462]]], "trails": [[[672, -466], [660, -463], [648, -460], [638.5, -458.3]]], "clear": [[633.5, -457.5, 5.2, 1], [637.5, -460.5, 2.6, 1]], "glades": [[558, -450, 34], [499, -436, 46], [431, -418, 54], [377, -381, 58]]},
+  "fireside_1": {"site": [-360.7, -229.1], "script": "fireside", "k": 0, "r": 8, "near": 130, "yaw": 1.57, "open": 9},
+  "fireside_2": {"site": [2079.4, 439.1], "script": "fireside", "k": 1, "r": 8, "near": 130, "yaw": 0.79, "open": 9},
+  "fireside_3": {"site": [-349.5, -1218.9], "script": "fireside", "k": 2, "r": 8, "near": 130, "yaw": 4.19, "open": 9},
+  "fireside_4": {"site": [1116.0, 556.1], "script": "fireside", "k": 3, "r": 8, "near": 130, "yaw": 2.09, "open": 9},
+  "fireside_5": {"site": [586.7, 813.0], "script": "fireside", "k": 4, "r": 8, "near": 130, "yaw": 1.83, "open": 9},
+  "fireside_6": {"site": [-1000.1, 18.9], "script": "fireside", "k": 5, "r": 8, "near": 130, "yaw": 4.97, "open": 9},
+  "fireside_7": {"site": [-729.6, -1125.7], "script": "fireside", "k": 6, "r": 8, "near": 130, "yaw": 4.97, "open": 9},
+  "fireside_8": {"site": [-2036.6, -24.9], "script": "fireside", "k": 7, "r": 8, "near": 130, "yaw": 2.88, "open": 9}
 }

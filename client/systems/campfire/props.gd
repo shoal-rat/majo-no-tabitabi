@@ -48,6 +48,25 @@ static func put(k, from: int, xf: Transform3D) -> void:
 			k._lamps[i] = xf * k._lamps[i]
 
 
+## Earth that feet have trodden bare round a place: rings that lie on the ground, frayed at the rim, the meadow takes over.
+## at: its middle; b: its frame; long: how far it reaches along b.x and b.z; ground: height at x, z.
+static func earth(k, at: Vector3, b: Basis, long: Vector2, ground: Callable) -> void:
+	const N := 26
+	const RINGS := [[0.02, 0.022, Color("8a6a4b")], [0.42, 0.022, Color("977552")], [0.74, 0.016, Color("a08455")], [1.0, -0.05, Color("7f8f45")]]
+	var rows := []
+	for q: Array in RINGS:
+		var row := PackedVector3Array()
+		for i in N + 1:
+			var a := TAU * (i % N) / N
+			var r: float = q[0] * (1.0 + (0.10 * sin(a * 3.0 + 1.0) + 0.07 * sin(a * 7.0 + 2.0) if q[0] > 0.5 else 0.0))
+			var p := at + b * Vector3(cos(a) * r * long.x, 0.0, sin(a) * r * long.y)
+			row.append(Vector3(p.x, ground.call(p.x, p.z) + q[1], p.z))
+		rows.append(row)
+	for j in range(1, RINGS.size()):
+		for i in N:
+			k.gradient(rows[j - 1][i + 1], rows[j - 1][i], rows[j][i], rows[j][i + 1], RINGS[j - 1][2], RINGS[j][2])
+
+
 ## Stones in a ring, ash, four logs that lean on each other.
 static func ring(k) -> void:
 	for i in 11:
@@ -151,10 +170,14 @@ static func shelter(k, cloth: Color) -> void:
 	for i in 6:                                       # turf in strips, its lower edge frayed, grass standing on it
 		for j in 5:
 			var z: float = lerpf(-Z - 0.12, Z + 0.12, (j + 0.5) / 5.0) + k.jitter(-0.05, 0.05)
-			var p := a.lerp(b, 0.24 + i * 0.145) + Vector3(0, 0, z) + up * (0.055 + 0.012 * (i % 2))
-			k.block(p, Vector3(0.44, 0.085, 0.74), TURF[(i + j * 2) % 3].darkened(k.jitter(0.0, 0.14)), f * Basis(U, k.jitter(-0.12, 0.12)))
+			var p := a.lerp(b, 0.065 + i * 0.165) + Vector3(0, 0, z) + up * (0.06 + 0.012 * (i % 2))
+			k.block(p, Vector3(0.50, 0.095, 0.74), TURF[(i + j * 2) % 3].darkened(k.jitter(0.0, 0.14)), f * Basis(U, k.jitter(-0.12, 0.12)))
 			if (i + j) % 2 == 0:
 				k.tuft(p + up * 0.04, k.jitter(0.16, 0.26), TURF[(i + j) % 3].lightened(0.12))
+	for i in 17:                                      # .. and over the front edge
+		var root := a + Vector3(k.jitter(-0.02, 0.10), 0.05, lerpf(-Z - 0.36, Z + 0.36, i / 16.0) + k.jitter(-0.05, 0.05))
+		for q in 3:
+			k.leaf(root, Vector3(-k.jitter(0.10, 0.22), k.jitter(-0.16, 0.12), k.jitter(-0.10, 0.10)), 0.045, TURF[(i + q) % 3].lightened(k.jitter(0.0, 0.18)), U)
 	for i in 9:                                       # the floor
 		var x := lerpf(X0 + 0.02, X1 - 0.12, i / 8.0)
 		k.block(Vector3(x, 0.335, 0), Vector3(0.225, 0.036, Z * 2.0 - 0.14), WOOD[(i + 1) % 4].lightened(0.18), Basis.IDENTITY, BRUSH)

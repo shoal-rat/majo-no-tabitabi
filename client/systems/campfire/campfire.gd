@@ -29,6 +29,7 @@ var _brew := ""
 var _till := 0.0
 var _scene: Sitting
 var _slow := 0.0
+var _on_map := false
 
 
 class Handle:
@@ -49,6 +50,10 @@ func setup() -> void:
 
 
 func start(_loaded = null) -> void:
+	var L = G.sys("wilds")
+	if L and L.has_method("add_marker_source") and not _on_map:
+		_on_map = true
+		L.add_marker_source(_markers)
 	if _scene:
 		_scene.abort()
 	own.out()
@@ -117,6 +122,15 @@ func sit(o: Dictionary) -> void:
 	await _scene.run()
 	_scene = null
 	sitting = {}
+
+
+## Her map: the fires beside the road she has come by.
+func _markers(out: Array) -> void:
+	var R = G.sys("regions")
+	for id in (R.places if R else {}):
+		var p = R.places[id]
+		if p.tongue == "fireside" and bool(p.state().get("met", false)):
+			out.append({"x": float(p.row.site[0]), "z": float(p.row.site[1]), "icon": "fire", "kind": "place", "color": "#ffb070", "label": G.t("campfire.map")})
 
 
 # ---- brews -----------------------------------------------------------------------------------------------------------

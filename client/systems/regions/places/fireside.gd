@@ -15,6 +15,8 @@ const ALL := 8
 const PATCH := Vector3(-3.35, 0.0, 0.35)       # where the four plants stand, in the fire's frame
 const RACK := Vector3(3.15, 0.0, -2.35)        # the wood stands against the outside of the shelter's wall
 const RACK_YAW := 1.45
+const TROD := Vector3(0.75, 0.0, -0.35)        # the middle of the ground that feet have trodden bare
+const ROOM := 4.1                              # m round it the meadow is kept short (systems/world/understory.gd: no flowers)
 const DAY := 1440.0
 const GIVES := 2                               # of them a day
 
@@ -60,6 +62,7 @@ func near() -> void:
 	Props.crane(k, POT[k_ % 8])
 	Props.mat(k)
 	Props.put(k, 0, Transform3D(_b, foot))
+	Props.earth(k, foot + _b * TROD, _b, Vector2(3.3, 2.9), ground)
 	k = part("rack", {"to": 170.0})
 	Props.rack(k, _to(RACK), float(row.get("yaw", 0.0)) + RACK_YAW)
 	k = part("crop", {"to": 110.0})
@@ -116,12 +119,15 @@ func wake() -> void:
 		_at_fire = F_.add({"id": id, "kind": "wayside", "pos": foot, "out": float(row.get("yaw", 0.0)), "side": 1.0, "fire": _fire, "mat": true,
 			"spout": foot + _b * Props.SPOUT, "hint": LIDS[k_ % 8]})
 		G.on("campfire:sit", _sat)
+	var mid := foot + _b * Vector3(1.4, 0, -0.35)
+	W.set_grass_zone("fire_" + id, {"kind": "paved", "x": mid.x, "z": mid.z, "r": ROOM, "band": [-1.0, 1.7], "inside": 0.2})
 	_pick = hotspot(_to(PATCH) + U_ * 0.7, 1.9, "regions.fireside.do.%s" % ("seeds" if k_ % 2 else "shrooms"), _gather, _ripe)
 	_show_crop()
 
 
 func sleep() -> void:
 	G.off("campfire:sit", _sat)
+	W.set_grass_zone("fire_" + id, null)
 	if _at_fire:
 		_at_fire.remove()
 		_at_fire = null

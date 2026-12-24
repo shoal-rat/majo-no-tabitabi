@@ -1,8 +1,9 @@
 extends RefCounted
 ## The small things beside the paths (systems/regions/wayside.gd, docs/systems/regions.md "Waysides"): six kinds, four of
-## each. They stand on even ground, cost little, and each can be done and stays done.
+## each, and eight fires. They stand on even ground, cost little, and each can be done and stays done.
 
-const KINDS := ["kite", "scarecrow", "season_door", "old_sky", "hum_stone", "milestone"]
+const KINDS := {"kite": 4, "scarecrow": 4, "season_door": 4, "old_sky": 4, "hum_stone": 4, "milestone": 4, "fireside": 8}
+const Sitting := preload("res://systems/campfire/sitting.gd")
 
 
 func run(t) -> void:
@@ -41,14 +42,15 @@ func _waysides(t, g, R) -> void:
 		if not KINDS.has(p.tongue):                          # (others that share the base have tests of their own)
 			continue
 		if not kinds.has(p.tongue):
-			kinds[p.tongue] = [null, null, null, null]
+			kinds[p.tongue] = []
+			kinds[p.tongue].resize(KINDS[p.tongue])
 		kinds[p.tongue][p.k_] = p
 		far_tris += p.tris
-	t.eq(kinds.size(), 6, "six kinds of small things beside the paths")
-	t.ok(far_tris < 260000, "all of them from afar: %d triangles in the whole land" % far_tris)
+	t.eq(kinds.size(), KINDS.size(), "every kind of small thing beside the paths is there")
+	t.ok(far_tris < 330000, "all of them from afar: %d triangles in the whole land" % far_tris)
 	for kind: String in kinds:
 		var four: Array = kinds[kind]
-		t.ok(not four.has(null), kind + ": four of them")
+		t.ok(not four.has(null), "%s: %d of them" % [kind, four.size()])
 		t.ok(g.has_text("regions.%s.meet" % kind) and g.has_text("regions.%s.all" % kind), kind + " has its first and its last line")
 		var bad: Array = []
 		for p in four:
@@ -124,6 +126,58 @@ func _scarecrow(t, _g, R, four: Array) -> void:
 		t.ok(p._thing.transform.origin.distance_to(p.foot) < 2.4, "it wears it")
 	t.eq(four[0].kin(), 4, "all four are dressed")
 	t.ok(four[0]._brother() == Vector3.INF, "and point at nobody any more")
+
+
+## The view the place has in mind is free, something grows there at its hour, two a day, and her map knows the fire.
+func _fireside(t, g, R, eight: Array) -> void:
+	var F = g.sys("campfire")
+	var W = g.sys("world")
+	var sky = g.sys("sky")
+	var sv = g.sys("save")
+	var B = g.sys("byways")
+	var P = g.sys("player")
+	var was := [P.pos, sky.hour(), float(B.bstate().slept)]
+	for p in eight:
+		P.teleport(p.foot + Vector3(1.7, 0.2, -2.6))
+		await W.settle(P.pos)
+		R.settle(p.foot)
+		for i in 20:
+			await t.physics_frame
+		var here: Array = F.spots.filter(func(s): return s.id == p.id)
+		t.eq(here.size(), 1, p.id + ": she can sit down at it")
+		if here.is_empty():
+			continue
+		var S = Sitting.new(F, here[0])
+		S._choose()
+		t.ok(absf(angle_difference(S.b.get_euler().y, float(p.row.yaw))) < 0.01 and S._side == 1.0 and W.fit(S.seat, 0.35, 1.3) and S._eye[0].distance_to(p.foot) > 4.4,
+			"%s: the seat and the view are free (turned %.2f, the camera %.1f m off)" % [p.id, angle_difference(S.b.get_euler().y, float(p.row.yaw)), S._eye[0].distance_to(p.foot)])
+		var what := "sunseed" if p.k_ % 2 else "glowshroom"
+		sky.set_hour(12.0 if p.k_ % 2 == 0 else 23.0)
+		await _light(t)
+		t.ok(not p._ripe(), "%s: at the wrong hour there is nothing to pick" % p.id)
+		sky.set_hour(23.0 if p.k_ % 2 == 0 else 12.0)
+		await _light(t)
+		var had: int = sv.item_count(what)
+		p._gather()
+		t.eq(sv.item_count(what), had + 2, "%s: two of %s" % [p.id, what])
+		p._gather()
+		t.eq(sv.item_count(what), had + 2, "%s: not twice a day" % p.id)
+		B.bstate().slept = float(B.bstate().slept) + 1440.0
+		t.ok(p._ripe(), "%s: they grow again" % p.id)
+		sv.add_item(what, -2)
+		p.state()["met"] = true
+		t.ok(g.sys("wilds").markers().any(func(m): return m.get("icon") == "fire" and is_equal_approx(m.x, p.foot.x)), p.id + ": her map knows it")
+		g.emit("campfire:sit", {"id": p.id, "kind": "wayside"})
+		t.ok(p.state().get("done", false), p.id + ": sat down at")
+	t.eq(eight[0].kin(), 8, "all eight")
+	B.bstate().slept = was[2]
+	sky.set_hour(was[1])
+	P.teleport(was[0])
+
+
+func _light(t) -> void:
+	for i in 4:
+		await t.process_frame
 
 
 func _season_door(t, _g, R, four: Array) -> void:
