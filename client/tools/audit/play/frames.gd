@@ -31,6 +31,19 @@ func sweep() -> void:
 				J.render()
 				await wait(0.6)
 				await _shoot("journal_" + m)
+			# the longest sheet there is, every errand done and every keepsake in hand; and its end
+			var E = g.sys("errands")
+			for e in E.errands:
+				E.estate().list[str(e.id)] = {"s": "done"}
+				E.estate().keep[str(e.get("keep", ""))] = 1
+			J.mode = "wilds"
+			J.render()
+			J.nav.set_i(J.data.find_custom(func(q): return q.get("type") == "errands"), true)
+			await wait(0.6)
+			await _shoot("journal_sheet")
+			for i in 4:
+				await tap("PageDown")
+			await _shoot("journal_sheet_end")
 			J.mode = J.MODES[0]
 		await _shut()
 
