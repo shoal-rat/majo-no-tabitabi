@@ -158,7 +158,8 @@ func _walls(t, w, lf, space: PhysicsDirectSpaceState3D) -> void:
 		var q := PhysicsRayQueryParameters3D.create(Vector3(r.x, 200.0, r.z), Vector3(r.x, 1.0, r.z))
 		var hit := space.intersect_ray(q)
 		standing += int(not hit.is_empty() and hit.collider == body and absf(hit.position.y - float(r.top)) < 8.0)
-	t.ok(standing == Skerries.ROCKS.size(), "%d of %d stacks stand in their place, solid" % [standing, Skerries.ROCKS.size()])
+	var due := Skerries.ROCKS.size() + Skerries.NEEDLES.size()
+	t.ok(standing == due, "%d of %d stacks and needles stand in their place, solid" % [standing, due])
 
 
 # The bay's rock is cut in flat faces with edges between them, steps back in ledges, and is solid where it is drawn.
