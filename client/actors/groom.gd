@@ -7,11 +7,12 @@ extends RefCounted
 
 const DIR := "res://data/hair/"
 ## asset → its style and the model's parts: the locks, what lies under them, the single hairs, a tied band, and what goes
+## (the older model of her hair; the stars under Fran's brim, at any distance white specks: her portrait has a plain one)
 const WORN := {
 	"char_elaina": {"style": "her_hat", "locks": "akari_hair"},
 	"char_elaina_apprentice": {"style": "her", "locks": "akari_hair", "gone": ["apprentice_hair", "apprentice_hairGlint"]},
 	"char_elaina_voile": {"style": "her", "locks": "akari_hair", "gone": ["apprentice_hair", "apprentice_hairGlint"]},
-	"char_fran": {"style": "fran", "locks": "fran_hair", "under": "fran_hairShade", "fine": "fran_hairGlint"},
+	"char_fran": {"style": "fran", "locks": "fran_hair", "under": "fran_hairShade", "fine": "fran_hairGlint", "gone": ["fran_starDust"]},
 	"char_saya": {"style": "saya", "locks": "saya_hair", "under": "saya_hairShade", "fine": "saya_hairGlint", "tie": "saya_accent"},
 	"char_exam_witch": {"style": "bob_hat", "locks": "exam_hair", "under": "exam_hairShade", "fine": "exam_hairGlint"},
 	"char_elaina_mother": {"style": "bob", "locks": "mother_hair", "under": "mother_hairShade", "fine": "mother_hairGlint"},
