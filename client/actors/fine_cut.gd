@@ -44,13 +44,20 @@ static func _skirt(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 	return Grid.few(src, [[0, 3], [1], [2]])
 
 
-static func _once(root: Node, part: String, cut: Callable) -> void:
+## Low keeps the model's own slabs. Only the neck of her blouse lies as close to her throat as on the other tiers: past its edge
+## one looked into the body, where the back of the ink hull is a black stain.
+static func plain(root: Node, id: String) -> void:
+	if id in ["char_elaina", "char_elaina_apprentice"]:
+		_once(root, "traveller_blouse", _close_neck, &"plain_cut")
+
+
+static func _once(root: Node, part: String, cut: Callable, done := DONE) -> void:
 	var mi := root.find_child(part, true, false) as MeshInstance3D
 	if not mi or not mi.mesh is ArrayMesh or not mi.skin:
 		return
-	if not mi.mesh.has_meta(DONE):
-		mi.mesh.set_meta(DONE, cut.call(mi.mesh, mi.skin))
-	mi.mesh = mi.mesh.get_meta(DONE)
+	if not mi.mesh.has_meta(done):
+		mi.mesh.set_meta(done, cut.call(mi.mesh, mi.skin))
+	mi.mesh = mi.mesh.get_meta(done)
 
 
 ## Small parts of one plain colour each go into one draw with the part they lie on, their colours into its points: the boots with
@@ -141,9 +148,7 @@ static func _blouse(src: ArrayMesh, skin: Skin) -> ArrayMesh:
 		for i: int in rows[r]:
 			p[i].y -= _open(atan2(p[i].x, p[i].z)) * (1.0 if r == 0 else 0.45)
 	var around := _around(p, rows)
-	for i: int in rows[0]:               # inside the collar its edge lies closer to her throat
-		var near := smoothstep(1.6, 0.9, absf(atan2(p[i].x, p[i].z)))
-		p[i] = Vector3(p[i].x * (1.0 - 0.22 * near), p[i].y + 0.003 * near, p[i].z * (1.0 - 0.22 * near))
+	_to_throat(p, rows[0])               # inside the collar its edge lies closer to her throat
 	for r in range(8, 12):               # tucked in: its foot keeps clear of the waistband at both sides
 		for i: int in rows[r]:
 			p[i].x *= 0.985 if r == 8 else 0.955
@@ -151,6 +156,37 @@ static func _blouse(src: ArrayMesh, skin: Skin) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	_add(out, Grid.surface([_collar(around, chest, 1.0), _collar(around, chest, -1.0)], a, PackedInt32Array(range(p.size()))), src, 0)
 	_add(out, Grid.surface([_loop(chest, 1.0), _loop(chest, -1.0), _knot(chest), _tail(chest, ribs, 1.0), _tail(chest, ribs, -1.0)]), src, 3)
+	return out
+
+
+static func _to_throat(p: PackedVector3Array, edge: PackedInt32Array) -> void:
+	for i: int in edge:
+		var near := smoothstep(1.6, 0.9, absf(atan2(p[i].x, p[i].z)))
+		p[i] = Vector3(p[i].x * (1.0 - 0.22 * near), p[i].y + 0.003 * near, p[i].z * (1.0 - 0.22 * near))
+
+
+## The model's own blouse with its neck closed; its coarser levels stay.
+static func _close_neck(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in src.get_surface_count():
+		var a := src.surface_get_arrays(s)
+		if s == 0:
+			var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], range(p.size()))
+			if rows.size() != 12:
+				return src
+			_to_throat(p, rows[0])
+			a[Mesh.ARRAY_VERTEX] = p
+		var coarse := {}
+		for level: Dictionary in RenderingServer.mesh_get_surface(src.get_rid(), s).get("lods", []):
+			var raw: PackedByteArray = level.index_data
+			var index := PackedInt32Array()
+			for k in raw.size() / 2:         # fewer than 65536 points: two bytes each
+				index.append(raw.decode_u16(k * 2))
+			coarse[float(level.edge_length)] = index
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], coarse)
+		out.surface_set_name(s, src.surface_get_name(s))
+		out.surface_set_material(s, src.surface_get_material(s))
 	return out
 
 

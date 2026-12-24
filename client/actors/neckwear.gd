@@ -118,7 +118,7 @@ static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 			s.p[i] = Vector3(out.x * wide, y, out.z * reach - 0.010) + out * (0.0032 + 0.0026 * open * pleat)
 			s.uv[i] = Vector2(4.0 * j / (s.cols - 1), 1.0 - float(r) / (s.rows - 1))
 			_trunk(s, i, y, binds, 1.0)
-			tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), open * maxf(-pleat, 0.0) * 0.8))
+			tone.append(_inked(Color.WHITE.lerp(VALLEY.srgb_to_linear(), open * maxf(-pleat, 0.0) * 0.8), 0.0 if r < 3 else 1.0))
 	s.dress()
 	if s.n[s.cols * 3 + s.cols / 2].z < 0.0:
 		s.turn = true
@@ -132,7 +132,7 @@ static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 			band.p[i] = Vector3(sin(turn) * float(BAND[r][1]), BAND[r][0], cos(turn) * float(BAND[r][2] if cos(turn) > 0.0 else BAND[r][3]) - 0.010)
 			band.uv[i] = Vector2(4.0 * j / (band.cols - 1), 0.5)
 			_trunk(band, i, band.p[i].y, binds, 1.0)
-			tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), 0.5))
+			tone.append(_inked(Color.WHITE.lerp(VALLEY.srgb_to_linear(), 0.5), 0.0))
 	band.dress()
 	var whole := Grid.surface([s, band], a, cuffs)
 	whole[Mesh.ARRAY_COLOR] = tone
@@ -331,7 +331,7 @@ static func ribbon(a: Array, skin: Skin, line: Array, fine: bool) -> Array:
 			var fold := tied * cos(PI * (2.0 * u + 0.25 + 0.05 * r))
 			knot.p[r * knot.cols + j] = Vector3(cut[1] * u, cut[0] - lerpf(0.0012, 0.0035, tied) * u * u, ahead - lerpf(0.0020, 0.0095, tied) * u * u + 0.0009 * fold)
 			knot.uv[r * knot.cols + j] = Vector2(0.5 + 0.2 * u, 1.0 - float(r) / (knot.rows - 1))
-			tone.append(Color.WHITE.lerp(CREASE, clampf(cut[3] + 0.5 * maxf(-fold, 0.0) + 0.35 * smoothstep(0.75, 1.0, absf(u)), 0.0, 1.0)))
+			tone.append(_inked(Color.WHITE.lerp(CREASE, clampf(cut[3] + 0.5 * maxf(-fold, 0.0) + 0.35 * smoothstep(0.75, 1.0, absf(u)), 0.0, 1.0)), tied))
 	knot.dress()
 	sheets.append(knot)
 	for s: Grid.Sheet in sheets:
@@ -367,10 +367,16 @@ static func stand(a: Array, skin: Skin) -> Array:
 				var out := 0.007 * free * v * v - (0.0022 if r > 4 else 0.0) - 0.004 * v + 0.004 * v * v
 				s.p[r * s.cols + j] = Vector3(sin(turn) * (0.052 + out) * side, lerpf(1.281, 1.325 - 0.010 * z, v), z * ((0.050 if z > 0.0 else 0.060) + out) - 0.008)
 				s.uv[r * s.cols + j] = Vector2(turn / TAU, v)
-				tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), minf(float(RISE[r][1]) + (0.35 if j == 0 else 0.0), 1.0)))
+				tone.append(_inked(Color.WHITE.lerp(VALLEY.srgb_to_linear(), minf(float(RISE[r][1]) + (0.35 if j == 0 else 0.0), 1.0)), 0.0 if j < 3 else 1.0))
 		s.dress()
 		sheets.append(s)
 	return _added(a, sheets, tone, binds)
+
+
+## A colour with its share of the ink line (render/outline.gdshader reads it from the alpha): none on the pleats of a frill
+## seen from the side and where a ribbon comes out of a collar's split, or the line breaks into specks there.
+static func _inked(c: Color, line: float) -> Color:
+	return Color(c, line)
 
 
 static func _white(a: Array) -> PackedColorArray:

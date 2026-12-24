@@ -32,6 +32,7 @@ var _hair: Array
 ## UV layout identifies the controls even when the importer reorders the vertices.
 static func tailor(root: Node, id: String) -> void:
 	if G.quality.get("name") == "low":
+		preload("res://actors/fine_cut.gd").plain(root, id)
 		return
 	preload("res://actors/fine_cut.gd").apply(root, id)
 	if id != "char_elaina_apprentice":

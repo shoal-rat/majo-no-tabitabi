@@ -11,6 +11,12 @@ vec2 face_ink_part(vec3 p, vec2 uv) {
 	return vec2(uv.y < 0.16 ? 1.0 : 0.0, loose ? 3.0 : 0.0);
 }
 
+// How thick the line of the upper lashes is (mm), at: place along the lid 0 inner .. 1 outer corner. A painted eye carries
+// its weight over the iris' outer half and in the corner.
+float face_lash_line(float at, float weight) {
+	return weight * (0.45 + 1.65 * smoothstep(0.02, 0.40, at) + 0.95 * smoothstep(0.45, 0.84, at)) * (1.0 - smoothstep(0.90, 1.0, at)) - 0.2 * smoothstep(0.96, 1.0, at);
+}
+
 // (a brow: the height over its middle)
 //   lash_k  weight, length of the single lashes, outer wing, lower lid
 //   brow_k  weight, arch (1 as built, 0 straight), inner end up (m), whole brow up (m)
@@ -32,7 +38,8 @@ vec3 face_ink_shape(vec3 p, vec2 uv, vec2 ink, vec4 f_lash, vec4 f_brow, out vec
 		if (ink.x > 0.5) {
 			// room for the single lashes: the free edge leans in at the inner corner, up and out toward the outer one
 			float room = f_lash.y * drawn.x * (0.9 * (1.0 - smoothstep(0.10, 0.34, u)) + 5.0 * smoothstep(0.42, 0.84, u)) * smoothstep(0.0, 0.07, u) * smoothstep(1.0, 0.95, u);
-			float lean = mix(2.2, mix(1.40, 0.62, smoothstep(0.50, 0.98, u)), smoothstep(0.10, 0.40, u));
+			float lean = mix(2.2, mix(1.40, 0.42, smoothstep(0.50, 0.98, u)), smoothstep(0.10, 0.40, u));
+			room += max(face_lash_line(u, f_lash.x) * drawn.x + 0.25 - th, 0.0) * smoothstep(0.0, 0.07, u) * smoothstep(1.0, 0.95, u);   // and for a heavy line
 			o += room * 0.001 * vec2(cos(lean), sin(lean));
 			drawn.y = th + room;
 		}
@@ -70,16 +77,16 @@ float face_hair(vec2 q, vec2 foot, float tall, float wide) {
 	return max(abs(q.x - foot.x - foot.y * t * t) - wide * pow(1.0 - t, 0.8), q.y - tall);
 }
 
-// The upper lash, painted on its ribbon: a line that swells toward the outer corner and runs out into a wing, and a few
-// single lashes that leave it in a curve. at: place along the lid 0..1; drawn: from face_ink_shape. Distance in mm, < 0 ink.
+// The upper lash, painted on its ribbon: a line that swells toward the outer corner and runs out into a point, and three
+// lashes that leave it there, broad at the foot and bent outward. at: place along the lid 0..1; drawn: from face_ink_shape.
+// Distance in mm, < 0 ink.
 float face_lash(float at, vec2 drawn, vec4 f_lash) {
-	float l = f_lash.y * drawn.x;
-	float line = f_lash.x * (0.45 + 1.65 * smoothstep(0.02, 0.40, at) + 0.95 * smoothstep(0.45, 0.84, at)) * mix(1.0, 0.25, smoothstep(0.90, 1.0, at));
-	vec2 q = vec2(at * 49.0, drawn.y);
-	float d = q.y - line;
-	d = min(d, face_hair(q, vec2(46.0, 1.2), line + 2.9 * l, 2.10));
-	d = min(d, face_hair(q, vec2(42.0, 2.2), line + 3.3 * l, 2.20));
-	d = min(d, face_hair(q, vec2(37.4, 2.4), line + 2.1 * l, 1.90));
+	float l = f_lash.y * drawn.x, line = face_lash_line(at, f_lash.x);
+	float d = drawn.y - line;
+	vec2 q = vec2(at * 49.0, drawn.y - 0.5 * line);
+	d = min(d, face_hair(q, vec2(44.6, 2.6), 0.5 * line + 3.6 * l, 2.4));
+	d = min(d, face_hair(q, vec2(39.8, 3.4), 0.5 * line + 3.2 * l, 2.3));
+	d = min(d, face_hair(q, vec2(34.6, 3.2), 0.5 * line + 1.7 * l, 1.9));
 	return d;
 }
 
@@ -160,7 +167,7 @@ vec3 face_white(vec3 p) {
 	float h = (lid.x - p.y) / 0.0264;
 	vec3 c = mix(vec3(0.50, 0.43, 0.60), vec3(0.955, 0.915, 0.905), smoothstep(0.10, 0.52, h));
 	c = mix(c, vec3(0.88, 0.70, 0.68), 0.35 * smoothstep(0.80, 1.02, s));
-	return mix(c, vec3(0.93, 0.76, 0.72), 0.55 * (1.0 - smoothstep(0.02, 0.24, s)));
+	return mix(c, vec3(0.93, 0.74, 0.69), 0.85 * (1.0 - smoothstep(0.03, 0.27, s)));   // the inner corner runs out into the skin
 }
 
 // Inside the mouth: wine red in the depth, a rose tongue, ivory teeth (a little over their paint: they stand in the lips' shade).
@@ -296,6 +303,7 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4
 	ink *= 1.0 - inside;
 	vec3 inked = p.y < 1.36 ? base * vec3(0.18, 0.122, 0.14) : base * vec3(0.10, 0.055, 0.085);
 	vec3 rim = mix(vec3(0.60, 0.50, 0.62), vec3(0.86, 0.76, 0.76), smoothstep(0.001, 0.013, lid.x - p.y));
+	rim = mix(base * vec3(0.98, 0.84, 0.82), rim, smoothstep(0.0020, 0.0080, p.y - lid.y));   // the edge of the lower lid is skin: in white it stands under the iris like fright
 	c = mix(c, mix(rim, inked, face_shut(sx, mood)), inside);
 	return mix(c, inked, ink);
 }

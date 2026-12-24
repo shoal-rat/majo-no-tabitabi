@@ -128,7 +128,7 @@ var _swim_v := 2.4
 var _ground_k := 1.0
 var _hips_k := 1.0
 ## the springs' kind per setting, their own gravity (set in _springs), and whether a gust is bending them now
-var _spring_kind := PackedByteArray()      # 0 hair, 1 sleeve, 2 skirt, 3 tail
+var _spring_kind := PackedByteArray()      # 0 hair, 1 sleeve, 2 skirt, 3 tail, 4 the hair in front of the shoulders
 var _spring_g := PackedFloat32Array()
 var _gusting := false
 var _gust_t := 0.0
@@ -156,14 +156,19 @@ var _spring_from_ok := false
 ## fall every joint lagged behind the one above it until coat fronts and braids stood on end over her head, and a boost laid
 ## them out flat. What goes beyond this pushes the chains along (_load_springs) as fast as their drag holds them back.
 const AIR_FELT := Vector3(3.6, 1.2, 2.4)
-const DRAG := [0.45, 0.45, 0.6, 0.45]      # of a chain by its kind: hair, sleeve, skirt, tail
+const DRAG := [0.45, 0.45, 0.6, 0.45, 0.45]      # of a chain by its kind: hair, sleeve, skirt, tail, front hair
+## The plait and the lock before her shoulders (kind 4) lie on her chest, in its lee: this share of the way she goes does not
+## reach them. Out in the wind they swung through the sleeve and came out of the hair behind her like thorns.
+const LEE := 0.7
+## what holds them there: a bar before the shoulders (UpperChest, half its length, radius), felt by these two alone
+const BREAST := [Vector3(0.0, 0.044, 0.02), 0.10, 0.05]
 var _gust := Vector3.ZERO
 var _borne := false                        # this figure's chains are carried along like that
 var _held := 0.0
 
 ## web spring.js: the air a chain feels (air x wk) against its own weight (grav x 9.8 m/s²), carried over to the
 ## client's spring gravity: m/s of wind -> gravity units here. Skirt: the wind's lift x .25 (airV).
-const GUST_AIR := [0.0251, 0.0138, 0.0079, 0.0574]
+const GUST_AIR := [0.0251, 0.0138, 0.0079, 0.0574, 0.0100]
 
 
 func reset_air() -> void:
@@ -951,9 +956,10 @@ func _springs() -> void:
 			kind = "skirt"
 		kinds.append(kind)
 		var gv := 0.25 if kind != "hair" else 0.12
-		_spring_kind.append({"hair": 0, "sleeve": 1, "skirt": 2, "tail": 3}[kind])
+		var front := kind == "hair" and _borne and r.contains("HairSide")
+		_spring_kind.append(4 if front else int({"hair": 0, "sleeve": 1, "skirt": 2, "tail": 3}[kind]))
 		_spring_g.append(gv)
-		var stiff: float = {"hair": 1.2, "sleeve": 0.9, "skirt": 2.2, "tail": 0.8}[kind]
+		var stiff: float = 2.0 if front else float({"hair": 1.2, "sleeve": 0.9, "skirt": 2.2, "tail": 0.8}[kind])
 		springs.set_stiffness(i, stiff)
 		springs.set_drag(i, DRAG[_spring_kind[i]])
 		springs.set_gravity(i, gv)
@@ -1005,6 +1011,18 @@ func _springs() -> void:
 		sp.position_offset = hr.basis.inverse() * (hr.origin - skeleton.get_bone_global_rest(fb).origin).normalized() * 0.04
 		springs.add_child(sp)
 		hands.append(NodePath(sp.name))
+	# the bar before her shoulders, for the hair that hangs there
+	var bar: NodePath
+	if _spring_kind.has(4):
+		var bc := SpringBoneCollisionCapsule3D.new()
+		bc.name = "col_breast"
+		bc.bone_name = "J_Bip_C_UpperChest"
+		bc.radius = BREAST[2]
+		bc.position_offset = BREAST[0]
+		bc.rotation_offset = Quaternion(Vector3.UP, Vector3.RIGHT)
+		bc.mid_height = float(BREAST[1]) * 2.0
+		springs.add_child(bc)
+		bar = NodePath(bc.name)
 	# long hair reaches her waist: it feels the hips too (code, over actors.spring KIND.hair.cols), so its tips lie on
 	# the skirt band and the coat instead of in them
 	var hips_bit := 0
@@ -1018,6 +1036,8 @@ func _springs() -> void:
 		var ex: Array = made.filter(func(e): return m & (1 << int(e[0])) == 0).map(func(e): return e[1])
 		if kinds[i] != "skirt":
 			ex.append_array(hands)
+		if bar and _spring_kind[i] != 4:
+			ex.append(bar)
 		springs.set_exclude_collision_count(i, ex.size())
 		for k in ex.size():
 			springs.set_exclude_collision_path(i, k, ex[k])
@@ -1380,9 +1400,9 @@ func _gust_springs(dt: float) -> void:
 
 
 ## Each chain's weight, tilted into the wind and by what carries it along with her (`borne`, m/s). Nothing of either: nothing written.
-func _load_springs(borne: Vector3) -> void:
+func _load_springs(borne: Vector3, way := Vector3.ZERO) -> void:
 	var blows := _gust != Vector3.ZERO
-	if not blows and borne.length_squared() < 0.01:
+	if not blows and borne.length_squared() < 0.01 and way.length_squared() < 0.01:
 		if _gusting:
 			_gusting = false
 			for i in _spring_kind.size():
@@ -1392,7 +1412,7 @@ func _load_springs(borne: Vector3) -> void:
 	_gusting = true
 	for i in _spring_kind.size():
 		var k := _spring_kind[i]
-		var v := borne * float(DRAG[k]) - Vector3(0.0, _spring_g[i], 0.0)
+		var v := (borne if k != 4 else borne.lerp(way, LEE)) * float(DRAG[k]) - Vector3(0.0, _spring_g[i], 0.0)
 		if blows:
 			var fl := 0.75 + 0.35 * sin(_gust_t * 2.9 + i) + 0.2 * sin(_gust_t * 7.3 + i * 2.1)
 			var a := _gust * (float(GUST_AIR[k]) * fl)
@@ -1426,7 +1446,10 @@ func _step_springs(dt: float) -> void:
 		var turn := to.basis.get_rotation_quaternion().angle_to(_spring_from.basis.get_rotation_quaternion())
 		if moved > 0.01 or turn > 0.005:
 			n = mini(maxi(maxi(ceili(dt / SPRING_STEP - 0.01), ceili(moved / SPRING_REACH)), ceili(turn / SPRING_TURN)), most)
-	_load_springs(_carried((to.origin - _spring_from.origin) / dt) if _borne and _spring_from_ok and dt > 0.0 else Vector3.ZERO)
+	var way := (to.origin - _spring_from.origin) / dt if _borne and _spring_from_ok and dt > 0.0 else Vector3.ZERO
+	if way.length_squared() > 3600.0:        # not a speed but another place
+		way = Vector3.ZERO
+	_load_springs(_carried(way), way)
 	if n > 1:
 		var home := skeleton.transform
 		var post := 0   # the active modifiers after the springs (bits by child index past them), off for the extra steps
@@ -1477,8 +1500,6 @@ func hold_skirts(k: float) -> void:
 
 ## The part of her speed that the chains do not feel (AIR_FELT): nothing of a stroll, most of a dive or a boost.
 static func _carried(v: Vector3) -> Vector3:
-	if v.length_squared() > 3600.0:        # not a speed but another place
-		return Vector3.ZERO
 	var flat := Vector2(v.x, v.z).length() / AIR_FELT.x
 	var rise := v.y / (AIR_FELT.z if v.y > 0.0 else AIR_FELT.y)
 	var along := 1.0 - 1.0 / sqrt(1.0 + flat * flat)
