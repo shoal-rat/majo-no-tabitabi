@@ -478,7 +478,17 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 	var rt := r * _prof(top, base, hgt, taper, kind, spec)
 	var fray := RandomNumberGenerator.new()
 	fray.seed = int(t.seed) * 17 + 3
-	for lod in 2:
+	if t.has("bald"):       # (a needle: nothing but stone, broken off slantwise)
+		var way := Vector2.from_angle(fray.randf() * TAU) * fray.randf_range(0.5, 1.1)
+		for lod in 2:
+			var from: PackedVector3Array = last if lod == 0 else afar[afar.size() - 1]
+			var head: Array = [from, PackedVector3Array(), PackedVector3Array()]
+			for q in from:
+				var o := Vector2(q.x - c.x, q.z - c.z)
+				head[1].append(Vector3(c.x + o.x * 0.72, q.y + 0.35 * rt + 0.6 * o.dot(way), c.z + o.y * 0.72))
+				head[2].append(Vector3(c.x + way.x * 0.3 * rt, q.y + 0.95 * rt, c.z + way.y * 0.3 * rt))
+			_hewn(g.near if lod == 0 else g.far, head, g if lod == 0 else {}, paint)
+	for lod in 0 if t.has("bald") else 2:
 		var cap: Array = []
 		var rim: PackedVector3Array = afar[afar.size() - 1]
 		if lod == 0:

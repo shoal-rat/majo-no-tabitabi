@@ -17,12 +17,13 @@ extends RefCounted
 ## Where walls are dressed. at, r: the circle; wide: a pillar's width (m); beds: metres from break to break; proud: how far
 ## it stands out, in widths; rise: a wall lower than this gets none; tall: the share of the wall a pillar climbs; dip: the
 ## beds' fall (x, z; metres a metre); step: how much of every break is ledge on a wall that leans; wet: they stand in a lake
-## or a river as well; bar: a circle (x, z, r) that stays as it is; ways: above this height stones line the paths.
+## or a river as well; bar: a circle (x, z, r) that stays as it is; ways: above this height stones line the paths;
+## litter: so many small stones are tried on the ground round it.
 const WALLS := [
 	{"id": "frostwatch", "at": Vector2(64, -954), "r": 500.0, "wide": Vector2(36, 84), "beds": Vector2(48, 104), "proud": Vector2(0.17, 0.27),
 		"rise": 60.0, "tall": Vector2(0.35, 0.95), "dip": Vector2(0.16, 0.05), "step": 0.0, "top": 640.0, "seed": 11, "ways": 40.0},
 	{"id": "tarn rim", "at": Vector2(92, -608), "r": 62.0, "wide": Vector2(5, 12), "beds": Vector2(4, 9), "proud": Vector2(0.2, 0.34),
-		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17},
+		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17, "litter": 900},
 	{"id": "chalk coast", "at": Vector2(-980, 600), "r": 230.0, "wide": Vector2(20, 46), "beds": Vector2(18, 44), "proud": Vector2(0.16, 0.28),
 		"rise": 28.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.07, -0.03), "step": 0.3, "top": 200.0, "seed": 23},
 	{"id": "table", "at": Vector2(1180, -590), "r": 350.0, "wide": Vector2(30, 72), "beds": Vector2(56, 130), "proud": Vector2(0.14, 0.24),
@@ -134,6 +135,8 @@ static func kept(world) -> Dictionary:
 	for g: Dictionary in _data("res://data/map/regions.json").get("regions", []):
 		for m: Dictionary in g.get("spots", []):
 			keep.call(float(m.x), float(m.z), 12.0)
+		for m: Dictionary in g.get("lakes", []):
+			keep.call(float(m.x), float(m.z), float(m.r) + 8.0)
 		for tr: Dictionary in g.get("trails", []):
 			for q: Array in tr.pts:
 				keep.call(q[0], q[2], 4.5)
@@ -213,7 +216,7 @@ func build() -> void:
 			_fan(p, rng)
 	var big := clampf(float(wall.rise) / 26.0, 0.6, 1.5)
 	for p: Vector2 in feet:       # along the foot lies what breaks off the wall, in heaps with gaps between them
-		if rng.randf() > 0.3:
+		if rng.randf() > (0.42 if wall.get("wet", false) else 0.3):
 			continue
 		var out := -_lie(p).normalized()
 		var q := p + out * rng.randf_range(-1.0, 4.0) * big
@@ -236,6 +239,14 @@ func build() -> void:
 				q += Vector2.from_angle(rng.randf() * TAU) * (size + rng.randf_range(2.0, 6.0))
 	if wall.has("ways"):
 		_beside(rng)
+	for i in int(wall.get("litter", 0)):     # small scree all over the ground before it, thick here and thin there
+		var q := c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * (r + 45.0)
+		if sin(q.x * 0.13 + 2.0 * sin(q.y * 0.07)) * sin(q.y * 0.11 + 1.7) < rng.randf_range(-0.7, 0.5):
+			continue
+		var at := Vector3(q.x, W.height_at(q.x, q.y), q.y)
+		var size := 0.12 + 1.15 * pow(rng.randf(), 3.5)
+		if _open(q.x, q.y) and _lie(q).length() < 1.0 and not _in_the_way(at, Vector2.RIGHT, 0.0, 0.0):
+			blocks.append([at, size])
 	for b: Array in blocks:
 		_stone(b[0], b[1], rng)
 	ms = Time.get_ticks_msec() - t0

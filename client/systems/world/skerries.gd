@@ -69,5 +69,5 @@ static func towers() -> Array:
 			"trees": 1 if tall > 16.0 and rng.randf() < 0.55 else 0, "autumn": false})
 	for r: Array in NEEDLES:
 		out.append({"kind": "stack", "x": float(r[0]), "z": float(r[1]), "base": -4.0, "top": float(r[2]), "r": float(r[3]), "taper": 0.5, "sides": 5,
-			"seed": int(-r[0]) * 31 + int(-r[1]), "trees": 0, "autumn": false})
+			"seed": int(-r[0]) * 31 + int(-r[1]), "trees": 0, "autumn": false, "bald": true})
 	return out
