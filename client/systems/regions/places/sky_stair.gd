@@ -660,6 +660,7 @@ func turn_sluice(q: int) -> void:
 		all = all and now
 	if all:
 		done()
+		say("done")
 	else:
 		var ui = G.sys("ui")
 		if ui:
