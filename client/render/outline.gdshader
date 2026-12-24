@@ -50,9 +50,10 @@ void vertex() {
 		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, shape_grow, 0.0) - pb;
 		q /= dot(head_x.xyz, head_x.xyz);   // a head smaller than its body
 		VERTEX += head_x.xyz * q.x + head_y.xyz * q.y + head_z.xyz * q.z;
-		// lids and lips have drawn lines of their own
+		// lids and lips have drawn lines of their own: there the hull sinks into the head, or slivers of it show between
+		// the open lips, on the teeth and in the fold below a talking mouth
 		calm = smoothstep(1.0, 1.35, length((vec2(abs(pb.x), pb.y) - vec2(0.0335, 1.3945)) / vec2(0.0205, 0.0165)))
-			* smoothstep(0.75, 1.25, length((pb.xy - vec2(0.0, 1.3475)) / vec2(0.0190, 0.0110)));
+			* smoothstep(0.75, 1.25, length((pb.xy - vec2(0.0, 1.3455)) / vec2(0.0235, 0.0125)));
 	}
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 vn = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
@@ -65,7 +66,7 @@ void vertex() {
 		float px = mv_look.x * (vh / 900.0) * mix(1.0, 0.5, smoothstep(2.0, 14.0, depth));
 		float t = min(px * px_world, 0.0055) * abs(weight);
 		t *= calm * (1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth));
-		vec3 off_view = vn * t + vec3(0.0, 0.0, weight > 0.0 ? -t * 0.6 : 0.0);
+		vec3 off_view = vn * t + vec3(0.0, 0.0, (weight > 0.0 ? -t * 0.6 : 0.0) - 0.02 * (1.0 - calm));
 		vec3 off_world = (INV_VIEW_MATRIX * vec4(off_view, 0.0)).xyz;
 		mat3 m = mat3(MODEL_MATRIX);
 		float s2 = max(dot(m[0], m[0]), 1e-8);
