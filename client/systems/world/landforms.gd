@@ -1591,7 +1591,7 @@ func _forest(zn: Dictionary) -> void:
 # =================================================================================================================
 
 ## The rock of each group: a mesh near by, one for afar, what it is touched by. Returns the near triangles.
-func _rocks(groups: Dictionary, called: String, body: StaticBody3D) -> int:
+func _rocks(groups: Dictionary, called: String, body: StaticBody3D, near := NEAR) -> int:
 	var tris := 0
 	for k in groups:
 		var g: Dictionary = groups[k]
@@ -1612,11 +1612,11 @@ func _rocks(groups: Dictionary, called: String, body: StaticBody3D) -> int:
 			mi.name = "%s_%d_%d_%s" % [called, k.x, k.y, "near" if lod == 0 else "far"]
 			mi.mesh = m
 			if lod == 0:
-				mi.visibility_range_end = NEAR
+				mi.visibility_range_end = near
 				mi.visibility_range_end_margin = 30.0
 				tris += (a[2] as PackedInt32Array).size() / 3
 			else:
-				mi.visibility_range_begin = NEAR
+				mi.visibility_range_begin = near
 				mi.visibility_range_begin_margin = 30.0
 			root.add_child(mi)
 			W.skin.wear(mi)
@@ -1649,7 +1649,7 @@ func _attach() -> void:
 		_inst[pid] = _outside(_inst[pid])
 	for c: Crags in _crags:
 		stats["pillars"] = int(stats.get("pillars", 0)) + c.pillars
-		stats["pillar_tris"] = int(stats.get("pillar_tris", 0)) + _rocks(c.groups, "crag_" + str(c.wall.id).replace(" ", "_"), body)
+		stats["pillar_tris"] = int(stats.get("pillar_tris", 0)) + _rocks(c.groups, "crag_" + str(c.wall.id).replace(" ", "_"), body, float(c.wall.get("near", NEAR)))
 		stats["crag_ms"] = maxi(int(stats.get("crag_ms", 0)), c.ms)
 		stats["crag_trees"] = int(stats.get("crag_trees", 0)) + c.trees.size()
 		stats["crag_blocks"] = int(stats.get("crag_blocks", 0)) + c.blocks.size()

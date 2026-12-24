@@ -18,12 +18,13 @@ extends RefCounted
 ## it stands out, in widths; rise: a wall lower than this gets none; tall: the share of the wall a pillar climbs; dip: the
 ## beds' fall (x, z; metres a metre); step: how much of every break is ledge on a wall that leans; wet: they stand in a lake
 ## or a river as well; ways: above this height stones line the paths; litter: so many heaps of scree are tried on the
-## ground round it. The painted downs in the south have none: they are clay, and rain rounds clay off.
+## ground round it; near: from how many metres off it is drawn in its coarse form (else landforms.gd NEAR): thousands of
+## stones smaller than a pixel cost the ground's shader dear. The painted downs in the south have none: they are clay, and rain rounds clay off.
 const WALLS := [
 	{"id": "frostwatch", "at": Vector2(64, -954), "r": 500.0, "wide": Vector2(36, 84), "beds": Vector2(48, 104), "proud": Vector2(0.17, 0.27),
 		"rise": 60.0, "tall": Vector2(0.35, 0.95), "dip": Vector2(0.16, 0.05), "step": 0.0, "top": 640.0, "seed": 11, "ways": 40.0},
 	{"id": "tarn rim", "at": Vector2(92, -608), "r": 62.0, "wide": Vector2(5, 12), "beds": Vector2(4, 9), "proud": Vector2(0.2, 0.34),
-		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17, "litter": 150},
+		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17, "near": 300.0, "litter": 150},
 	{"id": "chalk coast", "at": Vector2(-980, 600), "r": 230.0, "wide": Vector2(20, 46), "beds": Vector2(18, 44), "proud": Vector2(0.16, 0.28),
 		"rise": 28.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.07, -0.03), "step": 0.3, "top": 200.0, "seed": 23},
 	{"id": "table", "at": Vector2(1180, -590), "r": 350.0, "wide": Vector2(30, 72), "beds": Vector2(56, 130), "proud": Vector2(0.14, 0.24),
@@ -289,7 +290,7 @@ func _stone(at: Vector3, size: float, rng: RandomNumberGenerator) -> void:
 		rings.append([pts, tone, 0.3 if level[0] > 0.7 else 0.0, false])
 	var grp := _group(Vector2(at.x, at.z))
 	_skin(grp.near, rings, grp if size > 0.55 else {})
-	if size > 2.2:
+	if size > (0.9 if wall.has("near") else 2.2):
 		_skin(grp.far, [rings[0], rings[2], rings[3]], {})
 
 
