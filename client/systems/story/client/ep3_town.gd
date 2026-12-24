@@ -29,7 +29,7 @@ var _huh := false
 var _walkers := {}              # id -> {from, to, t, dur, yaw}
 
 # the wand
-var w4_state := ""              # "" | "wait" | "senior" | "done"
+var w4_state := ""              # "" | "wait" | "gust" | "senior" | "done"
 var w4_t := 0.0
 var s_from := Vector3.ZERO
 
@@ -296,7 +296,8 @@ func _senior() -> void:
 	X.finish("e3_wand")
 
 
-## Her gust at the young guard: he staggers back a step, the senior is there at once.
+## Her gust at the young guard: he staggers back a step, the senior is there at once. One gust comes here twice, as a cast
+## and as the wind that arrives: the first of them counts.
 func _gust_at_guard() -> void:
 	if w4_state != "wait" or X.S.busy:
 		return
@@ -320,6 +321,7 @@ func hook_hide(_a, _ctx) -> void:
 
 
 # ---- what she casts -----------------------------------------------------------------------------------------------------
+	w4_state = "gust"
 
 func on_element(el: String, pos: Vector3, r: float, e) -> void:
 	if X.key == "c_e3_wand" and el == "wind" and X.flat(pos, X.npc_pos("youngGuard")) < 2.5 + r:
