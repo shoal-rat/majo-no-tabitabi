@@ -153,7 +153,8 @@ API (`G.sys("world")`): `height_at(x, z)`, `ground_normal(x, z)`, `anchor(name)`
 `anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `grass_clear_zones()` (room
 floors from the room shells, the water bodies and the web's settlements, city box, crown ring, flower sea and farm
 ring, where the look's grass stays off or short: look.md "Grass"), `set_grass_zone(id, zone | null)` (one more of
-those for a thing that comes and goes: a stall, an oven somebody uses), `set_flooded(on)`,
+those for a thing that comes and goes: a stall, an oven somebody uses), `bare_at(x, z)` (ground such a zone of kind `paved`
+keeps bare: a meadow fire stops there), `set_flooded(on)`,
 `settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `ground_ready(x, z)` (the terrain
 heightfield and the chunk's colliders there are in), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
 `material(id)`, `material_factory`. `reach(pos)` settles a place only if it is not loaded yet;
