@@ -943,10 +943,10 @@ function man(seed, whorl = [150, 15], grey = false) {
   }
   // the sides: from the parting or the top down in front of the ear, a barbed edge along the temple
   for (const s of [-1, 1]) {
-    L([[s * (grey ? 58 : 50), grey ? 54 : 36, 9], [s * 64, 66, 8], [s * 72, 86, 5], [s * 78, 106, 1]], { w: 10.5, tone: 0.42, depth: 0.7, tile: 3, tip: 0.4, batch: S.under });
+    L([[s * (grey ? 58 : 50), grey ? 54 : 36, 9], [s * 64, 66, 8], [s * 72, 86, 5], [s * 78, 106, 1]], { ...WHOLE, w: 10.5, tone: 0.5, depth: 0.8, tile: 3, taper: [0.5, 1], tip: 0.06, root: 0.12, batch: temple });
     L([[s * 60, grey ? 48 : 32, 16], [s * 76, 58, 21], [s * 86, 78, 17], [s * 92, 93, 7]], { w: 15, tone: 0.6, depth: 0.85, tile: 5, batch: temple });
     L([[s * 74, 28, 18], [s * 96, 54, 25], [s * 106, 76, 20], [s * 110, 92, 8]], { w: 16.5, tone: 0.4, depth: 0.9, tile: 1 });
-    for (const [a, h, d, l] of [[66, 70, 7, 16], [70, 80, 5, 16], [73, 89, 3, 15]]) L([[s * a, h - 8, 5], [s * (a - d * 0.4), h + l * 0.35, 4], [s * (a - d), h + l * S.j(0.85, 1.1), 0.8]], { w: 5, cols: 3, tile: 7, tone: S.j(0.4, 0.65), depth: 0.7, batch: S.under });
+    for (const [a, h, d, l] of [[66, 70, 7, 16], [70, 80, 5, 16], [73, 89, 3, 15]]) L([[s * a, h - 8, 5], [s * (a - d * 0.4), h + l * 0.35, 4], [s * (a - d), h + l * S.j(0.85, 1.1), 0.8]], { w: 5, cols: 3, tile: 7, tone: S.j(0.4, 0.65), depth: 0.85, root: 0.06, rise: 0.5, batch: temple });
   }
   // single hairs that stand off the crown, none along the parting; his model has no part of its own for them
   const H = (way, o) => S.hair(way.map((w) => body.over(...w)), { kind: 'head', gap: 1.5, w: 0.9, free: 0.5, taper: [0.3, 1], tip: 0.1, batch: S.locks, ...o });
@@ -982,7 +982,7 @@ function parted(seed, low, full, grey = false) {
   const M = (way, w, tone, o = {}) => L(way.map(([a, b, c], i) => [a + S.j(-1.5, 1.5), b, i && i < way.length - 1 ? c + U : c]), { ...WHOLE, v: [0, 0.68], taper: [0.48, 1], w, tone, tile: any(S, [1, 5, 0]), cols: 6, swell: 0.14, depth: 1, dense: 0.2, ...o });
   roots(24, (th) => 56 + 5 * smooth(20, 50, Math.abs(th - 36)), 16);
   // a dark layer closes them from below
-  for (const [a, b, c, y] of [[36, 16, 6, 62], [38, -4, -16, 68], [46, -28, -46, 76]]) L([[a, 40, 8], [mix(a, b, 0.6), 32, 16], [b, 46, 17], [c, y + D - 5, 10]], { w: 20, tile: 5, v: [0, 0.65], taper: [0.55, 1], tip: 0.05, tone: 0.3, depth: 0.4, batch: dark });
+  for (const [a, b, c, y] of [[36, 16, 6, 62], [38, -4, -16, 68], [46, -28, -46, 76]]) L([[mix(a, b, 0.45), 37, 9], [mix(a, b, 0.75), 36, 15], [b, 47, 17], [c, y + D - 5, 10]], { w: 20, tile: 5, v: [0, 0.65], taper: [0.55, 1], tip: 0.05, tone: 0.3, depth: 0.4, root: 0.15, batch: dark });
   M([[118, 15, 9], [-128, 20, 25], [-104, 46, 23], [-98, 70, 15], [-97, 89, 6]], 19, 0.45);
   M([[88, 14, 9], [-92, 14, 28], [-84, 40, 27], [-80, 66, 20], [-82, 94 + D * 0.4, 8]], 18, 0.85);
   M([[68, 17, 9], [-34, 13, 31], [-60, 38, 31], [-66, 64, 24], [-68, 92 + D, 11]], 18, 0.38);
@@ -994,6 +994,8 @@ function parted(seed, low, full, grey = false) {
   // along the bottom of the parting, as light as its two sides: the dark cap looked out between their roots like a crack
   L([[38, 57, skin(57) + 0.4], [41, 46, 9], [48, 35, 11], [58, 24, 12], [84, 15, 11]], { w: 17, cols: 4, tile: 4, tone: 0.55, depth: 0.85, root: 0.45, rise: 0.1, taper: [0.8, 1], tip: 0.6, lean: 0.7, dull: true });
   for (const [a, b, c, tone] of [[36, 42, 52, 0.6], [43, 52, 66, 0.75]]) L([[a, 58, skin(58) + 0.5], [a + 1, 47, 11], [b, 34, 13], [c, 22, 14], [c + 26, 15, 12]], { w: 14, cols: 4, tile: 5, tone, depth: 0.9, root: 0.2, rise: 0.1, taper: [0.7, 1], tip: 0.4, lean: 0.7, dull: true });
+  // where the parting ends all the roots meet in a knot: strands rise from its floor and run over the whorl to the back
+  for (const [way, w, tone] of [[[[48, 32, 11], [57, 22, 14], [76, 14, 21], [128, 11, 27], [176, 20, 27], [184, 34, 23]], 11, 0.62], [[[58, 30, 12], [68, 20, 17], [94, 14, 23], [138, 17, 26], [154, 31, 23]], 9, 0.8], [[[42, 30, 13], [44, 20, 18], [30, 9, 25], [-120, 6, 28], [-152, 20, 27]], 9, 0.5]]) L(way, { w, cols: 4, tile: 2, tone, depth: 0.95, root: 0.12, rise: 0.4, taper: [0.5, 1], tip: 0.05, step: 0.008, lean: 0.6, dull: true });
   // over the parting to the side
   M([[52, 26, 8], [74, 28, 20], [94, 50, 19], [104, 77, 11]], 16, 0.8);
   M([[44, 42, 8], [54, 36, 20], [72, 44, 22], [85, 62, 17], [91, 84, 8]], 14.5, 0.4);
@@ -1025,6 +1027,7 @@ function mop(seed) {
   M([[10, 10, 11], [6, 26, 33], [2, 48, 37], [-6, 68, 31], [-19, 87, 19]], 14, 0.7);
   M([[24, 11, 11], [30, 28, 32], [29, 50, 35], [26, 68, 29], [18, 83, 19]], 10, 0.95);
   for (const [a, b, y] of [[-10, -34, 84], [14, 0, 80], [44, 52, 88]]) H([[a, 20, 32], [a, 40, 39], [b, y, 21]]);
+  for (const [a, turn, w, tone] of [[14, 176, 12, 0.5], [74, 188, 11, 0.7], [-46, 170, 11, 0.6]]) L([[a, 24, 29], [a, 12, 21], [a + turn, 5, 17], [a + turn + 14, 17, 22], [a + turn + 20, 30, 23]], { w, cols: 4, tile: 2, tone, depth: 0.95, root: 0.12, rise: 0.4, taper: [0.5, 1], tip: 0.05, step: 0.007, dull: true });
   flicks(2);
   return S;
 }
@@ -1033,7 +1036,7 @@ function mop(seed) {
 function short() {
   const { S, L, H, roots, flicks } = man(7004, [70, 16]);   // written with the parting on his left
   roots(24, (th) => 56 + 5 * smooth(20, 50, Math.abs(th - 26)));
-  for (const [a, b, c, y, up] of [[38, 24, 12, 50, 14], [30, -2, -26, 66, 24], [44, -30, -50, 74, 24]]) L([[a, 36, 10], [mix(a, b, 0.6), 30, up - 1], [b, 44, up + 1], [c, y - 7, 12]], { w: 20, tile: 5, v: [0, 0.65], taper: [0.55, 1], tip: 0.05, tone: 0.3, depth: 0.4, batch: S.under });
+  for (const [a, b, c, y, up] of [[38, 24, 12, 50, 14], [30, -2, -26, 66, 24], [44, -30, -50, 74, 24]]) L([[mix(a, b, 0.45), 34, 11], [mix(a, b, 0.75), 33, up - 1], [b, 45, up + 1], [c, y - 7, 12]], { w: 20, tile: 5, v: [0, 0.65], taper: [0.55, 1], tip: 0.05, tone: 0.3, depth: 0.4, root: 0.15, batch: S.under });
   // broad beside slim, long beside short: even ones side by side are the teeth of a comb
   for (const [way, w, tone, tile] of [
     [[[118, 15, 9], [-128, 20, 28], [-104, 46, 29], [-98, 70, 20], [-95, 87, 8]], 19, 0.45, 1],
