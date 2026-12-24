@@ -57,6 +57,7 @@ const CLOUD_SPEED := 1.1
 const CLOUD_PUSH := 5.0
 const CLOUD_GONE := 16.0       # m off the line: pushed away (the clouds come in from ~13.5 m)
 const CLOUD_WET := 0.22
+const RAIN_R := 30.0           # m from the line: she is there for the lesson
 const CLOUD_HAIL := 6.0
 const CLOUD_FROM := [Vector2(-13.0, 3.0), Vector2(9.0, 10.0), Vector2(4.0, -13.0)]   # offsets from the line (x, z)
 const MIRROR_R := 2.0
@@ -1070,6 +1071,10 @@ func _rain_tick(dt: float) -> void:
 		return
 	var line := _line_center()
 	var pos: Vector3 = _rain.pos
+	# the cloud hangs where it is while somebody talks or a page is open, and while she is somewhere else
+	var P = _P()
+	if P == null or S.dialogue.active or G.mode != "play" or P.pos.distance_to(line) > RAIN_R:
+		return
 	# drift toward the line, plus any push still running
 	var to := Vector3(line.x - pos.x, 0, line.z - pos.z)
 	var slow := 0.55 if _rain.hail > 0.0 else 1.0
