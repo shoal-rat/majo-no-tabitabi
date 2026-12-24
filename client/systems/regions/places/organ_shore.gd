@@ -127,12 +127,30 @@ func _survey() -> void:
 			_brow[n] = _g[n]
 		else:
 			_near_low[n] = 0.0
-	for n in many:                                           # at the edge itself the ground is broken: its height is the plateau's behind
-		var i := n % _gw
-		if _near_wall[n] == 0.0 and i > 0 and i < _gw - 1 and n >= _gw and n < many - _gw and (_near_wall[n - 1] > 0.0 or _near_wall[n + 1] > 0.0 or _near_wall[n - _gw] > 0.0 or _near_wall[n + _gw] > 0.0):
-			_brow[n] = _highest(n, 3)
-	_spread(_near_wall, _brow)
 	_spread(_near_low, PackedFloat32Array())
+	for n in many:
+		if _near_wall[n] == 0.0 and _near_low[n] < 5.0:
+			_brow[n] = _lip(n)
+	_spread(_near_wall, _brow)
+
+
+## How high the lawn is at a spot by its edge, where the ground drawn is broken already: the lawn behind it, carried on.
+func _lip(n: int) -> float:
+	var i := n % _gw
+	var j := n / _gw
+	var inland := Vector2.ZERO
+	for b in range(maxi(0, j - 3), mini(_gh, j + 4)):
+		for a in range(maxi(0, i - 3), mini(_gw, i + 4)):
+			if _near_wall[b * _gw + a] == 0.0:
+				inland += Vector2(a - i, b - j)
+	var spot := Vector2(X0 + i * 2.0, Z0 + j * 2.0)
+	var p := spot + inland.normalized() * 5.0
+	var q := spot + inland.normalized() * 9.0
+	var by := _h(p.x, p.y)
+	if inland.length_squared() < 1.0 or by < CREST:
+		return _highest(n, 1)
+	var behind := _h(q.x, q.y)
+	return clampf(by + (clampf((by - behind) * 1.25, -4.0, 1.5) if behind > CREST else 0.0), _g[n], _highest(n, 3))
 
 
 static func _filled(n: int, v: float) -> PackedFloat32Array:
@@ -287,7 +305,7 @@ func _plan() -> void:
 			var gorge := stair < 10.5
 			if low_ > 1.4 + 3.0 * lump and not gorge and (low_ > 14.0 or _highest(q, 2) - _lowest(q, 2) < 3.6):
 				continue                                     # turf from here on: the ground has come up to the plateau
-			var brow := maxf(_highest(q, 3), _brow[q])
+			var brow := _brow[q]
 			var broken := 0.0
 			if c0 > 0.62:
 				broken = lerpf(0.4, 1.7, c1) if c0 < 0.86 else lerpf(1.8, 5.0, c1)
@@ -440,7 +458,7 @@ func _from_afar() -> void:
 			if own > CREST or (is_wall and _near_wall[t] < DEEP):
 				if not is_wall or _near_low[t] > 9.0:
 					continue
-				big.top[n] = maxf(own + 0.2, maxf(_highest(t, 3), _brow[t]) - (4.0 * big.chance(n, 1) if c0 > 0.7 else 0.0))
+				big.top[n] = maxf(own + 0.2, _brow[t] - (4.0 * big.chance(n, 1) if c0 > 0.7 else 0.0))
 			else:
 				var stump := lerpf(1.0, 0.1, (_near_wall[t] - DEEP) / 9.0) + 0.5 * (c0 - 0.5)
 				if is_wall:
