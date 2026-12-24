@@ -153,7 +153,9 @@ cell, near: all of them, in four quarters), `render/paddy.gdshader` paints them:
 system's sky probe), cat's paws, stars and the evening star at night, rows of rice and irises, red water fern, dry-stone walls
 under hanging turf. `height_at` gives the paddy's floor there, so whoever asks for the ground gets the terrace. On the long
 stair stand five sluices, one to a course of five rows; each turns its own course and its neighbours from empty to full or
-back. When all five are full the whole hill is one mirror, and stays so.
+back. When all five are full the whole hill is one mirror, and stays so. The country's footpaths run on over the paddies on
+dams (`_lay_dams()`): slabs between two strips of turf, faced with field stones, a hand over the highest bank they cross; to the
+next row they climb by steps that begin in good time (0.62 rise over run). No rice, spill or bank grass stands in their way.
 
 **灯芯泽, the Lampwick Fen.** Eleven rushes 28 to 46 m tall stand in the tarn in the middle (`giant_rush.gd`,
 `render/lamp_rush.gdshader`); the pith of a rush was a lamp's wick once, and after dark five of them burn with a cold flame
@@ -164,7 +166,7 @@ home to its rush. The water is one sheet for all pools (`water.add_sheet`: a byt
 flooded from the ground, so no edge ever hangs in the air. Boards on sleepers cross from shore to shore as in Oze, with a
 spur to a raft hut where three frogs lodge; nine frogs in three places know one line each and all of them together the tune of
 the holed stones (`frog_song.gd`). At the western gate a frog in office asks a toll: one thing she has seen on her way, told.
-Mist lies in the hollows before sunrise and after rain (`render/fen_mist.gdshader`).
+A blue mist lies in the hollows, thin by day, thick before sunrise, by night and under cloud (`render/fen_mist.gdshader`).
 
 **烬冠, the Cinder Crown.** Three wells of mineral water stand in the broken summit at 118, 146 and 156 m
 (`render/mineral_lake.gdshader`: turbid colour, crusts of sulphur along the shore, a patch that boils) and over the crown a
@@ -222,7 +224,8 @@ From the Spindle's foot a course of cloth gates leads the broom through the Slot
 bell on the saddle; the best time is kept, nothing depends on it.
 Along both feet of the Slot lies what has come down from its walls (`_talus()`): between the way's flat floor and a wall as steep as
 a house the height grid's 2 m triangles stand up like a row of tents. The slope starts a step before the first of them, lies over
-all of them up to about 3 m, is solid, and leaves a bay where the red earth is dug.
+all of them up to about 3 m, is solid, and leaves a bay where the red earth is dug. The cone that stands alone in the neck above
+it still wears the stone that kept the rain off it.
 
 **白梳滩, the White Combs** (`places/white_combs.gd`, `places/buried_hamlet.gd`, `places/salt_sledges.gd`, `sand_sail.gd`):
 crescent dunes that lie across the island's wind, cream on the long back and rosy in the lee, with ripples the ground's shader
@@ -231,7 +234,7 @@ writes (`render/dunes.gdshaderinc`), and rain water at 4.6 m in every hollow tha
 courses of nine pairs of ribbon poles, 0.7 to 0.8 km each, that all end in the salt-makers' yard. The sledge takes the reins of
 the broom (`broom.reins`): she keeps her riding seat, `sand_sail.gd` moves her. It slides down a slope, the wind at its back
 takes it up the next, over a crest it leaves the ground, and what is fast enough skims the water; between two poles the wind
-gives it 4 m/s. On average it is slower than the broom's cruise (12 to 13 m/s), so it is no short cut. Best times are kept.
+gives it 4 m/s. No tree stands on the courses (`ways` in `data/regions.json`). On average it is slower than the broom's cruise (12 to 13 m/s), so it is no short cut. Best times are kept.
 Out in the surf seven white fins stand side by side. The wind leaves them in seven strands (`render/wind_strand.gdshader`: each a
 skein of thin threads that begin and end where they like) that
 stream out over the sea; a broom that weaves through all six gaps, seaward through one and landward through the next, plaits

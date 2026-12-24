@@ -109,6 +109,7 @@ func _stair(t, g, R) -> void:
 	t.ok(bad.is_empty(), "no ground shows through the paddies, and who asks for the ground gets the paddy (%s)" % [bad.slice(0, 5)])
 	for a: Array in p._axles:
 		t.ok(a[0].y - a[1] < p._deck(a[0].x, a[0].z) + 0.5, "a wheel reaches down into its basin")
+	_dams(t, W, p)
 	t.eq(p.gates.size(), 5, "five sluices stand on the stair")
 	# the water can be brought to stand full everywhere, and stays
 	var full := 0
@@ -123,6 +124,28 @@ func _stair(t, g, R) -> void:
 		t.ok(p.course_full(q), "course %d stays full" % q)
 	p.state().erase("done")
 	p.state().erase("turned")
+
+
+## The country's footpaths go on across the paddies: on dams, out of the water, by steps she can climb.
+func _dams(t, W, p) -> void:
+	var long := 0.0
+	var wet := []
+	var steep := []
+	var hollow := []
+	for deck: PackedVector3Array in p._dams:
+		long += deck.size() * 0.5
+		for i in range(1, deck.size()):
+			var d := deck[i]
+			if p.T.w_at(d.x, d.z) > 0.5 and d.y < W.height_at(d.x, d.z) + p.T.BRIM:
+				wet.append(d.snappedf(0.1))
+			if absf(d.y - deck[i - 1].y) > 0.33:
+				steep.append(d.snappedf(0.1))
+			if i % 4 == 0 and absf(_floor(W, d.x, d.z, d.y + 1.5) - d.y) > 0.12:
+				hollow.append("%s meets %.1f" % [d.snappedf(0.1), _floor(W, d.x, d.z, d.y + 1.5)])
+	t.ok(long > 450.0, "dams carry the footpaths over the paddies (%d, %d m)" % [p._dams.size(), long])
+	t.ok(wet.is_empty(), "they stand over the water (%s)" % [wet.slice(0, 3)])
+	t.ok(steep.is_empty(), "no step on them is too high (%s)" % [steep.slice(0, 3)])
+	t.ok(hollow.is_empty(), "they bear her (%d: %s)" % [hollow.size(), hollow.slice(0, 3)])
 
 
 ## The lake: its jetty and landing stand over water, a good throw runs far and a poor one does not, five bells make it hers.
