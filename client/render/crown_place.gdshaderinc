@@ -1,5 +1,5 @@
-// Where the corner of a crown's card stands: for the crowns the eye sees (crown.gdshader) and for their shades, which only
-// the sun does (crown_shade.gdshaderinc). Vertex data as in crown.gdshader. solid: 0 leaf card, 1 fruit, 2 stem.
+// Where the corner of a crown's card stands: for the crowns the eye sees (crown_body.gdshaderinc) and for their shades, which only
+// the sun does (crown_shade.gdshaderinc). Vertex data as in crown_body.gdshaderinc. solid: 0 leaf card, 1 fruit, 2 stem.
 
 float crown_hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 

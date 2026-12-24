@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""The corners that a tree's leaf cards have in the sun's shadow maps: data/flora/card_cut.json.
+"""The corners that a tree's leaf cards have: data/flora/card_cut.json.
 
-A card is one whole tile of render/tex/canopy_atlas.png, but the painted clump fills only a part of it. For each of the 16
-tiles this finds two figures of at most CORNERS corners inside the tile:
+A card is one whole tile of render/tex/canopy_atlas.png, but the painted clump fills only a part of it, and every clear
+pixel of a card that stands in front costs as much as a leaf. For each of the 16 tiles this finds three figures inside the tile:
+  eye     what the eye may see of the clump on any mip level lies in it: four corners, on the conifers' long boughs five (on the
+          others a fifth corner costs more than its clear pixels). For the crowns themselves, but for the close ones: in winter a
+          broad-leaved card shows bare twigs instead, and a few of their tips are lost (on the birch's narrow strands it would
+          be a quarter of them: that tile's figure holds the twigs too)
   leaves  round everything opaque, on every mip level a shadow map reads: for the shades near by, which show their leaves
   solid   the same figure drawn in to the area that the leaves cover: for the shades farther off, which are thrown without a
           look at the picture and let the same light through
-systems/world/tree_kit.gd gives the shade's cards these corners. Run it after tools/look/gen-canopy.mjs:
+The two for the sun's shadow maps have at most CORNERS corners.
+systems/world/tree_kit.gd gives the cards these corners. Run it after tools/look/gen-canopy.mjs:
 
     python3 tools/look/gen-card-cut.py        (needs numpy and Pillow)
 """
+import itertools
 import json
 import os
 
@@ -17,9 +23,13 @@ import numpy as np
 from PIL import Image
 
 CORNERS = 6
-CUT = 0.42          # render/crown.gdshader cut.x + cut.y: what a shadow map keeps
+CUT = 0.42          # render/crown_body.gdshaderinc cut.x + cut.y: what a shadow map keeps
 LEVELS = 5          # mip levels looked at: tiles of 512 to 32 px (nothing falls outside on the smaller ones)
 INSET = 0.0048      # of a tile: the cards' own (tools/look/gen-trees.mjs, e)
+FAINT = 0.15        # the least alpha of a texel the eye can see (render/crown_body.gdshaderinc: cut.x, softened by MSAA)
+BOUGHS = (8, 9)     # the conifers' tiles
+BIRCH, TWIGS = 4, 5
+SAMPLES = 512       # to a tile, for the eye's figure
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 
@@ -91,22 +101,77 @@ def area(h):
     return 0.5 * abs(sum(cross(h[i], h[(i + 1) % len(h)]) for i in range(len(h))))
 
 
+def smooth(alpha, t):
+    """One tile of a mip level as the filter shows it, SAMPLES x SAMPLES."""
+    n = alpha.shape[0] // 4
+    c = (np.arange(SAMPLES) + 0.5) / SAMPLES * n - 0.5
+    i, f = np.floor(c).astype(int), c - np.floor(c)
+
+    def at(o):
+        return np.clip(o * n + i, 0, alpha.shape[0] - 1), np.clip(o * n + i + 1, 0, alpha.shape[0] - 1)
+    (y0, y1), (x0, x1) = at(t // 4), at(t % 4)
+    a = alpha[np.ix_(y0, x0)] * (1 - f) + alpha[np.ix_(y0, x1)] * f
+    b = alpha[np.ix_(y1, x0)] * (1 - f) + alpha[np.ix_(y1, x1)] * f
+    return a * (1 - f)[:, None] + b * f[:, None]
+
+
+def cut_off(poly, a, b):
+    """What of a convex figure lies on the inner side of the line a -> b."""
+    out = []
+    for i in range(len(poly)):
+        p, q = poly[i], poly[(i + 1) % len(poly)]
+        sp, sq = cross(b - a, p - a), cross(b - a, q - a)
+        if sp >= -1e-9:
+            out.append(p)
+        if (sp > 1e-9 and sq < -1e-9) or (sp < -1e-9 and sq > 1e-9):
+            out.append(p + (q - p) * sp / (sp - sq))
+    return [p for i, p in enumerate(out) if np.abs(p - out[i - 1]).max() > 1e-4]
+
+
+def eye(levels, t):
+    """The smallest figure of so many corners round all that is seen: the tile, cut along some of the hull's longest sides."""
+    seen = np.zeros((SAMPLES, SAMPLES), bool)
+    for tile in (t, TWIGS) if t == BIRCH else (t,):
+        for k, alpha in enumerate(levels):
+            seen |= smooth(alpha, tile) >= (FAINT if k < 5 else 0.25)   # (the smallest level spreads thin over the whole tile)
+    points = []
+    for y in range(SAMPLES):
+        x = np.nonzero(seen[y])[0]
+        if len(x):
+            points += [(px / SAMPLES, py / SAMPLES) for px in (x[0], x[-1] + 1) for py in (y, y + 1)]
+    h = hull(np.clip(np.array(points), INSET, 1.0 - INSET))
+    sides = sorted(((h[i], h[(i + 1) % len(h)]) for i in range(len(h))), key=lambda s: -np.linalg.norm(s[1] - s[0]))[:13]
+    a, b = INSET, 1.0 - INSET
+    whole = [np.array(p) for p in ((a, a), (b, a), (b, b), (a, b))]
+    corners = 5 if t in BOUGHS else 4
+    best = whole
+    for k in range(1, corners + 2):
+        for some in itertools.combinations(sides, k):
+            p = whole
+            for side in some:
+                p = cut_off(p, *side)
+            if len(p) <= corners and area(p) < area(best):
+                best = p
+    return best
+
+
 def main():
     strip = np.asarray(Image.open(os.path.join(ROOT, "render/tex/canopy_atlas.png")).convert("RGBA"))[:, :, 3] / 255.0
     levels, y, n = [], 0, strip.shape[1]
-    for _ in range(LEVELS):
+    for _ in range(LEVELS + 1):
         levels.append(strip[y:y + n, :n])
         y += n
         n //= 2
-    leaves = [fewer(hull(rim(levels, t % 4, t // 4))) for t in range(16)]
+    seen = [eye(levels, t) for t in range(16)]
+    leaves = [fewer(hull(rim(levels[:LEVELS], t % 4, t // 4))) for t in range(16)]
     solid = [drawn_in(h, levels[1], t % 4, t // 4) for t, h in enumerate(leaves)]
     with open(os.path.join(ROOT, "data/flora/card_cut.json"), "w") as f:
-        f.write('{"about": "tools/look/gen-card-cut.py: x, y of the corners of each atlas tile\'s two figures, in tiles"')
-        for name, tiles in (("leaves", leaves), ("solid", solid)):
+        f.write('{"about": "tools/look/gen-card-cut.py: x, y of the corners of each atlas tile\'s three figures, in tiles"')
+        for name, tiles in (("eye", seen), ("leaves", leaves), ("solid", solid)):
             rows = [json.dumps([round(float(v), 4) for p in h for v in p]) for h in tiles]
             f.write(',\n"%s": [\n\t%s\n]' % (name, ",\n\t".join(rows)))
         f.write("}\n")
-    for name, tiles in (("leaves", leaves), ("solid", solid)):
+    for name, tiles in (("eye", seen), ("leaves", leaves), ("solid", solid)):
         print("%s: corners %s, %.2f of the tiles' area" % (name, [len(h) for h in tiles], sum(area(h) for h in tiles) / 16.0))
 
 

@@ -9,6 +9,7 @@ const BIN := "res://data/flora/trees.bin"
 const ATLAS := "res://render/tex/canopy_atlas.png"
 const BARK := "res://render/tex/bark.png"
 const CUT := "res://data/flora/card_cut.json"     # tools/look/gen-card-cut.py
+const FIGURE := {"mid": "eye", "far": "eye", "speck": "eye", "shade": "leaves", "shade_far": "solid"}   # the tiers whose cards are cut
 const BLOSSOM := ["hawthorn", "cherry", "heather"]
 ## where the common crown starts to thin and where only its far cards are left (m), by quality
 const THIN := {"low": Vector2(30, 85), "med": Vector2(45, 125), "high": Vector2(62, 180), "ultra": Vector2(85, 240)}
@@ -27,8 +28,6 @@ const LEAF := {"broad1": Vector3(0.165, 0.385, 0.060), "broad2": Vector3(0.125, 
 	"bush1": Vector3(0.118, 0.300, 0.056), "bush3": Vector3(0.145, 0.335, 0.060), "bushBerry": Vector3(0.112, 0.285, 0.062), "hedge": Vector3(0.108, 0.285, 0.050), "gorse": Vector3(0.150, 0.270, 0.050), "cherry": Vector3(0.860, 0.470, 0.560), "hawthorn": Vector3(1.180, 1.090, 0.940)}
 const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a tint of its own
 
-static var sorted := true   # LAB
-static var eye := ""   # LAB
 static var _species := {}
 static var _meshes := {}
 static var _cut := {}
@@ -82,14 +81,14 @@ static func has_tier(species: String, tier: String) -> bool:
 
 ## The body of the file that a tier wears: a shade is the far one, its cards cut (_cut_cards).
 static func _body(tier: String) -> String:
-	return "far" if tier.begins_with("shade") else tier
+	return "far" if tier.begins_with("shade") else tier.trim_suffix("_out")
 
 
 static func _format() -> int:
 	return (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 
 
-static func _arrays(species: String, tier: String) -> Array:
+static func _arrays(species: String, tier: String, cut := true) -> Array:
 	var at = (row(species).get("mesh", {}) as Dictionary).get(_body(tier))
 	if not at is Array:
 		return []
@@ -108,17 +107,16 @@ static func _arrays(species: String, tier: String) -> Array:
 	a[Mesh.ARRAY_CUSTOM0] = _file.get_buffer(nv * 4)
 	a[Mesh.ARRAY_CUSTOM1] = _file.get_buffer(nv * 16).to_float32_array()
 	a[Mesh.ARRAY_INDEX] = _file.get_buffer(int(at[2]) * 4).to_int32_array()
-	if tier.begins_with("shade") and tier != "shade whole":
-		_cut_cards(a, "solid" if tier == "shade_far" else "leaves")
-	elif eye != "" and tier in ["near", "mid", "far", "speck"]:
-		_cut_cards(a, eye)
-	if sorted and tier != "wood" and tier != "trunk":
+	if cut and FIGURE.has(tier):
+		_cut_cards(a, FIGURE[tier])
+	if tier != "wood" and tier != "trunk":
 		_outside_in(a, species)
 	return a
 
 
 ## One tier's mesh, built once from the raw arrays. The cards' real extent is the shader's: owners set their own boxes.
 static func mesh(species: String, tier: String) -> ArrayMesh:
+	tier = tier.trim_suffix("_out")
 	var key := species + "/" + tier
 	if not _meshes.has(key):
 		var a := _arrays(species, tier)
@@ -155,9 +153,9 @@ static func _outside_in(a: Array, species: String) -> void:
 	a[Mesh.ARRAY_INDEX] = out
 
 
-## The shade's cards with six corners round the painted clump instead of a whole square tile (data/flora/card_cut.json):
-## `leaves` holds all of it, `solid` is as large as the leaves are and needs no picture. A card is four corners in a row
-## over one tile, and everything runs evenly across it.
+## The cards with a few corners round the painted clump instead of a whole square tile (data/flora/card_cut.json): `eye` and
+## `leaves` hold all of it, `solid` is as large as the leaves are and needs no picture. A card is four corners in a row over
+## one tile, and everything runs evenly across it.
 static func _cut_cards(a: Array, figure: String) -> void:
 	if _cut.is_empty():
 		_cut = JSON.parse_string(FileAccess.get_file_as_string(CUT))
@@ -286,11 +284,12 @@ static func _lin(hex: String) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
 
-## A crown material: tier 0 mid, 1 near, 2 far, 3 speck. Season kind and hue as in World._season_of.
-static func crown(species: String, tier: int, look: Script, season: int, hue: float, quality := "high") -> ShaderMaterial:
+## A crown material: tier 0 mid, 1 near, 2 far, 3 speck. Season kind and hue as in World._season_of. out: it stands past the
+## end of the sun's shadow maps.
+static func crown(species: String, tier: int, look: Script, season: int, hue: float, quality := "high", out := false) -> ShaderMaterial:
 	var r := row(species)
 	var m := ShaderMaterial.new()
-	m.shader = load("res://render/crown.gdshader")
+	m.shader = load("res://render/crown_out.gdshader" if out else "res://render/crown.gdshader")
 	var c: Array = r.C
 	var e: Array = r.R
 	m.set_shader_parameter("atlas", atlas())

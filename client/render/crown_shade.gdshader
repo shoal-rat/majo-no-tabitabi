@@ -9,5 +9,5 @@ uniform sampler2D atlas : filter_linear_mipmap, repeat_disable, hint_default_whi
 
 void fragment() {
 	ALPHA = UV.x < -0.5 ? 1.0 : texture(atlas, UV).a;
-	ALPHA_SCISSOR_THRESHOLD = 0.42;   // crown.gdshader, cut.x + cut.y
+	ALPHA_SCISSOR_THRESHOLD = 0.42;   // crown_body.gdshaderinc, cut.x + cut.y
 }

@@ -50,15 +50,16 @@ func _kit(t) -> void:
 	var a := TreeKit.leaf("oak", 100.0, 100.0, Vector3(0.9, 0.0, 0.9))
 	var b := TreeKit.leaf("oak", 100.0, 100.0, Vector3(0.0, 0.9, 0.0))
 	t.ok(absf(a.x - b.x) < 0.2 and b.y > b.x and a.y > a.z, "a drawn tint only colours the species' own green")
-	# the shade's cards are cut to their leaves: smaller figures on the same cards, nothing painted outside the near ones
-	# (the outermost pixels of a tile lie outside every card), and the far ones cover as much as the leaves do
+	# the cards are cut to their leaves: smaller figures on the same cards, nothing painted outside of them (the outermost
+	# pixels of a tile lie outside every card), and those of the far shades cover as much as the leaves do
 	var img := TreeKit.atlas().get_image()
 	var cut: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TreeKit.CUT))
 	var lost := 0
+	var unseen := 0
 	var unlike := []
 	for tile in 16:
 		var figures := {}
-		for name in ["leaves", "solid"]:
+		for name in ["eye", "leaves", "solid"]:
 			figures[name] = PackedVector2Array()
 			for i in range(0, cut[name][tile].size(), 2):
 				figures[name].append(Vector2(cut[name][tile][i], cut[name][tile][i + 1]) * 128.0)
@@ -67,31 +68,34 @@ func _kit(t) -> void:
 		for y in range(1, 127):
 			for x in range(1, 127):
 				var at := Vector2(x + 0.5, y + 0.5)
-				if img.get_pixel((tile % 4) * 512 + x * 4 + 2, (tile / 4) * 512 + y * 4 + 2).a >= 0.42:
+				var a_leaf := img.get_pixel((tile % 4) * 512 + x * 4 + 2, (tile / 4) * 512 + y * 4 + 2).a
+				if a_leaf >= 0.15:   # (what lies below shows nowhere: render/crown_body.gdshaderinc, cut)
+					unseen += int(not Geometry2D.is_point_in_polygon(at, figures.eye))
+				if a_leaf >= 0.42:
 					painted += 1
 					lost += int(not Geometry2D.is_point_in_polygon(at, figures.leaves))
 				solid += int(Geometry2D.is_point_in_polygon(at, figures.solid))
 		if absf(solid - painted) > painted * 0.06:
 			unlike.append("%d: %d for %d" % [tile, solid, painted])
-	t.eq(lost, 0, "no leaf is painted outside its card's figure")
+	t.eq([unseen, lost], [0, 0], "no leaf is painted outside its card's figure, for the eye and for the sun")
 	t.ok(unlike.is_empty(), "a far shade lets as much light through as the leaves (%s)" % ", ".join(unlike))
 	var wrong := []
 	for id: String in TreeKit._rows():
-		if id == "" or not TreeKit.has_tier(id, "far"):
-			continue
-		var whole := {}
-		var all := _cards(TreeKit.mesh(id, "far"), whole)
-		for tier: String in ["shade", "shade_far"]:
+		for tier: String in ["mid", "far", "speck", "shade", "shade_far"]:
+			if id == "" or not TreeKit.has_tier(id, tier):
+				continue
+			var whole := {}
 			var part := {}
-			var less := _cards(TreeKit.mesh(id, tier), part) / all
-			if less > (0.85 if tier == "shade" else 0.62) or part.keys().any(func(k: int) -> bool: return not (whole.has(k) or whole.has(k - 1) or whole.has(k + 1))):
+			var all := _cards(TreeKit._arrays(id, tier, false), whole)
+			var less := _cards(TreeKit.mesh(id, tier).surface_get_arrays(0), part) / all
+			if less > {"shade": 0.85, "shade_far": 0.62}.get(tier, 0.985) or less < {"shade": 0.4, "shade_far": 0.2}.get(tier, 0.45) \
+					or part.keys().any(func(k: int) -> bool: return not (whole.has(k) or whole.has(k - 1) or whole.has(k + 1))):
 				wrong.append("%s %s %.2f" % [id, tier, less])
-	t.ok(wrong.is_empty(), "every card of a shade is cut, and as large as before (%s)" % ", ".join(wrong))
+	t.ok(wrong.is_empty(), "every card farther off is cut, and as large as before (%s)" % ", ".join(wrong))
 
 
 ## How much of the atlas a crown's leaf cards cover (tiles); sizes = how large the cards are on the tree, in steps of 2 %.
-func _cards(m: ArrayMesh, sizes: Dictionary) -> float:
-	var a := m.surface_get_arrays(0)
+func _cards(a: Array, sizes: Dictionary) -> float:
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var off: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
@@ -154,6 +158,18 @@ func _tiers(t) -> void:
 	t.ok(half.far < n.far * 0.5 and half.mid < n.mid and half.far > n.far * 0.15, "a view takes its share of the wood (%d of %d far trees)" % [half.far, n.far])
 	t.ok(half.shade > 0 and half.shade + half.shade_far < n.shade + n.shade_far, "trees behind her send a shadow only when it reaches the view (%d of %d)" % [half.shade + half.shade_far, n.shade + n.shade_far])
 	g.get_meta("root").queue_free()
+	# past the end of the sun's shadow maps the same trees wear the crown that is lit at its corners
+	var wide = _grove(t)
+	wide._ranges.lit = 260.0
+	wide.add("a", PROTO, _block(4096, 24.0, Vector2(-768, -768)))
+	wide.follow(Vector3(0, 2, 0))
+	var o: Dictionary = wide.count()
+	t.ok(o.far > 0 and o.far_out > 0 and o.far + o.far_out == n.far and o.speck + o.speck_out == n.speck and o.speck_out > 0 and o.mid == n.mid,
+		"a wood farther off than its shadows is the same wood (%s)" % o)
+	var k = wide._kinds.values()[0]
+	t.ok(k.tiers[wide.FAR_OUT].mm.mesh == k.tiers[wide.FAR].mm.mesh and k.tiers[wide.FAR_OUT].view.material_override.shader != k.tiers[wide.FAR].view.material_override.shader
+		and k.tiers[wide.FAR_OUT].view.material_override.shader == k.tiers[wide.SPECK_OUT].view.material_override.shader, "the same bodies, another light")
+	wide.get_meta("root").queue_free()
 	var low = _grove(t, "low")
 	low.add("a", PROTO, _block(400, 24.0, Vector2(-240, -240)))
 	low.follow(Vector3.ZERO)
@@ -174,7 +190,7 @@ func _world(t) -> void:
 	t.ok(strays.is_empty(), "no tree of the kit is drawn a second time by the stream (%s)" % ", ".join(strays.slice(0, 4)))
 	w.grove.follow(p + Vector3(0, 2, 0))
 	var n: Dictionary = w.grove.count()
-	t.ok(n.near > 0 and n.mid > 60 and n.far + n.speck > 1500, "the deep wood stands (%s)" % n)
+	t.ok(n.near > 0 and n.mid > 60 and n.far + n.speck + n.far_out + n.speck_out > 1500, "the deep wood stands (%s)" % n)
 	var tris := 0
 	for k in w.grove._kinds.values():
 		for tier in k.tiers:

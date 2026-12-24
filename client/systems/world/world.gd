@@ -309,7 +309,8 @@ func setup() -> void:
 		await _progress(0.34, "flora")
 	_hook_look()
 	skin = preload("res://systems/world/ground_skin.gd").new(_terrain_mat, _look_cls.ground_shader(true) if _look_cls else null)
-	grove.setup(root, _look_cls, str(q.get("name", "high")), {"tree": R.tree, "plant": R.plant, "shade": R.cast_tree})
+	grove.setup(root, _look_cls, str(q.get("name", "high")), {"tree": R.tree, "plant": R.plant, "shade": R.cast_tree,
+		"lit": INF if q.get("name", "high") == "ultra" else float(q.get("shadow_distance", 200.0))})
 	for id: String in _protos:   # readers of a crown's box see the body that is drawn; height and stem radius are the bake's
 		if grove.takes(id) and id.begins_with("flora_"):
 			var body := TreeKit.row(TreeKit.species_of(id))
