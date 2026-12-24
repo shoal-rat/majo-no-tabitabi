@@ -22,6 +22,13 @@ func run(t) -> void:
 	await r.f(12)
 	await _lesson(r)
 	r.inp.sim_release_all()
+	# the bottles stay for the ice that comes next, and so does what they stand on (they hung in the air)
+	r.Q.debug_skip_to("apprentice", "c_e1_springThaw")
+	await r.f(30)
+	var year = Stage.of(r.S).year
+	for i in 2:
+		var bottle = year._bottle(i)
+		r.ok(bottle == null or (year.spring_set.visible and year.spring_set.get_child(i).collision_layer == 1), "bottle %d still has its stump" % i)
 	await sv.flow.start_journey("new")
 	await r.f(9)
 	var stumps = Stage.of(r.S).year.spring_set
