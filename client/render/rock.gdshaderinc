@@ -38,16 +38,19 @@ struct MvRock {
 // One relief for the whole wall, from a kilometre off to an arm's length: its buttresses (62 x 150 m) turn it to the light
 // and away from it, blocks of 20 x 30 m break them, within ~150 m lie the chips broken off the blocks, within ~70 m a finer
 // break (2 x 3 m). Nothing starts anew at a bed: planes that end at every bed read as courses of masonry.
-// big = the size of the blocks here (1 = 20 m).
-MvRock mv_rock(vec2 q, float aa, float big, bool close_by) {
+// big = the size of the blocks here (1 = 20 m), built = how much of the wall's form its mesh has (1: hewn pillars and towers;
+// there the paint draws no buttresses of its own over the real ones).
+MvRock mv_rock(vec2 q, float aa, float big, float built, bool close_by) {
 	float s = aa / big;
 	vec2 size = vec2(20.0, 30.0) * big;
 	vec4 b = rock_cut(0.0, q, aa, vec2(62.0, 150.0) * big, -0.12, 0.71), a = rock_cut(0.0, q, aa, size, 0.2, 0.0);
-	float ka = 0.75 - 0.5 * smoothstep(0.25, 1.0, s);
+	float ka = 0.75 - 0.5 * smoothstep(0.25, 1.0, s), kb = 0.44 - 0.26 * built;
 	MvRock r;
-	r.tilt = ((a.rg - FACET_REST.xy) * ka + b.rg - FACET_REST.xy) * FACET_TILT;
-	r.tone = 2.0 * (a.b - FACET_REST.z) * ka + 1.2 * (b.b - FACET_REST.z);
-	r.joint = rock_joint(a.a, size.x, 0.09, aa) * 0.7;
+	vec3 tb = b.rgb - FACET_REST;
+	tb /= 1.0 + 2.4 * abs(tb);    // (so large a plane never turns right away from its neighbours)
+	r.tilt = ((a.rg - FACET_REST.xy) * ka + tb.xy * kb) * FACET_TILT;
+	r.tone = 1.7 * (a.b - FACET_REST.z) * ka + 1.2 * kb * tb.z;
+	r.joint = rock_joint(a.a, size.x, 0.09, aa) * mix(0.62, 0.34, smoothstep(0.1, 0.7, s));   // (from afar a hair)
 	r.lip = 0.0;
 	r.face = a.r;
 	r.rim = 1.0 - smoothstep(0.0, 0.8, a.a);
@@ -62,10 +65,10 @@ MvRock mv_rock(vec2 q, float aa, float big, bool close_by) {
 	float kf = 1.0 - smoothstep(0.05, 0.11, aa);
 	if (close_by && kf > 0.0) {
 		vec4 f = rock_cut(0.0, q, aa, vec2(2.2, 3.1), 0.25, 0.71);
-		r.tilt += (f.rg - FACET_REST.xy) * FACET_TILT * 0.42 * kf;
-		r.tone += 1.7 * (f.b - FACET_REST.z) * kf;
+		r.tilt += (f.rg - FACET_REST.xy) * FACET_TILT * 0.6 * kf;
+		r.tone += 2.3 * (f.b - FACET_REST.z) * kf;
 		float seam = rock_joint(f.a, 2.2, 0.02, aa);
-		r.joint = max(r.joint, seam * 0.6 * kf);
+		r.joint = max(r.joint, seam * 0.78 * kf);
 		float kl = 1.0 - smoothstep(0.025, 0.05, aa);
 		if (kl > 0.0)
 			r.lip = kl * max(rock_joint(rock_cut(0.0, q + vec2(0.035, 0.08), aa, vec2(2.2, 3.1), 0.25, 0.71).a, 2.2, 0.035, aa) - seam, 0.0);

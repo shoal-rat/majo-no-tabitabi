@@ -83,6 +83,9 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
 - **Terrain**: 400 tiles of 256 m, built on worker threads from the height grid with 5 LODs (vertex every 2^k grid
   steps) and a skirt against cracks; LOD rings 384 / 768 / 1536 / 3072 m (high). Heightfield collision for tiles
   within 192 m. Placeholder shader `terrain_basic.gdshader`: the web's day palette driven by the data texture.
+- **Hewn rock against the great walls** (`crags.gd`) and the sea stacks (`skerries.gd`) are cut while the world loads, one
+  worker thread a wall, before the woods and the grass ask which ground is free (`landforms.gd` `hew()`, `hewn()`;
+  [map-design.md](map-design.md) §7).
 - **Looking round** (`_scan`): every 8 m, and after 90 frames at the latest, the lists of tiles, houses, plants and
   bodies are gone through, one of the four a frame (`_scan_next`). `settle()` does all four at once.
 - **Static chunks**: threaded loads of the imported GLBs within 1500 m of the chunk box (1.15× hysteresis to drop),
