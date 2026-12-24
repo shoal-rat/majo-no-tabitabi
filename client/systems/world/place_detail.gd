@@ -38,6 +38,7 @@ func material() -> ShaderMaterial:
 	if not _material:
 		_material = ShaderMaterial.new()
 		_material.shader = FABRIC
+		_material.render_priority = 1      # after the walls: what they hide is then never painted (2 % of a frame in the towns)
 	return _material
 
 

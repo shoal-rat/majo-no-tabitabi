@@ -11,10 +11,12 @@ extends RefCounted
 ##           broken): the bake's copy of that solid would stay behind as an invisible wall
 
 const SLACK := 0.02
+const RUNS := "res://data/cut_runs.json"       # which triangles the cuts take, by number (tools/world/cut_runs.gd)
 
 var tags: Array = []   # what the collision bake's cylinders belong to (colliders.json), set before setup()
 var _own := {}      # the tags of `own`, by number
 var _cuts := {}     # chunk -> {wm: [AABB]}
+var _runs := {}     # chunk -> {mesh: {of: how many indices it has, runs: [[first index, how many], ...], shade: the same in its shadow mesh}}
 var _boxes := {}    # chunk -> rows for the chunk's body
 var _cyls := {}
 var _drops := {}    # chunk -> [Vector2]
@@ -30,6 +32,8 @@ func setup(fixes: Dictionary) -> void:
 			var b: Array = r.box
 			var at := Vector3(b[0], b[1], b[2])
 			mats.get_or_add(int(r.wm), []).append(AABB(at, Vector3(b[3], b[4], b[5]) - at).grow(SLACK))
+	if FileAccess.file_exists(RUNS) and DisplayServer.get_name() != "headless":     # (nothing is drawn there: the tests read the meshes)
+		_runs = JSON.parse_string(FileAccess.get_file_as_string(RUNS))
 	var kits: Dictionary = fixes.get("kits", {})
 	var solids: Dictionary = fixes.get("solids", {})
 	for key: String in solids:
@@ -48,25 +52,23 @@ func setup(fixes: Dictionary) -> void:
 				_cyls.get_or_add(key, []).append([p.x, p.y, p.y + c[2] - c[1], p.z, c[4]])
 
 
-## A static chunk before it is shown. The imported scene is shared by later visits: only this copy changes.
+## A static chunk before it is shown.
 func cut(key: String, chunk: Node3D) -> void:
 	if _cuts.has(key):
-		_cut(chunk, chunk.transform, _cuts[key])
+		_cut(chunk, chunk.transform, _cuts[key], _runs.get(key, {}))
 
 
-func _cut(n: Node, to: Transform3D, mats: Dictionary) -> void:
+func _cut(n: Node, to: Transform3D, mats: Dictionary, known: Dictionary) -> void:
 	var mi := n as MeshInstance3D
 	var m := mi.mesh.surface_get_material(0) if mi and mi.mesh else null
-	if m and m.resource_name.begins_with("wm") and mats.has(int(m.resource_name.substr(2))):
-		var boxes: Array = mats[int(m.resource_name.substr(2))]
+	var id := int(m.resource_name.substr(2)) if m and m.resource_name.begins_with("wm") else -1
+	if mats.has(id) and not _blank(mi.mesh, known.get(str(mi.name), {})):
 		var a := mi.mesh.surface_get_arrays(0)
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		var left := PackedInt32Array()
-		for i in range(0, ix.size(), 3):
-			if not _inside(boxes, to * v[ix[i]], to * v[ix[i + 1]], to * v[ix[i + 2]]):
-				left.append_array(ix.slice(i, i + 3))
-		var mesh: ArrayMesh = null
+		var gone := taken(a, to, mats[id])
+		var left: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for k in range(gone.size() - 1, -1, -1):
+			left = left.slice(0, gone[k][0]) + left.slice(gone[k][0] + gone[k][1])
+		var mesh: ArrayMesh = null                      # a new one: the imported scene is shared by later visits
 		if not left.is_empty():
 			a[Mesh.ARRAY_INDEX] = left
 			mesh = ArrayMesh.new()
@@ -75,7 +77,35 @@ func _cut(n: Node, to: Transform3D, mats: Dictionary) -> void:
 		mi.mesh = mesh
 	for c in n.get_children():
 		if c is Node3D:
-			_cut(c, to * (c as Node3D).transform, mats)
+			_cut(c, to * (c as Node3D).transform, mats, known)
+
+
+## Which triangles of a surface lie inside the boxes: runs of its indices, [first, how many].
+static func taken(surface: Array, to: Transform3D, boxes: Array) -> Array:
+	var v: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	var out := []
+	for i in range(0, ix.size(), 3):
+		if _inside(boxes, to * v[ix[i]], to * v[ix[i + 1]], to * v[ix[i + 2]]):
+			if not out.is_empty() and out[-1][0] + out[-1][1] == i:
+				out[-1][1] += 3
+			else:
+				out.append([i, 3])
+	return out
+
+
+## The quick way: triangles known by number fall into one point where they lie, in the video memory. To read a mesh back from
+## there stops the frame for 13 ms and more.
+static func _blank(mesh: ArrayMesh, known: Dictionary) -> bool:
+	if known.is_empty() or mesh.surface_get_array_index_len(0) != int(known.of) or mesh.shadow_mesh == null:
+		return false
+	for one: Array in [[mesh, known.runs], [mesh.shadow_mesh, known.shade]]:
+		var wide := 2 if one[0].surface_get_array_len(0) <= 65536 else 4
+		for r: Array in one[1]:
+			var point := PackedByteArray()
+			point.resize(int(r[1]) * wide)
+			RenderingServer.mesh_surface_update_index_region(one[0].get_rid(), 0, int(r[0]) * wide, point)
+	return true
 
 
 static func _inside(boxes: Array, a: Vector3, b: Vector3, c: Vector3) -> bool:
