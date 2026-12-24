@@ -310,10 +310,14 @@ func live() -> bool:
 	return o != null and o.live()
 
 
-## Distance to the nearest of its places (INF when it has none).
+## Distance to the nearest of its places, or to what goes along with her (INF when it has none).
 func distance(p: Vector3) -> float:
 	var best := INF
-	for t in targets():
+	var all := targets()
+	for o in objs:
+		if not o.over:
+			all.append_array(o.along())
+	for t in all:
 		best = minf(best, Vector2(t.x - p.x, t.z - p.z).length())
 	for a in areas():
 		best = minf(best, maxf(0.0, Vector2(a.p.x - p.x, a.p.z - p.z).length() - float(a.r)))
