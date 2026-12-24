@@ -322,7 +322,8 @@ grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_
 
 - **They leave free what the island is played on** (`Crags.kept`): 3.5 m either side of every trail's line, the regions' own
   ways, boards, open lines and the slot, every landmark, placement, small place and region spot, footings of old walls, the
-  way through under the arch, what one sees a fall over, and the line a ring course is flown along; nor does rock hang over
+  way through under the arch, what one sees a fall over, the stray stars, cairns and
+  puzzles, a page's whole arena, and the line a ring course is flown along; nor does rock hang over
   any of it. No pillar stands on a road, a stream or a stair,
   before a fall, in a gully that would swallow it, or past a corner of the wall where nothing is behind it: there a
   narrower one is tried.
@@ -335,6 +336,6 @@ grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_
   weathered, b 0.5 for hewn rock, 0 for a broken piece that is stone on its upper side too (a ledge's brink), 1 for ground
   (the scree); between two of them the paint tears its own rim; a is the shade in corners and cracks.
 - **Two meshes a group of 256 m**, near and far; the far one leaves out cracks, worn edges, ribs and every stone under two
-  metres. In all 1250 pillars, 3800 blocks and 195 k triangles near, cut in a second on the worker threads.
+  metres. In all 1250 pillars, 3600 blocks and 190 k triangles near, cut in a second on the worker threads.
 
 `tests/test_landforms.gd` (`_walls`) sends a ray down on every trail and every kept place, and looks for trunks under rock.
