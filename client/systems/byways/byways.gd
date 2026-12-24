@@ -636,7 +636,8 @@ func _clear_away(things: Array) -> void:
 
 ## Game hours pass while she waits: the dark screen, the sun's place, the byways' clock. The clouds stay as they were.
 ## `meanwhile` is done in the dark; she stands (or hovers) and nothing gets at her until it is light again.
-func rest(hours: float, meanwhile := Callable()) -> void:
+## `seen`: instead of the dark the hours go by before her eyes; awaited, called with what sets the sky's clock (0 .. 1).
+func rest(hours: float, meanwhile := Callable(), seen := Callable()) -> void:
 	var sv = G.sys("save")
 	if sv == null or hours <= 0.0:
 		return
@@ -646,12 +647,16 @@ func rest(hours: float, meanwhile := Callable()) -> void:
 	var still := dark and G.mode == "play"
 	if still:
 		G.mode = "cutscene"
-	if dark:
+	var from := float(sv.flags().get("journey_sun_offset", 0.0))
+	if seen.is_valid():
+		dark = false
+		await seen.call(func(k: float): _set_offset(from + hours * 60.0 * k))
+	elif dark:
 		await ui.fade(1.0, 0.7)
 	if meanwhile.is_valid():
 		meanwhile.call()
 	marks.wake()
-	_set_offset(float(sv.flags().get("journey_sun_offset", 0.0)) + hours * 60.0)
+	_set_offset(from + hours * 60.0)
 	bstate().slept = float(bstate().slept) + hours * 60.0
 	people.reset_spots()
 	_offer_t = 0.0

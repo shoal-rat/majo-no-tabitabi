@@ -21,16 +21,42 @@ var _rng := RandomNumberGenerator.new()
 ## column_down, brazier, coals, hearth).
 static func piece(id: String) -> ArrayMesh:
 	if not _made.has(id):
-		var k = new()
-		k._rng.seed = hash(id) & 0xffff
-		if id.begins_with("stone"):
-			k._stone(int(id.substr(5)))
-		elif id.begins_with("rune"):
-			k._rune(int(id.substr(4)))
-		else:
-			k.call("_" + id)
-		_made[id] = k.build()
+		_made[id] = _build_one(id)
 	return _made[id]
+
+
+static func _build_one(id: String) -> ArrayMesh:
+	var k = new()
+	k._rng.seed = hash(id) & 0xffff
+	if id.begins_with("stone"):
+		k._stone(int(id.substr(5)))
+	elif id.begins_with("rune"):
+		k._rune(int(id.substr(4)))
+	else:
+		k.call("_" + id)
+	return k.build()
+
+
+## Which pieces a goal needs (the fire place comes with every one).
+const SETS := {"burn": ["nest", "nest_ash"], "free": ["cage", "cage_door", "lock"], "cub": ["cage", "cage_door", "lock"], "steal": ["crate", "crate_gone"],
+	"hold": ["stone0", "stone1", "stone2", "stone3", "stone4", "rune0", "rune1", "rune2", "rune3", "rune4"], "silence": ["post", "bell"],
+	"topple": ["column", "column_down"], "calm": ["brazier", "coals"]}
+
+
+## Those of a goal that are not made yet, made now: on a worker thread; keep() takes them in on the main thread.
+static func ahead(ids: Array) -> Dictionary:
+	var out := {}
+	for id: String in ids:
+		out[id] = _build_one(id)
+	return out
+
+
+static func missing(goal: String) -> Array:
+	return (SETS.get(goal, []) + ["hearth"]).filter(func(id): return not _made.has(id))
+
+
+static func keep(made: Dictionary) -> void:
+	_made.merge(made)
 
 
 static func clear() -> void:

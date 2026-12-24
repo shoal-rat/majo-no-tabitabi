@@ -9,7 +9,7 @@ const TOP := 0.3
 
 var E
 var floes: Array = []
-var _mat: StandardMaterial3D
+static var _mat: ShaderMaterial
 
 
 func _init(elements) -> void:
@@ -23,8 +23,8 @@ func _water_y(x: float, z: float) -> float:
 	return Immersion.level(x, z)
 
 
-## freeze a floe on open water at (x, z); null when (x, z) is not deep enough water
-func freeze(x: float, z: float, r := 4.0, duration := 30.0):
+## freeze a floe on open water at (x, z); null when (x, z) is not deep enough water. quiet: one of many, no burst, no sound
+func freeze(x: float, z: float, r := 4.0, duration := 30.0, quiet := false):
 	var W = G.sys("world")
 	if W == null:
 		return null
@@ -61,11 +61,12 @@ func freeze(x: float, z: float, r := 4.0, duration := 30.0):
 	if floes.size() > MAX:
 		_kill(floes[0], true)
 	var at := Vector3(x, wy, z)
-	E.burst("hit_ice", at)
-	var fx = G.sys("fx")
-	if fx and fx.has_method("ring"):
-		fx.ring(at + Vector3(0, 0.05, 0), {"color": Color("cff4ff"), "radius": r * 1.6, "dur": 0.6})
-	E.sfx("freeze", at)
+	if not quiet:
+		E.burst("hit_ice", at)
+		var fx = G.sys("fx")
+		if fx and fx.has_method("ring"):
+			fx.ring(at + Vector3(0, 0.05, 0), {"color": Color("cff4ff"), "radius": r * 1.6, "dur": 0.6})
+		E.sfx("freeze", at)
 	G.emit("element:reaction", {"type": "freeze", "pos": at, "power": 1.0, "floe": f})
 	return f
 
@@ -73,6 +74,14 @@ func freeze(x: float, z: float, r := 4.0, duration := 30.0):
 func at(x: float, z: float) -> Dictionary:
 	for f in floes:
 		if not f.dead and Vector2(f.x - x, f.z - z).length() < f.pr:
+			return f
+	return {}
+
+
+## The floe that will bear a foot at (x, z) once it has grown.
+func reach(x: float, z: float) -> Dictionary:
+	for f in floes:
+		if not f.dead and Vector2(f.x - x, f.z - z).length() < f.r * 0.86 - 0.1:
 			return f
 	return {}
 
@@ -173,56 +182,39 @@ func clear() -> void:
 		_kill(f, false)
 
 
-func _material() -> StandardMaterial3D:
+static func _material() -> ShaderMaterial:
 	if _mat == null:
-		_mat = StandardMaterial3D.new()
-		_mat.vertex_color_use_as_albedo = true
-		_mat.emission_enabled = true
-		_mat.emission = Color("3c7fa6")
-		_mat.emission_energy_multiplier = 0.9   # web .3 on a Lambert; the client's warm sun bleaches it beige without more
-		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat.albedo_color = Color(1, 1, 1, 0.9)
-		# the web's matte Lambert ice with its hex vertex colours (sRGB), not a glossy sky mirror
-		_mat.vertex_color_is_srgb = true
-		_mat.roughness = 0.85
-		_mat.metallic_specular = 0.2
+		_mat = ShaderMaterial.new()
+		_mat.shader = preload("res://render/floe.gdshader")
 	return _mat
 
 
-## a faceted slab: 9-sided top ring, mid ring, bottom ring (web floeGeometry)
+## An uneven slab: a rim of fifteen corners, bevelled, its flanks drawn in below the water. UV.x: 0 in the middle, 1 at the
+## rim; UV.y: which floe it is.
 func _mesh(r: float) -> ArrayMesh:
-	var N := 9
-	var rad: Array = []
-	var a0 := randf() * TAU
-	for i in N:
-		rad.append(r * (0.8 + 0.24 * randf()))
-	var ring := func(y: float, s: float, jit: float) -> Array:
-		var out := []
-		for i in N:
-			var a := a0 + (float(i) / N) * TAU + (randf() - 0.5) * jit
-			out.append(Vector3(cos(a) * rad[i] * s, y + (randf() - 0.5) * 0.05, sin(a) * rad[i] * s))
-		return out
-	var top: Array = ring.call(TOP, 0.86, 0.12)
-	var mid: Array = ring.call(TOP - 0.2, 1.0, 0.1)
-	var bot: Array = ring.call(-0.55, 0.72, 0.15)
-	var c_top := Color("f2fbff")
-	var c_side := Color("9fd6f2")
-	var c_deep := Color("5fa8d8")
+	var n := 15
+	var from := randf() * TAU
+	var which := randf()
+	var out := PackedFloat32Array()
+	for i in n:
+		out.append(r * (0.84 + 0.18 * randf()))
+	var rings: Array = []
+	for q in [[0.0, TOP + 0.02, 0.0], [0.52, TOP + 0.015, 0.6], [0.83, TOP, 0.93], [0.90, TOP - 0.05, 1.0], [0.96, TOP - 0.24, 1.0], [0.66, -0.55, 1.0]]:
+		var ring := PackedVector3Array()
+		for i in n:
+			var a := from + TAU * i / n
+			ring.append(Vector3(cos(a) * out[i] * q[0], q[1], sin(a) * out[i] * q[0]))
+		rings.append(ring)
+	var u := [0.0, 0.6, 0.93, 1.0, 1.0, 1.0]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ctr := Vector3(0, TOP + 0.03, 0)
-	var tri := func(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-		st.set_color(col)
-		st.add_vertex(a)
-		st.add_vertex(c)
-		st.add_vertex(b)
-	for i in N:
-		var j := (i + 1) % N
-		tri.call(ctr, top[j], top[i], c_top)
-		tri.call(top[i], top[j], mid[j], c_side)
-		tri.call(top[i], mid[j], mid[i], c_side)
-		tri.call(mid[i], mid[j], bot[j], c_deep)
-		tri.call(mid[i], bot[j], bot[i], c_deep)
-		tri.call(Vector3(0, -0.7, 0), bot[i], bot[j], c_deep)
+	var put := func(ring: int, i: int) -> void:
+		st.set_uv(Vector2(u[ring], which))
+		st.add_vertex(rings[ring][i % n])
+	for k in 5:
+		st.set_smooth_group(0 if k < 3 else 1)
+		for i in n:
+			for c in [[k, i], [k + 1, i], [k + 1, i + 1]] + ([[k, i], [k + 1, i + 1], [k, i + 1]] if k else []):
+				put.call(c[0], c[1])
 	st.generate_normals()
 	return st.commit()

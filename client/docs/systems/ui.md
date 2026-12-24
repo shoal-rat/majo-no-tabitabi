@@ -156,7 +156,9 @@ max 560u, centred 66u from the bottom on desktop. Ambient conversations set `sub
 name and 18u line (18u and 21u on touch). On handhelds, the caption sits 25u above the bottom.
 The layout reserves the joystick and the leftmost active lower button with its current radius,
 including changes in control size and the extra actions while moving a craft part. It reflows
-an existing message only on a change of that space. See `tests/test_touch.gd`.
+an existing message only on a change of that space. The interaction prompt asks for the same band
+(`touch.prompt_band()`) and centres itself between the stick and the lowest button beside it, so a
+long prompt never runs under a thumb button. See `tests/test_touch.gd`.
 
 - **Content.** The speaker's name in wine (display 700 12u), then the line (13.5u). Under it the task follows a
   brass ✦, which turns into a green ✓ (#6a7d3a) when done. "n / of" sits in the corner, and the line keeps clear
@@ -290,7 +292,7 @@ up (`stage.ban_t >= 0`, web --mv-yield). Idle timers:
 - Numbers at x 104: hp display 700 22u #fff4ef, with "/ max" 600 13u brass on the same baseline. Mana: a 7u star
   and 600 16u #cfe3ff. A fading night wash behind the figures protects contrast over sky.
 - Status chips: at y 48, using the `status` skin with the element's ring colour, a 13u icon and core.status.* 600
-  11.5u .08em. They pop in over .25 s.
+  11.5u .08em. They pop in over .25 s. A [knot](knots.md) that is at work has a chip in the same row, its own drawing in it.
 - Rest: opacity .72, and the numbers fade and slide −6u over .6 s.
 
 **Compass (`compass.gd`).** A 476×40 nine-sliced ribbon at the top centre with a 400u window.
@@ -548,6 +550,7 @@ modal. Closing pops it and resumes play immediately while the sheet fades.
 
 **Data.** Pages read `ui.providers.<journal|map_markers|items|lore|spells|outfits>` (a Callable or an Array). Without
 one they read the save state and `G.data`; the gallery uses `ui.model.sample`.
+The journal's sights add what `winds.journal()` gives: a page for the warm air and one for each thing that crossed her way.
 
 **Shell.**
 - Backdrop: the backdrop blur, then the radial veil (a click on it closes the menu).
@@ -604,6 +607,11 @@ On the base:
   win, then regions, places, districts. A name blocked by a badge or her arrow moves just above or below it (at most
   70 px), else it hides. While playing, the names are shaped one per frame ahead of time, so the first opening does
   not pay for the glyphs.
+- The country (`menu/chart_names.gd`): the lands of `lands.json`, the shaped regions, the towns, the coves and isles, the
+  wayside huts and the travel notes' places, five tiers that come in one after the other as she zooms in. A name is there
+  as soon as her eyes have been where it stands (`MapFog.seen_at`, which does not take open sea for seen), so nothing
+  that lies under the veil is told. None overlaps another; the smaller tier gives way.
+- The footpaths (`data/map/trails.json`) are dotted from zoom 1.35 on, piece by piece where the veil has gone.
 - Badges: teardrop pins with a white rim and a glyph. Quests are gold, places teal, races blue, finds amber. Quest
   badges carry their name in a dark pill below. Loose finds (chests, lanterns) are small diamonds. Every badge bobs
   gently.
@@ -635,7 +643,8 @@ print; one she lacks is a dashed outline with the name in ink3. Names are balanc
 pips with the held seal (20u). Opening the page focuses the equipped element. A button or confirm equips
 another learned element through `spells.select`. Locked elements and arts are for inspection only. The nine arts have
 their names under the icon; one she does not have says where to look and how far she is, one she has shows its keys and,
-until she has tried it, where it is wanted ([arts](arts.md)).
+until she has tried it, where it is wanted ([arts](arts.md)). A third row, 绳结, has the ten [knots](knots.md) to read; they are
+tied at a fire only.
 
 **Items.** A 400u split with four columns of square tiles (radial ivory, 36u icons). The detail has a 96u coin, what a
 bite gives, and a mark on the food the eat key would take next. Eat calls `collect.use_item`. In both grids the
@@ -644,6 +653,10 @@ selection stays put when the pointer crosses other tiles on its way to a detail 
 **Wardrobe.** Four arched cards, (W − 20 − 54) / 4 wide, or / 4.35 when there are more than four. Each has its
 painted `ui_outfit_<id>.webp` and a 21u name (.16em). The worn one gets a badge; the selected one lifts 3u; a
 locked card shakes. Wearing goes through `player.set_outfit` (a refusal shows a toast).
+
+**Two pages outside the grimoire.** The kettle (`ui/screens/pot.gd`, [campfire](campfire.md)) and the handle of the broom
+(`ui/screens/knots.gd`, with `knot_card.gd` for the knot she has just been given) are panels of their own: opened by a fire,
+closed with Esc or B, played with keys, pad and mouse alike.
 
 **Settings tab.** Reuses the embedded settings form when returning to the tab. While a key capture runs, every key goes
 to it.

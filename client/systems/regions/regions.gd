@@ -12,7 +12,7 @@ extends Node
 ##   R.breath -> Vector4         the air where she is against the land's own: thickness, tint (sky.gd draws it)
 ##   R.place(id)                 the region's script
 ##   R.state(id) -> Dictionary   what is saved for it in state.regions[id]: {seen, done, …}
-## Events: region:arrive {id, first}, region:done {id}.
+## Events: region:arrive {id, first}, region:done {id, pay}.
 
 const MAP := "res://data/map/regions.json"
 const TABLE := "res://data/regions.json"      # by hand: {id: {air, ways, trees}}; a site has {site: [x, z], r, script, …}
@@ -23,6 +23,9 @@ const FAR := 460.0             # … and freed again
 const EASE := 0.45             # 1/s: share() follows her
 const AGAIN := 600.0           # s before a region's name is shown again on coming back
 const ARRIVE := 1.2            # s inside before it counts as arriving
+## Stardust for a place's own task, once: a shaped land, a site with a name, a thing beside the path. A row of
+## data/regions.json may name its own (`pay`). All together about 1,040 (the table in docs/systems/wilds.md).
+const PAY := {"land": 40, "site": 20, "small": 6}
 const BREATH := 0.25           # 1/s: the air follows her from land to land
 const CUT := 60.0              # m in one frame: she was set down there, nothing eases
 
@@ -117,6 +120,16 @@ func state(id: String) -> Dictionary:
 	if not (st.regions.get(id) is Dictionary):
 		st.regions[id] = {"seen": false, "done": false}
 	return st.regions[id]
+
+
+func pay(row: Dictionary) -> int:
+	var n := int(row.get("pay", PAY["land" if not row.has("site") else ("site" if row.get("named", false) else "small")]))
+	var w = G.sys("wilds")
+	var p = G.sys("player")
+	if n <= 0 or w == null or p == null:
+		return 0
+	w.grant({"dust": n}, p.pos)
+	return n
 
 
 ## The region whose ground (x, z) is, "" outside. A named site inside a region goes before it.

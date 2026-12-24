@@ -66,7 +66,7 @@ var _lift_t := 0.0
 var _lit := 0.0
 var _open := 0.0
 var _night := -1.0
-var _wait := -1.0
+var _waiting := false
 var _mounted := 0.0
 
 
@@ -471,7 +471,7 @@ func wake() -> void:
 	var xf := hut_at()
 	hotspot(xf * Vector3(-1.34, 1.35, 0.75), 1.5, "regions.glass_flats.log", _log)
 	hotspot(xf * Vector3(3.0, 1.2, 1.9), 1.5, "regions.glass_flats.scope", _scope)
-	hotspot(xf * Vector3(0.9, 0.8, 1.4), 1.5, "regions.glass_flats.wait", _sit, func() -> bool: return not _dark() and _wait < 0.0)
+	hotspot(xf * Vector3(0.9, 0.8, 1.4), 1.5, "regions.glass_flats.wait", _sit, func() -> bool: return not _dark() and not _waiting)
 	guests("cranes", PackedVector2Array([Vector2(-2090, 180), Vector2(-1960, 130), Vector2(-1830, 280), Vector2(-1890, 500), Vector2(-2160, 400)]), 5.5, 19.0)
 	guests("gulls", PackedVector2Array([Vector2(-2230, 330), Vector2(-2060, 560), Vector2(-2240, 180)]), 6.0, 19.0)
 	guests("glowmoths", PackedVector2Array([Vector2(-1920, 345), Vector2(-2204, 304)]), 19.0, 5.0)
@@ -483,11 +483,6 @@ func sleep() -> void:
 	_figures = [null, null, null]
 	if _lift >= 0:                                    # it had set out already
 		_lift = -1
-	if _wait >= 0.0:
-		_wait = -1.0
-		var ui = G.sys("ui")
-		if ui:
-			ui.fade(0.0, 0.4)
 
 
 func drawn(i: int) -> bool:
@@ -581,7 +576,6 @@ func drift(dt: float) -> void:
 
 # ---- a night on the flats --------------------------------------------------------------------------------------------
 func tick(dt: float, her: Vector3) -> void:
-	_waiting(dt)
 	_mounted = maxf(0.0, _mounted - dt)
 	var want := 1.0 if _dark() else 0.0
 	if _show != want:
@@ -840,24 +834,12 @@ func _scope() -> void:
 
 ## She sits down and lets the light go.
 func _sit() -> void:
-	var P = G.sys("player")
-	var ui = G.sys("ui")
-	if _wait >= 0.0 or P == null or ui == null or G.sys("sky") == null:
+	var B = G.sys("byways")
+	if _waiting or B == null:
 		return
-	_wait = 0.0
-	if P.has_method("act"):
-		P.act("sit_ground")
-	ui.fade(1.0, 1.0)
-
-
-func _waiting(dt: float) -> void:
-	if _wait < 0.0:
-		return
-	var was := _wait
-	_wait += dt
-	if was < 1.2 and _wait >= 1.2:
-		G.sys("sky").set_hour(20.2)
-	if _wait >= 1.9:
-		_wait = -1.0
-		G.sys("ui").fade(0.0, 1.4)
+	_waiting = true
+	G.sys("player").act("sit_ground")
+	await B.rest_until(20.2)
+	_waiting = false
+	if awake:
 		say("waited")

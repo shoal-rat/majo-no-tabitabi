@@ -55,6 +55,8 @@ var dist := 5.2
 var target_dist := 5.2
 var _gesture_distance := 1.0
 var shoulder := 0.0
+var air := 0.0                  # 0…1 she is carried up (systems/winds): further back, looking up
+var air_open := 0.0             # 0…1 at the top of it: wide, looking down over the land
 var forward := Vector3(0, 0, -1)
 var free_fly := false
 var shake := Vector3.ZERO      # added each frame (an fx system may set it)
@@ -735,7 +737,7 @@ func _process(rdt: float) -> void:
 
 	# ---- auto-follow on the broom / gliding when the mouse is idle ----
 	if ((on_broom and not P.broom.indoors) or gliding) and _idle_look > 0.8 and P.speed > 4.0 and _cine == null:
-		yaw = yaw + angle_difference(yaw, P.yaw + PI) * (1.0 - exp(-(1.6 if on_broom else 1.1) * rdt))
+		yaw = yaw + angle_difference(yaw, P.yaw + PI) * (1.0 - exp(-lerpf(1.6 if on_broom else 1.1, 5.0 if on_broom else 3.2, P.broom.carried) * rdt))
 
 	# ---- lock-on framing ----
 	var cb = G.sys("combat")
@@ -807,6 +809,8 @@ func _process(rdt: float) -> void:
 		want = 4.55 + 2.8 * drive - 0.55 * skim + 0.95 * _water_frame
 	elif gliding:
 		want = 6.6
+	if on_broom or gliding:
+		want += 1.3 * air + 3.4 * air_open
 	elif swim or P.state == "air":
 		want = 5.6
 	# Pinch only changes the free camera's desired arm. Keep obstacle sweeps,
@@ -842,7 +846,7 @@ func _process(rdt: float) -> void:
 		_chase_yaw = yaw
 	else:
 		_chase_yaw = _chase_yaw + angle_difference(_chase_yaw, yaw) * (1.0 - exp(-(10.0 - 5.0 * drive) * rdt))
-	var pp := pitch * (1.0 - 0.22 * skim)
+	var pp := pitch * (1.0 - 0.22 * skim) + 0.10 * air - 0.16 * air_open   # up to where the air goes; at the top down over the land
 	var dir := Vector3(sin(_chase_yaw) * cos(pp), -sin(pp), cos(_chase_yaw) * cos(pp))
 	var sight := dir
 	if pitch > 0.08 and _high_frame > 0.001:
@@ -922,7 +926,7 @@ func _process(rdt: float) -> void:
 		_look = _look.lerp(lk, kk * _lock_w)
 
 	# ---- FOV: wider with the broom's drive, the boost kick decays ----
-	var fov_base := 60.0 + 13.0 * drive + (2.0 if not on_broom and P.sprinting else 0.0)
+	var fov_base := 60.0 + 13.0 * drive + (2.0 if not on_broom and P.sprinting else 0.0) + 7.0 * air_open
 	_fov_kick = _damp(_fov_kick, 0.0, 4.0, rdt)
 	_fov = _damp(_fov, fov_base + _fov_kick, 6.0, rdt)
 	if _lock_w > 0.01 and lock_up > 2.0:

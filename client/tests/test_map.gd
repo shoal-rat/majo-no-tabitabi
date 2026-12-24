@@ -8,6 +8,7 @@ extends RefCounted
 
 const MapFog = preload("res://ui/screens/menu/map_fog.gd")
 const MapBake = preload("res://ui/screens/menu/map_bake.gd")
+const Names := preload("res://ui/screens/menu/chart_names.gd")
 const SaveSys = preload("res://systems/save/save.gd")
 const TEST_DIR := "user://test_map/"
 const N := 80
@@ -223,14 +224,76 @@ func _page() -> void:
 	await t.frames(2)
 	tiers = _shown(page)
 	t.ok(tiers[0] == 0 and tiers[2] > 0, "close up: districts, no regions %s" % str(tiers))
+	if MapBake.ok():
+		await _country(page)
 	ui.close_menu()
 	await t.frames(30)
 	sv.started = started0
 	g.mode = "play"
 
 
+## The open country's names and footpaths: nothing under the veil; what she has seen is named, small places once she has
+## been there; at both zooms no name lies over another, over a badge or over the edge.
+func _country(page) -> void:
+	var R = g.sys("regions")
+	var kept: Dictionary = {}
+	for row in R.sites + R.rows:
+		kept[row.id] = bool(R.state(row.id).get("seen", false))
+		R.state(row.id)["seen"] = false
+	MapFog.set_all(false)
+	t.ok(Names.list().is_empty() and Names.ways().is_empty(), "under the veil the open country has no names and no paths")
+	MapFog.reveal(-330.0, -1215.0, 70.0)
+	t.eq(Names.list().map(func(n): return n.id), ["ice_hut"], "passing a hut names it")
+	MapFog.set_all(true)
+	var rows: Array = Names.list()
+	var of := func(tier: int): return rows.filter(func(n): return n.tier == tier).size()
+	t.eq([of.call(0), of.call(Names.LAND), of.call(Names.SITE)], [R.rows.size(), Names.LANDS.size(), Names.HUTS.size()], "everything open: nine shaped lands, the older lands, the huts")
+	var named := 0
+	for row in R.sites:
+		if row.get("named", false):
+			R.state(row.id)["seen"] = true
+			named += 1
+	t.eq(Names.list().size(), rows.size() + named, "a small place has its name once she has been there")
+	var len := 0.0
+	for way in Names.ways():
+		for i in range(1, way.size()):
+			len += way[i].distance_to(way[i - 1])
+	t.ok(len > 20000.0, "and all the footpaths are there (%.0f m)" % len)
+	page._build()
+	for at in [[0.0, 0.0, 1.0, 14], [0.0, 0.0, 1.5, 8], [-1500.0, -1100.0, 2.4, 6], [1500.0, 100.0, 2.4, 6], [-700.0, 200.0, 2.4, 6]]:
+		page.view.cx = at[0]
+		page.view.cz = at[1]
+		page.view.zoom = at[2]
+		page._dirty = true
+		await t.frames(2)
+		var boxes: Array = []
+		var badges: Array = []
+		for mk in page.marks:
+			if mk.visible:
+				badges.append(mk.badge_rect())
+		var clash := []
+		for pl in page.places:
+			if not pl.visible:
+				continue
+			var r := Rect2(pl.position, pl.size)
+			for q in boxes:
+				if r.intersects(q[0]):
+					clash.append([pl.lab.text, q[1]])
+			for q in badges:
+				if r.intersects(q):
+					clash.append(pl.lab.text)
+			boxes.append([r, pl.lab.text])
+		var inside: int = boxes.filter(func(b): return Rect2(Vector2.ZERO, page.vw.size).intersects(b[0])).size()
+		t.ok(clash.is_empty(), "zoom %.1f: no name lies on another %s" % [at[2], str(clash)])
+		t.ok(inside >= at[3], "zoom %.1f: %d names to read" % [at[2], inside])
+	var some: PackedVector2Array = Names.dots(page.vw.size, page.to_screen(0.0, 0.0), page._scale, 5.6, 1.7)
+	t.ok(some.size() > 100 and some.size() % 2 == 0, "dots along the paths in view (%d)" % (some.size() / 2))
+	for id in kept:
+		R.state(id)["seen"] = kept[id]
+
+
 func _shown(page) -> Array:
-	var n := [0, 0, 0]
+	var n := [0, 0, 0, 0, 0]
 	for pl in page.places:
 		if pl.visible:
 			n[pl.tier] += 1
