@@ -480,38 +480,64 @@ func _stand(outfit: String, held: bool) -> void:
 		t.eq(worst.wand, 0, "%s standing / walking: the wand passes through no coat / skirt triangle" % outfit)
 
 
-## Catch a bent trailing calf cutting through the back panel between
-## strides. Sample the centre line and the four sides of each visible shin.
+## A second of a sprint (the bent trailing calf), then a climb (the raised knee) in the nightdress: no shin comes through either skirt.
 func _running_hem() -> void:
-	await _place(O, 0.0)
+	# far enough from the arena's house (18 m north of its middle): a slow frame rate samples up to 20 m of the sprint
+	await _place(O + Vector3(0.0, 0.0, -14.0), 0.0)
 	var dress := _sk.get_node_or_null("voile_drape")
 	t.ok(dress != null and dress._rows.size() == 13, "all nightdress supports bound")
 	I.sim_move(0, 1)
 	I.sim_down("sprint")
 	await _ticks(54)
-	var count := 0
 	var hits := 0
 	var lift := 0.0
+	var ran := true
 	for frame in 60:
 		await t.physics_frame
 		await t.process_frame
 		_skin_all()
-		var heel_y := 0.0
-		for side in ["L", "R"]:
-			var knee := _gp[_sk.find_bone("J_Bip_" + side + "_LowerLeg")].origin
-			var foot := _gp[_sk.find_bone("J_Bip_" + side + "_Foot")].origin
-			heel_y += foot.y if side == "L" else -foot.y
-			var axis := (foot - knee).normalized()
-			for d in [Vector3.ZERO, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
-				var offset: Vector3 = d.slide(axis).normalized() * 0.039
-				hits += _crossings(knee + offset, knee.lerp(foot, 0.87) + offset)
-				count += 1
-		lift = maxf(lift, absf(heel_y))
+		ran = ran and P.state == "ground"
+		hits += _shins()
+		lift = maxf(lift, absf(_gp[_sk.find_bone("J_Bip_L_Foot")].origin.y - _gp[_sk.find_bone("J_Bip_R_Foot")].origin.y))
+	print("  [hem] running: 600 rays, %d intersections, peak heel difference %.3f m" % [hits, lift])
+	t.ok(ran and lift > 0.2, "sample an actual sprint with a lifted heel")
+	t.eq(hits, 0, "shins clear both skirts and the embroidery through the sprint")
+	# the arena's 6 m wall
+	await _place(O + Vector3(23.2, 0.0, 0.0), PI / 2)
+	I.sim_move(0, 1)
+	for i in 180:
+		if P.state == "climb":
+			break
+		await t.physics_frame
+	await _ticks(24)
+	hits = 0
+	var hung := 0
+	for frame in 40:
+		await t.physics_frame
+		await t.process_frame
+		if P.state != "climb":
+			break
+		_skin_all()
+		hits += _shins()
+		hung += 1
 	I.sim_release_all()
 	await _ticks(5)
-	print("  [hem] %d rays, %d intersections, peak heel difference %.3f m" % [count, hits, lift])
-	t.ok(count == 600 and lift > 0.2, "sample an actual sprint with a lifted heel")
-	t.eq(hits, 0, "shins clear both skirts and the embroidery through the sprint")
+	print("  [hem] on the wall: %d rays, %d intersections" % [hung * 10, hits])
+	t.ok(hung == 40, "sample an actual climb")
+	t.eq(hits, 0, "shins clear both skirts on a wall")
+
+
+## How often ten lines, five down each shin, pass through her clothes.
+func _shins() -> int:
+	var hits := 0
+	for side in ["L", "R"]:
+		var knee := _gp[_sk.find_bone("J_Bip_" + side + "_LowerLeg")].origin
+		var foot := _gp[_sk.find_bone("J_Bip_" + side + "_Foot")].origin
+		var axis := (foot - knee).normalized()
+		for d in [Vector3.ZERO, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+			var offset: Vector3 = d.slide(axis).normalized() * 0.039
+			hits += _crossings(knee + offset, knee.lerp(foot, 0.87) + offset)
+	return hits
 
 
 ## Spells with the wand up (raise, channel, summon, sun, moon, throw): the wand and her hands pass through no triangle

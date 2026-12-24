@@ -122,7 +122,7 @@ const PADDY_SHRINE := Vector2(2055.0, -34.0)
 const LAWN_TILES := ["res://render/tex/ground_grass.png", "res://render/tex/ground_grass_n.png",
 	"res://render/tex/ground_clover.png", "res://render/tex/ground_clover_n.png",
 	"res://render/tex/ground_turf.png", "res://render/tex/ground_turf_n.png"]
-const TINY := "Eye|FaceEyeline|FaceEyelash|FaceBrow|FaceMouth|FaceLines|HairBack|cloth_trim|cloth_foot"
+const TINY := "Eye|FaceEyeline|FaceEyelash|FaceBrow|FaceMouth|FaceLines|HairBack|cloth_trim|cloth_foot|cloth_elaina_(metal|gem|paper|stitch|rose$|hemWelt|outsole)"
 
 const SEASONS := preload("res://systems/look/seasons.gd")
 const Lands := preload("res://systems/world/lands.gd")
