@@ -30,8 +30,14 @@ const ROLL := [[0.0, -0.0015, 0.0046, 0.030], [0.0, 0.0044, 0.0034, 0.058], [0.1
 static func apply(root: Node, id: String) -> void:
 	if id in ["char_elaina", "char_elaina_apprentice"]:
 		_once(root, "traveller_blouse", _blouse)
+		_once(root, "traveller_skirt", _skirt)
 	if id == "char_elaina":
 		_once(root, "traveller_coat", _coat)
+
+
+## Her skirt as it is, the shorts under it and the waistband in one draw; pleats and lace are read by number, 1 and 2.
+static func _skirt(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
+	return Grid.few(src, [[0, 3], [1], [2]])
 
 
 static func _once(root: Node, part: String, cut: Callable) -> void:
