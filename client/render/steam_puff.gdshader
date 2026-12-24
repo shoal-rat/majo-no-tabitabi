@@ -63,6 +63,7 @@ void fragment() {
 	vec3 eye = normalize(at - INV_VIEW_MATRIX[3].xyz);
 	float through = pow(max(0.0, dot(eye, normalize(mv_sun_dir))), 5.0) * (1.0 - d * 0.55);
 	vec3 shade = mv_hemi_sky * 0.62 + mv_hemi_gnd * 0.30 + mv_bounce * 0.14;
+	shade = mix(vec3(dot(shade, vec3(0.30, 0.55, 0.15))), shade, 0.40);      // (thin steam before the sky is no bluer than the sky)
 	vec3 c = tint * (shade * (0.80 + 0.24 * nw.y) + mv_sun_col * (0.05 + 0.30 * lit + 0.40 * through));
 	c += tint * glow * (exp(-rise / (high * 0.34)) * (0.75 - 0.45 * nw.y) + 0.05);
 	// soft against rock and water, gone before the eye
