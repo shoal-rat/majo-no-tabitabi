@@ -143,7 +143,9 @@ void vertex() {
 		VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 		NORMAL = normalize(mat3(VIEW_MATRIX) * (M * nm));
 #ifdef CROWN_OUT
-		v_lit = crown_light(NORMAL, mat3(VIEW_MATRIX) * mv_fog.xyz, -normalize(VERTEX), mv_sun_col, mv_cloud_shadow(look_noise, wp), v_sun, v_data.x, v_solid, wp, INV_VIEW_MATRIX);
+		// (the far bodies' stems are wound inside out: the engine turns their normals, so the full shader lights their backs)
+		v_lit = crown_light(v_solid == 2 ? -NORMAL : NORMAL, mat3(VIEW_MATRIX) * mv_fog.xyz, -normalize(VERTEX), mv_sun_col, mv_cloud_shadow(look_noise, wp),
+			v_sun, v_data.x, v_solid, wp, INV_VIEW_MATRIX);
 		v_air = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #endif
 	}

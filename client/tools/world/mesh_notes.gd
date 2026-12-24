@@ -50,7 +50,8 @@ static func _xf(a: Array) -> Transform3D:
 static func _scene(file: String, key: String, to: Transform3D, fixes: Fixes, moss: Moss, mats: Array, out: Dictionary) -> void:
 	if not ResourceLoader.exists(Notes.DIR + file):
 		return
-	var scene: Node3D = (load(Notes.DIR + file) as PackedScene).instantiate()
+	# (as it lies on the disk: a running world lays the fields' meshes on its ground)
+	var scene: Node3D = (ResourceLoader.load(Notes.DIR + file, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate()
 	if key != "":
 		fixes.cut(key, scene)
 	else:
