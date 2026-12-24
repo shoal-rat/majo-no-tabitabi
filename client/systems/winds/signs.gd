@@ -26,7 +26,7 @@ const HUGE := 6.0
 const KETTLE := 46.0                             # m from the lowest of them to the highest
 const OVER := 20.0                               # m the middle of them stays over her, as long as the air reaches
 const NONE := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
-const BREATHS := 6                               # breaths of wind that run up a slope she flies along, or with a valley's wind
+const BREATHS := 8                               # breaths of wind that run up a slope she flies along, or with a valley's wind
 const BUNDLE := 12                               # three strokes and nine flecks each
 const CALLS := {"eagle": ["kite_cry", 1.0], "gull": ["kite_cry", 1.45], "crane": ["goose_high", 1.3]}
 
@@ -357,7 +357,7 @@ func _breaths(dt: float) -> void:
 	_breath_t -= dt
 	var up: bool = S.slope >= 0.9
 	if _breath_t <= 0.0 and (up or S.flow.length_squared() > 0.8):
-		_breath_t = 0.45 if up else 0.9
+		_breath_t = 0.32 if up else 0.6
 		_blow(up)
 	_breath.visible = _t < _breath_end
 	if _breath.visible:

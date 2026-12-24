@@ -6,13 +6,13 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_mix, fog_disabled, skip_vertex_transform;
 #include "res://render/look.gdshaderinc"
 
-const float LONG = 0.42;               // of the way a stroke covers
+const float LONG = 0.27;               // of the way a stroke covers
 
 uniform int breath_each = 12;                 // copies a breath: three strokes, then flecks
 uniform float breath_now = 0.0;
-uniform vec4 breath_from[6];                  // xyz where it begins, w when
-uniform vec4 breath_over[6];                  // xyz the point it goes through in its middle, w how long it lives
-uniform vec4 breath_into[6];                  // xyz where it ends, w a number of its own
+uniform vec4 breath_from[8];                  // xyz where it begins, w when
+uniform vec4 breath_over[8];                  // xyz the point it goes through in its middle, w how long it lives
+uniform vec4 breath_into[8];                  // xyz where it ends, w a number of its own
 varying flat vec3 v_col;
 varying flat float v_kind;             // 0 a stroke, 1 a seed, 2 a leaf
 varying vec2 v_q;
@@ -25,10 +25,11 @@ vec3 curve(int i, float k) {
 	return mix(mix(a, b, k), mix(b, c, k), k);
 }
 
-// the same curve a little to the side, swaying
+// the same curve a little to the side, winding loosely round itself: air has no straight lines
 vec3 strand(int i, float k, float side, float high, float own) {
 	vec3 way = normalize(breath_into[i].xyz - breath_from[i].xyz), out_ = normalize(vec3(way.z, 0.0, -way.x) + vec3(1e-4, 0.0, 0.0));
-	return curve(i, k) + out_ * (side + 2.0 * sin(k * 4.4 + own * 0.35) + 0.6 * sin(k * 9.0 + own)) + vec3(0.0, high + 0.5 * sin(k * 5.0 + own * 1.7), 0.0);
+	float a = k * 6.8 + own;
+	return curve(i, k) + out_ * (side + 2.7 * cos(a)) + vec3(0.0, high + 1.5 * sin(a), 0.0);
 }
 
 void vertex() {
