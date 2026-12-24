@@ -174,6 +174,18 @@ func run(tt) -> void:
 	await _until(func(): return sv.flag("tip_probe_rest"), 5.0)
 	t.ok(sv.flag("tip_probe_rest"), "and is done with")
 
+	# she got off the broom while the words about steering it were up
+	var climb: Dictionary = O.beats.filter(func(b): return b.id == "broom_climb")[0]
+	sv.set_flag(O._flag_of(climb), false)
+	O.s.cur = climb
+	O.s.cur_t = 1.0
+	if ui:
+		ui.coach({"task": "steer"}, &"onboarding")
+	await t.frames(4)
+	t.ok(not P.on_broom and O.state.cur == null and (not card or not card.vis), "on foot the words about steering the broom go")
+	t.ok(not sv.flag("tip_broom_climb"), "and come back on her next flight")
+	sv.set_flag(O._flag_of(climb), true)
+
 	var hints = sv.settings.get("hints", true)
 	sv.settings["hints"] = false
 	O.add({"id": "probe_off", "ctx": func(_s): return true, "max": 10.0, "key": "gameplay.tips.sprint"})
