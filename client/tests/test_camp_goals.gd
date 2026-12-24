@@ -460,7 +460,13 @@ func _quiet() -> void:
 	P.teleport(S.hearth.at + Vector3(1.5, 0.2, 0.0))
 	await _ticks(3)
 	var F = g.sys("campfire")
+	var sv = g.sys("save")
+	var kept := [sv.started, sv.disabled]
+	sv.disabled = true
+	sv.started = true          # nobody sits down before there is a journey
 	t.ok(_hot("campfire.do.sit") != null and F.spots.any(func(s): return s.id == S.id), "after: she can sit down at it")
+	sv.started = kept[0]
+	sv.disabled = kept[1]
 	F.cstate().erase("cup")
 	P.hp = P.max_hp * 0.3
 	t.ok(F.cup() and P.hp > P.max_hp * 0.6, "after: a cup of tea helps")

@@ -105,7 +105,6 @@ func _sunflower(k, p: Vector3, i: int) -> void:
 
 
 func wake() -> void:
-	var W_ = G.sys("weather")
 	_fire = Hearth.new({"size": 0.62, "light": 0.8, "smoke": 1.35, "embers": 5})
 	near_root.add_child(_fire)
 	_fire.global_position = foot + U_ * 0.10

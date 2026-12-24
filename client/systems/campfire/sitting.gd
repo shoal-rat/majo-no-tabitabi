@@ -109,7 +109,7 @@ func _down() -> bool:
 	_choose()
 	if not P.stage_seat(seat, _facing(), true):
 		return false
-	if o.kind != "own" and not o.get("mat", false):
+	if not o.get("mat", false):
 		_mat = MeshInstance3D.new()
 		_mat.mesh = Props.piece("mat")
 		_mat.material_override = W.details.material()

@@ -15,7 +15,7 @@ var F
 var at := Vector3.INF          # where a flame could be kept
 var t := 0.0
 var root: Node3D               # the one that burns
-var _seen := -1.0
+var _seen := -INF              # elements.own_fire_t of the last flame looked at
 var _hot
 var _ember: Fire
 var _handle
@@ -47,11 +47,9 @@ func update(dt: float) -> void:
 		t -= step
 		if t <= 0.0:
 			_forget()
-	if E.own_fire_t > _seen:
-		if _seen < 0.0:
-			_seen = E.own_fire_t
-		elif E.time - E.own_fire_t > 0.25:       # the flame has landed and what it struck has caught
-			_seen = E.own_fire_t
+	if E.own_fire_t > _seen and E.time - E.own_fire_t > 0.25:       # it has landed and what it struck has caught
+		_seen = E.own_fire_t
+		if E.time - _seen < 3.0:
 			_consider(E.own_fire_pos)
 
 

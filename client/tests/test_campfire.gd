@@ -29,7 +29,9 @@ func run(t_) -> void:
 	ui = g.sys("ui")
 	_rules()
 	_words()
-	var before := [g.mode, P.pos, sv.state.duplicate(true)]
+	var before := [g.mode, P.pos, sv.state.duplicate(true), sv.started, sv.disabled]
+	sv.disabled = true
+	sv.started = true
 	g.mode = "play"
 	g.params["god"] = true
 	at = _flat(FLAT)
@@ -44,6 +46,8 @@ func run(t_) -> void:
 	F.start()
 	g.params.erase("god")
 	sv.state = before[2]
+	sv.started = before[3]
+	sv.disabled = before[4]
 	P.teleport(before[1])
 	g.mode = before[0]
 

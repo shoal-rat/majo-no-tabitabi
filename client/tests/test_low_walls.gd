@@ -133,6 +133,9 @@ func _one(kind: String) -> void:
 	t.ok(W.fit(mid, 0.3, 1.0), kind + ": a foe finds its way through")
 	g.params["broom"] = true
 	await _stand(mid - way * 9.0, way)
+	var bells = g.sys("windbells")
+	if bells and not bells.allow_mount(P.pos):
+		return                       # a sleeping wind bell keeps her on the ground here
 	I.sim_tap("broom")
 	await _ticks(40)
 	t.ok(P.on_broom and P.body.collision_mask & Low.LAYER == 0, "%s: the broom does not know it (%s, mask %d)" % [kind, P.state, P.body.collision_mask])
