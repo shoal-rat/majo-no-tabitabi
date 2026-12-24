@@ -1,6 +1,7 @@
 extends RefCounted
 ## byways: what stands beside her way for good holds her. The cottages of the shade's yard and of the dog's meadow have walls,
-## and a roof where it is drawn; the slabs of the standing line are stone as long as they stand still.
+## and a roof where it is drawn; the slabs of the standing line are stone as long as they stand still; the soup's tripod and the
+## choir's stand are solid up to a face.
 
 const Play := preload("res://tests/byways/play.gd")
 const Places := preload("res://systems/byways/places.gd")
@@ -30,6 +31,8 @@ func run(tt) -> void:
 		B.marks.drop(id)
 	t.eq(n, 4, "three cottages in the yard and one in the meadow")
 	await _slabs()
+	await _tall("old_pot", "soup_pot", 1.5)
+	await _tall("tide_seals", "music_stand", 1.25)
 	await H.finish()
 
 
@@ -97,3 +100,16 @@ func _slabs() -> void:
 		piece.tick(0.0)
 		t.ok(piece._w[0].solid.disabled, "one that is awake pushes nobody")
 	B.marks.drop("standing_walkers")
+
+
+## Whoever stands behind it is behind something solid: the lens of a talk goes round it.
+func _tall(id: String, fn: String, up: float) -> void:
+	var stood := 0
+	for piece in await _raised(id):
+		if piece.d.get("fn", "") != fn:
+			continue
+		var at: Vector3 = piece._node.global_position + Vector3.UP * up
+		for way: Vector3 in [Vector3(1.6, 0, 0), Vector3(0, 0, 1.6)]:
+			stood += int(not P.ray(at + way, at - way).is_empty())
+	t.eq(stood, 2, "%s: %s is solid as high as a face" % [id, fn])
+	B.marks.drop(id)
