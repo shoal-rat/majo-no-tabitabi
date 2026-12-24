@@ -229,6 +229,8 @@ func _close(S: Dictionary) -> void:
 	live.erase(S)
 	if is_same(work.get("S"), S):
 		_leave_work()
+	if S.has("black"):
+		_regrow(S, 0.0)
 	var es = G.sys("elements")
 	for q in S.props:
 		if es:
@@ -298,8 +300,10 @@ func _stream(pp: Vector3) -> void:
 
 # ---- small tools -------------------------------------------------------------------------------------------------------
 
+## The ground she sees: between its corners the drawn face can stand a hand higher than the land.
 func _land(x: float, z: float) -> Vector3:
-	return Vector3(x, C.land_at(x, z), z)
+	var w = G.sys("world")
+	return Vector3(x, w.terrain_top_at(x, z) if w and w.has_method("terrain_top_at") else C.land_at(x, z), z)
 
 
 ## How far it is from p to the nearest trunk.
@@ -482,7 +486,10 @@ func _win(S: Dictionary, how := "", at := Vector3.INF) -> void:
 	_dismiss(S, how)
 	var es = G.sys("elements")
 	if es and S.goal == "burn":
-		es.wet_ground(_land(S.x, S.z), S.r + 14.0, 40.0)       # what burns burns down, the meadow does not follow
+		S["black"] = true
+		S.ring_t = 0.0
+		es.wet_ground(_land(S.x, S.z), S.r + 14.0, 40.0)       # what burns burns down, the meadow and the trees do not follow
+		es.quench_trees(_land(S.x, S.z), S.r + 14.0)
 	G.emit("camp:goal", {"id": S.id, "goal": S.goal, "how": how, "pay": n, "x": S.x, "z": S.z})
 	if how == "unseen":              # nobody runs and nobody falls: settled all the same
 		S.camp["told"] = true
@@ -629,15 +636,23 @@ func _quiet(S: Dictionary) -> void:
 	_herd(S, str(S.row.get("herd", "")), S.x + sin(a) * (S.r + 16.0), S.z + cos(a) * (S.r + 16.0))
 
 
-## Fire ran through the grass between the nests: within half a minute of the last one it is green again.
+## Fire ran through the grass between the nests and up a tree or two: within half a minute of the last one it is green again.
 func _green(S: Dictionary, dt: float) -> void:
 	S.ring_t -= dt
-	if S.t < 5.0 or S.t > 31.0 or S.ring_t > 0.0:
-		return
+	if S.has("black") and S.t > 5.0 and S.ring_t < 0.0:
+		_regrow(S, maxf(0.0, 1.0 - (S.t - 5.0) / 25.0))
+
+
+func _regrow(S: Dictionary, left: float) -> void:
 	S.ring_t = 0.5
+	if left <= 0.0:
+		S.erase("black")
 	var es = G.sys("elements")
 	if es and es.get("destruction") != null and es.destruction.has_method("unburn"):
-		es.destruction.unburn(S.x, S.z, S.r + 14.0, maxf(0.0, 1.0 - (S.t - 5.0) / 25.0))
+		es.destruction.unburn(S.x, S.z, S.r + 14.0, left)
+	var cr = G.sys("craft")
+	if cr and cr.has_method("unchar_trees"):
+		cr.unchar_trees(_land(S.x, S.z), S.r + 14.0, 6.0)
 
 
 ## An old camp she comes back to: everything as she left it.
@@ -1002,7 +1017,7 @@ func _drape(c: Vector3, r: float) -> ArrayMesh:
 		for i in 49:
 			var a := TAU * i / 48.0
 			var d := Vector2(sin(a), cos(a)) * (j / 8.0)
-			var y: float = C.land_at(c.x + d.x * r, c.z + d.y * r) + 0.07
+			var y := _land(c.x + d.x * r, c.z + d.y * r).y + 0.07
 			st.set_uv(d)
 			st.set_normal(Vector3.UP)
 			st.add_vertex(Vector3(d.x * r, y - c.y, d.y * r))
@@ -1146,7 +1161,7 @@ func _swing(q: Dictionary, dt: float) -> void:
 			return
 		q.fall += dt
 		var y: float = Props.ARM.y - 0.5 * 14.0 * q.fall * q.fall
-		var floor: float = C.land_at(q.hang.x, q.hang.z) - q.at.y + 0.30
+		var floor: float = _land(q.hang.x, q.hang.z).y - q.at.y + 0.30
 		q.bell.position.y = maxf(floor, y)
 		q.bell.rotation.z = lerpf(q.bell.rotation.z, 1.35, minf(1.0, dt * 6.0))
 		if y <= floor:
@@ -1164,7 +1179,7 @@ func _swing(q: Dictionary, dt: float) -> void:
 
 func _drop_bell(q: Dictionary) -> void:
 	q.fall = 10.0
-	q.bell.position.y = C.land_at(q.hang.x, q.hang.z) - q.at.y + 0.30
+	q.bell.position.y = _land(q.hang.x, q.hang.z).y - q.at.y + 0.30
 	q.bell.rotation.z = 1.35
 
 

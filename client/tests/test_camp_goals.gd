@@ -171,7 +171,7 @@ func _burn() -> void:
 	t.ok(S.props.size() == 3 and S.need == 3, "burn: three nests stand")
 	var free := true
 	for q in S.props:
-		free = free and absf(C.land_at(q.at.x, q.at.z) - q.at.y) < 0.05 and C.is_water(q.at.x, q.at.z) == false
+		free = free and absf(g.sys("world").terrain_top_at(q.at.x, q.at.z) - q.at.y) < 0.05 and C.is_water(q.at.x, q.at.z) == false
 	t.ok(free, "burn: on dry ground")
 	var ln: Dictionary = Go.line()
 	t.ok(ln.get("text", "") == g.t("combat.goal.burn") and ln.need == 3 and ln.have == 0, "burn: the HUD says what to do")
@@ -562,5 +562,25 @@ func _places() -> void:
 						bad.append("ring %d" % k)
 			t.ok(S.goal == (Go.rows[id].then.goal if turn else Go.rows[id].goal) and S.props.size() >= 1 and bad.is_empty(),
 				"%s, %s: everything stands well %s" % [id, S.goal, ", ".join(bad)])
+			if id == "west_nests" and turn == 0:
+				await _trees_too(S)
 			C.clear()
 	Enc.load_state({})
+
+
+## The fire may have gone up a tree: it goes out with the last nest, and a black crown gets its colours back.
+func _trees_too(S: Dictionary) -> void:
+	var cr = g.sys("craft")
+	t.ok(S.trees.size() > 1, "burn: trees stand round the nests")
+	if S.trees.size() < 2:
+		return
+	t.ok(cr.char_tree(S.trees[0].pos), "burn: one is burnt black")
+	E._tree_ignite(S.trees[1], 1.0)
+	await _ticks(2)
+	var r = E._tree_r.get(E._tree_key(S.trees[1].pos))
+	t.ok(r != null and E.st(r, "burning") > 0.0, "burn: another is on fire")
+	Go._win(S)
+	t.ok(r != null and E.st(r, "burning") <= 0.0, "burn: it goes out with the last nest")
+	S.t = 5.0
+	await _secs(9.5)
+	t.ok(not cr.trees.wrecks.has(S.trees[0].id), "burn: and the black one is green again")

@@ -1092,6 +1092,10 @@ func char_tree(pos: Vector3) -> bool:
 	return trees.char_at(pos) if trees else false
 
 
+func unchar_trees(pos: Vector3, r: float, dur: float) -> int:
+	return trees.unchar(pos, r, dur) if trees else 0
+
+
 func _toast(k: String, vars: Dictionary = {}, dur := 2.2) -> void:
 	_toast_text(G.t("craft.toast." + k, vars), dur)
 

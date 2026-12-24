@@ -39,7 +39,8 @@ void fragment() {
 	// five rays to the stones and a slow breath in the middle
 	float ray = abs(fract(a * 5.0 + 0.5) - 0.5);          // a whole fifth is a stone
 	float star = line(ray * r, 0.006) * step(0.42, r) * step(r, 0.80);
-	float veil = (1.0 - smoothstep(0.0, 0.96, r)) * (0.07 + 0.05 * sin(TIME * 2.2)) + held * 0.13 * step(r, 0.965);
+	// held, the light stands along the ring and thins out towards her: a full ring at night is no plate
+	float veil = (1.0 - smoothstep(0.0, 0.96, r)) * (0.07 + 0.05 * sin(TIME * 2.2)) * (1.0 - 0.6 * held) + held * 0.10 * smoothstep(0.30, 0.95, r) * step(r, 0.965);
 	vec3 c = mix(tint, warm, held);
 	float k = clamp(ring + sign_ * step(0.80, r) * step(r, 0.965) + star * 0.7, 0.0, 1.0);
 	float edge = 1.0 - smoothstep(0.975, 1.0, r);

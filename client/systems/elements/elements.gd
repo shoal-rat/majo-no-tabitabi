@@ -1190,6 +1190,13 @@ func _tree_ignite(t: Dictionary, power: float) -> void:
 	ignite(r, power)
 
 
+## Every burning tree within r of pos goes out.
+func quench_trees(pos: Vector3, r: float) -> void:
+	for t in _tree_r.values():
+		if Vector2(t.pos.x - pos.x, t.pos.z - pos.z).length() < r:
+			extinguish(t)
+
+
 func _tree_burnt(r) -> void:
 	var cr = G.sys("craft")
 	if cr and cr.has_method("char_tree"):
