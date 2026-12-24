@@ -202,7 +202,7 @@ func render(keep := "") -> void:
 		heads[c.list[0]] = c
 	var rows := []
 	var first := true
-	var notes := mode == "lore" and data[0].has("addenda")
+	var notes: bool = mode == "lore" and data[0].has("addenda")
 	for q in data:
 		if notes and (first or not q.has("addenda")):
 			K.chapter(list_box, G.t("addenda.name" if first else "ui.journal.lore"), "", false, first)

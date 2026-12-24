@@ -23,7 +23,8 @@ static func begun() -> void:
 
 ## Has this journal the page? From the day she has left home: before that there is nowhere to go.
 static func has() -> bool:
-	return flag() >= 0 and preload("res://systems/onboarding/onboarding.gd").left()
+	var O = G.sys("onboarding")
+	return O != null and flag() >= 0 and O.left()
 
 
 ## quiet: nothing else wants her just now. Opens the page once.
