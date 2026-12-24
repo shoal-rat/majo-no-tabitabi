@@ -1,7 +1,8 @@
 extends Node3D
 ## rider — somebody on a broom who belongs to no cast: the child from the roofs who races her, the letter carrier of the ring courses, and
 ## the pale shape that flies her own best run once more. The body is loaded in the background; until it is there the broom flies alone.
-##   Rider.make({asset, file (under assets/web/models/), tint? [[material regex, "#colour"]], scale? = 1, pale? (a ghost of that colour)})
+##   Rider.make({asset, file (under assets/web/models/), tint? [[material regex, "#colour"]], scale? = 1, pale? (a ghost of that colour),
+##              foot? (no broom: somebody who stands there), clip? = "sit_broom"})
 ##   → add it to the tree, then fly(p, v, dt) every frame: she sits at p, looks along v, leans into her turns · wait(p, to, dt) hovers.
 
 const Travellers := preload("res://systems/errands/travellers.gd")
@@ -28,10 +29,11 @@ func _ready() -> void:
 	_seat = Node3D.new()
 	add_child(_seat)
 	_seat.scale = Vector3.ONE * float(_d.get("scale", 1.0))
-	_broom = PlayerProps.broom()
-	_broom.position = Broom.SEAT
-	_seat.add_child(_broom)
-	_fade(_broom)
+	if not _d.get("foot", false):
+		_broom = PlayerProps.broom()
+		_broom.position = Broom.SEAT
+		_seat.add_child(_broom)
+		_fade(_broom)
 	var path := DIR + str(_d.file)
 	if ResourceLoader.exists(path):
 		ResourceLoader.load_threaded_request(path)
@@ -56,7 +58,7 @@ func _process(dt: float) -> void:
 		tint.append([r[0], int(Color(str(r[1])).to_rgba32() >> 8), true])
 	Travellers.paint(actor, tint)
 	actor.fidgets = false
-	actor.play("sit_broom")
+	actor.play(str(_d.get("clip", "sit_broom")))
 	_fade(actor)
 
 
