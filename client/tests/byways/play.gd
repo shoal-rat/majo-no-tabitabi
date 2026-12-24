@@ -739,6 +739,10 @@ func _k_herd(r, o, how: String) -> void:
 	var t1 := t0 - 9.0
 	while not o.over and not r.closed and R.game_time() - t0 < LIMIT_HERD:
 		await R.f(1)
+		if f.g == null:                      # she was far off for a while: the fold stands there anew
+			await R.until(func(): return o._f != null and o._f.g != null, 6.0)
+			f = o._f if o._f else f
+			continue
 		if trace and R.game_time() - t1 > 15.0:
 			t1 = R.game_time()
 			var c := Vector2.ZERO
@@ -847,7 +851,7 @@ func _k_build(r, o, how: String) -> void:
 	var a: Vector3 = o.place("a")
 	var b: Vector3 = o.place("b")
 	var side := (b - a).cross(Vector3.UP).normalized()
-	var beams: Array = r.things.filter(func(x): return x.type == "bw_beam")
+	var beams: Array = r.things.filter(func(x): return is_instance_valid(x) and x.type == "bw_beam")
 	var want := 2 if how == "firm" or o.d.get("firm", false) else 1
 	var n := 0
 	for part in beams:
