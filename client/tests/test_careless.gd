@@ -34,7 +34,7 @@ func run(t_) -> void:
 	var tale := str(g.params.get("story", ""))
 	if g.params.has("prompts"):
 		await _prompts()
-	var ids := str(g.params.get("byways", "none" if tale != "" or g.params.has("prompts") else "crossroad_soup,walking_stones,lantern_load"))
+	var ids := str(g.params.get("byways", "none" if tale != "" or g.params.has("prompts") else "crossroad_soup,walking_stones,good_night"))
 	var cut: bool = g.params.has("cut")
 	if ids != "none":
 		await _sweep(ids, [[]] if cut else Reader.Acts.ALL.map(func(a): return [a]) if acts[0] == "all" else [Array(acts)], [["leave", 0], ["kill", 1]] if cut else [])
