@@ -2,13 +2,14 @@ extends RefCounted
 ## signs — how one sees that the air goes up (docs/systems/winds.md): birds that circle in it, what the wind has picked up
 ## in a slow spiral, grass that leans in at its foot, a small cloud over it that grows with the sun. And what it does to
 ## her: the coat lifts, the wind in her ears opens, the lens leans back.
-## Three draws for all columns in sight (birds, drift, lines), one for the clouds, one for the two birds that fly before her;
-## nothing is drawn when there is none.
+## Three draws for all columns in sight (birds, drift, lines), one for the clouds, one for the two birds that fly before her,
+## one for the breaths of wind on a slope; nothing is drawn when there is none.
 
 const Meshes := preload("res://systems/life/small_meshes.gd")
 const Kinds := preload("res://systems/life/small_kinds.gd")
 const Heap := preload("res://systems/winds/heap.gd")
 const COLUMN := preload("res://systems/winds/column.gdshader")
+const BREATH := preload("res://systems/winds/breath.gdshader")
 
 const MOST := 3                                  # columns with birds and drift
 const RING := 14                                 # birds a column at most
@@ -25,7 +26,8 @@ const HUGE := 6.0
 const KETTLE := 46.0                             # m from the lowest of them to the highest
 const OVER := 20.0                               # m the middle of them stays over her, as long as the air reaches
 const NONE := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
-const STREAKS := 4                               # threads of air that run up a slope she flies along
+const BREATHS := 6                               # breaths of wind that run up a slope she flies along, or with a valley's wind
+const BUNDLE := 12                               # three strokes and nine flecks each
 const CALLS := {"eagle": ["kite_cry", 1.0], "gull": ["kite_cry", 1.45], "crane": ["goose_high", 1.3]}
 
 var S                                            # winds
@@ -57,21 +59,18 @@ var _loop = null
 var _rows := {}                                  # species -> [packed a, packed b, size, legs and neck, speed, hz, amp, g_amp, beak]
 
 
-class Streak:
-	var p := Vector3.ZERO
-	var t := -1.0                                # s it has been running; below 0: none
-	var life := 1.3
-	var over := 5.0                              # m over the ground when it began
-	var trail = null
-
-var _streaks: Array[Streak] = []
-var _streak_t := 0.0
+var _breath: MultiMeshInstance3D
+var _breath_mat: ShaderMaterial
+var _from := PackedVector4Array()                # where each begins, and when
+var _over := PackedVector4Array()                # what it goes over, and for how long
+var _into := PackedVector4Array()                # where it ends
+var _breath_t := 0.0                             # s to the next
+var _breath_i := 0
+var _breath_end := 0.0
 
 
 func _init(winds) -> void:
 	S = winds
-	for i in STREAKS:
-		_streaks.append(Streak.new())
 	root.name = "winds"
 	var tier := str(G.quality.get("name", "high"))
 	_share = float(FLOCK.get(tier, 1.0))
@@ -87,8 +86,16 @@ func _init(winds) -> void:
 	root.add_child(near.node)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
-	_drift = _swarm("drift", quad, int(EACH.get(tier, 90)), false)
-	_lines = _swarm("lines", _stroke(22), int(LINES.get(tier, 6)), true)
+	var strip := _stroke(22)
+	_drift = _swarm("drift", quad, _column(int(EACH.get(tier, 90)), false))
+	_lines = _swarm("lines", strip, _column(int(LINES.get(tier, 6)), true))
+	_breath_mat = ShaderMaterial.new()
+	_breath_mat.shader = BREATH
+	_breath_mat.set_shader_parameter("breath_each", BUNDLE)
+	_breath = _swarm("breath", strip, _breath_mat, BUNDLE * BREATHS)
+	_from.resize(BREATHS)
+	_over.resize(BREATHS)
+	_into.resize(BREATHS)
 	for k in ["swallow", "crow", "gull", "eagle", "crane", "goose"]:
 		_rows[k] = _species(k)
 
@@ -105,22 +112,27 @@ static func _pack(c: Color) -> float:
 	return float(roundi(c.r * 255.0) + roundi(c.g * 255.0) * 256 + roundi(c.b * 255.0) * 65536)
 
 
-func _swarm(what: String, mesh: Mesh, each: int, lines: bool) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = each * MOST
-	for i in mm.instance_count:
-		mm.set_instance_transform(i, Transform3D())
+func _column(each: int, lines: bool) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = COLUMN
 	m.set_shader_parameter("each", each)
 	m.set_shader_parameter("lines", lines)
 	_mats.append(m)
+	return m
+
+
+## n copies of a mesh whose shader works out where each of them is.
+func _swarm(what: String, mesh: Mesh, mat: ShaderMaterial, n := 0) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = n if n > 0 else int(mat.get_shader_parameter("each")) * MOST
+	for i in mm.instance_count:
+		mm.set_instance_transform(i, Transform3D())
 	var mi := MultiMeshInstance3D.new()
 	mi.name = what
 	mi.multimesh = mm
-	mi.material_override = m
+	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-4000, -100, -4000), Vector3(8000, 1600, 8000))
 	mi.visible = false
@@ -177,7 +189,7 @@ func tick(dt: float) -> void:
 	if up and up.has_method("birds"):
 		up.birds(near, _rows, _t)
 	near.commit()
-	_slope(dt)
+	_breaths(dt)
 	_her(dt)
 
 
@@ -339,38 +351,45 @@ func _grass(s, dt: float) -> void:
 	wake.gust(p, 5.2, 0.62, -out * 2.0 + Vector3(-sin(a), 0, cos(a)) * 0.8)
 
 
-## Where a slope turns the breeze up one sees it run: thin threads of air from below her, up over the edge.
-func _slope(dt: float) -> void:
-	_streak_t -= dt
-	if S.slope < 0.9 and _streak_t < -2.0:
-		return
+## Where a slope turns the breeze up one sees it go: breaths of wind from below her, up over the edge. Along a brook they
+## go with its valley, fewer and lower: up it by day, down to the sea at night. Each is worked out once, when it begins.
+func _breaths(dt: float) -> void:
+	_breath_t -= dt
+	var up: bool = S.slope >= 0.9
+	if _breath_t <= 0.0 and (up or S.flow.length_squared() > 0.8):
+		_breath_t = 0.45 if up else 0.9
+		_blow(up)
+	_breath.visible = _t < _breath_end
+	if _breath.visible:
+		_breath_mat.set_shader_parameter("breath_now", _t)
+
+
+func _blow(up: bool) -> void:
 	var W = G.sys("world")
 	var E = G.sys("elements")
-	var fx = G.sys("fx")
 	var P = G.sys("player")
-	if W == null or E == null or fx == null or P == null:
+	if W == null or E == null or P == null:
 		return
-	var b: Vector3 = E.breeze()
+	var b: Vector3 = E.breeze() if up else Vector3(S.flow.x, 0, S.flow.y)
 	var way := Vector3(b.x, 0, b.z).normalized()
-	for s in _streaks:
-		if s.t < 0.0:
-			if S.slope >= 0.9 and _streak_t <= 0.0:
-				_streak_t = 0.34
-				var f := Vector3(P.vel.x, 0, P.vel.z).limit_length(1.0)
-				s.p = P.visual_pos + f * randf_range(10.0, 34.0) + Vector3(-f.z, 0, f.x) * randf_range(-11.0, 11.0) - way * 9.0
-				s.over = clampf(P.visual_pos.y - W.height_at(s.p.x, s.p.z) + randf_range(-9.0, 3.0), 2.0, 34.0)
-				s.t = 0.0
-				s.life = randf_range(1.1, 1.7)
-				s.trail = fx.trail({"color": Color("f2f7ff"), "width": 0.055, "life": 0.6, "intensity": 0.42})
-			continue
-		s.t += dt
-		s.p += way * (13.0 * dt)
-		s.p.y = lerpf(s.p.y, W.height_at(s.p.x, s.p.z) + s.over + 4.0 * s.t * s.t, 1.0 - exp(-9.0 * dt)) if s.t > dt * 1.5 else W.height_at(s.p.x, s.p.z) + s.over
-		s.trail.push(s.p)
-		if s.t > s.life:
-			s.trail.stop()
-			s.trail = null
-			s.t = -1.0
+	var f := Vector3(P.vel.x, 0, P.vel.z).limit_length(1.0)
+	var c: Vector3 = P.visual_pos + f * randf_range(14.0, 46.0) + Vector3(-f.z, 0, f.x) * randf_range(-14.0, 14.0)
+	var g: float = W.height_at(c.x, c.z)
+	var over := clampf(P.visual_pos.y - g + randf_range(-12.0, 0.0), 3.0, 26.0 if up else 14.0)
+	var p := c - way * 21.0
+	var q := c + way * 27.0
+	p.y = W.height_at(p.x, p.z) + over * 0.6 + 1.5
+	c.y = maxf(g, maxf(W.height_at(c.x - way.x * 8.0, c.z - way.z * 8.0), W.height_at(c.x + way.x * 8.0, c.z + way.z * 8.0))) + over
+	q.y = maxf(W.height_at(q.x, q.z) + over, c.y) + (7.0 if up else 0.5)
+	var life := randf_range(1.9, 2.5) if up else randf_range(2.8, 3.6)
+	_breath_i = (_breath_i + 1) % BREATHS
+	_from[_breath_i] = Vector4(p.x, p.y, p.z, _t)
+	_over[_breath_i] = Vector4(c.x, c.y, c.z, life)
+	_into[_breath_i] = Vector4(q.x, q.y, q.z, randf() * 9.0)
+	_breath_end = maxf(_breath_end, _t + life)
+	_breath_mat.set_shader_parameter("breath_from", _from)
+	_breath_mat.set_shader_parameter("breath_over", _over)
+	_breath_mat.set_shader_parameter("breath_into", _into)
 
 
 # ---- on her ------------------------------------------------------------------------------------------------------------

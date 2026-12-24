@@ -8,7 +8,7 @@ that goes up and down, and now and then somebody else who is up there.
 |---|---|
 | `air.gd` | every number, pure: warmth by the hour, slopes, cold water, valleys, what the broom takes, how one circles |
 | `winds.gd` | which places are warm now, what the air does at her place, the first time up to a top, the journal pages |
-| `signs.gd`, `column.gdshader` | how one sees and hears it: birds, seeds and strokes, the clouds, threads on a slope; coat, sound and lens |
+| `signs.gd`, `column.gdshader` | how one sees and hears it: birds, seeds and strokes, the clouds, threads on slopes and in valleys; coat, sound and lens |
 | `heap.gd`, `heap.gdshader` | clouds one can fly up to: round lobes on cards, worn by the sky's own cloud volume, in the sky's colours |
 | `sky.gd`, `crossings/<kind>.gd` | the six things that cross her way, one at a time |
 
@@ -43,15 +43,16 @@ down, 25 s on a full breath: 240 m round the column lie open to her.
 A stranger has to read it as air from 200 m, without a glowing pillar and without a ring.
 
 - Birds that go round in it, wings still, a little higher than she is wherever she is (`KETTLE`, `OVER`): storks over
-  meadows, eagles over rock, gulls by the sea, crows over fields and roofs. They never get smaller than 13 mrad.
+  meadows, eagles over rock, gulls by the sea, crows over fields and roofs. They never get smaller than 24 mrad.
 - What lies about goes up in two loose ribbons from the foot: seeds, petals, heather, leaves, chaff, dust, ash; pale strokes
-  beside them. One MultiMesh for all columns in sight; the shader works a copy's place out from its number, nothing is
-  written per frame but three uniforms.
-- A small cloud over it, larger with the sun, from 1700 m off. Grass at the foot leans in.
+  beside them. One MultiMesh for the three nearest columns; the shader works a copy's place out from its number, and three
+  uniforms follow twice a second. A column keeps its third of the copies and its birds for as long as it is in sight.
+- A small cloud over each of the six nearest, larger with the sun, from 1700 m off. Grass at the foot leans in.
 - The birds' cries within 260 m. Inside, two of them come over and fly before her on her circle.
 - She banks, the coat lifts, the wind in her ears opens, the lens leans back. At the top (80 % of the height) it opens wide
   for four seconds, stray stars within 900 m are marked, and the place has its line in her voice, once.
-- On a windward slope thin threads of air run up from below her and over the edge.
+- On a windward slope thin threads of air run up from below her and over the edge. Along a brook a few of them go with the
+  wind of its valley.
 
 ## What crosses her way
 
@@ -62,7 +63,7 @@ day's purse is 60 stardust for all of them together (`PURSE`).
 
 | Kind | When | What she sees and does | What it gives |
 |---|---|---|---|
-| geese | day, dry | they come up from behind, honking, and keep level 8.5 m to her side for 18 s; the short arm has a place free between two threads of air. Four seconds in it and they turn towards something she has not found (within 900 m) | 4 mana a second in the line; the way there |
+| geese | day, dry | they come up from behind, honking, and keep level 8.5 m to her right for 18 s; the short arm has a place free between two threads of air. Four seconds in it and they turn towards something she has not found (within 900 m) | 4 mana a second in the line; the way there |
 | kite | day, dry | a red paper kite against the sky with a loose string, a child running under it. Twelve seconds to have it by the string (3.6 m), then back down to the child | 15 stardust, and a byway's rumour if there is one left |
 | sparks | clear nights | a slow fireball crosses the sky and breaks; its five pieces hang there and come down one after the other before her, a tone higher each (6 m) | 3 stardust each |
 | storm | cloudy, or afternoons | one cloud a quarter of a kilometre wide with its own rain: round it or through it. Feelers show 1.2 s ahead where it strikes (6.5 m, 18 damage); three to five drops of glass hang in it; its middle lifts 6 m/s | 4 stardust a drop |
@@ -106,4 +107,4 @@ COST
 towns, calm; tops, journal, save), `tests/test_sky_events.gd` (each crossing flown with real keys by somebody who wants what it
 gives, and once by somebody who does not care; the purse; when nothing may come).
 
-Not done: the sky pedlar and the moth ambush of the design; a sign for the valley wind (it is felt, not seen).
+Not done: the sky pedlar and the moth ambush of the design.

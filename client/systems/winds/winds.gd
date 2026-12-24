@@ -43,6 +43,7 @@ var column: Spot = null
 var deep := 0.0
 var lift := 0.0                  # what the air under her does, smoothed (the camera and the sound follow it)
 var slope := 0.0                 # what of it the slope under her gives
+var flow := Vector2.ZERO         # the wind of the valley she is in, (x, z)
 var calm := true
 var here := Vector3.ZERO
 var signs
@@ -161,6 +162,8 @@ func still(x: float, z: float, above: float) -> bool:
 
 
 func _feel(p: Vector3) -> Vector3:
+	slope = 0.0
+	flow = Vector2.ZERO
 	var W = G.sys("world")
 	var E = G.sys("elements")
 	var P = G.sys("player")
@@ -174,7 +177,6 @@ func _feel(p: Vector3) -> Vector3:
 		return Vector3.ZERO
 	var night := weather("night")
 	var out := Vector3.ZERO
-	slope = 0.0
 	if wet:
 		out.y += Air.sink(night, above)
 	elif above < Air.RIDGE_HIGH:
@@ -195,8 +197,9 @@ func _feel(p: Vector3) -> Vector3:
 				down = line[i + 1] - line[i]
 		if best < Air.VALLEY_WIDE * Air.VALLEY_WIDE:
 			var v := Air.valley(down.normalized(), sqrt(best), night) * (1.0 - smoothstep(50.0, 110.0, above))
-			out.x += v.x
-			out.z += v.y
+			flow += v
+	out.x += flow.x
+	out.z += flow.y
 	if sky.now and sky.now.has_method("push"):
 		out += sky.now.push(p)
 	return out
@@ -297,6 +300,7 @@ func _physics_process(dt: float) -> void:
 		_want = _feel(p) if flying else Vector3.ZERO
 		if not flying:
 			slope = 0.0
+			flow = Vector2.ZERO
 	_base = _base.lerp(_want, 1.0 - exp(-3.0 * dt))
 	_ridge_t = _ridge_t + dt if flying and column == null and sky.now == null and _base.y > 1.8 else 0.0
 	if _ridge_t > 5.0:

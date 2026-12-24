@@ -42,6 +42,7 @@ func run(t_) -> void:
 	await _circle_broom()
 	await _circle_wings()
 	await _slope()
+	await _breaths()
 	await _cold_water()
 	_save()
 
@@ -155,8 +156,9 @@ func _day() -> void:
 ## On the broom, at cruise from outside: over the rim she leans to one side and holds it.
 func _circle_broom() -> void:
 	fair(13.0)
-	for side: float in [1.0, -1.0]:
-		var s = spot("home")
+	for row: Array in [["home", 1.0], ["home", -1.0], ["bath", 1.0]]:        # the widest sort and the narrowest
+		var s = spot(row[0])
+		var side: float = row[1]
 		if P.on_broom:
 			P.broom.dismount("dive")
 		put(s.at + Vector3(0, 34, -70), 0.0)
@@ -181,7 +183,7 @@ func _circle_broom() -> void:
 			turned += angle_difference(last, P.yaw) * -side
 			last = P.yaw
 		I.sim_move(0, 0)
-		print("SAY broom column, side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1))
+		print("SAY broom column ", s.id, ", side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1))
 		t.ok(P.state == "broom", "she is still on it (%s)" % P.state)
 		t.ok(P.pos.y - y0 > 60.0, "fourteen seconds of circling without the climb key: 60 m and more (%.1f)" % (P.pos.y - y0))
 		t.ok(out < s.r, "the circle stays in the column (%.1f of %.0f)" % [out, s.r])
@@ -229,6 +231,22 @@ func _slope() -> void:
 	var f: Vector3 = S._feel(at)
 	var push: float = Vector2(b.x, b.z).dot(slope)
 	t.ok(signf(f.y) == signf(push), "with the wind from %s the air goes %s (%.2f)" % [b.snapped(Vector3.ONE * 0.1), "up" if push > 0 else "down", f.y])
+
+
+## What one sees of it goes over the ground and never through it, on a slope and in a valley.
+func _breaths() -> void:
+	var low := INF
+	for m: Array in [[612, -440], [1060, 400], [-780, -820], [2200, 60], [120, 525]]:
+		put(Vector3(m[0], maxf(W.height_at(m[0], m[1]), 0.0) + 24.0, m[1]), 0.6)
+		await ticks(2)
+		S.flow = Vector2(-1.2, 0.9)
+		for i in 12:
+			S.signs._blow(i % 2 == 0)
+		for i in S.signs.BREATHS:
+			for p: Vector4 in [S.signs._from[i], S.signs._over[i], S.signs._into[i]]:
+				low = minf(low, p.y - W.height_at(p.x, p.z))
+	t.ok(low > 1.4, "a breath of wind keeps over the ground (%.1f)" % low)
+	S.flow = Vector2.ZERO
 
 
 func _cold_water() -> void:

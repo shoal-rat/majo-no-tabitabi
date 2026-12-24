@@ -67,6 +67,8 @@ func tick(dt: float, p: Vector3) -> bool:
 		var s := _live[i]
 		_move(s, dt, p)
 		if s.trail:
+			if s.t >= 0.0:           # a thread beside her, and still a tail one sees from far
+				s.trail.width = 0.06 + 0.4 * smoothstep(10.0, 75.0, s.p.distance_to(p))
 			s.trail.push(s.p)
 		if s.light:
 			s.light.pos = s.p
