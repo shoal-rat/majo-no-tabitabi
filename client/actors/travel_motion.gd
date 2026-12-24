@@ -440,7 +440,7 @@ func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
 	elif _wardrobe == "char_elaina_voile":
 		h = Vector3(-0.198, 0.0, 0.046) if right else Vector3(0.198, 0.0, 0.052)
 	elif _apprentice:
-		h = Vector3(-0.212, 0.0, 0.056) if right else Vector3(0.212, 0.0, 0.062)
+		h = Vector3(-0.208, 0.0, 0.084) if right else Vector3(0.207, 0.0, 0.088)
 	else:
 		h = Vector3(-0.185, 0.0, 0.086) if right else Vector3(0.183, 0.0, 0.062)
 		if _wardrobe == "char_elaina_swim_a":

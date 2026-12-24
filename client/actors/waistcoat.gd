@@ -4,11 +4,11 @@ extends RefCounted
 ## it, each with a corded edge that lies on the shirt: from the point of the shoulder down before the arm and up behind it.
 const Grid := preload("res://actors/cloth_grid.gd")
 const FINER := Vector2i(4, 2)
-const HOLE := Vector4(-0.010, 1.170, 0.064, 0.111)      # an armhole seen from the side: its middle (forward, height) and half its width and height (m)
-const INNER := 0.062                                    # m from the middle of the back: no hole reaches in further
+const MIDDLE := Vector3(0.152, 1.180, 0.001)            # a hole is what lies in an ellipsoid round the shoulder: where it is (m) …
+const REACH := Vector3(0.068, 0.118, 0.055)             # … and how far it reaches in, up and down, forward and back
 const FACING := Color("8e7399")
-const CORD := Color("8a6a78")
-const EDGE := 0.0024                                    # m, half the cord's thickness
+const CORD := Color("a98b92")
+const EDGE := 0.0020                                    # m, half the cord's thickness
 
 
 ## The waistcoat's arrays (seven rows of 49 threads, already shaped) with armholes and vertex colours; `a` itself when it is no such grid.
@@ -87,13 +87,11 @@ static func cut(a: Array) -> Array:
 
 
 static func _off(p: Vector3) -> float:
-	if absf(p.x) < INNER:
-		return 1.0
-	return Vector2((p.z - HOLE.x) / HOLE.z, (p.y - HOLE.y) / HOLE.w).length() - 1.0
+	return ((Vector3(absf(p.x), p.y, p.z) - MIDDLE) / REACH).length() - 1.0
 
 
 static func _round(p: Vector3) -> float:
-	return atan2((p.y - HOLE.y) / HOLE.w, (p.z - HOLE.x) / HOLE.z)
+	return atan2((p.y - MIDDLE.y) / REACH.y, (p.z - MIDDLE.z) / REACH.z)
 
 
 static func _used(index: PackedInt32Array) -> PackedInt32Array:

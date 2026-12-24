@@ -165,7 +165,7 @@ static func _shape(piece: StringName, a: Array, mat: StandardMaterial3D) -> bool
 		elif piece == &"mother_sash":
 			var low := 1.0 - smoothstep(0.438, 0.57, point.y)
 			var edge := 1.0 - smoothstep(0.0, 0.036, minf(uv[i].x, 1.0 - uv[i].x))
-			colors[i] = Color.WHITE.lerp((Color("9ea99a") if inn else Color("de958c")).srgb_to_linear(), maxf(low * 0.83, edge * 0.71))
+			colors[i] = Color.WHITE.lerp((Color("9ea99a") if inn else Color("de958c")).srgb_to_linear(), maxf(low * 0.45, edge * 0.71))
 	if not colors.is_empty():
 		mat.vertex_color_use_as_albedo = true
 		a[Mesh.ARRAY_COLOR] = colors
@@ -244,8 +244,6 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			if p.y < 0.991:
 				p.x *= 0.90
 				p.z *= 0.947
-			# Its square shoulders go in under the caps of the sleeves.
-			p.x *= 1.0 - 0.25 * smoothstep(1.15, 1.235, p.y) * smoothstep(0.047, 0.037, Vector2(p.y - 1.2255, p.z - 0.005).length()) * smoothstep(0.085, 0.120, x)
 			# It stands open round the neck, lowest in front, instead of closing under the chin.
 			if x < 0.12:
 				var open := smoothstep(1.258, 1.300, p.y)

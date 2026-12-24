@@ -40,11 +40,12 @@ const OVER_JABOT := [Vector2(1.286, 0.0710), Vector2(1.270, 0.0890), Vector2(1.2
 ## before the line), depth of the colour
 const KNOT := [[1.3105, 0.0090, 0.0350, 0.3], [1.2895, 0.0105, 0.0600, 0.8], [1.2900, 0.0145, 0.0030, 0.2], [1.2835, 0.0165, 0.0170, 0.0],
 	[1.2755, 0.0164, 0.0135, 0.0], [1.2670, 0.0145, 0.0108, 0.1], [1.2600, 0.0112, 0.0045, 0.6]]
-## the yoke from its little frill down over the chest: height, half width, how far it reaches forward and back
-const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620], [1.3125, 0.0465, 0.0370, 0.0570], [1.2990, 0.0600, 0.0500, 0.0680], [1.2790, 0.0890, 0.0690, 0.0840],
-	[1.2480, 0.1300, 0.0800, 0.0850], [1.2050, 0.1480, 0.1010, 0.0900]]
+## the yoke from its little frill down over the chest: height, half width, how far it reaches forward and back, how much narrower it
+## is over the shoulders (part), how far it fills out before them (the opening of the shawl shows nothing else)
+const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620, 0.0, 0.0], [1.3125, 0.0465, 0.0370, 0.0570, 0.0, 0.0], [1.2990, 0.0600, 0.0500, 0.0680, 0.0, 0.004],
+	[1.2790, 0.0890, 0.0690, 0.0840, 0.0, 0.012], [1.2480, 0.1300, 0.0800, 0.0850, 0.10, 0.016], [1.2050, 0.1480, 0.1010, 0.0900, 0.16, 0.016]]
 const BAND := [[1.3195, 0.0478, 0.0482, 0.0482], [1.3125, 0.0432, 0.0436, 0.0436], [1.2980, 0.0500, 0.0500, 0.0500]]      # its inside, the same way
-const OVER_SHOULDER := [1.3235, 1.3160, 1.3150, 1.3100, 1.2965, 1.2880]     # its heights at the sides, where it goes over the shoulders
+const OVER_SHOULDER := [1.3235, 1.3160, 1.3150, 1.3080, 1.2860, 1.2620]     # its heights at the sides, where it goes over the shoulders
 ## half a man's collar from its front edge round to the nape: degrees at the neck, then degrees, height and reach of the lower edge
 const LEAF := [[8.0, 24.0, 1.2240, 0.0900], [13.0, 31.0, 1.2310, 0.0930], [20.0, 41.0, 1.2400, 0.0955], [31.0, 53.0, 1.2480, 0.0970],
 	[45.0, 66.0, 1.2570, 0.0985], [62.0, 79.0, 1.2670, 0.0960], [80.0, 93.0, 1.2700, 0.0930], [99.0, 109.0, 1.2690, 0.0935],
@@ -108,11 +109,13 @@ static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 			var deg := remap(absf(u), 0.0, 0.84, 0.0, 118.0) if absf(u) < 0.84 else remap(absf(u), 0.84, 1.0, 118.0, 180.0)
 			var turn := deg_to_rad(deg * signf(u))
 			var pleat := cos(turn * 24.0 + 0.8 * sin(3.0 * turn)) * smoothstep(150.0, 118.0, deg) if fine else 0.0
-			var y := lerpf(YOKE[r][0], OVER_SHOULDER[r], smoothstep(0.55, 0.95, absf(sin(turn))))
-			var reach: float = YOKE[r][2] + 0.010 if cos(turn) > 0.0 else YOKE[r][3] - 0.010
+			var side := absf(sin(turn))
+			var y := lerpf(YOKE[r][0], OVER_SHOULDER[r], smoothstep(0.55, 0.95, side))
+			var wide: float = YOKE[r][1] * (1.0 - YOKE[r][4] * smoothstep(0.70, 0.97, side))
+			var reach: float = YOKE[r][2] + 0.010 + YOKE[r][5] * pow(sin(2.0 * turn), 2.0) if cos(turn) > 0.0 else YOKE[r][3] - 0.010
 			var out := Vector3(sin(turn), 0.0, cos(turn))
 			var i := r * s.cols + j
-			s.p[i] = Vector3(out.x * float(YOKE[r][1]), y, out.z * reach - 0.010) + out * (0.0032 + 0.0026 * open * pleat)
+			s.p[i] = Vector3(out.x * wide, y, out.z * reach - 0.010) + out * (0.0032 + 0.0026 * open * pleat)
 			s.uv[i] = Vector2(4.0 * j / (s.cols - 1), 1.0 - float(r) / (s.rows - 1))
 			_trunk(s, i, y, binds, 1.0)
 			tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), open * maxf(-pleat, 0.0) * 0.8))

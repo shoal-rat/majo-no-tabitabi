@@ -13,7 +13,7 @@
 "clerk": [["_hair$", "#8c4d42"], ["hairShade$", "#743f39"], ["hairGlint$", "#bc8c7c"], ["_(blouse|collar)$", "#eee4dc"], ["_(skirt|sash)$", "#8c3f4c"], ["shawl", "#f1e5e2"]],
 "oldWitch": [["_hair$", "#cfc3d4"], ["hairShade$", "#b3a5bd"], ["hairGlint$", "#f2ecf5"], ["_(coat|hat|hatEdge)$", "#5d5265"], ["_(lining|hatUnder)$", "#4c4256"], ["hatRibbon$", "#ad9060"], ["_accent$", "#a04450"], ["_collar$", "#665a70"], ["_edge$", "#c3a7b4"], ["_blouse$", "#f1e8e6"]],
 "flowerGirl": [["_hair$", "#d29a68"], ["hairShade$", "#ae7e59"], ["hairGlint$", "#e5b892"]],
-"jeweller": [["_hair$", "#87736f"], ["hairShade$", "#705e5f"], ["hairGlint$", "#b9a296"], ["_coat$", "#64294f"], ["_blouse$", "#70355c"], ["_collar$", "#efe6dc"], ["_skirt$", "#463540"]],
+"jeweller": [["_hair$", "#87736f"], ["hairShade$", "#705e5f"], ["hairGlint$", "#b9a296"], ["_coat$", "#582242"], ["_blouse$", "#61294a"], ["_collar$", "#efe6dc"], ["_skirt$", "#463540"]],
 "resident1": [["_hair$", "#925e4a"], ["hairShade$", "#794d40"], ["hairGlint$", "#c09581"], ["shawl", "#efe4d2"], ["_blouse$", "#e9dcc6"], ["_collar$", "#f1e6d2"], ["_sash$", "#857c68"], ["_skirt$", "#6b6556"]],
 "resident3": [["_hair$", "#6a4540"], ["hairShade$", "#583937"], ["hairGlint$", "#a9877b"], ["shawl", "#f0dfc4"], ["_blouse$", "#ece3dc"], ["_collar$", "#f3ece4"], ["_sash$", "#5a6884"], ["_skirt$", "#4b5874"]],
 "bookseller": [["_hair$", "#9c5a42"], ["hairShade$", "#814a39"], ["hairGlint$", "#c6937c"], ["shawl", "#ead9bb"], ["_blouse$", "#ecdfd2"], ["_collar$", "#f4ebe0"], ["_(skirt|sash)$", "#8c3f4c"]],
