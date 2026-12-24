@@ -73,6 +73,16 @@ static func face(role: String, weight: int = 400, spacing_em: float = 0.0, size:
 	return fv
 
 
+## Has the serif subset every character of it? (Latin, digits and marks it always has.)
+static func whole(text: String) -> bool:
+	var f := base("display")
+	for i in text.length():
+		var c := text.unicode_at(i)
+		if c > 0x2e7f and not f.has_char(c):
+			return false
+	return true
+
+
 static func display(weight: int = 600, spacing_em: float = 0.0, size: float = 15.0) -> Font:
 	return face("display", weight, spacing_em, size)
 
