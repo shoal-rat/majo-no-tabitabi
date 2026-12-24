@@ -40,6 +40,7 @@ func run(t) -> void:
 		R.settle(Vector3(float(c[0]) + 2400.0 * (1.0 if float(c[0]) < 0.0 else -1.0), 60.0, float(c[1])))
 		t.ok(p.near_state == 0 and p.near_root == null, id + " goes when she has left")
 		t.eq(Vector2i(p.draws, p.tris), before, id + " leaves nothing behind")
+	_pay(t, g, R)
 	if R.places.has("sky_stair"):
 		_stair(t, g, R)
 	for s: Dictionary in R.sites:
@@ -62,6 +63,35 @@ func run(t) -> void:
 			R.places[id].state().clear()
 			R.places[id].begin()
 	R.set_process(true)
+
+
+## A place's own task pays once, by its size; all of them together stay a side income.
+func _pay(t, g, R) -> void:
+	var sv = g.sys("save")
+	var told: Array = []
+	var fn := func(e): told.append(e)
+	g.on("region:done", fn)
+	var all := 0
+	for row: Dictionary in R.rows + R.sites:
+		var n: int = R.PAY["land" if not row.has("site") else ("site" if row.get("named", false) else "small")]
+		all += int(row.get("pay", n))
+	t.ok(all > 900 and all < 1200, "all places together pay %d stardust" % all)
+	for id: String in ["hay_coast" if R.places.has("hay_coast") else str(R.rows[0].id), "blue_spring"]:
+		if not R.places.has(id):
+			continue
+		var p = R.places[id]
+		var was: Dictionary = p.state().duplicate(true)
+		p.state().erase("done")
+		var had: int = sv.item_count("stardust")
+		p.done()
+		p.done()
+		var want: int = R.PAY.site if p.row.has("site") else R.PAY.land
+		t.eq(sv.item_count("stardust") - had, want, id + ": its task pays once")
+		t.ok(not told.is_empty() and told.back().id == id and int(told.back().pay) == want, id + ": and says so")
+		sv.add_item("stardust", -want)
+		p.state().clear()
+		p.state().merge(was)
+	g.off("region:done", fn)
 
 
 func _stair(t, g, R) -> void:

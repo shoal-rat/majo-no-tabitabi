@@ -212,13 +212,13 @@ func sound(what: String, at: Vector3, vol := 0.5, pitch := 1.0, delay := 0.0) ->
 		au.sfx(what, {"pos": at, "vol": vol, "pitch": pitch, "delay": delay})
 
 
-## The region's activity has been finished: saved, told once.
+## The region's activity has been finished: saved, paid (regions.gd PAY) and told once.
 func done() -> void:
 	var st := state()
 	if bool(st.get("done", false)):
 		return
 	st["done"] = true
-	G.emit("region:done", {"id": id})
+	G.emit("region:done", {"id": id, "pay": sys.pay(row)})
 
 
 ## Solids of the near part (freed with it). layer as the world's structures. Asked for while the part is still being
