@@ -169,22 +169,26 @@ func _circle_broom() -> void:
 		P.broom.speed = 15.0
 		P.mana = 20.0
 		I.sim_move(0, 1)
-		for i in 600:
+		var way := 0
+		while way < 600:
 			await t.physics_frame
+			way += 1
 			if P.pos.z > s.at.z - s.r * 0.6:
 				break
 		I.sim_move(side, 1)
 		var y0: float = P.pos.y
+		var low := INF
 		var out := 0.0
 		var turned := 0.0
 		var last: float = P.yaw
 		for i in 60 * 14:
 			await t.physics_frame
 			out = maxf(out, Vector2(P.pos.x - s.at.x, P.pos.z - s.at.z).length())
+			low = minf(low, P.broom._above)
 			turned += angle_difference(last, P.yaw) * -side
 			last = P.yaw
 		I.sim_move(0, 0)
-		print("SAY broom column ", s.id, ", side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1))
+		print("SAY broom column ", s.id, ", side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1), "; in after ", snappedf(way / 60.0, 0.1), " s, ", snappedf(y0 - s.at.y, 0.1), " m over its foot of ", s.h, ", never lower over the ground than ", snappedf(low, 0.1), ", power ", snappedf(s.power, 0.01))
 		t.ok(P.state == "broom", "she is still on it (%s)" % P.state)
 		t.ok(P.pos.y - y0 > 60.0, "fourteen seconds of circling without the climb key: 60 m and more (%.1f)" % (P.pos.y - y0))
 		t.ok(out < s.r * 0.85, "the circle stays well inside the column (%.1f of %.0f)" % [out, s.r])
