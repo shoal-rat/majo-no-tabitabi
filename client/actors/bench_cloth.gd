@@ -300,8 +300,11 @@ static func _short(p: Vector3, ground: bool) -> Vector3:
 	var x := cut[0] * signf(side) * pow(absf(side), cut[4]) + side * fold
 	var z := (cut[1] if ahead > 0.0 else cut[2]) * pow(absf(ahead), cut[4]) + ahead * fold
 	var lap := _row(LAP_GROUND if ground else LAP_BENCH, z)
+	if ground:                           # round over each knee
+		lap[0] -= 0.045 * smoothstep(0.015, 0.095, absf(x + 0.10))
+		lap[1] -= 0.036 * smoothstep(0.015, 0.095, absf(x - 0.09))
 	var h := lerpf(lap[0], lap[1], smoothstep(-0.045, 0.055, x)) - 0.012 * exp(-pow((x - 0.01) / 0.035, 2.0)) * smoothstep(0.05, 0.15, z)
-	h -= smoothstep(0.105, 0.165, absf(x)) * (0.030 if ground else 0.022) * smoothstep(0.96, 0.88, p.y)      # it falls over the side of the thigh
+	h -= smoothstep(0.105, 0.165, absf(x)) * 0.021 * smoothstep(0.96, 0.88, p.y)      # it falls over the side of the thigh
 	h = lerpf(h, 0.010 if ground else lerpf(0.416, 0.360, smoothstep(0.20, 0.27, z)), cut[3])
 	return Vector3(x, lerpf(0.24 - 0.05 * z if ground else 0.653, h, smoothstep(1.0, 0.945, p.y)), z)
 
