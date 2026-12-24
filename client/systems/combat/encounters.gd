@@ -7,14 +7,18 @@ extends RefCounted
 ##   calm   any non-play mode, C.story_calm, a story scene / dialogue / Fran's spar, the eclipse crossing over the lake:
 ##          foes stop, forget her and drift home (C.calm), nothing new spawns and ambushers leave
 ##   never  inside NO_FOES (home, Fran's forest, the city), on warded ground or within 35 m of a story anchor
-## Streaming is by distance to her, twice a second (camps 88 m, 120 m on the broom, gone past 150 m). Groups are
-## Dictionaries: the camps.json row + {alive: [Foe], spawned, engaged}; a foe's camp and encounter point at its group.
+## Streaming is by distance to her, twice a second (camps 88 m, 120 m on the broom, gone past 150 m), and made ready from
+## further off, so that nothing hitches and nothing comes out of the air before her eyes. Groups are Dictionaries: the
+## camps.json row + {alive: [Foe], spawned, engaged, set (all is ready), held (its time came with her about)}; a foe's camp
+## and encounter point at its group.
 ## Save (save_state / load_state, web G.state.combat): {cleared: {camp: play_time}, elites: {id: play_time},
 ## seen: {type: true}, goals: {camp: {t: play_time, n: times}}, trials: {best, clears}}.
 
 const SPAWN_R := 88.0
 const SPAWN_R_AIR := 120.0
 const DESPAWN_R := 150.0
+const READY_R := 176.0         # a band is made ready from here on, one thing a frame: its bodies and what its camp is about
+const NEAR_R := 48.0           # one whose time comes with her about waits until she is this far off, or looks elsewhere
 const ELBOW := 0.3             # m of air round a foe that is set down
 const RANDOM_AFFIX := ["frenzy", "warded", "bulwark", "blink", "leech", "volatile"]
 const INV_SYS := ["inventory", "gameplay"]
@@ -33,6 +37,7 @@ var flags: Dictionary = {}     # story flags when no story / save system answers
 var inventory: Dictionary = {} # her pouch when no inventory system answers (stardust, dango): the pickpocket reads it
 
 var _acc := 0.0
+var _coming: Array = []        # bands that are being made ready
 var _next_ambush_t := 60.0
 var _ambush_roll_t := 0.0
 var _next_thief_t := 150.0
@@ -293,7 +298,52 @@ func spawn_group(g: Dictionary, kinds: Array):
 	return made
 
 
+# ---- got ready from afar --------------------------------------------------------------------------------------------------
+
+## Is it time for a band whose hour has come? From READY_R on it is made ready, so that it comes out in one light frame. Where
+## she has only just turned up herself (a save, a door) it is there at once; where it comes due with her about it waits
+## until she is some way off or looks elsewhere.
+func _due(g: Dictionary, d: float, within: float) -> bool:
+	if not g.get("set", false) and (d >= within or g.get("held", false)):
+		_coming.append(g)
+		return false
+	return d < within and (not g.get("held", false) or d > NEAR_R or _unseen(g))
+
+
+func _unseen(g: Dictionary) -> bool:
+	var cam: Camera3D = C.get_viewport().get_camera_3d()
+	return cam == null or not cam.is_position_in_frustum(Vector3(float(g.x), C.land_at(float(g.x), float(g.z)) + 1.0, float(g.z)))
+
+
+## One thing a frame for the first band in line: a body, or a piece of what its camp is about.
+func _make_ready() -> void:
+	if _coming.is_empty():
+		return
+	var g: Dictionary = _coming[0]
+	for k: Array in _roster(g):
+		FoeBody.ask(FoeBody.file_of(C.TYPES[k[0]]))
+	for k: Array in _roster(g):
+		if not FoeBody.stock(k[0], C.TYPES[k[0]], int(k[1])):
+			return
+	if g.has("kinds") and not g.get("held", false) and not C.goals.prepare(g):
+		return
+	g["set"] = true
+	_coming.pop_front()
+	_acc = 0.0
+
+
+## Who a band is made of: [[type, n], …].
+func _roster(g: Dictionary) -> Array:
+	if g.has("kinds"):
+		C.goals.muster(g)
+		return g.mobileKinds if _small() and g.has("mobileKinds") else g.kinds
+	if g.has("day"):
+		return [[_spot_kind(g), 2]]
+	return [[str(g.type), 1]] + g.get("escorts", [])
+
+
 func despawn_group(g: Dictionary) -> void:
+	g["set"] = false
 	var alive: Array = g.alive
 	while not alive.is_empty():
 		var e = alive.pop_back()
@@ -303,12 +353,11 @@ func despawn_group(g: Dictionary) -> void:
 
 
 func spawn_camp(c: Dictionary) -> void:
-	C.goals.muster(c)
-	var kinds: Array = c.mobileKinds if _small() and c.has("mobileKinds") else c.kinds
-	var made = spawn_group(c, kinds)
+	var made = spawn_group(c, _roster(c))
 	if made == null:
 		return
 	c.spawned = true
+	c["set"] = false
 	c.engaged = false
 	c["told"] = false
 	if c.get("plain", false):
@@ -356,6 +405,7 @@ func spawn_elite(el: Dictionary) -> void:
 			for x in m:
 				x.encounter = el
 	el.spawned = true
+	el["set"] = false
 
 
 # ---- the sprinkle --------------------------------------------------------------------------------------------------------
@@ -425,13 +475,17 @@ func build_shore() -> Array:
 	return out
 
 
+func _spot_kind(s: Dictionary) -> String:
+	return s.night if C._env_light() < 0.35 else s.day
+
+
 func _spawn_spot(s: Dictionary) -> void:
-	var night: bool = C._env_light() < 0.35
-	var type: String = s.night if night else s.day
+	var type := _spot_kind(s)
 	var n := 2 if type == "wolf" else (2 if type == "paper" and randf() < 0.5 else 1)
 	var made = spawn_group(s, [[type, n]])
 	if made != null:
 		s.spawned = true
+		s["set"] = false
 
 
 # ---- air ambush ----------------------------------------------------------------------------------------------------------
@@ -663,10 +717,12 @@ func update(dt: float) -> void:
 	_update_ambush(dt, P, calm_now)
 	if thief != null and (thief.dead or not C.enemies.has(thief)):
 		thief = null
+	_make_ready()
 	_acc -= dt
 	if _acc > 0.0:
 		return
 	_acc = 0.5
+	_coming.clear()
 	var live: bool = armed() and not calm_now and not P.dead
 	var pp: Vector3 = P.pos
 	var pr := SPAWN_R_AIR if P.on_broom else SPAWN_R
@@ -687,8 +743,13 @@ func update(dt: float) -> void:
 					c.engaged = true
 		var cl := float(state.cleared.get(c.id, 0.0))
 		var ready: bool = (not (cl > 0.0) or tnow - cl > float(c.respawn) or cl > tnow) and not C.goals.resting(c.id)
-		if not c.spawned and live and d < pr and ready and C.camps_enabled and _solid_in(float(c.x), float(c.z)):
-			spawn_camp(c)
+		if not (live and ready and C.camps_enabled):
+			c["held"] = d < pr
+		if d >= READY_R:
+			c["set"] = false
+		if not c.spawned and live and d < READY_R and ready and C.camps_enabled and _solid_in(float(c.x), float(c.z)):
+			if _due(c, d, pr):
+				spawn_camp(c)
 		elif c.spawned and d > DESPAWN_R:
 			despawn_group(c)
 		if c.spawned:
@@ -700,8 +761,9 @@ func update(dt: float) -> void:
 			el.spawned = false
 		var d := Vector2(pp.x - float(el.x), pp.z - float(el.z)).length()
 		var beaten := float(state.elites.get(el.id, 0.0)) > 0.0
-		if not el.spawned and not beaten and live and d < pr + 20.0 and C.camps_enabled and _solid_in(float(el.x), float(el.z)):
-			spawn_elite(el)
+		if not el.spawned and not beaten and live and d < READY_R and C.camps_enabled and _solid_in(float(el.x), float(el.z)):
+			if _due(el, d, pr + 20.0):
+				spawn_elite(el)
 		elif el.spawned and d > DESPAWN_R + 30.0:
 			despawn_group(el)
 		if el.spawned:
@@ -724,10 +786,14 @@ func update(dt: float) -> void:
 				sp.spawned = false
 				sp.cleared_at = C.time
 			var d := Vector2(pp.x - float(sp.x), pp.z - float(sp.z)).length()
-			if not sp.spawned and live and d < pr - 5.0 and small < 8 and C.time - float(sp.cleared_at) > float(sp.respawn) \
-					and C.camps_enabled and C.enemies.size() < CombatSpawner.MAX_ACTIVE - 6 and _solid_in(float(sp.x), float(sp.z)):
-				_spawn_spot(sp)
-				small += sp.alive.size()
+			var again: bool = C.time - float(sp.cleared_at) > float(sp.respawn)
+			if not again:
+				sp["held"] = d < pr
+			if not sp.spawned and live and d < READY_R and small < 8 and again and C.camps_enabled \
+					and C.enemies.size() < CombatSpawner.MAX_ACTIVE - 6 and _solid_in(float(sp.x), float(sp.z)):
+				if _due(sp, d, pr - 5.0):
+					_spawn_spot(sp)
+					small += sp.alive.size()
 			elif sp.spawned and d > DESPAWN_R:
 				despawn_group(sp)
 			if sp.spawned:
@@ -761,6 +827,7 @@ func clear() -> void:
 			C.despawn(thief)
 		thief = null
 	active = false
+	_coming.clear()
 
 
 func stats() -> Dictionary:

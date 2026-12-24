@@ -141,6 +141,8 @@ var _instances: Dictionary = {}  # key -> Node3D
 var _part_nodes: Dictionary = {} # key -> Node3D | "loading"
 var _old_caps: Dictionary = {} # key -> retired rock supports, only on the active tile
 var _city_shells: Dictionary = {} # key -> Array of RID: a town's true surfaces in pieces, beside the primitive compound
+const LowWalls := preload("res://systems/world/low_walls.gd")
+var _low: Dictionary = {}         # key -> RID, the field walls and fences she hops over
 var _bodies: Dictionary = {}     # key -> RID (static collider body of a chunk)
 var _raising: Dictionary = {}    # the chunk whose bodies are going up: key, data, at = the next shape (_raise)
 var _tiles: Dictionary = {}      # Vector2i -> {lod, node, task, body}
@@ -602,26 +604,36 @@ func loose(x: float, z: float, r: float) -> Array:
 	for j in range(floori((z - r + HALF) / CHUNK), floori((z + r + HALF) / CHUNK) + 1):
 		for i in range(floori((x - r + HALF) / CHUNK), floori((x + r + HALF) / CHUNK) + 1):
 			var key := "%d_%d" % [i, j]
-			var fl := _use_flooded(key) and _fl_inst.has(key)
-			var row: Dictionary = _fl_inst[key] if fl else _inst.get(key, {})
-			var f: FileAccess = null
-			for b in row.get("blocks", []):
-				var box = _protos.get(b.proto, {}).get("box")
-				if not b.proto in LOOSE or not box is Dictionary:
-					continue
-				if f == null:
-					f = FileAccess.open(DIR + ("flooded/" if fl else "") + "instances/" + str(row.file), FileAccess.READ)
-				if f == null:
-					break
-				var stride := int(b.stride)
-				f.seek(int(b.offset))
-				var buf := fix_block(key, b.proto, f.get_buffer(int(b.count) * stride * 4).to_float32_array(), stride)
-				for o in range(0, buf.size(), stride):
+			for row in pieces(key, LOOSE, _use_flooded(key)):
+				var box: Dictionary = row[1]
+				var buf: PackedFloat32Array = row[2]
+				for o in range(0, buf.size(), int(row[3])):
 					var at := Vector2(buf[o + 3], buf[o + 11])
 					if absf(at.x - x) < r and absf(at.y - z) < r:
 						var u := Vector2(buf[o], buf[o + 8])
 						var v := Vector2(buf[o + 2], buf[o + 10])
 						out.append([at, u.normalized(), v.normalized(), Vector2(box.min[0], box.max[0]) * u.length(), Vector2(box.min[2], box.max[2]) * v.length()])
+	return out
+
+
+## The scattered pieces of some kinds in a chunk as they stand on this ground: [[kind, its box, floats, floats a row]].
+## Read from the chunk file, on any thread. fl: the country with the lake in flood.
+func pieces(key: String, kinds: Array, fl: bool) -> Array:
+	fl = fl and _fl_inst.has(key)
+	var out := []
+	var row: Dictionary = _fl_inst[key] if fl else _inst.get(key, {})
+	var f: FileAccess = null
+	for b in row.get("blocks", []):
+		var box = _protos.get(b.proto, {}).get("box")
+		if not b.proto in kinds or not box is Dictionary:
+			continue
+		if f == null:
+			f = FileAccess.open(DIR + ("flooded/" if fl else "") + "instances/" + str(row.file), FileAccess.READ)
+		if f == null:
+			break
+		var stride := int(b.stride)
+		f.seek(int(b.offset))
+		out.append([b.proto, box, fix_block(key, b.proto, f.get_buffer(int(b.count) * stride * 4).to_float32_array(), stride), stride])
 	return out
 
 
@@ -955,6 +967,16 @@ func set_grass_zone(id: String, zone) -> void:
 	else:
 		_camps[id] = zone
 	_grass_clear_refresh()
+
+
+## Ground that somebody keeps bare: a fire in the meadow finds nothing there either (nor, where the zone has a "stop",
+## in the short grass round it, up to that radius).
+func bare_at(x: float, z: float) -> bool:
+	for id in _camps:
+		var c: Dictionary = _camps[id]
+		if c.get("kind") == "paved" and (x - float(c.x)) ** 2 + (z - float(c.z)) ** 2 < float(c.get("stop", c.r)) ** 2:
+			return true
+	return false
 
 
 func _grass_clear_refresh(_payload = null) -> void:
@@ -2922,12 +2944,13 @@ func _parse_cols_task(key: String, path: String, ver: int) -> void:
 	_mutex.unlock()
 
 
-## One collider chunk ready to go up: the trunks on the new ground, a town's shell in pieces.
+## One collider chunk ready to go up: the trunks on the new ground, the low field walls, a town's shell in pieces.
 func _parse_cols(key: String, path: String):
 	var data = bake_fixes.collision(key, _read_colliders(path))
 	if data is Dictionary:
 		data.slabs = data.get("boxes", []) + data.get("plats", [])
 		data.cyls = placed_cylinders(key, data.get("cyls", []))
+		data.low = LowWalls.boxes(pieces(key, LowWalls.TALL.keys(), path.contains("/flooded/")))
 		data.shell = shell_pieces(data.contacts) if data.has("contacts") else []
 	return data
 
@@ -3023,8 +3046,8 @@ static func _read_colliders(path: String):
 	return data
 
 
-## A chunk's bodies: one static compound of its boxes, slabs and cylinders, and a town's shell beside it (that mesh and
-## thousands of coarse shapes together exhaust Jolt's sub-shape index bits on dense tiles).
+## A chunk's bodies: one static compound of its boxes, slabs and cylinders, the low field walls, and a town's shell beside
+## them (that mesh and thousands of coarse shapes together exhaust Jolt's sub-shape index bits on dense tiles).
 func _build_colliders(key: String, data) -> void:
 	_raise()
 	if not (data is Dictionary) or _bodies.has(key):
@@ -3069,6 +3092,8 @@ func _raise(until := 0) -> void:
 	if _raising.at == all:
 		_raising.at = all + 1
 		PhysicsServer3D.body_set_space(body, _space)
+		if data.low:
+			_low[key] = LowWalls.body(data.low, _space)
 	while not data.shell.is_empty():
 		if until and Time.get_ticks_usec() > until:
 			return
@@ -3089,9 +3114,10 @@ func _drop_body(key: String) -> void:
 		return
 	if _raising.get("key") == key:
 		_raising = {}
-	for body: RID in [_bodies[key]] + _city_shells.get(key, []):
+	for body: RID in [_bodies[key]] + ([_low[key]] if _low.has(key) else []) + _city_shells.get(key, []):
 		_free_body(body)
 	_bodies.erase(key)
+	_low.erase(key)
 	_city_shells.erase(key)
 	_old_caps.erase(key)
 

@@ -111,6 +111,22 @@ func run(tt) -> void:
 	await _until(func(): return sv.flag("tip_probe_known"), 2.0)
 	t.ok(_had(tips, "probe_known", "known"), "a beat she already did never shows (known)")
 
+	# the pages of the grimoire: the world stands still under them, and still the note is ticked off
+	for id in ["map", "journal", "wardrobe"]:
+		var row: Dictionary = O.beats.filter(func(b): return b.id == id)[0]
+		var ctx: Callable = row.ctx
+		row.ctx = func(_s): return true
+		O.evs.erase(id)
+		sv.set_flag(O._flag_of(row), false)
+		O.s.gap_t = 0.0
+		t.ok(await _until(func(): return O.state.cur == id, 4.0), "the note on the %s page comes up" % id)
+		ui.open_menu(id)
+		await t.frames(8)
+		ui.screens.menu.close()
+		await _until(func(): return O.state.cur == null, 1.0)
+		t.ok(_had(tips, id, "done"), "and opening the page is the answer (%s)" % id)
+		row.ctx = ctx
+
 	# A contextual defence lesson stays available without stealing the interaction prompt.
 	var target: Dictionary = {}
 	for b in O.beats:

@@ -180,6 +180,11 @@ func _grabbable(b) -> bool:
 	return not b.freeze or b.has_meta("moon")
 
 
+## A small foe of hers: what the moon can lift, the star thread can tie (systems/knots).
+func liftable(f) -> bool:
+	return _liftable(f, "player")
+
+
 ## Small enough to be carried off its feet, and no friend of whoever casts.
 func _liftable(f, team: String) -> bool:
 	if not is_instance_valid(f) or f is RigidBody3D or not (f.get("pos") is Vector3) or f.get("dead"):

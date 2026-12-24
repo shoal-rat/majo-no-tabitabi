@@ -48,9 +48,10 @@ var ui
 var inp
 var fingers := {}
 var buttons := {}           # visible id -> centre
-# Left and right limits for the bottom caption, updated only when
-# thumb controls change. Both are in the same canvas units as the HUD.
+# Left and right limits for the bottom caption and for the interact prompt,
+# updated only when thumb controls change. In the same canvas units as the HUD.
 var caption_band := Vector2.ZERO
+var prompt_band := Vector2.ZERO
 var owners := {}            # id -> pointer index
 var captions := {}
 var _stick_origin := Vector2.ZERO
@@ -271,21 +272,29 @@ func update(dt: float) -> void:
 	_layout_dirty = false
 	_mask = mask
 	buttons.clear()
-	caption_band = Vector2(156.0 + STICK * _scale + 24.0, size.x - 26.0)
 	bit = 1
 	for id in KEYS:
 		if mask & bit:
 			var site: Array = KEYS[id]
 			var k := _scale if site[1] > 0 else 1.0
-			var p := Vector2(size.x - site[0] * k, size.y - site[1] * k if site[1] > 0 else -site[1])
-			buttons[id] = p
-			var radius := _radius(id)
-			if p.y + radius >= size.y - 176.0:
-				caption_band.y = minf(caption_band.y, p.x - radius - 18.0)
+			buttons[id] = Vector2(size.x - site[0] * k, size.y - site[1] * k if site[1] > 0 else -site[1])
 		elif owners.has(id):
 			_finish(owners[id], true)
 		bit <<= 1
+	caption_band = _band(176.0, 0.0)
+	prompt_band = _band(192.0, 142.0)
 	queue_redraw()
+
+
+## What the stick and the thumb buttons leave free, left to right, of the strip from `top` to `low` above the bottom edge.
+func _band(top: float, low: float) -> Vector2:
+	var b := Vector2(156.0 + STICK * _scale + 24.0, size.x - 26.0)
+	for id in buttons:
+		var r := _radius(id)
+		var p: Vector2 = buttons[id]
+		if p.y + r >= size.y - top and p.y - r <= size.y - low:
+			b.y = minf(b.y, p.x - r - 18.0)
+	return b
 
 
 func _radius(id: String) -> float:

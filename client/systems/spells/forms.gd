@@ -120,10 +120,14 @@ func _charm_life(c: Dictionary) -> float:
 
 func _charm_small(c: Dictionary) -> Dictionary:
 	var up := 0
+	var el := "sun"
 	if c.team == "player":
 		up = int(S.state().get("upgrades", {}).get("charm", 0))
-	var p = _shoot(c, {"el": "sun", "shape": "charm", "speed": 30.0, "size": 0.21, "radius": 0.25, "homing": 3.2 if c.get("target") != null else 0.0,
-		"life": _charm_life(c), "impact": _charm_impact, "expire": _charm_expire, "color": Book.color("charm"),
+		if S.lent_n > 0:                 # a bolt she sent back has left its element on it (knot borrowed_flame)
+			S.lent_n -= 1
+			el = S.lent
+	var p = _shoot(c, {"el": el, "shape": "charm", "speed": 30.0, "size": 0.21, "radius": 0.25, "homing": 3.2 if c.get("target") != null else 0.0,
+		"life": _charm_life(c), "impact": _charm_impact, "expire": _charm_expire, "color": Book.color("charm" if el == "sun" else el),
 		"damage": roundf(12.0 * (1.0 + 0.15 * up)) if c.team == "player" else 12.0,
 		"trail": {"color": Color("fff1c4"), "color2": Color("ffb050"), "width": 0.16, "life": 0.22, "intensity": 1.6}})
 	S.sfx("cast_wind", c.origin, 0.24, 1.25)
@@ -144,7 +148,9 @@ func _charm_impact(p, h: Dictionary) -> String:
 	if h.reactor != null or h.body != null or trunk:
 		var E = _E()
 		if E:
-			E.apply("sun", at, 1.1, 0.35 * p.power, _info(p, {"no_ground": true}))
+			E.apply(p.el, at, 1.1, (0.35 if p.el == "sun" else 0.8) * p.power, _info(p, {"no_ground": true}))
+	if p.el != "sun":
+		S.burst("hit_" + str(p.el), at, {"dir": p.vel, "normal": h.normal, "scale": 0.7})
 	S.flourish("quill", at + h.normal * 0.08, -p.vel, 0.94, 0.32)
 	S.burst("hit_charm", at, {"dir": p.vel, "normal": h.normal, "scale": 0.83})
 	S.sfx("paper", at, 0.5, 1.2)

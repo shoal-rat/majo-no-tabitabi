@@ -123,6 +123,8 @@ Events (web names):
   target | point, speed = 13, size = .45, radius, color, team = enemy, owner | caster, damage = 10, power = 1, life = 4,
   turn, gravity, pierce, shape, impact, expire, splash = 1.2, burst, ground, trail, emitter, spell, form, data}`.
   Returns the `Proj` or null. It flies, homes, clashes and is guarded / reflected like any spell.
+- `free_gust` (a wind spell for which her next cast pays nothing), `lent`, `lent_n` (the element her next charms carry) and
+  `charm_k` (the pause between two of them, times this): set by [her knots](knots.md), used up by the cast.
 - `clash(a, b)` two projectiles; `clash_shot(proj, shot)` one of hers against a combat shot (combat calls it, or
   projectiles finds the pair itself in `combat.shots`); `guard_check(proj, a, b) -> bool`.
 - `beam_start(c) -> {alive, stop: Callable}` — 天照: `combat.beam_start(cfg)` when combat has it (cfg `"mana": false`:
