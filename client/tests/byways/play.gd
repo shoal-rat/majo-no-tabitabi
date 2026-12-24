@@ -902,6 +902,10 @@ func _lay(part, to: Vector3, edge: Vector3) -> void:
 		# lifted clear of the pile first, then along the quay
 		await _hold(func(): return part.global_position + Vector3(0, 1.2, 0), 1.0)
 		await walk(stand, {"r": 0.7, "sec": 14.0, "k": 0.8, "each": func(): _reach_to(P.pos + u * 4.5 + Vector3(0, 2.0, 0)); return false})
+		turn(P.pos + u * 10.0)
+		await R.f(3)
+		if C.mode == "hold":                 # turned along the gap, however it lay
+			C._hold.rel = C._cam_yaw().inverse() * Quaternion(Vector3.UP, atan2(u.x, u.z))
 		await _hold(func(): return to + Vector3(0, 0.9, 0), 6.0, part)
 		turn(P.pos + u * 10.0)
 		await _hold(func(): return to + Vector3(0, 0.22, 0), 1.6)

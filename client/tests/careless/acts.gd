@@ -219,6 +219,8 @@ func _sane(where: String, a: String) -> void:
 			P.revive()
 		await frames(10)
 	for r in B.runs.values():
+		if r.things.any(func(p): return not is_instance_valid(p)):
+			await wait(1.5)                    # what broke lies on its pile again soon
 		var lost: int = r.things.filter(func(p): return not is_instance_valid(p)).size()
 		if lost > int(_lost.get(r.id, 0)):
 			_fault(where, a, "%d of the %d things of %s are gone" % [lost, r.things.size(), r.id])
