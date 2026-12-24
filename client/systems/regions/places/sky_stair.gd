@@ -391,10 +391,19 @@ func _lay_dams() -> void:
 				_lay_dam(run)
 				run.clear()
 		_lay_dam(run)
-	for again in 3:                                            # where two meet they have one height
-		for a in _dams.size():
-			for b in a:
-				_join(_dams[a], _dams[b])
+	var meet := []                                             # where two meet they have one height, and climb to it in good time
+	for a in _dams.size():
+		for b in a:
+			_meetings(a, b, meet)
+	for again in 9:
+		var least := 0.0
+		for m: PackedInt32Array in meet:
+			var y := maxf(_dams[m[0]][m[1]].y, _dams[m[2]][m[3]].y)
+			least = maxf(least, 2.0 * y - _dams[m[0]][m[1]].y - _dams[m[2]][m[3]].y)
+			_dams[m[0]][m[1]].y = y
+			_dams[m[2]][m[3]].y = y
+		if least < 0.01:
+			break
 		for deck in _dams:
 			_ease(deck)
 	for d in _dams.size():
@@ -458,18 +467,18 @@ func _ease(deck: PackedVector3Array) -> void:
 		deck[i].y = maxf(deck[i].y, deck[i + 1].y - CLIMB * 0.5)
 
 
-func _join(a: PackedVector3Array, b: PackedVector3Array) -> void:
-	for i in a.size():
+## The points of dam a that lie beside one of dam b: [a, its point, b, its point] each.
+func _meetings(a: int, b: int, into: Array) -> void:
+	for i in _dams[a].size():
 		var least := 1.6 * 1.6
 		var with := -1
-		for q in b.size():
-			var d := Vector2(a[i].x - b[q].x, a[i].z - b[q].z).length_squared()
+		for q in _dams[b].size():
+			var d := Vector2(_dams[a][i].x - _dams[b][q].x, _dams[a][i].z - _dams[b][q].z).length_squared()
 			if d < least:
 				least = d
 				with = q
 		if with >= 0:
-			a[i].y = maxf(a[i].y, b[with].y)
-			b[with].y = a[i].y
+			into.append(PackedInt32Array([a, i, b, with]))
 
 
 ## Metres from the middle of the nearest dam, to within 0.7 (beyond three: INF).

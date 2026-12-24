@@ -866,7 +866,7 @@ func aimed(e) -> int:
 	if not (e is Dictionary):
 		return -1
 	var c := Shore.cast_of(e, str(e.get("spell", "")))
-	if c.is_empty() or not _here(c.from, 18.0) or c.from.y > 12.0:
+	if c.is_empty() or not _here(c.from, 21.0) or c.from.y > 12.0:          # (she may stand at the pipes' feet)
 		return -1
 	var o := Vector2(c.from.x, c.from.z) - HALL
 	var to: Vector2 = c.to
