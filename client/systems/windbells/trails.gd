@@ -18,6 +18,7 @@ const SNOW := Color("effafe")
 const SLATE := Color("728397")
 const ISLAND := Vector3(-120, 0, 866)
 const SIGN := Vector3(1825, 0, -49)
+const FOG_COLOURS: Array[String] = ["cloud_lit", "cloud_mid", "cloud_sh", "cloud_belly", "cloud_rim"]
 var W
 var density := 1.0
 var root: Node3D
@@ -29,7 +30,7 @@ var flag: MeshInstance3D
 var shepherd := Vector3.ZERO
 var lowered := 0.0
 var pointing := false
-var veil: MeshInstance3D
+var veil: MultiMeshInstance3D
 var clearing := 0.0
 var clear_sea := false
 var spindrift: MeshInstance3D
@@ -288,7 +289,7 @@ func _coast() -> void:
 				strand.flowers(p + U * 0.43, 1.48, i, Color("ffd288"))
 	_place(strand, ISLAND, 197.0)
 	_lantern(_ground(ISLAND))
-	veil = _weather(2, 19, ISLAND, Vector3(264, 120, 245))
+	veil = _fog()
 	spindrift = _weather(1, 240, LAKE_SPRAY, Vector3(110, 117, 98))
 
 
@@ -397,12 +398,69 @@ func _read_sign() -> void:
 		story.dialogue.play([{"who": "narrator", "text": G.t("wind.shore.line")}], {"cam": false, "skippable": true})
 
 
+## The sea fog over the skerry (fog_bank.gdshader): fourteen great heads, a heap some 70 m high and 280 m across, six billows
+## on each and one or two on those. Its cover is the same on every tier.
+func _fog() -> MultiMeshInstance3D:
+	var heads: Array[Transform3D] = []
+	var puffs: Array[Transform3D] = []
+	var data := PackedVector4Array()
+	for i in 14:
+		var h := Vector3(fposmod(i * 0.7548, 1.0), fposmod(i * 0.5698 + 0.3, 1.0), fposmod(i * 0.3247 + 0.6, 1.0))
+		var out := sqrt((i + 0.4) / 14.0)
+		var r := lerpf(44.0, 25.0, out) * (0.86 + 0.3 * h.x)
+		var c := Vector3(cos(i * 2.4) * 116.0 * out, r * lerpf(0.62, 0.12, out * h.y), sin(i * 2.4) * 116.0 * out)
+		heads.append(Transform3D(Basis(U, i * 1.7).scaled(Vector3.ONE * r), c))
+		var w := ISLAND + c
+		data.append(Vector4(w.x, w.y, w.z, r))
+		for j in 6:
+			var up := lerpf(0.02, 0.92, fposmod(j * 0.618 + h.z, 1.0))
+			var a := j * 2.4 + h.x * TAU
+			var d := Vector3(cos(a) * sqrt(1.0 - up * up), up, sin(a) * sqrt(1.0 - up * up))
+			var q := r * (0.36 + 0.17 * fposmod(j * 0.755 + h.y, 1.0))
+			var at := c + d * r * 0.84
+			puffs.append(Transform3D(Basis(U, j * 1.1).scaled(Vector3.ONE * q), at))
+			for k in 1 + (j + i) % 2:
+				var b := (d + Vector3(cos(a + 1.9 + k * 2.6), 0.55, sin(a + 1.9 + k * 2.6)) * 0.8).normalized()
+				puffs.append(Transform3D(Basis(U, k * 0.9).scaled(Vector3.ONE * q * (0.46 + 0.1 * k)), at + b * q * 0.82))
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://systems/windbells/fog_bank.gdshader")
+	mat.set_shader_parameter("heads", data)
+	mat.set_shader_parameter("middle", ISLAND)
+	var small := _billows(puffs, 12, mat)
+	var great := _billows(heads, 26, mat)
+	great.position = ISLAND
+	great.add_child(small)
+	root.add_child(great)
+	return great
+
+
+func _billows(at: Array[Transform3D], round: int, mat: ShaderMaterial) -> MultiMeshInstance3D:
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = round
+	ball.rings = round / 2
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = ball
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, at[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = mat
+	node.custom_aabb = AABB(Vector3(-240, -40, -240), Vector3(480, 170, 480))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 960.0
+	return node
+
+
 func _weather(mode: int, n: int, p: Vector3, size: Vector3) -> MeshInstance3D:
 	var g := M.new()
-	# Preserve the cover of the fog and the whiteout. Only thin the fine spray
-	# and flakes. The first 46 and 38 sheets respectively are the fans, the veils and the larger curls.
+	# Preserve the cover of the whiteout. Only thin the fine spray and flakes. The first 46 and 38 sheets respectively are
+	# the fans, the veils and the larger curls.
 	var sheets := 46 if mode == 1 else 38
-	var count := n if mode == 2 else sheets + roundi((n - sheets) * density)
+	var count := sheets + roundi((n - sheets) * density)
 	for i in count:
 		var b := Vector3(sin(12.54 * i), cos(7.43 * i), sin(1.74 * i))
 		g.face(b, b + Vector3.RIGHT, b + Vector3.RIGHT + U, b + U, SNOW, i, 0.0, 1.0)
@@ -410,9 +468,8 @@ func _weather(mode: int, n: int, p: Vector3, size: Vector3) -> MeshInstance3D:
 	node.custom_aabb = AABB(-size, 2.0 * size)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://systems/windbells/fog_bank.gdshader") if mode == 2 else preload("res://systems/windbells/weather.gdshader")
-	if mode < 2:
-		mat.set_shader_parameter("effect", mode)
+	mat.shader = preload("res://systems/windbells/weather.gdshader")
+	mat.set_shader_parameter("effect", mode)
 	mat.set_shader_parameter("look_noise", preload("res://render/tex/noise4.png"))
 	node.material_override = mat
 	return node
@@ -459,6 +516,9 @@ func reveal(dt: float, p: Vector3) -> void:
 			doorway.visible = true
 		elif doorway.visible:
 			doorway.visible = false
+	if veil.visible and _sky:
+		for k: String in FOG_COLOURS:      # the colours of the clouds over it, hour by hour
+			veil.material_override.set_shader_parameter(k, _sky.sky_mat.get_shader_parameter(k))
 	if clear_sea and clearing < 1.0:
 		clearing = minf(1, clearing + dt / 3.6)
 		veil.material_override.set_shader_parameter("opening", clearing)

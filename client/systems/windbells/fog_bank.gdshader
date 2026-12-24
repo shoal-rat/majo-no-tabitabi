@@ -1,57 +1,68 @@
 shader_type spatial;
-// The fog that hides the skerry until its bell has rung (trails.gd veil): staggered cards, each a heap of soft billows on the
-// sea, crisp at the crown and torn at the foot. It has the hour's own light: the sun (or the Moon) on the billows that face it,
-// the sky's colour in its folds, a glow at thin edges against the light. opening 0..1: the banks part sideways and sink.
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, skip_vertex_transform;
+// The sea fog that hides the skerry until its bell has rung (trails.gd _fog): a heap of round billows, great heads and
+// smaller ones on their crowns, in the colours of the clouds over it (cloud_look.gdshaderinc). The heads shade one another
+// and the creases between them; the outline frays, the foot melts into the haze on the water. Before a rider's face the
+// billows shrink away one by one; opening 0..1: they part, sink and are gone.
+render_mode unshaded, cull_back, alpha_to_coverage, shadows_disabled, fog_disabled, skip_vertex_transform;
 #include "res://render/look.gdshaderinc"
+#include "res://systems/weather/cloud_look.gdshaderinc"
 
+const int HEADS = 14;
+uniform vec4 heads[HEADS];      // the great ones: middle (world), radius (m)
+uniform vec3 middle;            // of the whole bank
 uniform float opening = 0.0;
-uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
-varying vec2 v_tile;       // -1..1 over the card
+uniform sampler3D cloud_billow : filter_linear_mipmap, repeat_enable;
 varying vec3 v_wp;
-varying flat vec4 v_card;  // half its size (m), a number of its own, how much of it is there
+varying vec3 v_n;               // outward from its own billow
+varying vec3 v_state;           // the light the other heads let through, how open it lies, how much of the billow is there
 
-void vertex() {
-	float i = UV.x, f = float(VERTEX_ID % 4), t = mv_wind.w;
-	vec3 s = fract(vec3(i * 0.61803, i * 0.75488, i * 0.56984));
-	v_tile = vec2((f == 1.0 || f == 2.0) ? 1.0 : -1.0, UV.y * 2.0 - 1.0);
-	vec3 org = MODEL_MATRIX[3].xyz, pos = org;
-	float k = smoothstep(0.0, 1.0, opening), flank = s.y > 0.5 ? 1.0 : -1.0;
-	vec2 shore = normalize(CAMERA_POSITION_WORLD.xz - org.xz + vec2(1e-4, 0.0)), across = vec2(-shore.y, shore.x);
-	pos.xz += across * ((s.y - 0.5) * 174.0 + flank * 137.0 * k + sin(i + t * 0.19) * 6.0) + shore * (12.0 + s.x * 32.0);
-	pos.y += (10.0 + 21.0 * s.z) * (1.0 - k);
-	vec2 size = vec2(76.0 + s.x * 26.0, 36.0 + 14.0 * s.y - 25.0 * k);
-	// upright, turned to the eye about the vertical: it stands on the sea however one looks at it
-	vec3 to = normalize(vec3(CAMERA_POSITION_WORLD.x - pos.x, 0.0, CAMERA_POSITION_WORLD.z - pos.z) + vec3(1e-4, 0.0, 0.0));
-	v_wp = pos + cross(vec3(0.0, 1.0, 0.0), to) * v_tile.x * size.x + vec3(0.0, v_tile.y * size.y, 0.0);
-	v_card = vec4(size, s.x * 7.0 + s.z, 0.92 * (1.0 - k) * smoothstep(46.0, 139.0, distance(CAMERA_POSITION_WORLD, org)));
-	VERTEX = (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;
+// the finer growth on a billow (m), as on the clouds in the sky (cloud_density.gdshaderinc LOBES_FINE)
+float growth(vec3 p, float lod) {
+	return dot(textureLod(cloud_billow, (p + vec3(0.6, -0.25, 0.3) * mv_wind.w) / 158.0, lod).rgb - 0.70, vec3(9.0, 6.0, 3.0));
 }
 
-// how far inside the heap a point of the card lies: a round mass with billows of three sizes on it, small ones on the crests
-float heap(vec2 v, vec2 m, float own) {
-	vec2 q = m + own * 37.0, drift = vec2(mv_wind.w * 0.9, -mv_wind.w * 0.35);
-	float a = textureLod(look_noise, (q + drift) / 230.0, 0.0).r, b = textureLod(look_noise, (q + 1.6 * drift) / 105.0, 0.0).g;
-	float c = textureLod(look_noise, (q + 2.4 * drift) / 46.0, 0.0).b;
-	v.y = v.y < 0.0 ? v.y * 0.72 : v.y;      // flat at the foot, domed above
-	return 1.0 - length(v) + 1.15 * (a - 0.5) + 0.85 * (b - 0.5) + 0.42 * (c - 0.5) * smoothstep(0.35, 0.6, b);
+void vertex() {
+	vec3 c = MODEL_MATRIX[3].xyz, u = NORMAL;
+	float r = length(MODEL_MATRIX[0].xyz), own = fract(dot(c, vec3(0.61, 0.37, 0.83)));
+	float d = distance(CAMERA_POSITION_WORLD, c), k = smoothstep(0.0, 1.0, opening * 1.5 - 0.5 * own);
+	float there = (1.0 - k) * smoothstep(16.0, 72.0, d - r) * (1.0 - smoothstep(820.0, 950.0, distance(CAMERA_POSITION_WORLD, middle)));
+	vec2 out_way = normalize(c.xz - middle.xz + vec2(1e-3, 0.0));
+	vec3 at = c + vec3(out_way.x * 74.0, -24.0, out_way.y * 74.0) * k + vec3(1.5, 1.0, 1.5) * sin(mv_wind.w * vec3(0.11, 0.17, 0.13) + own * 40.0);
+	u = normalize(mat3(MODEL_MATRIX) * u);
+	v_wp = at + u * there * (r + min(growth(c + u * r, 1.0), 0.16 * r));
+	vec3 key = mv_fog.xyz, p = c + u * r;
+	float free = 1.0, open = 1.0;
+	for (int i = 0; i < HEADS; i++) {
+		vec3 v = heads[i].xyz - p;
+		float R = heads[i].w, far = dot(v, key), off = length(v);
+		if (distance(heads[i].xyz, c) < 0.5) continue;   // its own
+		if (far > 0.0) free *= mix(1.0, smoothstep(0.55, 1.10, length(v - key * far) / R), smoothstep(0.0, 0.5 * R, far));
+		open *= mix(0.42, 1.0, smoothstep(-0.10 * R, 0.42 * R, off - R));
+	}
+	v_state = vec3(free, open, there);
+	v_n = u;
+	VERTEX = (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;
+	NORMAL = normalize(mat3(VIEW_MATRIX) * u);
 }
 
 void fragment() {
-	vec2 m = v_tile * v_card.xy;
-	float h = heap(v_tile, m, v_card.z), a = smoothstep(0.10, 0.46, h);
-	a *= smoothstep(0.0, 9.0, v_wp.y + 5.0 * (texture(look_noise, vec2(m.x / 60.0 + v_card.z, mv_wind.w * 0.01)).r - 0.35)) * v_card.w;
-	if (a < 0.004) discard;
-	vec3 dir = normalize(v_wp - CAMERA_POSITION_WORLD), key = mv_fog.xyz;
-	vec3 right = normalize(cross(dir, vec3(0.0, 1.0, 0.0)));
-	vec2 l = vec2(dot(key, right), key.y);        // the light in the card's plane: the billows turn from it or to it
-	float turn = h - heap(v_tile + l * 15.0 / v_card.xy, m + l * 15.0, v_card.z);
-	float front = dot(key, -dir), lit = smoothstep(-0.20, 0.34, turn + 0.16 * front + 0.12 * v_tile.y);
-	float thin = (1.0 - smoothstep(0.12, 0.62, h)) * pow(max(dot(dir, key), 0.0), 3.0);
-	vec3 sky = mv_dome(normalize(vec3(dir.x, 0.10, dir.z)));
-	vec3 shade = mix(mv_hemi_sky * mv_shadow_tint * 1.25, sky, 0.45);
-	vec3 crown = mv_hemi_sky * 1.15 + mv_sun_col * 0.50;
-	vec3 c = mix(shade * (0.78 + 0.22 * smoothstep(-0.9, 0.3, v_tile.y)), crown, 0.88 * lit) + mv_sun_col * 0.35 * thin;
-	ALBEDO = mv_surface_out(mix(c, sky, 0.18 + 0.30 * smoothstep(300.0, 1100.0, length(VERTEX))));
-	ALPHA = a;
+	const vec3 K[4] = vec3[](vec3(1.0, -1.0, -1.0), vec3(-1.0, -1.0, 1.0), vec3(-1.0, 1.0, -1.0), vec3(1.0, 1.0, 1.0));
+	vec3 u = normalize(v_n), to = v_wp - CAMERA_POSITION_WORLD, key = mv_fog.xyz, g = vec3(0.0);
+	float far = length(to), e = max(0.7, far * 0.004), lod = clamp(log2(far / 260.0), 0.0, 3.0);
+	vec3 dir = to / far;
+	for (int i = 0; i < 4; i++) g += K[i] * growth(v_wp + K[i] * e, lod);
+	g /= 4.0 * e;
+	vec3 n = normalize(u - 0.85 * (g - u * dot(g, u)));
+	float rim = dot(u, -dir), crest = clamp(0.80 + growth(v_wp, lod) * 0.055, 0.45, 1.0);
+	float sun = smoothstep(-0.20, 1.16, mix(dot(u, key), dot(n, key), 0.62)) * v_state.x * crest * mix(0.72, 1.0, v_state.y);
+	float behind = max(dot(dir, key), 0.0);
+	sun += 0.75 * behind * behind * (1.0 - smoothstep(0.05, 0.55, rim)) * v_state.x;      // against the light the edges glow
+	float sky = v_state.y * (0.62 + 0.38 * n.y) * crest * mix(0.62, 1.0, smoothstep(0.0, 34.0, v_wp.y));
+	vec3 air = mv_dome(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)));
+	vec3 c = cloud_colour(vec3(0.5 * sun, clamp(sky, 0.0, 1.0), cloud_code(far)), air);
+	float foot = 1.0 - smoothstep(-2.0, 20.0, v_wp.y + 0.8 * growth(v_wp * vec3(1.0, 0.4, 1.0) + 60.0, lod));
+	ALBEDO = mv_surface_out(mix(c, mix(c, air, 0.65), foot));
+	ALPHA = smoothstep(0.03, 0.34, rim) * (1.0 - 0.85 * foot * foot);
+	ALPHA_SCISSOR_THRESHOLD = 0.18;
+	ALPHA_ANTIALIASING_EDGE = 0.55;
 }

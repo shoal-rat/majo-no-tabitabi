@@ -102,7 +102,7 @@ func _do(R, o: Dictionary) -> String:
 ## Everything whose box the ray through that point of the picture crosses.
 func _who(R, uv: Vector2) -> String:
 	var cam: Camera3D = R.get_viewport().get_camera_3d()
-	var at := uv * R.get_viewport().get_visible_rect().size
+	var at: Vector2 = uv * R.get_viewport().get_visible_rect().size
 	var from := cam.project_ray_origin(at)
 	var dir := cam.project_ray_normal(at)
 	var hits := []
