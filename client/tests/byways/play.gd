@@ -145,7 +145,7 @@ func set_hour(h: float) -> void:
 # ---- one byway -------------------------------------------------------------------------------------------------------
 
 func play(id: String, how := {}) -> Dictionary:
-	plan = how
+	plan = how.duplicate()
 	out = {"id": id, "end": "", "nodes": [], "kinds": [], "sec": 0.0, "metres": 0.0, "far": 0.0, "chars": 0, "lines": 0, "slept": 0.0, "minutes": 0.0}
 	var home: Vector3 = B.people.home_of(str(B.quests[id].giver))
 	await go(home, {"free": true})
