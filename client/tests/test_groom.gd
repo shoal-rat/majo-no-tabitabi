@@ -114,6 +114,9 @@ func run(t) -> void:
 				continue
 			var mi := a.skeleton.get_node_or_null(NodePath(row[part])) as MeshInstance3D
 			var want: Dictionary = Groom._read(style).get("batches", {}).get(part, {})
+			if want.is_empty():   # a cut without this part: the model's own strands must not stand in the new hair
+				t.ok(mi == null, "%s drops the model's %s under %s" % [id, part, style])
+				continue
 			t.ok(mi != null and mi.mesh.surface_get_array_len(0) == int(want.get("v", -1)), "%s wears the %s of %s" % [id, part, style])
 			if mi == null:
 				continue

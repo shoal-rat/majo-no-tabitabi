@@ -524,6 +524,7 @@ const CHAIN_X = [[5, -0.092], [3, -0.045], [1, 0], [2, 0.045], [4, 0.092]];
 function herWeights(p, s, o) {
   if (o.kind === 'back') {
     const r = table(BACK, p[1]), on = o.curtain ? between(p[0]) : [[o.chain, 1]];
+    if (o.hold) { const [h, c, sp, ...b] = r, free = b.reduce((a, v) => a + v, 0); r.splice(0, 7, h, c + free * o.hold, sp, ...b.map((v) => v * (1 - o.hold))); }   // hold: a short lock lifts less than the long hair it lies on, or its end stands out of it like a thorn
     return four([[HEAD, r[0]], [CHEST, r[1]], [SPINE, r[2]], ...on.flatMap(([chain, m]) => [1, 2, 3, 4].map((k) => [`J_Sec_HairBack_${chain}_0${k}`, r[2 + k] * m]))]);
   }
   if (o.kind === 'left' || o.kind === 'right') {
@@ -597,8 +598,8 @@ function her(hat) {
       const x = 0.111 * Math.sin(d * RAD), z = 0.100 * Math.cos(d * RAD) - 0.012, k = S.j(-0.006, 0.006);
       const far = Math.max(0, 1.29 - low) * 1.0;   // the longer ones run out behind the shoulder
       L([body.over(T(d + 14), 9, 13), body.over(T(d + 5), 36, lift), body.over(T(d), 62, lift + 2), body.over(T(d), 86, lift), [s * (x + 0.004), 1.352, z - 0.006],
-        [s * (x + 0.003 + out * 0.2), mix(1.352, low, 0.5), z - 0.020 - far * 0.5], [s * (x + 0.002 + out + k), low + k, z - 0.026 - out * 0.4 - far]],
-      { kind: 'back', chain: s > 0 ? 4 : 5, w: w * 1.15, tile, tone, depth: lift > 20 ? 1 : 0.6, step: 0.015, wave: [2, 0.8, S.R()], free: 0.7, dense: 0.25, ...WHOLE, taper: [0.50, 1] });
+        [s * (x + 0.003 + out * 0.2), mix(1.352, low, 0.5), z - 0.020 - far * 0.3], [s * (x + 0.002 + out + k), low + k, z - 0.026 - out * 0.12 - far * 0.45]],
+      { kind: 'back', chain: s > 0 ? 4 : 5, hold: 0.45, w: w * 1.15, tile, tone, depth: lift > 20 ? 1 : 0.6, step: 0.015, wave: [2, 0.8, S.R()], free: 0.7, dense: 0.25, ...WHOLE, taper: [0.50, 1] });
     }
   }
 
@@ -815,7 +816,18 @@ function roundCut(S, cut, hem) {
   };
   for (let i = 0; i < 12; i++) { const th = mix(64, 296, i / 11); fall(th, 23, 11, hem(th) + S.j(0.008, 0.016), 0.070, { depth: 0.15, tone: S.j(0.25, 0.5), cols: 3, batch: S.under, tile: 4, free: 0.2 }); }
   for (let i = 0; i < 12; i++) { const th = mix(66, 294, i / 11) + S.j(-3, 3); fall(th, S.j(17, 21), 17, hem(th) + S.j(-0.010, 0.010), S.j(0.070, 0.078), { depth: 0.6, tone: i % 2 ? S.j(0.2, 0.4) : S.j(0.45, 0.7), tile: any(S, [0, 1, 3]), ...WHOLE, turn: S.j(-9, 9) }); }
-  for (let i = 0; i < 11; i++) { const th = mix(72, 288, i / 10) + S.j(-7, 7), out = i % 3 === 1 && Math.abs(th - 180) < 75; fall(th, out ? S.j(10, 13) : S.j(15, 20), 22, hem(th) + [0.002, 0.024, -0.008, 0.014][i % 4] + S.j(-0.005, 0.005), out ? S.j(0.100, 0.114) : S.j(0.070, 0.086), { tone: i % 2 ? S.j(0.75, 1) : S.j(0.4, 0.65), tile: [0, 2, 3][i % 3], ...WHOLE, taper: [0.64, 1], dense: 0.3, turn: S.j(-13, 13) }); }
+  // on top locks of unequal width, wide beside narrow, some of them starting below the crown; in runs of a few that lean
+  // the same way. Even ones side by side read as the ribs of a pumpkin
+  const W = [19, 10, 15, 23, 9, 17, 12, 21, 8, 16, 24, 11, 18, 9, 20], run = W.map((w, i) => w + (W[i - 1] ?? 0)), all = run.reduce((a, b) => a + b) - W[0];
+  let gone = 0, way = 1, tone = 0.7;
+  for (let i = 0; i < W.length; i++) {
+    if (i) gone += run[i];
+    if (S.R() < 0.4) way = -way;
+    tone = clamp(tone + S.j(-0.24, 0.24), 0.45, 0.95);
+    const th = mix(74, 286, gone / all) + S.j(-2, 2), slim = W[i] < 13, w = W[i] * S.j(0.94, 1.06);
+    fall(th, w, slim ? 24 : 21.5, hem(th) + (slim ? S.j(0.004, 0.034) : S.j(-0.010, 0.012)), slim && Math.abs(th - 180) < 75 ? S.j(0.094, 0.112) : S.j(0.070, 0.084),
+      { tone: slim ? clamp(tone + 0.12) : tone, tile: slim ? 2 : any(S, [0, 3, 1]), ...WHOLE, taper: [slim ? 0.50 : 0.62, 1], dense: 0.3, turn: way * S.j(5, 15), lean: 0.6, arc: 0.30, cols: slim ? 3 : 4 });
+  }
 }
 
 /**
@@ -841,7 +853,7 @@ function bob(rig, wear, { hat = '', seed = 7003, deep = false, hem = 1.312 } = {
   F(44, [[50, 34, 23], [62, 54, 28], [70, 74, 26]], [[0.099, 1.372, 0.034], [0.098, 1.342, 0.037], [0.086, 1.318, 0.050], [0.073, 1.309, 0.060]], { kind: 'short', w: 16.5, tone: 0.78 });
   F(20, [[26, 31, 24], [40, 50, 29], [54, 67, 28]], [[0.086, 1.398, 0.056], [0.092, 1.360, 0.047], [0.082, 1.328, 0.058]], { w: 17, tone: 0.5 });
   F(0, [[4, 30, 24], [18, 48, 30], [35, 63, 29]], [[0.067, 1.412, 0.079], [0.081, 1.380, 0.064], [0.082, 1.350, 0.060]], { w: 17, tone: 0.85 });
-  F(-14, [[-12, 31, 24], [-3, 47, 30], [14, 61, 29]], deep ? [[0.034, 1.422, 0.098], [0.054, 1.395, 0.091], [0.066, 1.366, 0.079]] : [[0.036, 1.426, 0.096], [0.057, 1.402, 0.086], [0.070, 1.380, 0.073]], { w: 16, tone: 0.6 });
+  F(-14, [[-12, 31, 24], [-3, 47, 30], [14, 61, 29]], deep ? [[0.041, 1.425, 0.092], [0.064, 1.399, 0.078], [0.076, 1.368, 0.066]] : [[0.036, 1.426, 0.096], [0.057, 1.402, 0.086], [0.070, 1.380, 0.073]], { w: 16, tone: 0.6 });
   // her right
   F(-76, [[-76, 38, 21], [-82, 62, 25], [-85, 84, 22]], [[-0.102, 1.352, 0.018], [-0.098, 1.326, 0.027], [-0.084, 1.309, 0.041]], { kind: 'short', w: 15, tone: 0.5 });
   F(-60, [[-62, 36, 22], [-68, 57, 26], [-73, 77, 24]], [[-0.097, 1.366, 0.036], [-0.095, 1.336, 0.041], [-0.082, 1.311, 0.055], [-0.069, 1.302, 0.065]], { kind: 'short', w: 15, tone: 0.82 });
@@ -978,6 +990,8 @@ function parted(seed, low, full, grey = false) {
   M([[45, 40, 8], [28, 28, 28], [7, 37, 33], [-11, 56, 28], [-23, 77 + D, 14]], 17, 0.90);
   M([[40, 50, 7], [31, 38, 22], [16, 42, 28], [2, 57, 24], [-9, 73 + D, 13]], 15, 0.5);
   M([[37, 58, skin(58) + 0.6], [31, 48, 19], [21, 48, 24], [11, 58, 21], [3, 69 + D * 0.8, 13]], 11.5, 0.75, { root: 0.2 });
+  // along the bottom of the parting, as light as its two sides: the dark cap looked out between their roots like a crack
+  for (const [a, b, c, tone] of [[36, 42, 52, 0.6], [43, 52, 66, 0.75]]) L([[a, 58, skin(58) + 0.5], [a + 1, 47, 11], [b, 34, 13], [c, 22, 14], [c + 34, 13, 13], [c + 120, 18, 12]], { w: 11, cols: 4, tile: 5, tone, depth: 0.9, root: 0.2, rise: 0.1, taper: [0.7, 1], tip: 0.4, lean: 0.7, dull: true });
   // over the parting to the side
   M([[52, 26, 8], [74, 28, 20], [94, 50, 19], [104, 77, 11]], 16, 0.8);
   M([[44, 42, 8], [54, 36, 20], [72, 44, 22], [85, 62, 17], [91, 84, 8]], 14.5, 0.4);
@@ -1034,9 +1048,10 @@ function short() {
     [[[37, 50, 8], [47, 37, 27], [68, 42, 29], [84, 60, 22], [92, 82, 9]], 14, 0.42, 1],
     [[[50, 28, 9], [74, 28, 27], [94, 50, 25], [104, 76, 13]], 16, 0.85, 5],
   ]) L(way, { ...WHOLE, v: [0, 0.68], taper: [0.48, 1], dense: 0.2, w, tone, tile, cols: 6, depth: 1, root: way[0][1] > 40 ? 0.13 : 0.45 });
-  // the parting itself: strands combed straight back along it and over the whorl, a little lower than its two sides
-  for (const [a, b, up, tone, end] of [[27, 34, 25, 0.5, 22], [36, 50, 23, 0.7, 36], [32, 43, 27, 0.6, 29]]) {
-    L([[a, 58, skin(58) + 0.5], [a, 50, 17], [mix(a, b, 0.4), 41, up], [mix(a, b, 0.8), 30, up], [b + 14, 20, 23], [b + 62, 15, 20], [b + 92, end, 19]], { w: 11, cols: 4, tile: 5, tone, depth: 0.7, root: 0.13, rise: 0.09, taper: [0.7, 1], tip: 0.4, dull: true });
+  // the parting itself: strands combed straight back along it and over the whorl, a little lower than its two sides and as
+  // light as they are; dark ones read as a crack in the head
+  for (const [a, b, up, tone, end] of [[27, 34, 23, 0.55, 22], [36, 50, 21, 0.8, 36], [32, 43, 25, 0.7, 29]]) {
+    L([[a, 58, skin(58) + 0.5], [a, 50, 18], [mix(a, b, 0.4), 41, up], [mix(a, b, 0.8), 30, up], [b + 14, 20, 22], [b + 62, 15, 20], [b + 92, end, 19]], { w: 10.5, cols: 4, tile: 5, tone, depth: 0.9, root: 0.13, rise: 0.09, taper: [0.7, 1], tip: 0.4, lean: 0.6, dull: true });
   }
   L([[31, 57, skin(57) + 0.5], [29, 49, 17], [25, 42, 25], [12, 39, 33], [-5, 50, 29]], { w: 11, cols: 4, tile: 5, tone: 0.5, depth: 0.6, root: 0.13, rise: 0.15, dull: true });   // under the front arch
   for (const [a, b, y] of [[0, -22, 74], [-24, -44, 82], [14, -4, 66]]) H([[36, 32, 30], [a, 32, 43], [b, y, 15]]);
