@@ -132,7 +132,8 @@ func _gather() -> Array:
 	var inv: Dictionary = ui.model.state().get("inventory", {})
 	if ui.model.sample.has("inventory"):
 		inv = ui.model.sample.inventory
-	var table: Dictionary = G.data("items", {}).get("ITEMS", {})
+	var C = G.sys("collect")          # with the goods the byways and the shops add
+	var table: Dictionary = C.ITEMS if C != null else G.data("items", {}).get("ITEMS", {})
 	var ids := []
 	for id in table:
 		if not table[id].get("hidden", false) and int(inv.get(id, 0)) > 0:
