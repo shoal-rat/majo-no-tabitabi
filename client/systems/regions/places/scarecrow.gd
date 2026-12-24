@@ -300,7 +300,8 @@ func begin() -> void:
 	super()
 	_figure = root.get_node_or_null("figure")
 	_thing = root.get_node_or_null("thing")
-	mode = WORN if bool(state().get("done", false)) else LOST_
+	# (this runs at every approach: what she carries she still carries)
+	mode = WORN if bool(state().get("done", false)) else (CARRIED if bool(state().get("held", false)) else LOST_)
 	yaw = _aim()
 	_bow = 0.0
 	_held = lies + U_ * 0.5
@@ -312,6 +313,7 @@ func _pick() -> void:
 	if P and P.has_method("act"):
 		P.act("pickup")
 	mode = CARRIED
+	state()["held"] = true
 	_held = lies + U_ * 0.6
 	sound("pickup", lies, 0.7)
 	say("found_" + str(THING[k_]))
@@ -322,6 +324,7 @@ func _give() -> void:
 	if P and P.has_method("act"):
 		P.act("offer")
 	mode = WORN
+	state().erase("held")
 	_bow = 2.4
 	sound("cloth_rustle", foot, 0.8)
 	sound("ui_chime", foot, 0.4, 1.0, 0.5)
@@ -364,7 +367,7 @@ func drift(dt: float) -> void:
 	if _figure == null:
 		return
 	var her: Vector3 = sys._her
-	if not her.is_finite() or her.distance_squared_to(foot) > 560.0 * 560.0:
+	if not her.is_finite() or (mode != CARRIED and her.distance_squared_to(foot) > 560.0 * 560.0):
 		return
 	_t += dt
 	_bow = maxf(0.0, _bow - dt)
@@ -392,7 +395,7 @@ func _show(dt: float) -> void:
 			var P = G.sys("player")
 			if P:
 				var h := Basis(U_, float(P.yaw))
-				var want: Vector3 = P.pos + h * Vector3(-0.62, 1.42 + 0.05 * sin(_t * 1.7), -0.35)
+				var want: Vector3 = P.pos + h * Vector3(-0.62, 1.42 + 0.34 * (k_ / 2) + 0.05 * sin(_t * 1.7 + k_), -0.35 - 0.42 * (k_ % 2))      # each has its own place there
 				_held = _held.lerp(want, 1.0 - exp(-5.0 * dt)) if _held.distance_squared_to(want) < 400.0 else want
 				_thing.transform = Transform3D(h * Basis(Vector3.BACK, 0.12 * sin(_t * 1.3)), _held)
 		_:

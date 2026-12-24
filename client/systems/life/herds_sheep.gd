@@ -32,6 +32,7 @@ static var _curls := PackedVector3Array()
 
 
 static func bake() -> Dictionary:
+	_curls.clear()                         # (static: it outlives a return to the title)
 	for i in 58:
 		var y := 1.0 - 2.0 * (i + 0.5) / 58.0
 		var r := sqrt(1.0 - y * y)

@@ -467,6 +467,8 @@ func tick(dt: float, her: Vector3) -> void:
 	if phase != IDLE and here.distance_to(HACK) > 34.0 and here.distance_to(HOUSE) > 30.0:
 		phase = IDLE
 		_rack()
+		if _grip:                                                # she may have been about to push
+			_grip.o.prompt = G.t("regions.seal_rink.play")
 		say("left")
 	match phase:
 		AIM:

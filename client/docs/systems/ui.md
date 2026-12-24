@@ -210,7 +210,8 @@ All calls go through `G.sys("ui")` and are safe when the systems they read are a
 | `relabel()` · `rebuild()` | re-read every bound text · rebuild all screens (gallery) |
 | `providers.{journal, map_markers, items, lore, spells, outfits}` | Callables other systems set for the grimoire pages |
 
-Events: `ui.title_chosen`, `wheel:open`, `wheel:close`, `spell:select {id}`, `spell:learned`.
+Events: `ui.title_chosen`, `wheel:open`, `wheel:close`, `ui:page {id}` (a page of the grimoire is turned up), `spell:select {id}`,
+`spell:learned`.
 
 ## Gallery and captures
 

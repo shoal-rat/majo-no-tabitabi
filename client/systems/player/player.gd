@@ -563,7 +563,6 @@ func resume_hover(y: float, heading: float) -> bool:
 	set_state("broom")
 	broom.mount(false,true)
 	act("sit_broom",{"fade":0.0})
-	air_jumps = 1
 	var lens = G.sys("camera")
 	if lens:
 		lens.set_behind(heading)
@@ -951,7 +950,6 @@ func mount_broom() -> bool:
 		act("broom_mount", {"restart": true})
 	else:
 		act("sit_broom", {"fade": 0.18})
-	air_jumps = 1
 	return true
 
 
@@ -965,7 +963,6 @@ func land_on_wind(bank_target := Vector3.INF) -> void:
 	wind_bank = bank_target
 	if wind_bank.is_finite():
 		vel = Vector3.ZERO
-	fall_max_vy = 0.0
 	vel = vel.limit_length(6.0)
 	vel.y = 0.0 if wind_bank.is_finite() else -2.0
 	fx("feathers", pos + Vector3.UP, {"scale": 1.1, "color": Color("ffe9a8")})
@@ -987,8 +984,6 @@ func dismount_broom(reason: String = "manual") -> bool:
 	else:
 		set_state("air")
 		act("broom_dismount" if reason == "manual" else "fall", {"fade": 0.08, "restart": true})
-		air_jumps = 1
-		air_dodge = true
 	return true
 
 
@@ -1115,6 +1110,12 @@ func set_state(s: String) -> void:
 		dive_dip = 0.0
 	if s != "climb":
 		climb.kind = ""
+	if s != "air" and s != "ground":       # caught in the air: neither the fall nor the dodge before it goes on
+		fall_max_vy = 0.0
+		dodge_t = 0.0
+	if s != "air" and s != "glide":        # something holds her up: the second jump and the air dodge are hers again
+		air_jumps = 1
+		air_dodge = true
 
 
 ## Field walls and fences are there for her feet only. Coming down from the broom into one she stands on it.
@@ -1330,9 +1331,6 @@ func _tick(dt: float) -> void:
 					_splash(0.6)
 				else:
 					set_state("ground")
-					air_jumps = 1
-					air_dodge = true
-					fall_max_vy = 0.0
 					squash_v -= 0.46
 					# The approach has already moved this tick. Consume the
 					# current input without doing a second physics integration.
@@ -1435,7 +1433,6 @@ func _water_entry() -> void:
 			body.global_position.y = sea
 			vel = Vector3(vel.x * 0.5, 0, vel.z * 0.5)
 			set_state("swim")
-			fall_max_vy = 0.0
 			dive_dip = clampf(v / 12.0, 0.0, 1.6)   # a fall into deep water goes under for a moment (never hurts)
 			_splash(clampf(v / 8.0, 0.4, 2.0))
 			if v > 9.0:
@@ -1779,8 +1776,6 @@ func _land(fall_speed: float) -> void:
 	var was_glide := state == "glide"
 	set_state("ground")
 	vel.y = 0.0
-	air_jumps = 1
-	air_dodge = true
 	jump_cut = false
 	var fell := maxf(fall_speed, fall_max_vy)
 	fall_max_vy = 0.0

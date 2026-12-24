@@ -4,7 +4,6 @@ extends "res://systems/regions/wayside.gd"
 ## one of the others and asks her to pass it on.
 ## Learnt from the milestones of the Ichirizuka on the old Tōkaidō and the worn faces of roadside dōsojin.
 
-const DAY := 1440.0                             # s of play in a day (systems/sky)
 const TO := [1, 2, 3, 0]                        # whom each sends its word to
 const FAR_OFF := 1500.0                         # m within which it knows things
 const WIDE := 0.40
@@ -212,7 +211,7 @@ func tick(dt: float, her: Vector3) -> void:
 	super(dt, her)
 	_t += dt
 	var close := her.distance_squared_to(foot) < 6.5 * 6.5
-	var want := (1.0 if _talk else (0.55 if close and _today() != int(state().get("asked", -1)) else 0.0))
+	var want := (1.0 if _talk else (0.55 if close and today() != int(state().get("asked", -1)) else 0.0))
 	_open = move_toward(_open, want, dt * 1.4)
 	if near_root and her.distance_squared_to(foot) < 40.0 * 40.0:
 		_face(her)
@@ -245,11 +244,6 @@ func _face(her: Vector3) -> void:
 	_jaw.transform = Transform3D(b, foot + b * Vector3(0, y - speak, _face_point(0.0, y - 0.03, 1.0).z - 0.004))
 
 
-func _today() -> int:
-	var sv = G.sys("save")
-	return int(float(sv.state.get("playTime", 0.0)) / DAY) if sv and sv.state is Dictionary else 0
-
-
 func _ask() -> void:
 	if _talk:
 		return
@@ -258,7 +252,7 @@ func _ask() -> void:
 		return
 	var st := state()
 	var mail := _mail()
-	if int(st.get("asked", -1)) == _today() and mail < 0:
+	if int(st.get("asked", -1)) == today() and mail < 0:
 		sound("rock_fall", foot, 0.10, 0.6)
 		say("asleep")
 		return
@@ -272,8 +266,8 @@ func _ask() -> void:
 	_talk = false
 	if mail >= 0:
 		sys.state(_kin_id(mail))["passed"] = true
-	if int(st.get("asked", -1)) != _today():
-		st["asked"] = _today()
+	if int(st.get("asked", -1)) != today():
+		st["asked"] = today()
 		st["sent"] = true
 		if not bool(st.get("done", false)):
 			finish()
@@ -315,7 +309,7 @@ func talk() -> Array:
 		tell.call("elaina", "mail%d" % mail, {}, {"act": "talk"})
 		tell.call(me, "got%d" % mail)
 		tell.call("elaina", "mail_end%d" % mail)
-	if int(st.get("asked", -1)) == _today():
+	if int(st.get("asked", -1)) == today():
 		return out
 	if not bool(st.get("done", false)):
 		tell.call(me, "hello%d" % k_)
