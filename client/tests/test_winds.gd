@@ -190,6 +190,12 @@ func _circle_broom() -> void:
 		t.ok(out < s.r * 0.85, "the circle stays well inside the column (%.1f of %.0f)" % [out, s.r])
 		t.ok(turned > TAU * 1.5, "she goes round, the way she leans (%.2f turns)" % (turned / TAU))
 		t.ok(P.mana > 55.0, "and her mana comes back (%.0f)" % P.mana)
+		var C = g.sys("combat")
+		var was: bool = C.in_combat
+		t.ok(S.round_turn(P.pos, P.broom.course, 12.0, side) > 0.0, "a lean is a circle")
+		C.in_combat = true
+		t.eq(S.round_turn(P.pos, P.broom.course, 12.0, side), 0.0, "but in a fight a step aside stays one")
+		C.in_combat = was
 	t.ok(int(S.met_n("air")) >= 1, "the journal knows")
 
 

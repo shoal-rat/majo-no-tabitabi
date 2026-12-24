@@ -33,6 +33,8 @@ var _string: MeshInstance3D
 var _from := Vector3.ZERO
 var _yaw := 0.0
 var _flap := 0.0
+var _floor := 0.0              # the ground under it, asked five times a second
+var _look := 0.0
 
 
 func begin(p: Vector3, v: Vector3) -> bool:
@@ -170,7 +172,11 @@ func _loose(dt: float, p: Vector3) -> void:
 		want += away.normalized() * 3.0
 	_v = _v.lerp(want, 1.0 - exp(-2.4 * dt))
 	_p += _v * dt
-	_p.y = maxf(_p.y, D.floor_at(_p.x, _p.z) + 8.0)
+	_look -= dt
+	if _look <= 0.0:
+		_look = 0.2
+		_floor = D.floor_at(_p.x, _p.z)
+	_p.y = maxf(_p.y, _floor + 8.0)
 	_place(dt)
 	_flap -= dt
 	if _flap <= 0.0:                   # one hears it beat in the wind

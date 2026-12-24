@@ -32,6 +32,12 @@ vec3 spiral(vec4 f, float h, float far, float a, float y) {
 	return f.xyz + vec3(cos(a) * r, y, sin(a) * r);
 }
 
+// A stroke's way: at (0..1) along a stretch that begins at height y0 and angle a0; about the middle of it some turn over once (curl: x where, y how large).
+vec3 stroke(vec4 f, float h, float far, float a0, float y0, float turn, float up, float at, vec2 curl) {
+	float a = a0 + turn * at, ph = 6.2832 * smoothstep(curl.x - 0.075, curl.x + 0.075, at);
+	return spiral(f, h, far, a, y0 + up * at) + curl.y * (vec3(-sin(a), 0.0, cos(a)) * sin(ph) + vec3(0.0, 1.0 - cos(ph), 0.0));
+}
+
 void vertex() {
 	int i = INSTANCE_ID / each;
 	float id = float(INSTANCE_ID);
@@ -47,26 +53,29 @@ void vertex() {
 	v_q = UV * 2.0 - 1.0;
 	int kind = int(body[i].z + 0.5);
 	if (lines) {
-		// a stroke of the brush: it runs up a stretch of the spiral, thick in its middle, and thins out behind
+		// a stroke of the brush: it runs along a stretch of the spiral, thick in its middle, and thins out behind. From afar
+		// they climb; round her they are shorter and go round, for a line that only climbs is a scratch on the lens from in there
 		float life = 5.0 + 4.0 * s.y, k = fract(t / life + s.x), n = floor(t / life + s.x);
 		float y0 = h * mix(0.04, 0.70, (float(INSTANCE_ID % each) + hash(id + n * 7.7)) / float(each));
 		float near_y = clamp(eye.y - f.y - 26.0 + 40.0 * hash(id + n * 3.1), 3.0, h * 0.74);
 		y0 = mix(near_y, y0, smoothstep(50.0, 170.0, off));
 		float x = UV.x;                                           // 0 its tail .. 1 its head
 		float at = k * 1.6 - 0.6 + x * 0.6;                       // how far along the stroke this point is by now
-		float up = 38.0, turn = up * WIND + 1.2;
+		float away = smoothstep(45.0, 130.0, off);
+		float up = mix(11.0, 38.0, away), turn = mix(1.9, 38.0 * WIND + 1.2, away);
 		float own = mix(s.w * 6.2832, floor(s.w * STRANDS) * 6.2832 / STRANDS + (s.z - 0.5) * 0.7 + y0 * WIND, smoothstep(40.0, 130.0, off));
-		float a0 = own + round_ + turn * at, y = y0 + up * at;
+		float a0 = own + round_, y = y0 + up * at;
 		float far = 0.62 + 0.40 * s.z;
-		p = spiral(f, h, far, a0, y);
-		vec3 q = spiral(f, h, far, a0 + turn * 0.02, y + up * 0.02);
+		vec2 curl = vec2(0.36 + 0.24 * hash(id + n * 5.3), step(0.5, hash(id + n * 9.1)) * 2.0 * (1.0 - smoothstep(0.0, 0.5, away)));
+		p = stroke(f, h, far, a0, y0, turn, up, at, curl);
+		vec3 q = stroke(f, h, far, a0, y0, turn, up, at + 0.004, curl);
 		vec3 to = p - eye;
 		float d = length(to);
-		float wide = max(0.17, d * 0.0034) * (0.35 + 1.30 * x * (1.0 - x) + 0.45 * smoothstep(0.55, 0.85, x)) * (0.8 + 0.5 * s.z);
+		float wide = max(0.03, d * 0.0034) * (0.35 + 1.30 * x * (1.0 - x) + 0.45 * smoothstep(0.55, 0.85, x)) * (0.8 + 0.5 * s.z);
 		p += normalize(cross(q - p, to) + vec3(0.0, 1e-4, 0.0)) * v_q.y * wide;
 		u = y / h;
 		v_a = smoothstep(0.0, 0.18, at) * (1.0 - smoothstep(0.62, 1.0, at)) * smoothstep(0.0, 0.45, x) * (1.0 - smoothstep(0.94, 1.0, x));
-		v_a *= mix(0.30, 0.86, smoothstep(30.0, 140.0, d)) * smoothstep(5.0, 15.0, d) * (1.0 - smoothstep(480.0, 760.0, d));
+		v_a *= mix(0.46, 0.86, smoothstep(30.0, 140.0, d)) * smoothstep(7.0, 20.0, d) * (1.0 - smoothstep(480.0, 760.0, d));
 	} else {
 		float tall = mix(min(h, 44.0), min(h, SPUN), smoothstep(60.0, 170.0, off));
 		float y0 = mix(clamp(eye.y - f.y - tall * 0.5, 0.0, h - tall), 0.0, smoothstep(60.0, 170.0, off));

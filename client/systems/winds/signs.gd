@@ -27,6 +27,8 @@ const KETTLE := 46.0                             # m from the lowest of them to 
 const OVER := 20.0                               # m the middle of them stays over her, as long as the air reaches
 const BREATHS := 8                               # breaths of wind that run up a slope she flies along, or with a valley's wind
 const BUNDLE := 12                               # three strokes and nine flecks each
+const FINE := 90                                 # pieces a stroke round a column is made of, so that its curl is round
+const FINE_BREATH := 44                          # and one of a breath, which is shorter
 const CALLS := {"eagle": ["kite_cry", 1.0], "gull": ["kite_cry", 1.45], "crane": ["goose_high", 1.3]}
 
 var S                                            # winds
@@ -88,13 +90,12 @@ func _init(winds) -> void:
 	root.add_child(near.node)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
-	var strip := _stroke(22)
 	_drift = _swarm("drift", quad, _column(int(EACH.get(tier, 90)), false))
-	_lines = _swarm("lines", strip, _column(int(LINES.get(tier, 6)), true))
+	_lines = _swarm("lines", _stroke(FINE), _column(int(LINES.get(tier, 6)), true))
 	_breath_mat = ShaderMaterial.new()
 	_breath_mat.shader = BREATH
 	_breath_mat.set_shader_parameter("breath_each", BUNDLE)
-	_breath = _swarm("breath", strip, _breath_mat, BUNDLE * BREATHS)
+	_breath = _swarm("breath", _stroke(FINE_BREATH), _breath_mat, BUNDLE * BREATHS)
 	_from.resize(BREATHS)
 	_over.resize(BREATHS)
 	_into.resize(BREATHS)
@@ -349,8 +350,8 @@ func _cry(s, dt: float) -> void:
 		au.sfx(c[0], {"pos": Vector3(s.at.x, clampf(_eye.y + 12.0, s.at.y + 20.0, s.at.y + s.h), s.at.z), "vol": 0.8, "pitch": c[1]})
 
 
-## Over the nearest warm places a small cloud, larger with the sun; looked after twice a second (winds.gd _survey): wide are
-## those near enough, nearest first.
+## Over the nearest warm places a small cloud, larger with the sun; looked after once a second (winds.gd): wide are those
+## near enough, nearest first.
 func clouds(wide: Array) -> void:
 	if _clouds == null:
 		if S.calm:
@@ -371,21 +372,27 @@ func clouds(wide: Array) -> void:
 	_clouds.commit()
 
 
-## The grass at the foot leans in to where the air goes up: a breath here and there, round and round.
+## The grass at the foot leans in to where the air goes up: a breath here and there round her, when she is down there to see
+## it. Small ones, and all in the patch she stands on: a gust costs 0.04 ms a square metre, and two milliseconds more when the
+## window of the wake's field has to follow it.
 func _grass(s, dt: float) -> void:
 	_leaf_t -= dt
-	if _leaf_t > 0.0 or s.d > 95.0 or s.power < 0.3:
+	if _leaf_t > 0.0 or s.d > s.r + 8.0 or s.power < 0.3 or _eye.y > s.at.y + 28.0:
 		return
-	_leaf_t = 0.34
+	_leaf_t = 0.1
 	var wake = G.sys("wake")
 	var W = G.sys("world")
-	if wake == null or W == null:
+	var P = G.sys("player")
+	if wake == null or W == null or P == null:
 		return
-	var a := _t * 1.9 + randf() * 1.2
-	var out := Vector3(cos(a), 0, sin(a))
-	var p: Vector3 = s.at + out * s.r * randf_range(0.35, 1.0)
+	var patch: float = wake.TILE * wake.cell
+	var p := Vector3((floorf(P.pos.x / patch) + randf()) * patch, 0, (floorf(P.pos.z / patch) + randf()) * patch)
+	var to := Vector3(s.at.x - p.x, 0, s.at.z - p.z)
+	var d := to.length()
+	if d > s.r * 1.1 or d < 1.0:
+		return
 	p.y = W.height_at(p.x, p.z) + 0.3
-	wake.gust(p, 5.2, 0.62, -out * 2.0 + Vector3(-sin(a), 0, cos(a)) * 0.8)
+	wake.gust(p, 1.0, 0.62, (to + Vector3(to.z, 0, -to.x) * 0.4) * (2.0 / d))
 
 
 ## Where a slope turns the breeze up one sees it go: breaths of wind from below her, up over the edge. Along a brook they

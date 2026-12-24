@@ -27,6 +27,8 @@ var _v := Vector3.ZERO
 var _t := 0.0
 var _side := 1.0
 var _idle := 0.0               # s she has not been flying that way
+var _over := 0.0               # the height that clears what lies before her, asked five times a second
+var _look := 0.0
 
 
 func begin(p: Vector3, v: Vector3) -> bool:
@@ -109,8 +111,11 @@ func _race(dt: float, p: Vector3, P) -> void:
 	var gap := hers - mine                                    # how far she is ahead of her
 	var v := SPEED - clampf((gap - 28.0) * 0.07, 0.0, 2.4) + clampf((-gap - 24.0) * 0.05, 0.0, 1.5)
 	var yaw := atan2(goal.x - _p.x, goal.z - _p.z)
-	var y: float = maxf(D.ridge_ahead(_p, yaw, 75.0), D.floor_at(_p.x, _p.z)) + OVER
-	y = lerpf(goal.y, maxf(y, minf(_p.y, p.y)), smoothstep(40.0, 160.0, mine))
+	_look -= dt
+	if _look <= 0.0:
+		_look = 0.2
+		_over = maxf(D.ridge_ahead(_p, yaw, 75.0), D.floor_at(_p.x, _p.z)) + OVER
+	var y := lerpf(goal.y, maxf(_over, minf(_p.y, p.y)), smoothstep(40.0, 160.0, mine))
 	_v = _v.lerp(Vector3(sin(yaw) * v, clampf((y - _p.y) * 0.8, -HOP, HOP), cos(yaw) * v), 1.0 - exp(-3.0 * dt))
 	_go(dt)
 	var way := Vector2(P.vel.x, P.vel.z).normalized().dot(Vector2(goal.x - p.x, goal.z - p.z) / maxf(hers, 0.1))

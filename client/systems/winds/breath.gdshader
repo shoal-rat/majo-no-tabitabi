@@ -1,8 +1,8 @@
 shader_type spatial;
 // A breath of wind over the land (systems/winds/signs.gd _breaths): where a slope turns the breeze up, or a valley leads it.
-// Each breath is a bundle of three brush strokes and a few seeds and leaves that go the same way, over a curve through three
-// points: from below, over the edge, into the open. One MultiMesh, one draw; a copy's breath follows from its number, the
-// points are written once when it begins.
+// Each breath is a bundle of three thin brush strokes, most of which turn over once on their way, and a few seeds and leaves
+// that go with them, over a curve through three points: from below, over the edge, into the open. One MultiMesh, one draw; a
+// copy's breath follows from its number, the points are written once when it begins.
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_mix, fog_disabled, skip_vertex_transform;
 #include "res://render/look.gdshaderinc"
 
@@ -28,8 +28,15 @@ vec3 curve(int i, float k) {
 // the same curve a little to the side, winding loosely round itself: air has no straight lines
 vec3 strand(int i, float k, float side, float high, float own) {
 	vec3 way = normalize(breath_into[i].xyz - breath_from[i].xyz), out_ = normalize(vec3(way.z, 0.0, -way.x) + vec3(1e-4, 0.0, 0.0));
-	float a = k * 6.8 + own;
-	return curve(i, k) + out_ * (side + 2.7 * cos(a)) + vec3(0.0, high + 1.5 * sin(a), 0.0);
+	float a = k * 9.0 + own;
+	return curve(i, k) + out_ * (side + 1.9 * cos(a)) + vec3(0.0, high + 1.2 * sin(a), 0.0);
+}
+
+// and with its curl: x where on the way, y how large
+vec3 stroke(int i, float k, float side, float high, float own, vec2 curl) {
+	vec3 way = normalize(breath_into[i].xyz - breath_from[i].xyz);
+	float ph = 6.2832 * smoothstep(curl.x - 0.07, curl.x + 0.07, k);
+	return strand(i, k, side, high, own) + curl.y * (way * sin(ph) + vec3(0.0, 1.0 - cos(ph), 0.0));
 }
 
 void vertex() {
@@ -43,13 +50,14 @@ void vertex() {
 		float x = UV.x, lag = hash(id + 1.7) * 0.16;
 		at = (k - lag) / (1.0 - 0.16) * (1.0 + LONG) - LONG + x * LONG;
 		float side = (float(n) - 1.0) * 2.6 + (hash(id + 2.3) - 0.5) * 2.0, high = (hash(id + 3.1) - 0.5) * 3.0, q = clamp(at, 0.0, 1.0);
-		p = strand(i, q, side, high, own);
-		vec3 on = strand(i, q + 0.02, side, high, own) - p, to = p - eye;
+		vec2 curl = vec2(0.34 + 0.30 * hash(id + 9.2), step(0.34, hash(id + 5.9)) * (1.3 + 0.9 * hash(id + 6.6)));
+		p = stroke(i, q, side, high, own, curl);
+		vec3 on = stroke(i, q + 0.004, side, high, own, curl) - p, to = p - eye;
 		float d = length(to);
-		float wide = max(0.15, d * 0.0042) * (0.25 + 3.0 * x * (1.0 - x) * (0.45 + 0.55 * x)) * (0.8 + 0.5 * hash(id + 4.4));
+		float wide = max(0.03, d * 0.0038) * (0.25 + 3.0 * x * (1.0 - x) * (0.45 + 0.55 * x)) * (0.8 + 0.5 * hash(id + 4.4));
 		p += normalize(cross(on, to) + vec3(0.0, 1e-4, 0.0)) * v_q.y * wide;
 		v_a = smoothstep(0.0, 0.2, at) * (1.0 - smoothstep(0.72, 1.0, at)) * smoothstep(0.0, 0.5, x) * (1.0 - smoothstep(0.72, 1.0, x));
-		v_a *= mix(0.50, 0.86, smoothstep(20.0, 90.0, d)) * smoothstep(5.0, 14.0, d) * (1.0 - smoothstep(180.0, 260.0, d));
+		v_a *= mix(0.62, 0.86, smoothstep(20.0, 90.0, d)) * smoothstep(7.0, 18.0, d) * (1.0 - smoothstep(180.0, 260.0, d));
 		v_kind = 0.0;
 		v_col = mix(vec3(1.0), mv_hor, 0.20);
 	} else {

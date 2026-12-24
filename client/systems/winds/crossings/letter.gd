@@ -31,6 +31,8 @@ var _spin := 0.0
 var _flutter := 0.0
 var _strip
 var _after := -1.0
+var _floor := 0.0              # the ground under it, asked five times a second
+var _look := 0.0
 
 
 func begin(p: Vector3, _v: Vector3) -> bool:
@@ -90,7 +92,9 @@ static func _scrap() -> ArrayMesh:
 func _put(p: Vector3) -> void:
 	var yaw: float = D.course(G.sys("player").vel) + D.rng.randf_range(-0.42, 0.42)
 	_p = p + Vector3(sin(yaw), 0, cos(yaw)) * D.rng.randf_range(54.0, 68.0)
-	_p.y = maxf(p.y + D.rng.randf_range(2.0, 6.0), D.floor_at(_p.x, _p.z) + 9.0)       # white against the woods, and sinking to her
+	_floor = D.floor_at(_p.x, _p.z)
+	_look = 0.2
+	_p.y = maxf(p.y + D.rng.randf_range(2.0, 6.0), _floor + 9.0)       # white against the woods, and sinking to her
 	_flutter = 0.0
 	var fx = G.sys("fx")
 	if fx:
@@ -122,9 +126,13 @@ func tick(dt: float, p: Vector3) -> bool:
 			fx.burst("pages", _p, {"scale": 0.7})
 		D.sfx("paper", {"pos": _p, "vol": 0.7})
 	var d := _p.distance_to(p)
+	_look -= dt
+	if _look <= 0.0:
+		_look = 0.2
+		_floor = D.floor_at(_p.x, _p.z)
 	if d < NEAR:
 		_caught(p)
-	elif _p.y < D.floor_at(_p.x, _p.z) + 1.0 or d > 125.0:
+	elif _p.y < _floor + 1.0 or d > 125.0:
 		_miss += 1
 		if _miss > MISSES:
 			leave()

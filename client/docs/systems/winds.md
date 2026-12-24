@@ -34,7 +34,7 @@ inside it (`Air.round_turn`: tangent to a ring at half its radius, opening when 
 out, never against her lean). She leans right into it however slow the circle is, comes no further out than three quarters
 of the radius on the first turn and settles at 0.38 of it after four seconds, in the narrowest column (22 m) as in the widest;
 the lens comes round with her, she slows to the pace of the ring (6–12.5 m/s) and goes up 7 m/s without the climb key. Lift
-of 3 m/s and more gives 4 mana a second back unless she boosts.
+of 3 m/s and more gives 4 mana a second back unless she boosts. In a fight a step aside stays a step aside.
 
 **On the wings** the same circle holds, and it is the only way up there is: 2.3 m/s of sink against 8.5 of lift, and stamina
 comes back while the air carries them (4 a second more than they cost). From a top she glides four metres for each she comes
@@ -49,12 +49,17 @@ A stranger has to read it as air from 200 m, without a glowing pillar and withou
 - What lies about goes up in two loose ribbons from the foot: seeds, petals, heather, leaves, chaff, dust, ash; pale strokes
   beside them. One MultiMesh for the three nearest columns; the shader works a copy's place out from its number, and three
   uniforms follow twice a second. A column keeps its third of the copies and its birds for as long as it is in sight.
-- A small cloud over each of the six nearest, larger with the sun, from 1700 m off. Grass at the foot leans in.
+- The strokes climb with the spiral when one looks at a column from afar. Round her they are shorter, go round more than up
+  and half of them turn over once: a line that only climbs is a scratch on the lens for somebody who hangs in it at a slant.
+  Strokes keep the same thinness in the picture at any distance (3–4 mrad) and are gone within 7 m of the lens.
+- A small cloud over each of the six nearest, larger with the sun, from 1700 m off. Round her feet the grass leans in when
+  she stands at the foot of one.
 - The birds' cries within 260 m. Inside, two of them come over and fly before her on her circle.
 - She banks, the coat lifts, the wind in her ears opens, the lens leans back. At the top (80 % of the height) it opens wide
   for four seconds, stray stars within 900 m are marked, and the place has its line in her voice, once.
 - On a windward slope short breaths of wind run up from below her and over the edge: three strokes that wind loosely round
-  one another, a few seeds and leaves among them. Along a brook they go with the wind of its valley, lower, slower, fewer.
+  one another and curl over once on their way, a few seeds and leaves among them. Along a brook they go with the wind of its
+  valley, lower, slower, fewer.
 
 ## What crosses her way
 
@@ -102,7 +107,16 @@ On the broom every place could be reached before; now the mana for it comes with
 
 ## Cost
 
-COST
+Script, high tier, medians of 240 frames on a busy machine, step and signs together: 55 µs a frame on a cruise with three
+columns in sight, 90 circling in one, 25 where there is none; with a crossing 70–90 (courier, kite, storm, geese, letter),
+45 for the sparks. The look round (`_survey`) is 40 µs twice a second, the clouds 65 once a second, slopes and valleys 60 ten
+times a second. On foot at a column's foot the leaning grass adds a gust of 0.3 ms ten times a second (`wake.gust`; keep them
+in one patch, see `_grass`).
+
+Pictures: eight draws at most with everything there is (birds of three columns, the two beside her or a crossing's birds,
+drift, strokes, clouds, breaths of wind), 35,000 to 50,000 triangles, most of them birds of 618; none beyond 760 m but the
+clouds' one draw up to 1.7 km. On the photo machine none of it could be told from the noise of the frame time (1080p, high).
+Fewer copies on the lower tiers (`EACH`, `LINES`, `FLOCK`).
 
 ## Tests
 

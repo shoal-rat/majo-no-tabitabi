@@ -51,6 +51,7 @@ var sky                          # what crosses her way (sky.gd)
 var _still: Array = []
 var _brooks: Array = []          # PackedVector2Array, downstream
 var _look_t := 0.0
+var _look_n := 0                 # the quarter of a second it is: at the even ones it looks round, at the third at the clouds
 var _feel_t := 0.0
 var _base := Vector3.ZERO        # slopes, valley and cold water at her place
 var _want := Vector3.ZERO
@@ -96,6 +97,7 @@ func start(_loaded := false) -> void:
 	deep = 0.0
 	lift = 0.0
 	_look_t = 0.0
+	_look_n = 0
 	sky.stop()
 	sky.rng.randomize()
 
@@ -139,9 +141,13 @@ func broom_air(pos: Vector3, course: float, speed: float, above: float, down: bo
 	return Vector3(push.x, Air.broom(air.y, speed, above, down), push.y)
 
 
-## The turn a column gives a broom that leans into it (rad/s; 0 outside): side +1 to her right.
+## The turn a column gives a broom that leans into it (rad/s; 0 outside, and in a fight: there a step aside stays one):
+## side +1 to her right.
 func round_turn(pos: Vector3, course: float, speed: float, side: float) -> float:
 	if column == null or calm:
+		return 0.0
+	var C = G.sys("combat")
+	if C and C.in_combat:
 		return 0.0
 	return Air.round_turn(Vector2(column.at.x - pos.x, column.at.z - pos.z), course, speed, column.r, side)
 
@@ -244,7 +250,13 @@ func _survey(p: Vector3) -> void:
 	_wide.clear()
 	for s in spots:
 		s.d = Vector2(s.at.x - p.x, s.at.z - p.z).length()
-		s.power = 0.0 if s.d > FAR else Air.warmth(h, cover, rain, s.own)
+		if s.d > FAR:
+			if s.power > 0.0:
+				s.power = 0.0
+				s.kettle = 0.0
+				_blow(s)
+			continue
+		s.power = Air.warmth(h, cover, rain, s.own)
 		if s.d > SEEN:
 			s.kettle = 0.0
 		if s.mark != "" and s.power > 0.0 and (B == null or B.mark(s.mark) == null):
@@ -257,7 +269,6 @@ func _survey(p: Vector3) -> void:
 	if close.size() > Signs.MOST:
 		close.resize(Signs.MOST)
 	signs.columns()
-	signs.clouds(_wide)
 
 
 static func _sort_in(row: Array[Spot], s: Spot) -> void:
@@ -291,8 +302,12 @@ func _physics_process(dt: float) -> void:
 	here = p
 	_look_t -= dt
 	if _look_t <= 0.0:
-		_look_t = 0.5
-		_survey(p)
+		_look_t = 0.25
+		if _look_n % 2 == 0:
+			_survey(p)
+		elif _look_n == 3:
+			signs.clouds(_wide)
+		_look_n = (_look_n + 1) % 4
 	var flying: bool = not calm and (P.on_broom or P.gliding)
 	_feel_t -= dt
 	if _feel_t <= 0.0:
