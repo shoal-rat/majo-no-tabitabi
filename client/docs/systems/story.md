@@ -743,8 +743,9 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
   on `systems/story/client/kit_sample_stage.gd`; then the route driver: `c_kitWays` and the whole sample again from a new
   journey, every step by `tests/story/kit_route.gd` alone, no misses. `user://test_story_kit/`.
 - `tests/test_story_hands.gd` — what no route does: a scene left in the middle and gone on with (a breakfast, the crown, the
-  brazier), an hour away from the lesson, the way of a flight that leads back over its own marks, a gust that arrives twice,
-  a flower brought on the broom, ice before anybody has asked for it, bodies of what is hidden. Nothing is written.
+  brazier, the girl's favourite, the flower of ice, the night at the inn), an hour away from the lesson, the way of a flight
+  that leads back over its own marks, a gust that arrives twice, a flower brought on the broom, ice before anybody has asked
+  for it, bodies of what is hidden. Nothing is written.
 - `tests/test_story_clock.gd` — counts in play, not idle / menus / credits / paused / title; chapter ends; saved.
 - `tests/test_story_assets.gd` — every speaker's portrait and name, cast models, `do` hooks, gestures, step places,
   client places, weather cues, sound ids and scene scripts named by the story resolve.

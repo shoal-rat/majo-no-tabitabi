@@ -260,8 +260,7 @@ func _pull() -> void:
 		X.FB._hold("elaina")
 	var yg: Vector3 = X.npc_pos("youngGuard")
 	_go("youngGuard", yg, f_pos + (yg - f_pos).normalized() * 0.9, 2.6)
-	await X.wait(0.9)
-	if X.key != "c_e3_queue":
+	if not await X.wait(0.9) or X.key != "c_e3_queue":
 		return
 	if not await X.say("c_e3_queuePull", {"npc": "youngGuard", "still": true}):
 		return
@@ -331,8 +330,7 @@ func _gust_at_guard() -> void:
 		var back := Vector3(yg.x - P.pos.x, 0, yg.z - P.pos.z).normalized() * 0.7
 		_go("youngGuard", yg, yg + back, 2.0, false)
 		C.gesture("youngGuard", "surprised")
-	await X.wait(0.5)
-	if X.key == "c_e3_wand":
+	if await X.wait(0.5) and X.key == "c_e3_wand":
 		_senior()
 
 
@@ -541,7 +539,11 @@ func _stall(P) -> void:
 				s_state = "talk"
 				_stall_talk()
 		"after":
-			if d > 16.0 and not _iced:
+			if _iced:
+				return
+			if X.led("ice", false):      # it stands on the sill, but the journey was left before the child had found her words
+				_ice_words()
+			elif d > 16.0:
 				X.finish("e3_stall")
 
 
@@ -580,15 +582,21 @@ func _ice_at(pos: Vector3, r: float) -> void:
 			create_tween().tween_property(ice_flower, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		X.fx("hit_ice", sill + Vector3(0, 0.1, 0.2), {"count": 12, "power": 0.5})
 		X.sfx("freeze", sill)
-		await X.wait(0.9)
-		await X.say("c_e3_iceFlower", {"npc": "e3Child", "still": true})
-		_iced = false
-		if X.key == "c_e3_stall":
-			X.finish("e3_stall")
+		if await X.wait(0.9):
+			_ice_words()
 	elif d < 7.0:
 		v["e3_miss_ice"] = miss + 1
 		if miss + 1 == 3:
 			X.toast("story.ui.e3_iceMiss", "", 3.0)
+
+
+func _ice_words() -> void:
+	_iced = true
+	if not await X.say("c_e3_iceFlower", {"npc": "e3Child", "still": true}):
+		return
+	_iced = false
+	if X.key == "c_e3_stall":
+		X.finish("e3_stall")
 
 
 ## The town's look steps.
@@ -751,13 +759,13 @@ func hook_duskSelf(_a, _ctx) -> void:
 
 
 func _dusk_self() -> void:
-	await X.wait(0.2)
+	if not await X.wait(0.2):
+		return
 	var b: Vector3 = X.anchor("c_e3_brazier")
 	for i in 6:
 		X.fx("spark", b + Vector3(0, 1.1, 0), {"count": 6})
 		X.sfx("spark", b)
-		await X.wait(0.45)
-		if X.key != "c_e3_dusk":
+		if not await X.wait(0.45) or X.key != "c_e3_dusk":
 			return
 	if await X.say("c_e3_duskSelf", {"npc": "seniorGuard", "still": true}):
 		_lit_then_talk()
@@ -976,8 +984,7 @@ func _south_beat() -> void:
 		# over the battlements and out along the road he takes: his light grows small there
 		var out := Vector3(lp.x - float(X.FB.CROWN.x), 0, lp.z - float(X.FB.CROWN.z)).normalized()
 		cam.cinematic(lp + Vector3(0, 1.2, 0) + out * 2.2, from + (X.anchor("c_e3_road2") - from).limit_length(20.0), 1.6)
-	await X.wait(1.8)
-	if X.key != "c_e3_south":
+	if not await X.wait(1.8) or X.key != "c_e3_south":
 		return
 	X.S.busy = false
 	if not await X.say("c_e3_south", {"keep_cam": true, "still": true}):

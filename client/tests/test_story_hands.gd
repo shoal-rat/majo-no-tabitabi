@@ -7,7 +7,8 @@ extends RefCounted
 ##                  the roof window stays away · the applicant walks off · the mock exam's end finds her on the grass
 ##   chapter three  the crown's and the brazier's last words left in the middle · one gust, one scene · what is hidden is not
 ##                  in the way · a flower brought on the broom, high up · ice at the window before anybody has asked · who
-##                  walks, walks
+##                  walks, walks · closed in the middle of the girl's joy, of the child's words, of the night at the inn, of
+##                  a cast that has just landed
 
 const Route := preload("res://tests/story/route.gd")
 const Stage1 := preload("res://systems/story/client/ep1_stage.gd")
@@ -59,6 +60,7 @@ func run(tt) -> void:
 	await _gust()
 	await _window()
 	await _brazier()
+	await _closed()
 	await _solid()
 	g.off("dialogue:start", note)
 	R.inp.sim_release_all()
@@ -333,6 +335,17 @@ func _favourite() -> void:
 	await _on_foot(girl + Vector3(1.6, 0, 1.2))
 	t.ok(await R.until(func(): return X.field._trying or said.has("c_e3_favTry"), 6.0), "beside her it is")
 	await _quiet(func(): return not X.field._trying and not S.busy, 30.0)
+	# the right one at the first guess, and the game closed in the middle of her joy
+	await _to("flowers", "c_e3_fav")
+	X.set_led("fav", "")
+	X.set_led("favTries", 0)
+	X.vars()["e3_holding"] = 0
+	await _on_foot(girl + Vector3(1.6, 0, 1.2))
+	t.ok(await _quiet(func(): return str(X.led("fav", "")) != "", 20.0), "red it is")
+	_again()
+	t.ok(await _quiet(func(): return R.step() != "c_e3_fav" and not S.busy, 40.0), "closed there and opened again, the chapter goes on (%s)" % [said])
+	t.eq(said.count("c_e3_favTry"), 1, "… she is glad of it once more")
+	t.eq([str(X.led("fav", "")), int(X.led("favTries", 0))], ["first", 1], "… and it is still the first guess")
 
 
 func _queue() -> void:
@@ -379,6 +392,15 @@ func _window() -> void:
 	await R.f(5)
 	t.ok(X.town._iced or X.led("ice", false), "after the talk it is what the child wanted")
 	await _quiet(func(): return R.step() != "c_e3_stall" and not S.busy, 40.0)
+	# in the save the flower stands on the sill, and the child has not said a word yet
+	sv.state.flags.erase("e3_stall")
+	await _to("flowers", "c_e3_stall")
+	X.vars()["e3_stallTalked"] = true
+	X.set_led("ice", true)
+	await _on_foot(X.anchor("c_e3_stall") + Vector3(1.0, 0, 1.5))
+	_again()
+	t.ok(await _quiet(func(): return R.step() != "c_e3_stall" and not S.busy, 40.0), "closed before the child has found her words: she says them when the game is opened again, and the chapter goes on (%s)" % [said])
+	t.eq(said.count("c_e3_iceFlower"), 1, "… once")
 
 
 func _brazier() -> void:
@@ -387,6 +409,40 @@ func _brazier() -> void:
 	await _on_foot(S.anchor("c_e3_brazier") + Vector3(3.5, 0, -3.0))
 	t.ok(await _quiet(func(): return R.step() != "c_e3_dusk", 60.0), "the old guard says it again and the chapter goes on (%s)" % [said])
 	t.eq(said.count("c_e3_duskTalk"), 1, "… once")
+
+
+## The game closed at this moment and opened again: the story begins anew over what the save holds.
+func _again() -> void:
+	said.clear()
+	S.start(true)
+
+
+func _closed() -> void:
+	var X = _x()
+	await _to("flowers", "inn")
+	await _on_foot(S.target(S.current()) + Vector3(0, 0, 1.2))
+	await _quiet(func(): return not S.busy and not S.dialogue.active, 20.0)
+	S.interact()
+	t.ok(await R.until(func(): return S.dialogue.active and said.has("inn"), 10.0), "she lies on the bed and counts the boards")
+	var night: float = S.beats._angle_now()
+	_again()
+	await R.wait(2.5)
+	t.ok(R.step() == "inn" and absf(angle_difference(S.beats._angle_now(), night)) < 0.05, "closed in the middle of the night she has the night still before her (%.2f, was %.2f, at %s)" % [S.beats._angle_now(), night, R.step()])
+	await _to("flowers", "c_e3_well")
+	X.vars()["e3_stallTalked"] = true
+	X.vars().erase("e3_herbs")
+	X.plaza._water_at(X.plaza._box(), 1.0)
+	t.ok(X.plaza._herbing, "the water has reached the herbs")
+	_again()
+	await R.wait(3.0)
+	t.ok(not said.has("c_e3_herbs"), "a journey opened before the child has seen it does not begin with her words (%s)" % [said])
+	var bare: Array = []
+	for f in DirAccess.get_files_at("res://systems/story/client"):
+		if f.begins_with("ep3_") and f.ends_with(".gd"):
+			for line in FileAccess.get_file_as_string("res://systems/story/client/" + f).split("\n"):
+				if line.strip_edges().begins_with("await X.wait("):
+					bare.append("%s: %s" % [f, line.strip_edges()])
+	t.eq(bare, [], "whoever waits in chapter three asks whether the journey is still the same")
 
 
 ## Every body of the chapter's set pieces: in the way when one sees it, not in the way when one does not.

@@ -394,8 +394,11 @@ func fade(alpha: float, dur: float) -> void:
 		ui.fade(alpha, dur, Color.BLACK)
 
 
-func wait(sec: float) -> void:
+## A short beat. → false when the journey changed under it (a load, a skip): whoever waited has nothing more to do.
+func wait(sec: float) -> bool:
+	var ses: int = S.session
 	await get_tree().create_timer(sec, false).timeout
+	return ses == S.session
 
 
 ## A beat that takes the controls: lines (and an optional camera), then play again. Returns false when the journey changed
