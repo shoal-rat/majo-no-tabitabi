@@ -348,6 +348,26 @@ func _town_pieces(g) -> void:
 		t.ok(not behind.is_empty(), "the town's notice has the belfry behind it at %.1f m" % z)
 	if alone:
 		stage._drop("town")
+	await _vine_walls(g.sys("story").layer.module("ep3"))
+
+
+## The trunks the vines of the grey lane are strung on stand on its shoulders (one hung 0.4 m over the grass), and they stay
+## when the vines have burnt.
+func _vine_walls(X) -> void:
+	X.wood._build2()
+	await t.frames(3)
+	for w: Dictionary in X.wood.walls:
+		W.settle(w.pos)
+		X.wood._wall_whole(w, false)
+		await t.frames(2)
+		var trunks: Array = w.node.get_children().filter(func(n): return n is MeshInstance3D)
+		t.eq(trunks.size(), 2, "a wall of vines has two trunks")
+		for trunk: Node3D in trunks:
+			var at := trunk.global_position
+			var land: float = W.height_at(at.x, at.z)
+			t.ok(at.y - trunk.scale.y * 0.5 < land, "a trunk stands on the land (%.2f m)" % (at.y - trunk.scale.y * 0.5 - land))
+			t.ok(not W.fit(Vector3(at.x, land + 0.3, at.z), 0.2, 1.4), "and is solid without its vines")
+	X.props.stand(X.wood.g2, false)
 
 
 ## Panels of fences and field walls follow the land under both ends, on the new relief too.
