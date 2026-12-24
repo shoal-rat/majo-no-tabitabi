@@ -18,6 +18,8 @@ const LEATHER := [Color("5a3222"), Color("8a5232"), Color("b4763f")]
 const WILT := Color("8d7b63")
 const PAPERS := [Color("dc4338"), Color("f3b62a"), Color("3f74cf")]       # the three colours one may see in the town
 
+const SOIL := Vector3(0, 1.092, 0)
+
 static var _ice: StandardMaterial3D
 
 
@@ -60,7 +62,7 @@ func _brazier() -> ArrayMesh:
 	turn(Vector3.ZERO, PackedVector2Array([Vector2(0.545, 1.075), Vector2(0.505, 0.985), Vector2(0.42, 0.925)]), [IRON_MID, IRON_LOW, IRON_LOW], 26)
 	_hammer(0, 0.34)
 	turn(Vector3.ZERO, PackedVector2Array([Vector2(0.562, 1.036), Vector2(0.606, 1.044), Vector2(0.618, 1.066), Vector2(0.600, 1.088), Vector2(0.552, 1.086),
-		Vector2(0.540, 1.064)]), [IRON_LOW, IRON_MID, IRON_LIT, IRON_LIT, IRON_MID, IRON_LOW], 26)
+		Vector2(0.540, 1.064)]), [IRON_LOW, IRON_MID, IRON_LIT, IRON_LIT, IRON_MID, IRON_LOW], 36)
 	turn(Vector3.ZERO, PackedVector2Array([Vector2(0.488, 0.846), Vector2(0.506, 0.850), Vector2(0.528, 0.898), Vector2(0.514, 0.902)]),
 		[IRON_LOW, IRON_LIT, IRON_LIT, IRON_LOW], 26)                                   # the strap that holds the legs
 	for i in 3:
@@ -85,11 +87,11 @@ func _brazier() -> ArrayMesh:
 func _ashes() -> void:
 	var first := _p.size()
 	turn(Vector3.ZERO, PackedVector2Array([Vector2(0.505, 0.985), Vector2(0.43, 0.995), Vector2(0.32, 1.012), Vector2(0.20, 1.030), Vector2(0.09, 1.040), Vector2(0.001, 1.045)]),
-		[ASHES[0], ASHES[1], ASHES[2], ASHES[1], ASHES[2], ASHES[1]], 18)
+		[ASHES[0], ASHES[1], ASHES[2], ASHES[1], ASHES[2], ASHES[1]], 24)
 	for i in range(first, _p.size()):                                               # raked, never level
 		var q := _p[i].snapped(Vector3.ONE * 0.002)
 		var in_ := 1.0 - pow(Vector2(q.x, q.z).length() / 0.505, 3.0)
-		_p[i].y += (0.022 * sin(q.x * 13.0 + 1.0) * cos(q.z * 11.0) + 0.010 * _mark(q)) * in_
+		_p[i].y += (0.012 * sin(q.x * 13.0 + 1.0) * cos(q.z * 11.0) + 0.004 * _mark(q)) * in_
 		_colors[i] = _colors[i] * (0.76 + 0.42 * _mark(q, 5.0))
 	for i in 15:                                                                    # stalks burnt through
 		var a := 2.39996 * i
@@ -420,7 +422,7 @@ func _bucket(c: Vector3, r0: float, r1: float, h: float) -> void:
 	var rope := PackedVector3Array()
 	for i in 11:
 		var a := PI * i / 10.0
-		rope.append(Vector3(cos(a) * r1 * 1.05, h * 0.92 - sin(a) * h * 0.36, sin(a) * r1 * 1.22 + 0.006))
+		rope.append(Vector3(cos(a) * r1 * 1.03, h * 0.93 - sin(a) * h * 0.52, sin(a) * r1 * 1.05 + 0.004))
 	cord(rope, 0.0062, ROPE, BASE, 4)
 	place(first, Transform3D(Basis(U, c.x * 5.0), c))
 
@@ -630,11 +632,11 @@ func _herb_box() -> void:
 		_sewn(Vector3(-0.40 + i * 0.10, 1.018, 0.3235), F, 0.021, [Color("f4e8cc"), Color("e7b13c")][i % 2], Color("c4643a"), Color("c9d3a0"))
 
 
-## The herbs in the box: long soft leaves lying over its rim for want of water, and three peppers; fresh: the same bed after
-## her rain, upright and full.
+## The herbs in the box, round the middle of its soil (SOIL up from the window's foot): long soft leaves lying over its rim
+## for want of water, and three peppers; fresh: the same bed after her rain, upright and full.
 func _herbs(fresh: bool) -> ArrayMesh:
 	for i in 13:
-		var c := Vector3(-0.44 + i * 0.0735, 1.092, 0.205 + 0.045 * sin(i * 2.4))
+		var c := Vector3(-0.44 + i * 0.0735, 0.0, 0.205 + 0.045 * sin(i * 2.4))
 		for k in 6:
 			var a := TAU * k / 6.0 + i * 0.9
 			var out := radial(a)
@@ -643,11 +645,11 @@ func _herbs(fresh: bool) -> ArrayMesh:
 			frond(c + out * 0.008, d, 0.021 if fresh else 0.017, [Color("6fae4a"), Color("57933f"), Color("86b65a")][(i + k) % 3] if fresh else [Color("7a9a4c"), Color("668a45"), Color("94a35c")][(i + k) % 3],
 				0.12 if fresh else 1.05, out)
 	for x: float in ([] if fresh else [-0.31, -0.02, 0.27]):                        # peppers, over the rim
-		var c := Vector3(x, 1.13, 0.330)
+		var c := Vector3(x, 0.038, 0.330)
 		cord(PackedVector3Array([c + Vector3(0, 0.0, -0.05), c + Vector3(0, 0.025, -0.012), c]), 0.0034, Color("6b8a3e"), BASE, 4)
 		turn(c, PackedVector2Array([Vector2(0.004, -0.092), Vector2(0.013, -0.066), Vector2(0.021, -0.028), Vector2(0.019, -0.006), Vector2(0.006, 0.003)]),
 			[Color("f07a4c"), Color("d63a2c"), Color("cf2f2a"), Color("a8232a"), Color("6b8a3e")], 8, Basis(F, 0.14 * sin(x * 20.0)))
-	shade(0, func(p: Vector3): return smoothstep(1.075, 1.155, p.y + 0.4 * maxf(0.0, p.z - 0.26)))
+	shade(0, func(p: Vector3): return smoothstep(-0.017, 0.063, p.y + 0.4 * maxf(0.0, p.z - 0.26)))
 	return build()
 
 

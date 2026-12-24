@@ -5,6 +5,7 @@ extends Node
 ##   ep3-05 … ep3-08 below (the stall, the notice, the dusk brazier, the wall lamps, the inn, the dawn)
 ## The gate's props: a trestle table, a cold brazier with a basket of confiscated flowers (lit at dusk in ep3-06).
 
+const Wares := preload("res://systems/story/kit/wares.gd")
 const Hearth := preload("res://systems/fx/hearth.gd")   # the brazier's fire and the inn candle (fx flame cards)
 const GATE := ["crown", "c_e3_queue", "stopped", "c_e3_wand", "contraband"]
 const Q_WALK := 1.25            # m/s, the queue's people
@@ -103,39 +104,20 @@ func _build4() -> void:
 	tab.position = Vector3(t.x, X.height(t.x, t.z), t.z)
 	tab.rotation.y = yaw
 	g4.add_child(tab)
-	var wood = Pr.mat(0x7a5a3c, "paint")
-	Pr.mesh(tab, Pr.box, wood, Vector3(0, 0.82, 0), Vector3(1.6, 0.06, 0.7))
-	for sx in [-0.7, 0.7]:
-		for sz in [-0.28, 0.28]:
-			Pr.mesh(tab, Pr.box, wood, Vector3(sx, 0.4, sz), Vector3(0.06, 0.8, 0.06))
-	# an open bag and a folded cloth on it
-	Pr.mesh(tab, Pr.box, Pr.mat(0x8c6a44, "paint"), Vector3(-0.35, 0.98, 0.0), Vector3(0.42, 0.26, 0.28))
-	Pr.mesh(tab, Pr.box, Pr.mat(0xd9d2c0, "paint"), Vector3(0.3, 0.88, 0.05), Vector3(0.38, 0.06, 0.3))
+	Wares.stand(tab, Wares.gate_table(), "planks")                  # somebody's bag open on it, a folded shirt, the register
 	Pr.solid(tab, Vector3(1.6, 0.9, 0.7), Vector3(0, 0.45, 0))
-	# the brazier: an iron bowl on three legs, cold; a basket of wilted flowers beside it
+	# the brazier: an iron bowl on three legs, cold, old ash in it; a basket of wilted flowers beside it; at dusk the day's
+	# flowers lie heaped in the bowl, the bunch in the shawl on top when she gave it up
 	var b: Vector3 = X.anchor("c_e3_brazier")
 	var br := Node3D.new()
 	br.name = "brazier"
 	br.position = Vector3(b.x, X.height(b.x, b.z), b.z)
 	g4.add_child(br)
 	brazier = br
-	var iron = Pr.mat(0x2e2c2a, "metal")
-	var bowl = Pr.mesh(br, Pr.cyl, iron, Vector3(0, 0.95, 0), Vector3(0.75, 0.22, 0.75))
-	bowl.name = "bowl"
-	for i in 3:
-		var a := TAU * i / 3.0
-		Pr.mesh(br, Pr.cyl, iron, Vector3(cos(a) * 0.26, 0.45, sin(a) * 0.26), Vector3(0.05, 0.9, 0.05), Vector3(sin(a) * 0.18, 0, -cos(a) * 0.18))
-	Pr.mesh(br, Pr.cyl, Pr.mat(0x3a3836, "paint"), Vector3(0, 1.04, 0), Vector3(0.66, 0.04, 0.66))  # old ash
+	Wares.stand(br, Wares.brazier(), "bowl")
 	Pr.solid(br, Vector3(0.8, 1.1, 0.8), Vector3(0, 0.55, 0))
-	basket = Node3D.new()
+	basket = Wares.stand(br, Wares.basket(), "basket")
 	basket.position = Vector3(0.85, 0, 0.35)
-	br.add_child(basket)
-	Pr.mesh(basket, Pr.cyl, Pr.mat(0xa88a5a, "paint"), Vector3(0, 0.18, 0), Vector3(0.5, 0.36, 0.5))
-	var wilt := [0xa8564c, 0x6a74a0, 0xb8a050, 0x8a7a8a]
-	for i in 9:
-		var a := TAU * i / 9.0 + 0.3
-		var hm = Pr.mat(int(wilt[i % wilt.size()]), "paint")
-		Pr.mesh(basket, Pr.sphere, hm, Vector3(cos(a) * 0.16, 0.4 + 0.03 * (i % 3), sin(a) * 0.16), Vector3(0.07, 0.05, 0.07))
 
 
 # ---- people moved by hand (the queue) -------------------------------------------------------------------------------
@@ -418,110 +400,48 @@ func _build5() -> void:
 	built5 = true
 	var Pr = X.props
 	g5 = Pr.group("e3_town")
-	# the child's window: frame, dark panes, a sill, shutters painted with flowers, a box of herbs and peppers
+	# the child's window: curtains, a sill, shutters painted with flowers, a box of herbs and peppers
 	var w: Vector3 = X.anchor("c_e3_sill")
 	var win := Node3D.new()
 	win.position = Vector3(w.x, X.height(w.x, w.z), w.z)
 	win.rotation.y = X.face("c_e3_sill")
 	g5.add_child(win)
-	var frame = Pr.mat(0x5a4632, "paint")
-	Pr.mesh(win, Pr.box, Pr.mat(0x2a3440, "paint"), Vector3(0, 1.75, 0.01), Vector3(0.9, 1.0, 0.02))
-	for y in [1.22, 2.28]:
-		Pr.mesh(win, Pr.box, frame, Vector3(0, y, 0.04), Vector3(1.04, 0.07, 0.07))
-	for x in [-0.49, 0.0, 0.49]:
-		Pr.mesh(win, Pr.box, frame, Vector3(x, 1.75, 0.04), Vector3(0.06, 1.1, 0.06))
-	Pr.mesh(win, Pr.box, Pr.mat(0x8a6a48, "paint"), Vector3(0, 1.17, 0.13), Vector3(1.2, 0.06, 0.28))   # the sill
-	var paint = Pr.mat(0x4f8580, "paint")
-	var dots := [0xd8473c, 0xf0c43a, 0xf2ead8, 0x9a6ec8]
-	for sx in [-1.0, 1.0]:
-		var sh = Pr.mesh(win, Pr.box, paint, Vector3(sx * 0.74, 1.75, 0.04), Vector3(0.44, 1.06, 0.04))
-		for i in 5:
-			var dy := -0.36 + i * 0.18
-			var dm = Pr.mat(int(dots[(i + int(sx + 1.0)) % dots.size()]), "paint")
-			Pr.mesh(win, Pr.sphere, dm, Vector3(sx * 0.74 + (0.08 if i % 2 == 0 else -0.08), 1.75 + dy, 0.07), Vector3(0.07, 0.07, 0.02))
-		sh.name = "shutter"
-	Pr.mesh(win, Pr.box, Pr.mat(0x7a5a3c, "paint"), Vector3(0, 1.02, 0.2), Vector3(1.0, 0.2, 0.22))       # the box
-	var herb = Pr.mat(0x5d8a3e, "paint")
-	for i in 8:
-		Pr.mesh(win, Pr.sphere, herb, Vector3(-0.42 + i * 0.12, 1.16 + 0.02 * (i % 2), 0.2), Vector3(0.09, 0.1, 0.09))
-	for i in 3:
-		Pr.mesh(win, Pr.sphere, Pr.mat(0xc8352e, "paint"), Vector3(-0.3 + i * 0.28, 1.2, 0.27), Vector3(0.035, 0.06, 0.035))
+	Wares.stand(win, Wares.window(), "window")
+	Wares.stand(win, Wares.herbs(false), "herbs").position = Wares.SOIL
 	# the ice flower (made in ep3-05) and the puddle it leaves (ep3-08), on the sill
-	ice_flower = Node3D.new()
-	ice_flower.position = Vector3(0.25, 1.21, 0.15)
-	win.add_child(ice_flower)
-	var ice = Pr.glow_mat(Color(0.78, 0.92, 1.0, 0.8), false)
-	for i in 6:
-		var a := TAU * i / 6.0
-		Pr.mesh(ice_flower, Pr.sphere, ice, Vector3(cos(a) * 0.055, 0.08, sin(a) * 0.055), Vector3(0.05, 0.016, 0.03), Vector3(0, -a, 0.6))
-	Pr.mesh(ice_flower, Pr.sphere, ice, Vector3(0, 0.085, 0), Vector3.ONE * 0.025)
-	Pr.mesh(ice_flower, Pr.cyl, ice, Vector3(0, 0.04, 0), Vector3(0.012, 0.08, 0.012))
-	ice_flower.visible = false
-	puddle = Node3D.new()
-	puddle.position = Vector3(0.25, 1.205, 0.15)
-	win.add_child(puddle)
-	Pr.mesh(puddle, Pr.cyl, Pr.glow_mat(Color(0.7, 0.82, 0.9, 0.55), false), Vector3.ZERO, Vector3(0.2, 0.004, 0.13))
-	puddle.visible = false
-	# the stall: a trestle and a bucket of paper flowers (folded: square heads on wire stems)
+	ice_flower = Wares.stand(win, Wares.ice_flower(), "ice_flower", false)
+	puddle = Wares.stand(win, Wares.puddle(), "puddle", false)
+	for wet: MeshInstance3D in [ice_flower, puddle]:
+		wet.position = Vector3(0.25, 1.198, 0.17)
+		wet.material_override = Wares.ice_paint()
+		wet.visible = false
+	# the stall: a table in a cloth, two wooden buckets of paper flowers
 	var st: Vector3 = X.anchor("c_e3_stall")
 	var stall := Node3D.new()
 	stall5 = stall
 	stall.position = Vector3(st.x, X.height(st.x, st.z), st.z)
 	stall.rotation.y = X.face("c_e3_stall")
 	g5.add_child(stall)
-	var wood = Pr.mat(0x8a6a48, "paint")
-	Pr.mesh(stall, Pr.box, wood, Vector3(0, 0.74, 0), Vector3(1.3, 0.05, 0.6))
-	for sx in [-0.55, 0.55]:
-		Pr.mesh(stall, Pr.box, wood, Vector3(sx, 0.37, 0), Vector3(0.06, 0.74, 0.5))
+	Wares.stand(stall, Wares.stall(), "stall")
 	Pr.solid(stall, Vector3(1.3, 0.8, 0.6), Vector3(0, 0.4, 0))
-	var paper := [0xe8a0a0, 0xf2e2a0, 0xa8c0e8, 0xf4f0e8]
-	for b in 2:
-		var bx := -0.3 + b * 0.6
-		Pr.mesh(stall, Pr.cyl, Pr.mat(0x6a7a86, "metal"), Vector3(bx, 0.9, 0), Vector3(0.24, 0.28, 0.24))
-		for i in 9:
-			var a := TAU * i / 9.0 + b
-			var hp := Vector3(bx + cos(a) * 0.08, 1.2 + 0.05 * (i % 3), sin(a) * 0.08)
-			Pr.mesh(stall, Pr.cyl, Pr.mat(0x4a6a3a, "paint"), (hp + Vector3(bx, 0.9, 0)) * 0.5, Vector3(0.008, 0.32, 0.008))
-			Pr.mesh(stall, Pr.box, Pr.mat(int(paper[(i + b) % paper.size()]), "paint"), hp, Vector3(0.08, 0.05, 0.08), Vector3(0.3, a, 0.2))
-	# the notice board at the belfry's foot: a framed board, one notice with a drawing of a shawl
+	# the notice board at the belfry's foot, one notice with a drawing of a shawl
 	var n: Vector3 = X.anchor("c_e3_notice")
-	var nb := Node3D.new()
+	var nb := Wares.stand(g5, Wares.notice(), "notice")
 	nb.position = Vector3(n.x, X.height(n.x, n.z), n.z)
 	nb.rotation.y = X.face("c_e3_notice")
-	g5.add_child(nb)
-	Pr.mesh(nb, Pr.box, Pr.mat(0x6a5038, "paint"), Vector3(0, 1.65, 0.0), Vector3(1.3, 1.0, 0.06))
-	Pr.mesh(nb, Pr.box, Pr.mat(0xf0e8d4, "paint"), Vector3(0.12, 1.68, 0.035), Vector3(0.46, 0.62, 0.01))
-	Pr.mesh(nb, Pr.box, Pr.mat(0xb8d0dc, "paint"), Vector3(0.12, 1.76, 0.042), Vector3(0.3, 0.2, 0.004), Vector3(0, 0, 0.12))
-	for i in 7:
-		Pr.mesh(nb, Pr.sphere, Pr.mat(0xffffff, "paint"), Vector3(-0.02 + i * 0.045, 1.655, 0.045), Vector3(0.012, 0.012, 0.004))
-	for i in 4:
-		Pr.mesh(nb, Pr.box, Pr.mat(0x5a5048, "paint"), Vector3(0.12, 1.52 - i * 0.04, 0.042), Vector3(0.34 - i * 0.05, 0.008, 0.004))
-	Pr.mesh(nb, Pr.box, Pr.mat(0xe6dcc6, "paint"), Vector3(-0.38, 1.6, 0.035), Vector3(0.3, 0.4, 0.01), Vector3(0, 0, -0.08))
 	# the inn room (ep3-07): a small desk with a candle, her bag at the foot of the bed
 	var dk: Vector3 = X.anchor("c_e3_desk")
-	var desk := Node3D.new()
+	var desk := Wares.stand(g5, Wares.desk(), "desk")
 	desk.position = Vector3(dk.x, X.height(dk.x, dk.z), dk.z)
 	desk.rotation.y = X.face("c_e3_desk")
-	g5.add_child(desk)
-	var dw = Pr.mat(0x6e5236, "paint")
-	Pr.mesh(desk, Pr.box, dw, Vector3(0, 0.74, 0), Vector3(0.9, 0.05, 0.55))
-	for sx in [-0.4, 0.4]:
-		for sz in [-0.22, 0.22]:
-			Pr.mesh(desk, Pr.box, dw, Vector3(sx, 0.36, sz), Vector3(0.05, 0.72, 0.05))
-	Pr.mesh(desk, Pr.cyl, Pr.mat(0xf0e6cc, "paint"), Vector3(0.3, 0.84, -0.12), Vector3(0.05, 0.14, 0.05))
 	var flame := Hearth.new({"kind": "candle", "size": 0.085})
 	flame.position = Vector3(0.3, 0.91, -0.12)
 	desk.add_child(flame)
 	Pr.solid(desk, Vector3(0.9, 0.78, 0.55), Vector3(0, 0.39, 0))
 	var bg: Vector3 = X.anchor("c_e3_bag")
-	var bag := Node3D.new()
+	var bag := Wares.stand(g5, Wares.bag(), "bag")
 	bag.position = Vector3(bg.x, X.height(bg.x, bg.z), bg.z)
 	bag.rotation.y = X.face("c_e3_bag")
-	g5.add_child(bag)
-	var leather = Pr.mat(0x7a4e30, "paint")
-	Pr.mesh(bag, Pr.box, leather, Vector3(0, 0.16, 0), Vector3(0.42, 0.32, 0.22))
-	Pr.mesh(bag, Pr.box, Pr.mat(0x5e3a24, "paint"), Vector3(0, 0.3, 0.06), Vector3(0.43, 0.06, 0.14), Vector3(0.35, 0, 0))
-	Pr.mesh(bag, Pr.box, Pr.mat(0xc8b27a, "metal"), Vector3(0, 0.24, 0.115), Vector3(0.05, 0.05, 0.01))
 
 
 func _stall(P) -> void:
@@ -808,17 +728,14 @@ func _build_lamps() -> void:
 	var Pr = X.props
 	var root = Pr.group("e3_lamps")
 	_lamp_mat_off = Pr.mat(0x4a5058, "paint")
-	_lamp_mat_on = Pr.glow_mat(Color(1.0, 0.78, 0.42, 0.95), false)
-	_lamp_mat_hard = Pr.glow_mat(Color(1.0, 0.45, 0.18, 1.0), false)
-	var iron = Pr.mat(0x2a2826, "metal")
+	_lamp_mat_on = Wares.pane_paint(Color(1.0, 0.80, 0.46))
+	_lamp_mat_hard = Wares.pane_paint(Color(1.0, 0.48, 0.20))
 	var lights: bool = X.sea._q() >= 1.0
 	for i in 10:
 		var n := Node3D.new()
 		root.add_child(n)
-		Pr.mesh(n, Pr.cyl, iron, Vector3(0, 0.7, 0), Vector3(0.07, 1.4, 0.07))
-		var glass = Pr.mesh(n, Pr.box, _lamp_mat_off, Vector3(0, 1.62, 0), Vector3(0.32, 0.42, 0.32))
-		Pr.mesh(n, Pr.cyl, iron, Vector3(0, 1.88, 0), Vector3(0.28, 0.1, 0.28))
-		Pr.mesh(n, Pr.box, iron, Vector3(0, 1.4, 0), Vector3(0.36, 0.04, 0.36))
+		Wares.stand(n, Wares.wall_lamp(), "lamp")
+		var glass = Pr.mesh(n, Wares.pane(Vector3(0.30, 0.42, 0.30)), _lamp_mat_off, Vector3(0, 1.612, 0))
 		Pr.solid(n, Vector3(0.4, 1.95, 0.4), Vector3(0, 0.98, 0))   # so a cast stops on the lamp
 		var li: OmniLight3D = null
 		if lights:
@@ -949,7 +866,8 @@ func _build_lantern() -> void:
 		return
 	var Pr = X.props
 	lantern = Pr.group("e3_lantern")
-	Pr.mesh(lantern, Pr.box, Pr.glow_mat(Color(1.0, 0.8, 0.45, 1.0), false), Vector3.ZERO, Vector3(0.14, 0.2, 0.14))
+	Wares.stand(lantern, Wares.hand_lantern(), "lantern")
+	Pr.mesh(lantern, Wares.pane(Vector3(0.115, 0.215, 0.115)), Wares.pane_paint(Color(1.0, 0.82, 0.48)))
 	if X.sea._q() >= 1.0:
 		var li := OmniLight3D.new()
 		li.light_color = Color(1.0, 0.76, 0.42)
@@ -1093,32 +1011,19 @@ func _build_dawn() -> void:
 		g4.add_child(peg)
 	else:
 		Pr.group("e3_dawn").add_child(peg)
-	var wood = Pr.mat(0x6a4c32, "paint")
-	Pr.mesh(peg, Pr.cyl, wood, Vector3(0, 0.85, 0), Vector3(0.1, 1.7, 0.1))
-	Pr.mesh(peg, Pr.box, wood, Vector3(0, 0.03, 0), Vector3(0.5, 0.06, 0.5))
-	Pr.mesh(peg, Pr.cyl, wood, Vector3(0, 1.5, 0.12), Vector3(0.03, 0.22, 0.03), Vector3(PI * 0.5, 0, 0))
+	Wares.stand(peg, Wares.peg(), "post")
 	Pr.solid(peg, Vector3(0.3, 1.7, 0.3), Vector3(0, 0.85, 0))
-	# the helmet: a steel cap with a brim and a plume socket, hung by its strap from the peg
-	helmet = Node3D.new()
+	# the helmet, hung on the front peg, its strap loose
+	helmet = Wares.stand(peg, Wares.helmet(), "helmet")
 	helmet.position = Vector3(0, 1.36, 0.2)
-	peg.add_child(helmet)
-	var steel = Pr.mat(0x8c939c, "metal")
-	Pr.mesh(helmet, Pr.sphere, steel, Vector3(0, 0.06, 0), Vector3(0.22, 0.17, 0.24))
-	Pr.mesh(helmet, Pr.cyl, steel, Vector3(0, -0.02, 0), Vector3(0.27, 0.02, 0.29))
-	Pr.mesh(helmet, Pr.cyl, Pr.mat(0x5a3a2a, "paint"), Vector3(0, 0.2, 0), Vector3(0.025, 0.06, 0.025))
-	strap = Node3D.new()
-	strap.position = Vector3(0.1, -0.03, 0.02)
-	helmet.add_child(strap)
-	Pr.mesh(strap, Pr.box, Pr.mat(0x4a3424, "paint"), Vector3(0, -0.14, 0), Vector3(0.025, 0.28, 0.006))
+	strap = Wares.stand(helmet, Wares.chin_strap(), "strap")
+	strap.position = Vector3(0.14, 0.0, 0.10)
 	helmet.visible = false
 	# the lump an ice cast leaves on the wet sill
 	if puddle:
-		lump = Node3D.new()
+		lump = Wares.stand(puddle.get_parent(), Wares.lump(), "lump", false)
 		lump.position = puddle.position
-		puddle.get_parent().add_child(lump)
-		var ice = Pr.glow_mat(Color(0.78, 0.92, 1.0, 0.8), false)
-		Pr.mesh(lump, Pr.sphere, ice, Vector3(0, 0.035, 0), Vector3(0.09, 0.05, 0.07), Vector3(0.2, 0.5, 0.1))
-		Pr.mesh(lump, Pr.sphere, ice, Vector3(0.04, 0.06, 0.02), Vector3(0.04, 0.035, 0.035))
+		lump.material_override = Wares.ice_paint()
 		lump.visible = false
 
 
