@@ -599,7 +599,7 @@ function her(hat) {
       const far = Math.max(0, 1.29 - low) * 1.0;   // the longer ones run out behind the shoulder
       L([body.over(T(d + 14), 9, 13), body.over(T(d + 5), 36, lift), body.over(T(d), 62, lift + 2), body.over(T(d), 86, lift), [s * (x + 0.004), 1.352, z - 0.006],
         [s * (x + 0.003 + out * 0.2), mix(1.352, low, 0.5), z - 0.020 - far * 0.3], [s * (x + 0.002 + out + k), low + k, z - 0.026 - out * 0.12 - far * 0.45]],
-      { kind: 'back', chain: s > 0 ? 4 : 5, hold: 0.45, w: w * 1.15, tile, tone, depth: lift > 20 ? 1 : 0.6, step: 0.015, wave: [2, 0.8, S.R()], free: 0.7, dense: 0.25, ...WHOLE, taper: [0.50, 1] });
+      { kind: 'back', chain: s > 0 ? 4 : 5, hold: 0.88, w: w * 1.15, tile, tone, depth: lift > 20 ? 1 : 0.6, step: 0.015, wave: [2, 0.8, S.R()], free: 0.7, dense: 0.25, ...WHOLE, taper: [0.50, 1] });
     }
   }
 

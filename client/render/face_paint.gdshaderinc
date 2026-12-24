@@ -119,7 +119,7 @@ vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, 
 	vec3 c = mix(deep, clear, smoothstep(0.10, 0.52, open + 0.10 * abs(q.x)));
 	// the pool, cooler on one side than on the other
 	vec2 w = (q - vec2(0.08, 0.70)) / vec2(0.86, 0.80);
-	float pooled = 1.0 - smoothstep(0.10, 1.0, length(w));
+	float pooled = max(1.0 - smoothstep(0.10, 1.0, length(w)), 0.88 * smoothstep(0.46, 0.90, open));   // it reaches from rim to rim at the foot
 	c = mix(c, pool * mix(vec3(0.84, 0.98, 1.06), vec3(1.10, 0.98, 1.00), smoothstep(-0.6, 0.6, q.x)), pooled);
 	// fine rays from the pupil into the pool
 	float a = atan(q.x, q.y);
@@ -130,15 +130,15 @@ vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, 
 	float rim = smoothstep(mix(0.76, 0.86, foot), mix(0.92, 0.97, foot), r);
 	c = mix(c, deep * 0.55, rim * (1.0 - foot * (0.35 + 0.35 * smoothstep(-0.2, 0.6, sin(a * 7.0 + 0.8)))));
 	// the pupil
-	vec2 pq = (q - vec2(0.0, 0.02)) / (vec2(0.220, 0.335) * f_more.y);
+	vec2 pq = (q - vec2(0.0, 0.02)) / (vec2(0.205, 0.290) * f_more.y);
 	c = mix(c, deep * 0.34, face_edge(length(pq) - 1.0, 0.28));
 	// the lid's shade comes down with it, the lights stay where they are
 	c *= mix(vec3(0.17, 0.14, 0.27), vec3(1.0), smoothstep(-0.05, 0.34, q.y - mix(f_more.w, 0.6, closed) - 0.14 * q.x * q.x));
 	// two lights, a round one and its fainter partner by the other rim, leaning with the key
 	vec2 lean = vec2(0.06 * key.x, -0.03 * key.y);
 	float high = max(f_more.w + 0.22, -0.30);
-	float one = face_edge(length((q - vec2(-0.50, high) - lean) / vec2(0.185, 0.150)) - 1.0, 0.10);
-	float two = face_edge(length((q - vec2(0.54, high - 0.03) - lean) / vec2(0.145, 0.105)) - 1.0, 0.14);
+	float one = face_edge(length((q - vec2(-0.50, high) - lean) / vec2(0.155, 0.130)) - 1.0, 0.10);
+	float two = face_edge(length((q - vec2(0.54, high - 0.03) - lean) / vec2(0.125, 0.092)) - 1.0, 0.14);
 	float dot_ = face_edge(length((q - vec2(0.34, 0.56)) / vec2(0.070, 0.056)) - 1.0, 0.25) * near;
 	shine = vec2(clamp(one + two * 0.82 + dot_ * 0.60, 0.0, 1.0) * f_more.z, pooled);
 	return mix(c, vec3(1.0, 0.985, 0.97), shine.x);

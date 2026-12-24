@@ -121,8 +121,8 @@ shares.
   for them: `face_lash` is the distance in mm to a line that swells toward the outer corner and to the four single lashes that
   leave it, `face_brow` the distance to one stroke, widest at a third and running out into a point. They are cut like the locks
   of the hair, over the samples of a pixel (`Look._cel_strands`), so they stay drawn lines at 0.7 m; points modelled in the ribbon
-  came out as steps. The lower lid is pushed into shape in the vertex stage. All of them take the light of the face, not of their
-  own normals: at dusk brows went navy on a lit forehead.
+  came out as steps. The lower lid is pushed into shape in the vertex stage. All that is drawn on a face, the eyes too, takes the
+  light and the bounce of that face, not of its own normals: under a brim lashes went black, brows navy, the white of the eye grey.
 - The lit skin is no single tone: toward the cheeks and the jaw it turns to rose, more on the side away from the light, as in the
   paintings.
 - The ink round a face (`render/outline.gdshader`) is thinner than a pixel from two metres on, and a line like that breaks into

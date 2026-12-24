@@ -487,17 +487,20 @@ void light() {
 				float band = key * (1.0 - key) * 4.0;
 				plane += vec3(0.30, 0.09, 0.05) * band * smoothstep(0.16, 0.85, shadow);
 			}
-			if (face_part >= 5) {
-				// lashes, brows and an open mouth lie in the light of their face: under a brim they fall as far as the
-				// cheeks do, no further (by their own normals brows went navy at dusk)
-				key = smoothstep(0.13, 0.84, shadow);
-				plane = mix(vec3(0.51, 0.42, 0.42), vec3(0.85), key);
+			if (face_part >= 2) {
+				// what is drawn on a face lies in the light of that face: under a brim it falls as far as the cheeks do, no
+				// further (by their own normals lashes went black there, brows navy, the white of the eye grey)
+				float sunny = smoothstep(0.13, 0.84, shadow);
+				if (face_part >= 5) {
+					key = sunny;
+					plane = mix(vec3(0.51, 0.42, 0.42), vec3(0.85), key);
+				} else plane = max(plane, mix(vec3(0.56, 0.50, 0.54), vec3(0.80), sunny));
 			}
 		}
 		float mn = ndl;
 		float mb = 0.07 + 0.64 * smoothstep(-0.07, 0.09, mn) + 0.13 * smoothstep(0.27, 0.78, mn);
 		if (kind == 2 && cel_q.w > 0.5) mb = mix(0.19, 0.80, v_paint) + 0.22 * edge_l;
-		if (face_part >= 5) mb = 0.55;
+		if (face_part >= 2) mb = max(mb, 0.55);
 		float mk = mv_moon_k();
 		vec3 direct = a * Lc * mix(plane, vec3(mb * shadow), mk) / PI;
 		float lit_side = smoothstep(-0.25, 0.5, ndl) * smoothstep(0.16, 0.85, shadow);
@@ -534,7 +537,7 @@ void light() {
 		if (kind == 0 && cel_g.z < 1.5) amb = mix(amb, vec3(cel_lum(amb)) * st_h, (1.0 - key) * 0.8);
 		// skin in the shade: an even, slightly rosy fill (the skin's own warmth carries it; a warm fill on a warm skin
 		// went orange)
-		if (skin) amb = mix(amb, vec3(cel_lum(amb)) * vec3(1.0, 0.97, 1.03), 0.7 * (1.0 - key * 0.6));
+		if (skin || face_part >= 2) amb = mix(amb, vec3(cel_lum(amb)) * vec3(1.0, 0.97, 1.03), 0.7 * (1.0 - key * 0.6));
 		vec3 ind = amb * sat / PI * ki;
 		if (cel_g.z > 1.5) {
 			// wardrobe cloth: where the key does not reach, the bounce is the cloth's own colour under its shade hue
@@ -568,6 +571,9 @@ void light() {
 			ind *= mix(vec3(1.02, 0.90, 1.00), vec3(1.17, 1.19, 1.22), v_paint);
 			vec3 bounce = mix(vec3(0.119, 0.129, 0.172), vec3(0.22, 0.207, 0.209), day_k);
 			ind += a * front * bounce * (1.0 - 0.77 * key);
+		} else if (face_part >= 5) {
+			// the ink of the face takes the same bounce as its skin
+			ind = ind * vec3(1.10, 1.05, 1.11) + a * mix(vec3(0.119, 0.129, 0.172), vec3(0.22, 0.207, 0.209), day_k) * (1.0 - 0.77 * key);
 		}
 		if (kind == 0 && cloth) {
 			// Wardrobe silk takes a broad turning plane. The bright hem stays distinct
