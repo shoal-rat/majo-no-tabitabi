@@ -15,6 +15,7 @@ var t
 var g
 var B
 var H
+var paid := {}             # id: [nodes, what she had more of at the end], played without a fault
 
 
 func run(t_) -> void:
@@ -43,9 +44,21 @@ func _sweep(ids: String, passes: Array, cuts := []) -> void:
 	H.mirror = g.params.has("mirror")
 	H.rush = g.params.has("rush")
 	H.trace = g.params.has("trace")
+	if not cuts.is_empty():                  # what an undisturbed reader is paid: nobody gets more for leaving
+		H.A.cuts = []
+		await _byways(ids, [])
+		H.A.cuts = cuts
 	for acts in passes:
 		await _byways(ids, acts)
 	await H.finish()
+
+
+## Everything she owns, one number a thing.
+func _purse() -> Dictionary:
+	var out := {}
+	for k in g.sys("save").state.inventory:
+		out[k] = float(g.sys("save").state.inventory[k])
+	return out
 
 
 ## Every prompt of the island once: at the beginning, and when all three chapters and every byway are behind her.
@@ -105,12 +118,17 @@ func _story(parts: Array, acts: Array, cuts := []) -> void:
 		await T.play(x[0], x[1] if x.size() > 1 else "", x[2] if x.size() > 2 else "")
 		var bad: int = T.R.skipped.size() + T.A.faults.size() - n
 		t.ok(bad == 0, "%s with %s in the middle of every step, %s in the middle of the words: %d faults" % [part, acts, cuts, bad])
-		print("  careless: %s %s %s, %d faults, %.0f s of the game, now at %s/%s, acts %s" % [part, acts, cuts, bad, T.R.game_time() - t0, T.R.Q.tracked_id(), T.R.step(), T.A.count])
+		print("  careless: %s %s %s, %d faults, %.0f s of the game, now at %s/%s, acts %s, she owns %s" % [part, acts, cuts, bad, T.R.game_time() - t0, T.R.Q.tracked_id(), T.R.step(), T.A.count, _purse()])
 	g.sys("input").sim_release_all()
 	g.params.erase("god")
 	sv.erase()
 	sv.dir = kept[0]
 	sv.disabled = kept[1]
+
+
+## b holds more of something than a.
+static func _less(a: Dictionary, b: Dictionary) -> bool:
+	return b.keys().any(func(k): return b[k] > float(a.get(k, 0.0)) + 0.01)
 
 
 func _byways(ids: String, acts: Array) -> void:
@@ -135,9 +153,17 @@ func _byways(ids: String, acts: Array) -> void:
 		var n0: int = H.stuck.size() + H.A.faults.size()
 		var t0: float = H.R.game_time()
 		var m0 := Time.get_ticks_msec()
+		var had := _purse()
 		var got: Dictionary = await H.play(row.id, row.plan)
 		await H.R.until(func(): return not B.marks.held and B._queue.is_empty() and not B.talking, 20.0)
 		var over: bool = B.is_done(row.id) and not B.runs.has(row.id)
+		var gain := _purse()
+		for k in gain:
+			gain[k] -= had.get(k, 0.0)
+		if acts.is_empty() and H.A.cuts.is_empty():
+			paid[row.id] = [got.nodes, gain]
+		elif paid.has(row.id) and paid[row.id][0] == got.nodes and _less(paid[row.id][1], gain):
+			H._say("%s with %s: paid %s, undisturbed %s" % [row.id, acts, gain, paid[row.id][1]])
 		g.sys("save").state["byways"] = {}
 		B.start()
 		await H.R.f(4)

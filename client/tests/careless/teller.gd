@@ -4,20 +4,25 @@ extends RefCounted
 
 const Acts := preload("res://tests/careless/acts.gd")
 const ROUNDS := 3
+const TURNS := 7
 const ROUTES := {"apprentice": "res://tests/story/route_ep1.gd", "mages": "res://tests/story/route_ep2.gd", "flowers": "res://tests/story/route_ep3.gd"}
 
 
 class Hands extends Acts.Hands:
 	var last := ""              # the step this part ends before
 	var skipped: Array = []
+	var tries := {}
 
 	func quest() -> String:
 		var q := super()
 		return "" if last != "" and q != "" and (step() == last or Q.passed(q, last)) else q
 
-	## A step nobody could finish: noted, and the next one is begun.
+	## Not finished: interrupted, she takes it up again. A step nobody could finish in so many turns is noted, and the next begun.
 	func stuck(id: String) -> bool:
 		if step() == id:
+			tries[id] = int(tries.get(id, 0)) + 1
+			if tries[id] < TURNS:
+				return false
 			skipped.append("%s cannot be finished: %s mode %s, she at %s %s, seen: %s" % [id, S.debug(), g.mode, P.pos.snapped(Vector3.ONE * 0.1), P.state, soft.slice(-3)])
 			print("  CARELESS " + skipped[-1])
 			var q: String = str(Q.tracked_id())
