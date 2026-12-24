@@ -47,9 +47,9 @@ const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620, 0.0, 0.0], [1.3125, 0.0465, 0.03
 const BAND := [[1.3195, 0.0478, 0.0482, 0.0482], [1.3125, 0.0432, 0.0436, 0.0436], [1.2980, 0.0500, 0.0500, 0.0500]]      # its inside, the same way
 const OVER_SHOULDER := [1.3235, 1.3160, 1.3150, 1.3080, 1.2860, 1.2620]     # its heights at the sides, where it goes over the shoulders
 ## half a man's collar from its front edge round to the nape: degrees at the neck, then degrees, height and reach of the lower edge
-const LEAF := [[8.0, 24.0, 1.2240, 0.0900], [13.0, 31.0, 1.2310, 0.0930], [20.0, 41.0, 1.2400, 0.0955], [31.0, 53.0, 1.2480, 0.0970],
-	[45.0, 66.0, 1.2570, 0.0985], [62.0, 79.0, 1.2670, 0.0960], [80.0, 93.0, 1.2700, 0.0930], [99.0, 109.0, 1.2690, 0.0935],
-	[119.0, 126.0, 1.2660, 0.0970], [139.0, 144.0, 1.2640, 0.1000], [160.0, 162.0, 1.2625, 0.0965], [180.0, 180.0, 1.2620, 0.0955]]
+const LEAF := [[8.0, 24.0, 1.2240, 0.0900], [13.0, 31.0, 1.2310, 0.0930], [20.0, 41.0, 1.2410, 0.0955], [31.0, 53.0, 1.2540, 0.0970],
+	[45.0, 66.0, 1.2690, 0.0985], [62.0, 79.0, 1.2750, 0.0960], [80.0, 93.0, 1.2780, 0.0930], [99.0, 109.0, 1.2770, 0.0935],
+	[119.0, 126.0, 1.2760, 0.0970], [139.0, 144.0, 1.2720, 0.1000], [160.0, 162.0, 1.2675, 0.0965], [180.0, 180.0, 1.2670, 0.0955]]
 ## its fall from the crease to the edge, with a line of stitching before it: share of the way, depth of the colour
 const FALL := [[0.08, 0.0], [0.26, 0.0], [0.48, 0.0], [0.70, 0.0], [0.86, 0.0], [0.90, 0.6], [0.94, 0.0], [1.0, 0.1], [1.0, 0.7]]
 ## Saya's, inside her jacket: the same, her cravat, one side laid over the other and tucked into the waistcoat (height, half width, how far forward), one front of her waistcoat

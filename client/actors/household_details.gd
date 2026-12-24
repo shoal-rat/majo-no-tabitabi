@@ -85,11 +85,20 @@ func _ascot() -> void:
 	s.dress()
 	var out := signf(s.n[s.cols * 9 + s.cols / 2].z)
 	var start := _pos.size()
-	var held := 0
+	var ends := [_anchor(Vector3(0.0, 1.262, 0.090)), _anchor(Vector3(0.0, 1.105, 0.100))]      # hung on the nearest threads it broke into steps
 	for i in s.p.size():
-		if i % s.cols % 4 == 0:
-			held = _anchor(s.p[i])
-		_stitch(held, s.p[i], s.n[i] * out, tone[i])
+		_stitch(ends[0], s.p[i], s.n[i] * out, tone[i])
+		var low := smoothstep(1.235, 1.120, s.p[i].y)
+		var mix := {}
+		for k in 8:
+			var j: int = 4 * ends[k / 4] + k % 4
+			var share: float = _hair[Mesh.ARRAY_WEIGHTS][j] * (low if k > 3 else 1.0 - low)
+			if share > 0.0:
+				mix[_hair[Mesh.ARRAY_BONES][j]] = mix.get(_hair[Mesh.ARRAY_BONES][j], 0.0) + share
+		var bones := mix.keys()
+		for k in 4:
+			_joints[_joints.size() - 4 + k] = bones[k] if k < bones.size() else 0
+			_weights[_weights.size() - 4 + k] = mix[bones[k]] if k < bones.size() else 0.0
 	for r in s.rows - 1:
 		_zip(start + r * s.cols, s.cols)
 

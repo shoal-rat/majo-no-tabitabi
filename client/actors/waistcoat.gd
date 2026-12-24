@@ -13,7 +13,23 @@ const FACING := Color("8e7399")
 const CORD := Color("a98b92")
 const EDGE := 0.0020                                    # m, half the cord's thickness
 const AIR := 0.004                                      # m, the waistcoat's strap over the shirt
-const LIES := 0.0008                                    # m, and its edge round the arm: with the arms down it stood a finger over the sleeve
+
+
+## A man's arms and shoulders under the sleeves, a finger's breadth slimmer: with the arms down the skin came out of the shirt at the
+## point of the shoulder.
+static func slim(src: ArrayMesh) -> ArrayMesh:
+	var a := src.surface_get_arrays(0)
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i in p.size():
+		var x := absf(p[i].x)
+		p[i] -= n[i] * (0.009 * smoothstep(0.080, 0.110, x) * smoothstep(0.42, 0.34, x) * smoothstep(1.10, 1.15, p[i].y))
+	a[Mesh.ARRAY_VERTEX] = p
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, src.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+	out.surface_set_name(0, src.surface_get_name(0))
+	out.surface_set_material(0, src.surface_get_material(0))
+	return out
 
 
 ## The waistcoat's arrays (seven rows of 49 threads, already shaped) with armholes and vertex colours; `a` itself when it is no such
@@ -128,9 +144,8 @@ static func _follow(s: Grid.Sheet, shirt: Array, binds: PackedInt32Array) -> voi
 		if top < 0 or sum <= 0.0:
 			continue
 		var over := (p - q[top]).dot(facing[top])
-		var edge := 1.0 - smoothstep(0.0, 0.75, _off(p))
-		var want := lerpf(AIR, LIES, edge)
-		s.p[i] = p + facing[top] * ((want - over) * hold * (1.0 if over < want else edge))
+		if over < AIR:
+			s.p[i] = p + facing[top] * ((AIR - over) * hold)
 		for bind in mix:
 			mix[bind] *= hold / sum
 		for c in 4:
@@ -145,6 +160,31 @@ static func _follow(s: Grid.Sheet, shirt: Array, binds: PackedInt32Array) -> voi
 		for c in 4:
 			s.b[4 * i + c] = keys[c] if c < keys.size() else 0
 			s.w[4 * i + c] = mix[keys[c]] / whole if c < keys.size() else 0.0
+	s.dress()
+	_lie(s, shirt)
+
+
+## Round the neck it stood two fingers off the shirt, and the collar went in and out of it. There it lies down on the shirt, and the
+## collar's leaf falls over it.
+static func _lie(s: Grid.Sheet, shirt: Array) -> void:
+	var faces := PackedVector3Array()
+	var q: PackedVector3Array = shirt[Mesh.ARRAY_VERTEX]
+	for i: int in shirt[Mesh.ARRAY_INDEX]:
+		faces.append(q[i])
+	var cloth := TriangleMesh.new()
+	if not cloth.create_from_faces(faces):
+		return
+	for i in s.p.size():
+		var p := s.p[i]
+		var r := Vector2(p.x, p.z + 0.008).length()
+		var near := smoothstep(0.122, 0.094, r) * smoothstep(1.19, 1.215, p.y)
+		if near <= 0.001:
+			continue
+		var n := s.n[i] * signf(s.n[i].dot(Vector3(p.x, 0.06, p.z + 0.008)))
+		var hit := cloth.intersect_ray(p + n * 0.002, -n)
+		var gap := (hit.position as Vector3).distance_to(p) if hit else 1.0
+		if gap < 0.048:
+			s.p[i] = p - n * (maxf(gap - 0.003 - 0.003 * smoothstep(0.090, 0.115, r), 0.0) * near)
 	s.dress()
 
 
