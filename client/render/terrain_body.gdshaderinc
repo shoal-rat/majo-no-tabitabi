@@ -368,7 +368,8 @@ void fragment() {
 	vec4 f = vec4(v_wp.y, 99.0, 99.0, 0.0);
 	if (has_field) f = textureLod(field, at_field, 0.0);
 	float h = v_wp.y - sea_level;
-	float on_ground = step(0.75, v_col.b);   // 0: a landform's mesh
+	vec4 kind = clamp(v_col, 0.0, 1.0);      // (in a crack thinner than a pixel what is drawn between the corners runs far past them)
+	float on_ground = step(0.75, kind.b);    // 0: a landform's mesh
 #ifdef TR_FAR
 	const bool close_by = false;             // (constants: what hangs on them is compiled away)
 	const float det_k = 0.0;
@@ -438,8 +439,8 @@ void fragment() {
 		vec4 run = textureLod(look_noise, vec2(atan(fan.y, fan.x) / TAU * 35.0 + 0.4 * (n1 - 0.5), length(fan) / 240.0), log2(max(px * 4.3, 1.0)));
 		tongue = smoothstep(0.42, 0.58, 0.55 * run.r + 0.3 * run.g + 0.15 * n2);
 	}
-	float rock = smoothstep(0.16 - 0.05 * scr * tongue, 0.27 - 0.13 * scr * tongue, tilt);
-	float brow = v_col.b + (1.0 - on_ground) * step(0.02, v_col.b) * 0.4 * (n2 - 0.5);   // (across a ledge it runs from stone to turf: a torn rim)
+	float rock = smoothstep(0.18 - 0.07 * scr * tongue, 0.285 - 0.145 * scr * tongue, tilt);
+	float brow = kind.b + (1.0 - on_ground) * step(0.02, kind.b) * 0.4 * (n2 - 0.5);   // (across a ledge it runs from stone to turf: a torn rim)
 	float outcrop = 1.0 - step(0.12, brow);   // a broken piece of the face: stone on its upper side too
 	float shelf = (1.0 - outcrop) * (1.0 - step(0.38, brow));   // a landform's narrow ledge: turf in clumps
 	rock = max(rock, outcrop);
@@ -870,7 +871,7 @@ void fragment() {
 			rc = mix(rc, vec3(0.13, 0.135, 0.16), 0.62 * sty.y * runs * flint * smoothstep(0.4, 0.48, zA.a));
 		}
 		// weathered tops: what faces the sky and the landforms' crowns (v_col.g) bleach a little
-		float wtop = clamp(smoothstep(0.1, 0.42, lay.y) * 0.55 + (1.0 - v_col.g) * 0.8, 0.0, 1.0);
+		float wtop = clamp(smoothstep(0.1, 0.42, lay.y) * 0.55 + (1.0 - kind.g) * 0.8, 0.0, 1.0);
 		rc *= mix(vec3(1.0), vec3(1.12, 1.1, 1.05), wtop);
 		vec3 rn;
 		if (top) {
@@ -889,7 +890,7 @@ void fragment() {
 		vec3 lee = mix(vec3(0.94, 0.97, 1.0), vec3(0.74, 0.80, 0.94), smoothstep(-0.05, 0.3, dot(rn, mv_fog.xyz)));
 		rc *= mix(lee, vec3(1.15, 1.07, 0.96), smoothstep(-0.42, 0.34, relief));
 		// (the corners behind a pillar and the cracks in it: v_col.a. High up the stone is paler and colder, at the foot warm)
-		rc *= mix(vec3(1.0), vec3(0.50, 0.57, 0.74), hewn * (1.0 - v_col.a));
+		rc *= mix(vec3(1.0), vec3(0.50, 0.57, 0.74), hewn * (1.0 - kind.a));
 		rc *= mix(vec3(1.05, 1.01, 0.94), vec3(0.94, 0.99, 1.09), smoothstep(90.0, 420.0, v_wp.y));
 		// (where foot, stain and lee meet it stays stone, no black hole; the dark stone of the lakes and gorges, too)
 		rc *= max(1.0, max(0.55 * plain, 0.15) / max(mv_lum(rc), 1e-3));
@@ -929,8 +930,8 @@ void fragment() {
 		}
 		rc = mix(rc, rc * vec3(0.4, 0.43, 0.42), wetf * 0.85);
 		// hanging roots and vines under the floating isles (v_col.r)
-		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.42, 0.58, zf)), 1.0 - v_col.r);
-		rc *= mix(1.0, 0.62 + 0.47 * v_col.a, outcrop);
+		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.42, 0.58, zf)), 1.0 - kind.r);
+		rc *= mix(1.0, 0.62 + 0.47 * kind.a, outcrop);
 		// loose stones where it lies no steeper than they do
 		float loose = on_ground * (1.0 - smoothstep(0.24, 0.34, slope)) * (1.0 - 0.9 * green);
 		if (loose > 0.02) {
@@ -1182,10 +1183,11 @@ void light() {
 		// shadow reads as cool shaded grass rather than a flat green (its albedo has no blue for the sky fill to tint)
 		float shade = (1.0 - lit) * v_lawn;
 		float drift = shade > 0.0 ? texture(look_noise, v_wp.xz * 0.09 + 0.17).g : 0.5;
-		// rock out of the sun still turns: the faces on the sun's side take more of the bright air, the ones away less
+		// rock out of the sun still turns: the faces on the sun's side take more of the bright air, the ones away less. Dark
+		// stone is lifted more than pale: a gorge stays cool and clear, and a shadow on chalk is no pane of glass
 		float turn = dot(nw.xz, normalize(mv_sun_dir.xz + 1e-4)) * (1.0 - lit) * v_rock.x;
 		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * (1.0 - shade * (0.12 - (drift - 0.5) * 0.3))
-			* mix(vec3(1.0), vec3(1.88, 1.88, 2.0), (1.0 - lit) * v_rock.x) * (1.0 + 0.45 * turn) * v_rock.y / PI
+			* mix(vec3(1.0), mix(vec3(3.0, 3.0, 3.1), vec3(1.66, 1.66, 1.78), smoothstep(0.10, 0.42, mv_lum(ALBEDO))), (1.0 - lit) * v_rock.x) * (1.0 + 0.45 * turn) * v_rock.y / PI
 			* mix(vec3(1.0), dot(ALBEDO, vec3(0.3, 0.5, 0.2)) * vec3(0.92, 0.975, 1.12) / max(ALBEDO, vec3(0.03)), (1.0 - lit) * mix(0.2 * (1.0 - min(v_lawn, 1.0)), 0.52, v_rock.x));
 		SPECULAR_LIGHT += mv_hemi_sky * vec3(0.44, 0.81, 0.68) * (0.026 + 0.046 * drift) * shade / PI;
 		// (and on rock and bare ground, the darker the more: black cinder in the shade is no hole in the picture)

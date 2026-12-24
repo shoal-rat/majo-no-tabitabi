@@ -125,8 +125,13 @@ func _rows(W, key: String, proto: String) -> PackedVector3Array:
 		var z := snappedf(z0 + _raw.decode_u16(o + 2) * 0.005, 0.001)
 		if W._mp and (W.districts.cleared(x, z) or W._mp.streams.submerged(x, z) or W._mp.roads.cleared(x, z) or W._mp.under_rock(x, z)):
 			z = NAN
-		out.append(Vector3(x, _raw.decode_u16(o + 4) * 0.001, z))
+		out.append(Vector3(x, _raw.decode_u16(o + 4) * 0.001 * _stand(x, z), z))
 	return out
+
+
+## A wood stands in groups: here the tall ones together, thirty metres on the low ones, never one even hem.
+static func _stand(x: float, z: float) -> float:
+	return 0.95 + 0.21 * sin(x * 0.071 + 1.7 * sin(z * 0.043)) * cos(z * 0.067 + 1.3 * sin(x * 0.037))
 
 
 func grow(W, key: String, proto: String, buf: PackedFloat32Array, ids: PackedInt32Array) -> void:

@@ -3,7 +3,8 @@ extends RefCounted
 ## to its crest: two metres a cell draw nothing smaller. So pillars of hewn rock stand against it, shoulder to shoulder
 ## with gullies between them. Each climbs the fall line from break to break; at a break a slab has come off one side of it,
 ## and there a ledge runs out along the face where turf, snow and leaning trees hold. The breaks lie in the beds of the
-## mountain, which all dip one way. Flakes come out of the wall higher up, small ribs stand at its foot.
+## mountain, which all dip one way. Flakes come out of the wall higher up, small ribs stand at its foot, and in the gullies
+## between them lie fans of scree, painted by the ground they run out on, so wall and meadow join in a slope.
 ## One of these builds one wall, on a worker thread of its own (landforms.gd): no nodes and no resources here, heights in,
 ## triangles out.
 ##   kept(world) -> Dictionary   the ground they leave free: every path, and what the data has given a place
@@ -27,7 +28,7 @@ const WALLS := [
 	{"id": "cedar gorge", "at": Vector2(-790, -900), "r": 330.0, "wide": Vector2(16, 36), "beds": Vector2(14, 32), "proud": Vector2(0.14, 0.24),
 		"rise": 26.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.03, 0.09), "step": 0.3, "top": 150.0, "seed": 41, "wet": true},
 	{"id": "south cliffs", "at": Vector2(1660, 800), "r": 580.0, "wide": Vector2(18, 44), "beds": Vector2(16, 38), "proud": Vector2(0.15, 0.27),
-		"rise": 28.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.05, 0.05), "step": 0.35, "top": 200.0, "seed": 53, "bar": Vector3(1448, 545, 116)},
+		"rise": 28.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.05, 0.05), "step": 0.35, "top": 200.0, "seed": 53, "bar": Vector3(1452, 552, 62)},
 	{"id": "long edge", "at": Vector2(610, -200), "r": 400.0, "wide": Vector2(13, 30), "beds": Vector2(9, 20), "proud": Vector2(0.16, 0.28),
 		"rise": 18.0, "tall": Vector2(0.55, 1.0), "dip": Vector2(0.02, 0.08), "step": 0.45, "top": 110.0, "seed": 61},
 	{"id": "mirror lake", "at": Vector2(100, 500), "r": 230.0, "wide": Vector2(11, 27), "beds": Vector2(9, 21), "proud": Vector2(0.17, 0.28),
@@ -64,6 +65,7 @@ var ms := 0
 var cells := PackedInt32Array()
 var _axis := {}          # Vector2i(48 m) -> [Vector4(x, y, z, half width)]: the pillars that stand already
 var _ways := {}
+var _fans: Array[Vector3] = []     # x, reach, z
 var _falls: Array = []
 
 
@@ -79,11 +81,11 @@ func _init(world, which: int, falls: Array, ways: Dictionary) -> void:
 ## Vector2i(96 m) -> [Vector4(x, y, z, how far round it)]
 static func kept(world) -> Dictionary:
 	var out := {}
-	var keep := func(x: float, z: float, r: float) -> void:
+	var keep := func(x: float, z: float, r: float, up := 0.0) -> void:
 		var k := Vector2i(floori(x / WAY), floori(z / WAY))
 		if not out.has(k):
 			out[k] = []
-		out[k].append(Vector4(x, world.height_at(x, z), z, r))
+		out[k].append(Vector4(x, maxf(world.height_at(x, z), 0.0) + up, z, r))
 	for l: Dictionary in world._mp.trails.lines:
 		for i in l.pts.size() - 1:
 			var a: Vector2 = l.pts[i]
@@ -99,9 +101,19 @@ static func kept(world) -> Dictionary:
 			for m in placed[kind]:
 				if m is Dictionary and m.has("x") and m.has("z"):
 					keep.call(float(m.x), float(m.z), 16.0 if kind == "LOTUS" else 7.0)
+	for c: Dictionary in _data("res://data/gen/wilds.json").get("RINGS", []):   # (the line a ring course is flown along)
+		for i in c.rings.size() - 1:
+			var a := Vector3(c.rings[i][0], c.rings[i][2], c.rings[i][1])
+			var b := Vector3(c.rings[i + 1][0], c.rings[i + 1][2], c.rings[i + 1][1])
+			for k in 9:
+				var q := a.lerp(b, k / 8.0)
+				keep.call(q.x, q.z, 8.0, q.y)
 	for g: Dictionary in _data("res://data/map/regions.json").get("regions", []):
 		for m: Dictionary in g.get("spots", []):
 			keep.call(float(m.x), float(m.z), 12.0)
+		for tr: Dictionary in g.get("trails", []):
+			for q: Array in tr.pts:
+				keep.call(q[0], q[2], 4.5)
 		for q: Array in g.get("slot", []):
 			keep.call(q[0], q[2], 18.0)
 		for q: Array in g.get("ledge", []):
@@ -154,6 +166,9 @@ func build() -> void:
 		_pillar(p, rng, FLAKE)
 	for p: Vector2 in feet:
 		_pillar(p, rng, RIB)
+	for p: Vector2 in feet:
+		if rng.randf() < 0.3:
+			_fan(p, rng)
 	ms = Time.get_ticks_msec() - t0
 
 
@@ -246,6 +261,13 @@ static func _at(path: PackedVector3Array, y: float) -> Vector3:
 	return p
 
 
+## Does the wall stand behind both its sides? (Past a corner there would be nothing but a board in the air.)
+func _backed(c: Vector3, out: Vector2, half: float) -> bool:
+	var side := Vector3(-out.y, 0.0, out.x) * half
+	var reach := half * 0.4 + 4.0
+	return _wall_at(c + side, out, reach) > -reach and _wall_at(c - side, out, reach) > -reach
+
+
 ## Where the wall stands at c's height along out: metres before c, or behind it (< 0).
 func _wall_at(c: Vector3, out: Vector2, reach: float) -> float:
 	var t := 6.0
@@ -258,18 +280,30 @@ func _wall_at(c: Vector3, out: Vector2, reach: float) -> float:
 
 func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 	var wide: float = lerpf(wall.wide.x, wall.wide.y, pow(rng.randf(), 1.3)) * [1.0, 0.66, 0.34][kind]
-	var proud: float = wide * rng.randf_range(wall.proud.x, wall.proud.y) * [1.0, 0.7, 1.15][kind]
+	for share: float in [1.0, 0.6, 0.36]:   # (on a corner of the wall only a narrow one has rock behind it)
+		if not _raise(p, rng, kind, wide * share):
+			return
+
+
+## -> is it only too wide for its place?
+func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> bool:
 	var y0: float = W.height_at(p.x, p.y)
+	for f: Array in _falls:    # beside a fall the wall is cut small
+		var t := clampf((y0 - f[1].y) / maxf(f[0].y - f[1].y, 1.0), 0.0, 1.0)
+		var axis: Vector3 = (f[1] as Vector3).lerp(f[0], t)
+		if absf(axis.y - y0) < 60.0:
+			wide *= lerpf(0.34, 1.0, smoothstep(14.0, 80.0, Vector2(axis.x - p.x, axis.z - p.y).length()))
+	var proud: float = wide * rng.randf_range(wall.proud.x, wall.proud.y) * [1.0, 0.7, 1.15][kind]
 	if not _free(Vector3(p.x, y0 + 4.0, p.y), wide * 0.5, [0.98, 0.8, 0.62][kind]):
-		return
+		return false
 	var path := _climb(p)
 	var crest := path[path.size() - 1].y
 	if crest - y0 < float(wall.rise) * [1.0, 0.8, 0.5][kind]:
-		return
+		return false
 	var ahead := (path[0] - _at(path, minf(y0 + 30.0, crest))) * Vector3(1, 0, 1)
 	var out := Vector2(ahead.x, ahead.z).normalized()
 	if _in_the_way(path[0], out, wide * 0.5, proud * 1.1):
-		return
+		return true
 	var y1: float = y0 + (crest - y0) * lerpf(wall.tall.x, wall.tall.y, rng.randf())
 	if kind == FLAKE:
 		y1 = minf(crest - 12.0, y0 + wide * rng.randf_range(1.8, 4.2))
@@ -282,20 +316,20 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 		var half := wide * (0.5 - 0.2 * (y - y0) / (crest - y0))
 		var u := (_at(path, y + 8.0) - _at(path, y - 8.0)) * Vector3(1, 0, 1)
 		u = u.normalized() * (half + 6.0) if u.length() > 0.1 else u
-		if not _free(c, half, 0.5 if kind != FLAKE else 0.66) or _in_the_way(c, out, half, proud) \
+		if not _free(c, half, 0.5 if kind != FLAKE else 0.66) or _in_the_way(c, out, half, proud) or not _backed(c, out, half) \
 				or W.height_at(c.x + u.x, c.z + u.z) < y + 5.0:   # (or where the mountain is a needle)
 			y1 = y - 6.0
 			break
 		y += 12.0
 	if y1 - y0 < maxf(wide * 0.8, 14.0):
-		return
+		return true
 	if kind == FLAKE and not (_open(p.x, p.y) and _open(_at(path, y1).x, _at(path, y1).z)):
-		return
+		return false
 	if kind != FLAKE:
 		for k: float in [-0.5, 0.0, 0.5]:
 			var q: Vector2 = p + out * (proud + 3.0) + Vector2(-out.y, out.x) * wide * k
 			if not _open(q.x, q.y) or not _open(p.x, p.y):
-				return
+				return true
 	# its plan: a prow, a slab or two steps, corners at uneven distances. x: share of the half width, y: of how proud it is
 	var m := rng.randi_range(5, 6) if kind != RIB else 4
 	var plan := PackedVector2Array()
@@ -329,7 +363,7 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 	if kind != RIB or rng.randf() < 0.4:
 		for k in rng.randi_range(0, 2):
 			var from := rng.randi_range(0, n - 1)
-			cracks[rng.randi_range(0, m - 2)] = [rng.randf_range(0.3, 0.7), rng.randf_range(0.14, 0.3), from, from + rng.randi_range(1, 2), rng.randf_range(-0.16, 0.16)]
+			cracks[rng.randi_range(0, m - 2)] = [rng.randf_range(0.3, 0.7), rng.randf_range(0.14, 0.3), from, from + rng.randi_range(1, 2), rng.randf_range(-0.16, 0.16), rng.randf_range(0.6, 2.4)]
 	var stand := []             # at every level: where its corners stand
 	for i in n + 1:
 		var h := levels[i]
@@ -397,10 +431,17 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 			var t := rng.randf_range(0.34, 0.66)
 			var mid: Array = [PackedVector3Array(), low[1], 0.0, true]
 			var bulge: float = rng.randf_range(-0.05, 0.12) * proud
+			var bend := PackedFloat32Array()     # (a crack is no plumb line)
+			bend.resize(pts.size())
+			for k: int in cracks:
+				var by := rng.randf_range(-0.06, 0.06) * wide
+				for j in 3:
+					bend[at[k] + 1 + j] = by
 			for k in pts.size():
 				var q := (low[0][k] as Vector3).lerp(pts[k], t)
 				var o: Vector2 = f[1]
 				var by: float = bulge * rng.randf_range(0.4, 1.4) if k > 0 and k < pts.size() - 1 else 0.0
+				q += Vector3(-o.y, 0.0, o.x) * bend[k]
 				mid[0].append(q + Vector3(o.x * by, rng.randf_range(-0.07, 0.07) * tall if k > 0 and k < pts.size() - 1 else 0.0, o.y * by))
 			rings.append(mid)
 		if last:                # its head is chiselled off: it falls away to the front or to one side
@@ -439,11 +480,7 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 			if ledge > 2.4:
 				ledges.append([pts, g[1], ledge])
 		shape = next
-	var key := Vector2i(floori(p.x / GROUP), floori(p.y / GROUP))
-	if not groups.has(key):
-		groups[key] = {"near": [PackedVector3Array(), PackedVector3Array(), PackedInt32Array(), PackedColorArray()],
-			"far": [PackedVector3Array(), PackedVector3Array(), PackedInt32Array(), PackedColorArray()], "faces": PackedVector3Array()}
-	var grp: Dictionary = groups[key]
+	var grp := _group(p)
 	_skin(grp.near, rings, grp)
 	if kind != RIB:
 		_skin(grp.far, _afar(rings, _corners(m, cracks)), {})
@@ -467,6 +504,7 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 			var at := Vector3(q.x, W.height_at(q.x, q.y), q.y)
 			if _open(q.x, q.y) and _lie(q).length() < 1.0 and not _in_the_way(at, out, size, size):
 				blocks.append([at, size])
+	return false
 
 
 ## The ground under it, as far up as anything grows.
@@ -480,10 +518,90 @@ func _mark(path: PackedVector3Array, y0: float, y1: float, out: Vector2, wide: f
 		while s <= half:
 			var t := -3.0
 			while t <= proud * lerpf(1.08, 0.7, up) + 0.5:
-				cells.append(int((c.z + out.x * s + out.y * t + 2560.0) / CELL) * int(5120.0 / CELL) + int((c.x - out.y * s + out.x * t + 2560.0) / CELL))
+				_cover(Vector2(c.x - out.y * s + out.x * t, c.z + out.x * s + out.y * t))
 				t += 3.0
 			s += 3.0
 		y += 5.0
+
+
+## What the wall has shed in a gully: half a cone against its foot, 28 to 34 degrees steep, flatter towards its toe.
+func _fan(p: Vector2, rng: RandomNumberGenerator) -> void:
+	var h := rng.randf_range(8.0, 22.0) if float(wall.step) == 0.0 else rng.randf_range(4.0, 10.0)
+	var path := _climb(p)
+	if path[path.size() - 1].y < path[0].y + 2.2 * h:
+		return
+	var apex := _at(path, path[0].y + h)
+	var u := (path[0] - apex) * Vector3(1, 0, 1)
+	var out := Vector2(u.x, u.z).normalized()
+	var reach := h * rng.randf_range(1.5, 1.85)
+	for q: Vector3 in _fans:
+		if Vector2(q.x - apex.x, q.z - apex.z).length() < 0.9 * (reach + q.y):
+			return
+	if not _free(Vector3(p.x, path[0].y + 4.0, p.y), reach * 0.3, 0.7) or _in_the_way(path[0], out, reach, reach):
+		return
+	const SPOKES := 11
+	const STEPS := [[0.0, 0.0], [0.3, 0.38], [0.62, 0.72], [1.0, 1.0]]     # share of its reach, of its height
+	var rings: Array = []
+	for s: Array in STEPS:
+		rings.append(PackedVector3Array())
+	for k in SPOKES:
+		var way := out.rotated(lerpf(-1.75, 1.75, k / (SPOKES - 1.0)))
+		var far := reach * rng.randf_range(0.86, 1.12)
+		var toe := Vector2(apex.x, apex.z) + way * far
+		var y: float = W.height_at(toe.x, toe.y)
+		if way.dot(out) > 0.2 and (y < 1.6 or not _open(toe.x, toe.y) or not _open(lerpf(apex.x, toe.x, 0.6), lerpf(apex.z, toe.y, 0.6))):
+			return
+		for i in STEPS.size():
+			var q := Vector2(apex.x, apex.z) + way * far * float(STEPS[i][0])
+			rings[i].append(Vector3(q.x, lerpf(apex.y, minf(y, apex.y), float(STEPS[i][1])) - (0.6 if i == 3 else rng.randf_range(-0.05, 0.05) * h * signf(i)), q.y))
+	_fans.append(Vector3(apex.x, reach, apex.z))
+	var grp := _group(p)
+	for lod in 2:
+		var acc: Array = grp.near if lod == 0 else grp.far
+		var o: int = acc[0].size()
+		for i in STEPS.size():
+			for k in SPOKES:
+				var along: Vector3 = rings[i][mini(k + 1, SPOKES - 1)] - rings[i][maxi(k - 1, 0)]
+				var down: Vector3 = rings[mini(i + 1, 3)][k] - rings[maxi(i - 1, 0)][k]
+				var n := along.cross(down) if i > 0 else Vector3(out.x, 1.2, out.y)
+				acc[0].append(rings[i][k])
+				acc[1].append((n if n.y > 0.0 else -n).normalized())
+				acc[3].append(Color(1, 1, 1, 1))
+				if i > 0 and k > 0:
+					var a := o + (i - 1) * SPOKES + k - 1
+					var side: Vector3 = (rings[i][k - 1] - rings[i - 1][k]).cross(rings[i][k] - rings[i - 1][k])
+					for t: int in ([0, 1, SPOKES, 1, SPOKES + 1, SPOKES] if side.y > 0.0 else [0, SPOKES, 1, 1, SPOKES, SPOKES + 1]):
+						acc[2].append(a + t)
+						if lod == 0:
+							grp.faces.append(acc[0][a + t])
+	# nothing the plan has set stands under it; a few pines and what rolled furthest do
+	var s := -reach
+	while s <= reach:
+		var t := 0.0
+		while t <= reach:
+			var d := Vector2(s, t).length() / reach
+			var q := Vector2(apex.x - out.y * s + out.x * t, apex.z + out.x * s + out.y * t)
+			if d < 0.95 and lerpf(apex.y, path[0].y, d) - W.height_at(q.x, q.y) > 0.8:
+				_cover(q)
+			t += 3.0
+		s += 3.0
+	for i in rng.randi_range(1, 4):
+		var way := out.rotated(rng.randf_range(-1.2, 1.2))
+		var q := Vector2(apex.x, apex.z) + way * reach * rng.randf_range(0.8, 1.25)
+		if _open(q.x, q.y) and _lie(q).length() < 1.0:
+			blocks.append([Vector3(q.x, W.height_at(q.x, q.y), q.y), h * (0.06 + 0.24 * pow(rng.randf(), 2.0))])
+
+
+func _cover(q: Vector2) -> void:
+	cells.append(int((q.y + 2560.0) / CELL) * int(5120.0 / CELL) + int((q.x + 2560.0) / CELL))
+
+
+func _group(p: Vector2) -> Dictionary:
+	var key := Vector2i(floori(p.x / GROUP), floori(p.y / GROUP))
+	if not groups.has(key):
+		groups[key] = {"near": [PackedVector3Array(), PackedVector3Array(), PackedInt32Array(), PackedColorArray()],
+			"far": [PackedVector3Array(), PackedVector3Array(), PackedInt32Array(), PackedColorArray()], "faces": PackedVector3Array()}
+	return groups[key]
 
 
 ## A break follows the dip of the beds; fall, side: a chiselled head falls to the front, and to one side.
@@ -518,7 +636,7 @@ func _ring(at: Array, shape: PackedVector2Array, cracks: Dictionary, level: int,
 		if cracks.has(k):
 			var cr: Array = cracks[k]
 			var open := level >= int(cr[2]) and level < int(cr[3]) and proud > 0.0
-			var w := minf(0.05, 1.0 / half)
+			var w := minf(0.05, 1.0 / half) * float(cr[5]) * (1.5 if level == int(cr[2]) else 0.6)    # (wide where it begins)
 			for j in 3:
 				var v := q.lerp(shape[k + 1], clampf(float(cr[0]) + float(cr[4]) * (level - int(cr[2])), 0.1, 0.9) + (j - 1) * w)
 				o = proud * v.y - (float(cr[1]) * proud if j == 1 and open else 0.0) if proud > 0.0 else -BACK
