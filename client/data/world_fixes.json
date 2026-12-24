@@ -808,8 +808,8 @@
    {"at": [-1200, 590], "ridge": 10.31, "slope": 0.547, "over": [0.45, 0.6], "why": "a lone house"}
   ],
   "17_9": [
-   {"at": [1863.4, -77], "top": 19.25, "why": "the tower's platform"},
-   {"at": [1888.6, -77], "top": 19.25, "why": "the tower's platform"}
+   {"at": [1863.4, -77], "top": 19.35, "why": "the tower's platform"},
+   {"at": [1888.6, -77], "top": 19.31, "why": "the tower's platform"}
   ]
  },
  "own": ["wilds_chest", "wilds_beacon", "wilds_bramble", "wilds_rubble", "wilds_wheel", "wilds_lantern"],

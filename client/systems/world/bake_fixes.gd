@@ -14,6 +14,7 @@ extends RefCounted
 ##           broken): the bake's copy of that solid would stay behind as an invisible wall
 
 const SLACK := 0.02
+const SHELLS := "res://data/shells/%s.bin"     # what the country's landmarks draw and the bake has no solid for (tools/world/shells.py)
 const RUNS := "res://data/cut_runs.json"       # which triangles the cuts take, by number (tools/world/cut_runs.gd)
 
 var tags: Array = []   # what the collision bake's cylinders belong to (colliders.json), set before setup()
@@ -135,6 +136,10 @@ func collision(key: String, data) -> Variant:
 		data.cyls = data.get("cyls", []) + _cyls[key]
 	if _cuts.has(key) and data.has("contacts"):
 		data.contacts = _shell(data.contacts, _cuts[key])
+	if FileAccess.file_exists(SHELLS % key):
+		var raw := FileAccess.get_file_as_bytes(SHELLS % key)
+		data.contacts = data.get("contacts", PackedVector3Array()) \
+				+ raw.slice(4).decompress(raw.decode_u32(0) * 36, FileAccess.COMPRESSION_DEFLATE).to_vector3_array()
 	for r: Dictionary in _roofs.get(key, []):
 		for b: Array in data.get("boxes", []):
 			if Vector2(b[0], b[3]).distance_to(Vector2(r.at[0], r.at[1])) < SLACK:

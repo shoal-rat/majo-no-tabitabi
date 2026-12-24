@@ -27,8 +27,36 @@ func run(tt) -> void:
 	await _town_pieces(g)
 	_fences(g.data("world_fixes", {}).get("fit", {}))
 	await _roofs(g.data("world_fixes", {}).get("roofs", {}))
+	await _landmarks()
 	W.settle(home)
 	await t.settle_crowds()
+
+
+## What the landmarks of the country draw stops her: from a few steps off to the middle of the thing, at her chest. She walked
+## through every one of these.
+const LANDMARKS := {
+	"a rock of the great falls": [Vector3(-306, 96, -740), Vector3(-306.4, 96, -758)],
+	"the sheep's wall": [Vector3(-1381.5, 32.6, -524.6), Vector3(-1386.4, 32.7, -529.2)],
+	"the hermit's woodpile": [Vector3(-743.5, 49.1, -571.0), Vector3(-740.1, 48.9, -574.7)],
+	"a haystack": [Vector3(-1018.3, 28.2, -876.5), Vector3(-1018.3, 28.2, -871.6)],
+	"a pier of the aqueduct": [Vector3(-1146.6, 36, 268.0), Vector3(-1146.6, 36, 261.4)],
+	"a rock of the west tor": [Vector3(-1073.0, 37.4, -120.0), Vector3(-1079.2, 37.2, -120.9)],
+}
+
+
+func _landmarks() -> void:
+	var through: Array = []
+	for name: String in LANDMARKS:
+		var a: Vector3 = LANDMARKS[name][0]
+		var b: Vector3 = LANDMARKS[name][1]
+		W.reach(b)
+		W.settle(b)
+		await t.frames(2)
+		var land: float = W.height_at(a.x, a.z)
+		a.y = maxf(a.y, land + 0.6)
+		if P.ray(a, b).is_empty():
+			through.append(name)
+	t.ok(through.is_empty(), "the landmarks of the country are solid (%s)" % ("through " + ", ".join(through) if through else "all %d" % LANDMARKS.size()))
 
 
 ## Over every slope, a third and two thirds of the way down: what stops a fall is the drawn roof, not the air over it.
