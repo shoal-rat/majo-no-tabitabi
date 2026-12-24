@@ -50,6 +50,36 @@ func _kit(t) -> void:
 	var a := TreeKit.leaf("oak", 100.0, 100.0, Vector3(0.9, 0.0, 0.9))
 	var b := TreeKit.leaf("oak", 100.0, 100.0, Vector3(0.0, 0.9, 0.0))
 	t.ok(absf(a.x - b.x) < 0.2 and b.y > b.x and a.y > a.z, "a drawn tint only colours the species' own green")
+	# the shorter common crowns lack only cards that render/crown.gdshader has shrunk to nothing from their distance on
+	var thin := Vector2(62, 180)
+	var early := []
+	var share := [0, 0, 0]
+	for id: String in TreeKit._rows():
+		if id == "" or not TreeKit.has_tier(id, "mid"):
+			continue
+		var whole := _ranks(TreeKit.mesh(id, "mid"))
+		for i in 2:
+			var cut: float = Grove.SHED[Grove.MID2 + i]
+			var l := smoothstep(thin.x, thin.y, TreeKit.shed_from(cut, thin))
+			var kept := _ranks(TreeKit.mesh(id, "mid", cut))
+			var stays := whole.filter(func(r): return 1.0 - smoothstep(r * 0.9, r * 0.9 + 0.1, l) > 1e-4)
+			if stays.any(func(r): return not kept.has(r)) or stays.size() > kept.size():
+				early.append("%s %.2f" % [id, cut])
+			share[1 + i] += kept.size()
+		share[0] += whole.size()
+	t.ok(early.is_empty(), "a crown loses no card before the shader has (%s)" % ", ".join(early))
+	t.ok(share[1] < share[0] * 0.8 and share[2] < share[0] * 0.5, "far crowns carry fewer corners (%s)" % [share])
+
+
+## The rank of each triangle of a crown.
+func _ranks(m: ArrayMesh) -> Array:
+	var a := m.surface_get_arrays(0)
+	var c0: PackedByteArray = a[Mesh.ARRAY_CUSTOM0]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var out := []
+	for i in range(0, idx.size(), 3):
+		out.append(c0[idx[i] * 4 + 3] / 255.0)
+	return out
 
 
 func _rows(t) -> void:

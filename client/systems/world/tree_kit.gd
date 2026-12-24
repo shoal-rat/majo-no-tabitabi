@@ -26,6 +26,7 @@ const LEAF := {"broad1": Vector3(0.165, 0.385, 0.060), "broad2": Vector3(0.125, 
 	"bush1": Vector3(0.118, 0.300, 0.056), "bush3": Vector3(0.145, 0.335, 0.060), "bushBerry": Vector3(0.112, 0.285, 0.062), "hedge": Vector3(0.108, 0.285, 0.050), "gorse": Vector3(0.150, 0.270, 0.050), "cherry": Vector3(0.860, 0.470, 0.560), "hawthorn": Vector3(1.180, 1.090, 0.940)}
 const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a tint of its own
 
+static var sorted := true   # LAB
 static var _species := {}
 static var _meshes := {}
 static var _atlas: ImageTexture
@@ -80,7 +81,7 @@ static func _format() -> int:
 	return (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 
 
-static func _arrays(species: String, tier: String) -> Array:
+static func _arrays(species: String, tier: String, shed := 0.0) -> Array:
 	var at = (row(species).get("mesh", {}) as Dictionary).get(tier)
 	if not at is Array:
 		return []
@@ -99,14 +100,19 @@ static func _arrays(species: String, tier: String) -> Array:
 	a[Mesh.ARRAY_CUSTOM0] = _file.get_buffer(nv * 4)
 	a[Mesh.ARRAY_CUSTOM1] = _file.get_buffer(nv * 16).to_float32_array()
 	a[Mesh.ARRAY_INDEX] = _file.get_buffer(int(at[2]) * 4).to_int32_array()
+	if shed > 0.0:
+		_without(a, shed)
+	if sorted and tier in ["near", "mid", "far"]:
+		_outside_in(a, species)
 	return a
 
 
-## One tier's mesh, built once from the raw arrays. The cards' real extent is the shader's: owners set their own boxes.
-static func mesh(species: String, tier: String) -> ArrayMesh:
-	var key := species + "/" + tier
+## One tier's mesh, built once from the raw arrays; without the cards of a rank below `shed` (render/crown.gdshader: those
+## are gone from a certain distance on). The cards' real extent is the shader's: owners set their own boxes.
+static func mesh(species: String, tier: String, shed := 0.0) -> ArrayMesh:
+	var key := species + "/" + tier + ("/%.2f" % shed if shed > 0.0 else "")
 	if not _meshes.has(key):
-		var a := _arrays(species, tier)
+		var a := _arrays(species, tier, shed)
 		var m: ArrayMesh = null
 		if not a.is_empty():
 			m = ArrayMesh.new()
@@ -116,13 +122,71 @@ static func mesh(species: String, tier: String) -> ArrayMesh:
 	return _meshes[key]
 
 
+## The distance (m) from which a common crown has lost every card of a rank up to `rank`: the turning point of
+## render/crown.gdshader's thinning between thin.x and thin.y.
+static func shed_from(rank: float, thin: Vector2) -> float:
+	return lerpf(thin.x, thin.y, 0.5 - sin(asin(1.0 - 2.0 * (rank * 0.9 + 0.1)) / 3.0))
+
+
+## The triangles of a crown from the outside in, the upper ones a little earlier: the outer cards hide the inner ones from
+## the sun and from the eye alike, and what is hidden already is never painted.
+static func _outside_in(a: Array, species: String) -> void:
+	var r := row(species)
+	var mid := Vector3(r.C[0], r.C[1], r.C[2])
+	var ir := Vector3(1.0 / maxf(r.R[0], 0.05), 1.0 / maxf(r.R[1], 0.05), 1.0 / maxf(r.R[2], 0.05))
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var keys := PackedInt64Array()                  # how far in above the triangle's number
+	keys.resize(idx.size() / 3)
+	for i in keys.size():
+		var p := ((at[idx[i * 3]] + at[idx[i * 3 + 1]] + at[idx[i * 3 + 2]]) / 3.0 - mid) * ir
+		keys[i] = int(clampf(4.0 - p.length() - 0.5 * p.y, 0.0, 8.0) * 4096.0) << 32 | i
+	keys.sort()
+	var out := PackedInt32Array()
+	out.resize(idx.size())
+	for i in keys.size():
+		var from := (keys[i] & 0xffffffff) * 3
+		out[i * 3] = idx[from]
+		out[i * 3 + 1] = idx[from + 1]
+		out[i * 3 + 2] = idx[from + 2]
+	a[Mesh.ARRAY_INDEX] = out
+
+
+## The mesh's arrays with only those triangles, and only their corners, whose card outlasts the thinning at `shed`.
+static func _without(a: Array, shed: float) -> void:
+	var c0: PackedByteArray = a[Mesh.ARRAY_CUSTOM0]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var last := int(ceilf(shed * 255.0)) - 1        # the highest stored rank that is gone
+	var new_of := {}
+	var kept := PackedInt32Array()                  # old corner numbers in their new order
+	var out := PackedInt32Array()
+	for i in range(0, idx.size(), 3):
+		if c0[idx[i] * 4 + 3] <= last:
+			continue
+		for j in 3:
+			var v := idx[i + j]
+			if not new_of.has(v):
+				new_of[v] = kept.size()
+				kept.append(v)
+			out.append(new_of[v])
+	for slot: Array in [[Mesh.ARRAY_VERTEX, 1], [Mesh.ARRAY_NORMAL, 1], [Mesh.ARRAY_TEX_UV, 1], [Mesh.ARRAY_TEX_UV2, 1], [Mesh.ARRAY_CUSTOM0, 4], [Mesh.ARRAY_CUSTOM1, 4]]:
+		var from = a[slot[0]]
+		var to = from.duplicate()
+		to.resize(kept.size() * slot[1])
+		for i in kept.size():
+			for j in slot[1]:
+				to[i * slot[1] + j] = from[kept[i] * slot[1] + j]
+		a[slot[0]] = to
+	a[Mesh.ARRAY_INDEX] = out
+
+
 ## Take the meshes and the pictures from disk again, in place (tools/look/studio.gd).
 static func reload() -> void:
 	_species = {}
 	_file = null
 	for key: String in _meshes:
 		var m: ArrayMesh = _meshes[key]
-		var a := _arrays(key.get_slice("/", 0), key.get_slice("/", 1))
+		var a := _arrays(key.get_slice("/", 0), key.get_slice("/", 1), float(key.get_slice("/", 2)))
 		if m and not a.is_empty():
 			m.clear_surfaces()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, _format())
