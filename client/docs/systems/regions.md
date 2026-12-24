@@ -10,6 +10,7 @@ relief that replaces it. It is data, made by a generator; nothing in `assets/wor
     node tools/map/gen-banks.mjs                                   how far a river is: gravel, mud, damp ground (4 s)
     node tools/map/gen-trails.mjs [--preview=<file.ppm>]           the footpaths, finger posts, the places' floors (2 s)
     node tools/map/gen-woods.mjs                                   where the trees stand (docs/systems/woods.md)
+    python3 tools/map/gen-boughs.py                                trees whose boughs hang across a footpath: left out
     tools/map/bake.sh                                              the pause map's picture
 
 Run them in that order after any change; each reads what the one before wrote. All are deterministic.
