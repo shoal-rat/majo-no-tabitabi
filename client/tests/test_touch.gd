@@ -346,14 +346,15 @@ func _flight_cue() -> void:
 ## The help sheet: every sentence has the height its lines take, and the next one begins below it.
 func _help_rows() -> void:
 	var view = preload("res://ui/screens/panels/controls_view.gd").new(ui)
+	ui.layers.host.add_child(view)
 	for w in [760.0, 620.0]:
 		view.size = Vector2(w, 480)
-		ui.layers.host.add_child(view)
 		await t.frames(3)
 		for b in view._blocks:
 			for r in b.rows:
-				t.ok(r.ds.get_minimum_size().y <= r.ds.size.y and r.ds.position.y + r.ds.size.y <= r.node.size.y, "%s fits its row" % r.ds.text.left(12))
-		ui.layers.host.remove_child(view)
+				var need: float = r.ds.get_minimum_size().y
+				t.ok(need <= r.ds.size.y and r.ds.position.y + r.ds.size.y <= r.node.size.y,
+					"%s fits its row (%.1f in %.1f, row %.1f)" % [r.ds.text.left(12), need, r.ds.size.y, r.node.size.y])
 	view.free()
 
 

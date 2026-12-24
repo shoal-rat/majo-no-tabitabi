@@ -172,6 +172,11 @@ func knows(id: String) -> bool:
 	return cstate().get("known", []).has(id)
 
 
+## Does she know of it, from her own kettle or from what is scratched into a lid?
+func heard(id: String) -> bool:
+	return knows(id) or cstate().get("read", []).has(id)
+
+
 ## Two things out of the satchel into the kettle; {} when she has not got them.
 func cook(a: String, b: String) -> Dictionary:
 	var sv = G.sys("save")

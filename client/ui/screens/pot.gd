@@ -166,6 +166,17 @@ func _draw_cell(ci: CanvasItem, i: int) -> void:
 		sb.border_color = T.a(T.BRASS3, 0.95 if i == _sel else 0.5)
 		sb.set_border_width_all(2 if i == _sel else 1)
 	ci.draw_style_box(sb, Rect2(0, 0, CELL, CELL))
+	if _in.size() < 2 and _goes(i):
+		U.star(ci, Vector2(CELL - 11, 11), 11, T.BRASS3)
+
+
+## Does it make something she knows of, with what is in the kettle already or, while that is empty, with anything she has?
+func _goes(i: int) -> bool:
+	for j in _items.size() if _in.is_empty() else _in:
+		var id: String = Brews.of(_f.data, _items[i].id, _items[j].id).id
+		if id != "plain" and _f.heard(id):
+			return true
+	return false
 
 
 func _draw_slots(ci: CanvasItem) -> void:

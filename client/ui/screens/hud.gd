@@ -347,7 +347,7 @@ func set_tracker(d: Dictionary = {}) -> void:
 	rest.tr = 0.0
 	var first := tr_key == ""
 	tr_key = k
-	tr_title.text = str(d.get("title", ""))
+	U.write(tr_title, str(d.get("title", "")))
 	tr_obj.text = str(d.get("objective", ""))
 	tr_obj.visible = tr_obj.text != ""
 	tr_prog.text = pg
@@ -413,7 +413,7 @@ func prompt(text: String, force := false) -> void:
 	if m:
 		pr_key_lb.text = m.get_string(1)
 		tx = m.get_string(2)
-	pr_tx.text = tx
+	U.write(pr_tx, tx)
 	prompt_n.visible = true
 	_layout_prompt()
 

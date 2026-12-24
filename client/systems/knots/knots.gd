@@ -475,7 +475,8 @@ func _on_land(_ev) -> void:
 	var at: Vector3 = P.pos
 	var E = G.sys("elements")
 	if E:
-		E.apply("earth", at, Rules.DROP_R, 0.9, {"source": P, "team": "player", "damage": Rules.DROP_DMG, "kind": "slam", "heavy": true})
+		# (no_heave: the ground would rise a metre under her feet, and she would fall through it)
+		E.apply("earth", at, Rules.DROP_R, 0.9, {"source": P, "team": "player", "damage": Rules.DROP_DMG, "kind": "slam", "heavy": true, "no_heave": true})
 		E.push(at, Rules.DROP_R + 1.0, 8.0, 0.7, "player")
 	var f = _fx()
 	if f:

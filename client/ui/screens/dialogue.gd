@@ -226,7 +226,7 @@ func say(o: Dictionary) -> int:
 	var nm := str(o.get("name", ""))
 	var portrait = o.get("portrait", "")
 	_narr = nm == "" and (portrait == null or str(portrait) == "")
-	plate_lb.text = nm
+	U.write(plate_lb, nm)
 	_set_portrait(portrait, nm)
 	text.text = s
 	leaf.visible = o.has("leaf")

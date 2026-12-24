@@ -175,6 +175,13 @@ func _hands_off(name: String) -> void:
 		_finger(i, _touch[i], false)
 	_touch.clear()
 	await frames(4)
+	if ui.wheel_open and by == "touch":      # it stays for a second finger: one beside it sends it away
+		_finger(0, Vector2(20, 20), true)
+		await frames(2)
+		_finger(0, Vector2(20, 20), false)
+		await frames(2)
+		if ui.wheel_open:
+			found("%s: a tap beside the wheel does not close it" % name)
 	var closed := 0
 	for i in 12:
 		if not ui.is_open:

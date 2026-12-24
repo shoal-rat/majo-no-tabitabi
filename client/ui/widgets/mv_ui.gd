@@ -35,6 +35,15 @@ static func label(parent: Node, text: String, role := "body", size := 15.0, colo
 	return l
 
 
+## Write a name or a heading into a label of the display face: when the serif lacks one of its characters, all of it goes into
+## the kai face. A word in two hands reads badly.
+static func write(l: Label, text: String) -> void:
+	var serif: FontVariation = l.get_meta("serif") if l.has_meta("serif") else l.get_theme_font("font")
+	l.set_meta("serif", serif)
+	l.add_theme_font_override("font", serif if MvFonts.whole(text) else MvFonts.face("body", 400, serif.spacing_glyph, 1.0))
+	l.text = text
+
+
 static func style_label(l: Control, role := "body", size := 15.0, color := T.STAR, weight := 400, spacing := 0.0,
 		halo := false, lh := 1.4) -> void:
 	D.style_label(l, role, size, color, weight, spacing, halo, lh)

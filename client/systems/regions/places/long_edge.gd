@@ -202,9 +202,7 @@ func _paper(k, x: Transform3D, size: float, pen: int) -> void:
 
 func wake() -> void:
 	for h: PackedVector3Array in _solids:
-		var c := ConvexPolygonShape3D.new()
-		c.points = h
-		solid(c, Transform3D())
+		solid_hull(h)
 	var at := on_ground(foot.x + 1.9, foot.z + 2.7)
 	solid_cylinder(at, 0.30, 1.6)
 	solid_cylinder(_mast(), 0.09, 3.6)
