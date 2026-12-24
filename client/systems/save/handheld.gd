@@ -53,6 +53,7 @@ static func compact(q: Dictionary) -> void:
 	q.grass_range = 34
 	q.flora_density = 0.36
 	q.cloud_shadows = false
+	q.weathering = false
 	q.world = {"lod": [168.0, 336.0, 672.0, 1344.0], "plant": 202.0, "rock": 222.0}
 
 
