@@ -138,6 +138,14 @@ shares.
   hang from that line, so a father with half-lowered lids has his lights too. The shade sinks with the lid (`face_mood`), and
   the pool gives a little light of its own, or an eye under a hat goes dull. The lights surface of the model draws nothing
   any more, so they close with the lids.
+- Most eyes hide the foot of the iris' disc, so its dark rim follows the lower lid there (`face_over_lid`); without it the pool of
+  light runs into the white. A thin soft line lies under every eye. While a smile closes the lids, the shade on the strip of iris
+  between them gets lighter and its lights go out: under the full shade it is a black bar with two white dots.
+- The hair's shade on a man's forehead is averaged over five taps (`cropped`): the many small tips of a short hairline threw a
+  row of teeth. A row of teeth in a laugh ends in shade before the corner of the lips (`face_mouth`, `aside`).
+- The band of light on combed hair lies round the crown; under a hat it lies below the brim (`combed_colour`, `hat`). Neighbouring
+  locks stay close in value, the thin lines part them: further apart they read as stripes.
+- A lock that ends in a hem uses the strand sheet above its split points (`v` to 0.60) and keeps its width down to the last fifth.
 - Lashes, skin (`tan`) and iris colours are measured on the painted portraits (`textures/ui/ui_portrait_*.webp`), solved back through the tone
   curve. A new person with a portrait gets the same treatment, not a guess.
 - The rim where the lids turn inward carries on the white, so an eye seen from the side has no dark wall.
