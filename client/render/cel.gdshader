@@ -229,7 +229,7 @@ void fragment() {
 	if (face_part > 0 && face_part < 6) {
 		float far = length(VERTEX);
 		c.a = 1.0;
-		if (face_part == 1) c.rgb = face_skin(texture(face_lines, UV), UV, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, shape_grow.w, face_mood, far);
+		if (face_part == 1) c.rgb = face_skin(texture(face_lines, UV), UV, v_obj + head_c, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, shape_grow.w, face_mood, far);
 		else if (face_part == 2) c.rgb = face_white(v_obj + head_c);
 		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, iris_light);
 		else if (face_part == 5) c.rgb = face_ink(v_strand.xy, mv_linear_input(lash_col), mv_linear_input(brow_col));

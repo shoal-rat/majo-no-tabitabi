@@ -136,10 +136,29 @@ vec3 face_mouth(vec3 paint) {
 	return mix(soft, vec3(1.80, 1.74, 1.67), enamel);
 }
 
+// A man's ear under short hair. The head has one, rim and lobe, but in one flat tone it is a flap of skin: the shell lies in
+// the shade, a groove runs inside the rim and curls into it, a line parts the lobe from the cheek. No beard grows there.
+// at: on the head, before anybody's shape.
+vec3 face_ear(vec3 c, vec3 at, vec3 base, float close) {
+	vec2 e = at.zy - vec2(-0.0150, 1.3915);
+	float ring = length(e / vec2(0.0178, 0.0255)), side = smoothstep(0.056, 0.062, abs(at.x));
+	float ear = (1.0 - smoothstep(0.92, 1.06, ring)) * side;
+	c = mix(c, base * vec3(0.97, 0.83, 0.80), ear);
+	vec2 s = e - vec2(0.0026, 0.0010);
+	s.x += 0.24 * s.y;
+	float shell = (1.0 - smoothstep(0.50, 1.0, length(s / vec2(0.0070, 0.0145)))) * mix(0.45, 1.0, smoothstep(-0.0060, 0.0045, s.x));
+	c *= mix(vec3(1.0), vec3(0.42, 0.27, 0.26), 0.85 * shell * ear);
+	float line = abs(ring - 0.77) * 0.0200 + 0.02 * smoothstep(0.0020, 0.0085, e.x - 0.35 * e.y);
+	line = min(line, face_segment(e, vec2(0.0088, 0.0135), vec2(0.0010, 0.0075)));
+	c *= mix(vec3(1.0), vec3(0.42, 0.28, 0.26), 0.85 * face_edge(line - 0.0005, 0.0005) * ear * close);
+	float lobe = face_edge(face_segment(at.zy, vec2(0.0012, 1.3880), vec2(-0.0012, 1.3705)) - 0.0004, 0.0005);
+	return c * mix(vec3(1.0), vec3(0.46, 0.31, 0.28), 0.80 * lobe * close * side);
+}
+
 // The skin of the face. line: the line map; base: the skin's own colour; mood.x: joy or shyness.
 //   face_k  blush, grown lines, old lines, lips    face_more  beard, pupil, lights in the eye, -
 //   bridge: 1 a drawn nose with a ridge, 0 a child's
-vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, vec4 f_more, float bridge, vec4 mood, float far) {
+vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4 f_skin, vec4 f_more, float bridge, vec4 mood, float far) {
 	vec2 p = vec2(abs(uv.x * 0.24 - 0.12), 1.515 - uv.y * 0.24);
 	float sx = uv.x * 0.24 - 0.12;
 	vec3 c = base;
@@ -188,6 +207,7 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 base, vec3 hair, vec3 key, vec4 f_skin, 
 		float dn = min(face_segment(n, vec2(-0.0022, 1.3930), vec2(-0.0046, 1.3738)), face_segment(n, vec2(-0.0046, 1.3738), vec2(-0.0014, 1.3702)));
 		float ridge = face_edge(dn - 0.00032, 0.00022) * (1.0 - smoothstep(1.3800, 1.3945, p.y));
 		c *= mix(vec3(1.0), vec3(0.52, 0.34, 0.30), 0.85 * min(1.35 * bridge, 1.0) * ridge);
+		if (bridge > 0.5) c = face_ear(c, at, base, close);
 	}
 	// the lines: the fold over the eye, the shade of the lower lip. Full sun bleaches them, so they are deeper than they look.
 	float ink = line.r;

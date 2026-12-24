@@ -79,6 +79,8 @@ shares.
   straight to a corner, and `head` makes the whole head 8 to 12 % smaller for the body. Grown women have a little of both:
   features up by 3 to 6 mm (the old witch 9), a head 4 to 6 % smaller. It is a scale on the bone, so hair, hats and the skin of
   the neck follow. The clips only turn bones, nothing writes it back. The shaders divide the shape by that scale.
+- Men's ears (`face_ear`, from a `grow` with more than half a man's bones): the head has an ear, but in one flat tone it is a
+  flap. Shell, rim and lobe are drawn on it in head coordinates; hair must leave it free from the eye line down.
 - The colours are what goes into the tone curve (`render/post.gdshader`), and it deepens dark blues and violets: a muted
   `#5f62a0` in the row is the violet blue of the painting on the screen. Lashes and brows of the bareheaded stand in the sun, those
   under a hat or a fringe in the shade, at a fourth of its light: judge a colour on the person who wears it.
