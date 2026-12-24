@@ -64,6 +64,7 @@ var P   # the player system
 var air := Vector3.ZERO    # what the wind does with her: x, z aside, y lift (systems/winds)
 var carried := 0.0         # 0…1: a warm column takes her round
 var _round := 0.0          # rad/s it would give her
+var _pace := 0.0           # m/s: so fast does she go round
 var _above := 0.0          # m over the ground or the water, last tick
 var reins := Callable()   # what moves her instead of the flight below, until she gets off: (dt, inp) -> what fly() returns (systems/regions/sand_sail.gd)
 
@@ -187,14 +188,14 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 		# Ease toward a running step with forward held, or a full stop.
 		speed = move_toward(speed, 3.35 * my, (43.0 if absf(speed) > 8.0 else 27.0) * dt)
 	elif my > 0.0:
-		var target := cruise + (boost_v - cruise) * gust
+		var target := lerpf(cruise, _pace, carried) + (boost_v - cruise) * gust
 		# a dive feeds kinetic energy into the glide (actual altitude change, so descend against a lake gains nothing);
 		# height the wind gives does not brake her, and falling through rising air is not faster
 		var exchange := -7.5 * (rise_rate - clampf(air.y, 0.0, maxf(rise_rate, 0.0))) / maxf(8.0, absf(speed))
-		var drag := 0.84 if speed > target else 1.25 + 0.92 * gust
+		var drag := 0.84 + 0.9 * carried if speed > target else 1.25 + 0.92 * gust
 		speed = clampf(damp(speed, target, drag, dt) + exchange * dt, -3.5, boost_v * 1.18)
 	else:
-		var target := -3.5 if my < 0.0 else 11.0 * carried
+		var target := -3.5 if my < 0.0 else _pace * carried
 		var decel := 20.0 if my < 0.0 or flight_t < _turn_until else 5.5
 		speed += clampf(target - speed, -decel * dt, decel * dt)
 	acceleration = damp(acceleration, (speed - prev) / maxf(dt, 0.001), 5.0, dt)
@@ -204,7 +205,7 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 	var mx: float = inp.mx
 	var want_bank := moving * clampf(-steering * (0.44 + 0.23 * fast) + 0.32 * mx, -0.93, 0.93)
 	# in rising air a lean to one side becomes a circle inside the column; the lens comes round with her
-	carried = damp(carried, smoothstep(0.25, 0.6, absf(mx)) * smoothstep(0.0, 0.4, _round) if my >= 0.0 else 0.0, 4.0, dt)
+	carried = damp(carried, smoothstep(0.25, 0.6, absf(mx)) if _round > 0.0 and my >= 0.0 else 0.0, 4.0, dt)
 	if carried > 0.001:
 		want_bank = lerpf(want_bank, moving * signf(mx) * atan(_round * maxf(cruise * 0.78, absf(speed)) / 21.0), carried)
 		steering *= 1.0 - carried
@@ -343,8 +344,10 @@ func fly(dt: float, inp: Dictionary) -> String:
 		_told_empty = false
 
 	var winds = G.sys("winds")
-	air = winds.broom_air(P.pos, course, _above, inp.down, carried) if winds and not indoors and not braking else Vector3.ZERO
-	_round = winds.round_turn(speed) if winds and not indoors else 0.0
+	air = winds.broom_air(P.pos, course, speed, _above, inp.down, carried) if winds and not indoors and not braking else Vector3.ZERO
+	_round = winds.round_turn(P.pos, course, speed, signf(inp.mx)) if winds and not indoors and inp.mx != 0.0 else 0.0
+	if _round > 0.0:
+		_pace = winds.round_speed()
 	var cam = G.sys("camera")
 	var cam_yaw: float = cam.yaw + PI if cam else heading
 	if indoors:

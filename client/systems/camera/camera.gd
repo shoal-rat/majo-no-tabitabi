@@ -733,7 +733,7 @@ func _process(rdt: float) -> void:
 
 	# ---- auto-follow on the broom / gliding when the mouse is idle ----
 	if ((on_broom and not P.broom.indoors) or gliding) and _idle_look > 0.8 and P.speed > 4.0 and _cine == null:
-		yaw = yaw + angle_difference(yaw, P.yaw + PI) * (1.0 - exp(-(lerpf(1.6, 5.0, P.broom.carried) if on_broom else 1.1) * rdt))
+		yaw = yaw + angle_difference(yaw, P.yaw + PI) * (1.0 - exp(-lerpf(1.6 if on_broom else 1.1, 5.0 if on_broom else 3.2, P.broom.carried) * rdt))
 
 	# ---- lock-on framing ----
 	var cb = G.sys("combat")
