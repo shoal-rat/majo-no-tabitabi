@@ -118,6 +118,7 @@ static func run(t, lane: String) -> bool:
 		g.sys("save").state["byways"] = {}
 		B.start()
 		await H.R.f(4)
+		await H.R.until(func(): return Play.strays(B).is_empty(), 1.0)      # the slip of paper over a pot fades out
 		t.eq(Play.strays(B), [], "%s: nothing left standing" % what)
 		print("  byways: %s → %s, %.1f min (doing %d s, on the way %d s, reading %d characters), %d m on foot or by broom, by way of %s; %s" % [
 			row.id, got.end, got.minutes, got.sec, got.far, got.chars, got.metres, ", ".join(got.nodes), ", ".join(got.kinds)])
