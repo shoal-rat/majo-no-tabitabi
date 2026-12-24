@@ -154,10 +154,20 @@ func _layout() -> void:
 	text.size = Vector2(tw, 10)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _narr else HORIZONTAL_ALIGNMENT_LEFT
 	var lines := maxi(1, text.get_line_count())
-	var fs := 19.0 if _narr else 20.0
+	var wide := tw
+	if _narr and lines > 1:
+		# the centred lines of the narrator end about alike: no word is left over for the last one
+		var em := text.get_theme_font_size("font_size")
+		var full := text.get_theme_font("font").get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, em).x
+		wide = minf(tw, full / lines + em * 2.5)
+		text.size = Vector2(wide, 10)
+		if text.get_line_count() > lines:
+			wide = tw
+			text.size = Vector2(wide, 10)
+		text.position.x = pl + (tw - wide) * 0.5
 	var lh: float = text.get_line_height() + text.get_theme_constant("line_spacing")
 	var th := maxf(lines * lh, 70.0 if not _narr else lh)
-	text.size = Vector2(tw, th)
+	text.size = Vector2(wide, th)
 	var h := maxf(MIN_H, pt + th + pb)
 	var by := size.y - 38.0 - h + (1.0 - _show_k) * 14.0
 	box.position = Vector2((size.x - W) * 0.5, by)
