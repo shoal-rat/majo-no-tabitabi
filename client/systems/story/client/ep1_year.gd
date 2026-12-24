@@ -320,7 +320,7 @@ func reset(id: String, _restore := false) -> void:
 		_build_winter()
 	if winter_set:
 		winter_set.stage(id,WINTER.has(id))
-		roof.reset(id == Roof.STEP)
+		roof.reset(id == Roof.STEP, id == Porch.AFTER)
 	if spring_set:
 		spring_set.visible = id == "c_e1_spring"
 		for stump in spring_set.get_children():
