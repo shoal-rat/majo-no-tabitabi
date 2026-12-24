@@ -88,6 +88,17 @@ func _basics() -> void:
 	t.ok(InputMap.has_action("interact") and InputMap.has_action("wheel"), "web actions in the InputMap")
 	t.eq(ui.speaker_name("fran"), g.t("story.name.fran"), "speaker name from story.name.*")
 	t.ok(ui.portrait_of("fran").ends_with("ui_portrait_fran.webp"), "painted portrait path")
+	# a name is written in one hand: the serif when it has every character, else the kai face for all of it
+	var U = load("res://ui/widgets/mv_ui.gd")
+	var F = load("res://ui/theme/mv_fonts.gd")
+	var l: Label = U.label(null, "", "display", 20, Color.WHITE, 600, 0.1)
+	U.write(l, "魔法使")
+	t.eq(l.get_theme_font("font").base_font, F.base("display"), "a name the serif has every character of")
+	U.write(l, "魔法使\u9f98")
+	t.eq(l.get_theme_font("font").base_font, F.base("body"), "one character missing: all of it in the kai face")
+	U.write(l, "Elaina 12")
+	t.eq([l.get_theme_font("font").base_font, l.text], [F.base("display"), "Elaina 12"], "and back again")
+	l.free()
 
 
 func _codes() -> void:

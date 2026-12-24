@@ -335,7 +335,8 @@ vertex alpha says how much sand lies there, thinning out in grains.
 ### Waysides
 
 Small things beside the paths and roads: six kinds, four of each, and eight fires. Rows with a `script` and `k` (which of its kind).
-They extend `wayside.gd`, greet nobody and stand on no chart. The first time she comes close one line says what she sees
+They extend `wayside.gd`, greet nobody and stand on no chart. The first time she comes close, and not in the middle of a scene,
+a race, a spar or a fight, one line says what she sees
 (`regions.<kind>.meet`; the eight fires have one each, `meet.1` to `meet.7`); each can be done once and keeps its state, the
 fourth of a kind has a line for all four (`all`).
 

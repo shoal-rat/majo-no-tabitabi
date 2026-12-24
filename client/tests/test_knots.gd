@@ -471,8 +471,13 @@ func _goose() -> void:
 		P.set_state("air")
 		e.pos = P.pos + Vector3(P.vel.x, 0, P.vel.z) * (0.42 if fast else 0.9)
 		e.pos.y = W.height_at(e.pos.x, e.pos.z)
-		await _secs(1.6)
+		var lie := e.pos as Vector3
+		var low := INF
+		for i in 96:
+			await t.physics_frame
+			low = minf(low, P.pos.y - W.height_at(P.pos.x, P.pos.z))
 		if fast:
+			t.ok(low > -0.4 and P.grounded and W.height_at(lie.x, lie.z) - lie.y < 0.05, "she stands on the ground she came down on (%.2f m), and it lies as it lay" % low)
 			t.ok(up > 2.0 and hp - e.hp > 15.0 and P.mana < mana + 6.0, "off the broom at speed, %.1f m up, she comes down like a goose: %.0f off the wolf" % [up, hp - e.hp])
 		else:
 			t.eq(e.hp, hp, "a slow dismount is a dismount")
