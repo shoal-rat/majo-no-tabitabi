@@ -94,7 +94,7 @@ void vertex() {
 		vec3 rel = (m - crown_c) * crown_ir;
 		vec3 nm = NORMAL;
 		if (axial) {   // out from the stem and up, rounded over the bough's breadth
-			nm = normalize(vec3(m.x, 0.0, m.z) + vec3(0.0, 1e-4, 0.0)) * 0.62 + vec3(0.0, 0.52, 0.0) + normalize(transpose(M) * side) * sign(UV2.x) * 0.42;
+			nm = normalize(vec3(m.x, 0.0, m.z) + vec3(0.0, 1e-4, 0.0)) * 0.62 + vec3(0.0, 0.52, 0.0) + normalize(transpose(M) * side) * sign(UV2.x) * abs(fract(UV.x * 4.0) * 2.0 - 1.0) * 0.424;
 		} else if (!fixed_card) {
 			vec3 own = normalize(m - CUSTOM1.xyz + vec3(0.0, 1e-3, 0.0));
 			nm = own * 0.50 + normalize(rel * crown_ir + vec3(0.0, 1e-4, 0.0)) * 0.50 + vec3(0.0, 0.12, 0.0);

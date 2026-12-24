@@ -138,7 +138,7 @@ func _tiers(t) -> void:
 	t.ok(n.near > 3 and n.near < 60 and n.wood == n.near, "fine crowns and limbs only around her (%d)" % n.near)
 	t.ok(n.mid > n.near and n.trunk == n.mid and n.far > n.mid and n.speck > 0, "then the common, the far and the smallest bodies (%s)" % n)
 	t.ok(n.mid + n.far + n.speck <= 4096, "no tree stands in two of the outer lists")
-	t.ok(n.shade > 0 and n.shade < n.far, "shadows end at their reach (%d)" % n.shade)
+	t.ok(n.shade > 0 and n.shade_far > n.shade and n.shade + n.shade_far < n.far, "shadows end at their reach (%d and %d)" % [n.shade, n.shade_far])
 	var before: int = g.stats.gathers
 	g.follow(Vector3(0.5, 2, 0.5))
 	t.eq(g.stats.gathers, before, "nothing is gathered again for a step on the spot")
@@ -152,7 +152,7 @@ func _tiers(t) -> void:
 	g.follow(p, planes, Vector3(0.0, 0.5, 0.86))
 	var half: Dictionary = g.count()
 	t.ok(half.far < n.far * 0.5 and half.mid < n.mid and half.far > n.far * 0.15, "a view takes its share of the wood (%d of %d far trees)" % [half.far, n.far])
-	t.ok(half.shade > 0 and half.shade < n.shade, "trees behind her send a shadow only when it reaches the view (%d of %d)" % [half.shade, n.shade])
+	t.ok(half.shade > 0 and half.shade + half.shade_far < n.shade + n.shade_far, "trees behind her send a shadow only when it reaches the view (%d of %d)" % [half.shade + half.shade_far, n.shade + n.shade_far])
 	g.get_meta("root").queue_free()
 	var low = _grove(t, "low")
 	low.add("a", PROTO, _block(400, 24.0, Vector2(-240, -240)))

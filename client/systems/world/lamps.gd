@@ -210,9 +210,9 @@ static func spots(pos: PackedVector3Array, xf: Transform3D) -> PackedFloat32Arra
 ## The lamps of a lantern surface, where they were noted (mesh_notes.gd) or by a look at the mesh.
 func cluster(mi: MeshInstance3D, surface: int, colour: Vector3) -> void:
 	var xf := mi.global_transform
-	var known: Dictionary = mi.get_meta(&"lanterns", {})
+	var known: Dictionary = mi.get_meta(&"lantern_spots", {})
 	var at: PackedFloat32Array
-	if known.has(surface) and xf.origin.is_equal_approx(mi.get_meta(&"lanterns_at")):
+	if known.has(surface) and xf.origin.is_equal_approx(mi.get_meta(&"spotted_from")):
 		at = known[surface]
 	else:
 		at = spots(mi.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX], xf)

@@ -79,8 +79,8 @@ static func _gather(scene: Node, n: Node, to: Transform3D, moss: Moss, mats: Arr
 		elif Moss.grows_on(row):
 			notes.get_or_add("moss", {})[s] = moss.scatter(mi.mesh.surface_get_arrays(s))
 		elif Lamps.is_lamp_row(row):
-			notes.get_or_add("lanterns", {})[s] = Lamps.spots(mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX], to)
-			notes["lanterns_at"] = to.origin
+			notes.get_or_add("lantern_spots", {})[s] = Lamps.spots(mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX], to)
+			notes["spotted_from"] = to.origin
 		if not notes.is_empty():
 			rows[str(scene.get_path_to(mi))] = notes
 	for c in n.get_children():

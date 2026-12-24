@@ -28,6 +28,7 @@ const LEAF := {"broad1": Vector3(0.165, 0.385, 0.060), "broad2": Vector3(0.125, 
 const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a tint of its own
 
 static var sorted := true   # LAB
+static var eye := ""   # LAB
 static var _species := {}
 static var _meshes := {}
 static var _cut := {}
@@ -109,6 +110,8 @@ static func _arrays(species: String, tier: String) -> Array:
 	a[Mesh.ARRAY_INDEX] = _file.get_buffer(int(at[2]) * 4).to_int32_array()
 	if tier.begins_with("shade") and tier != "shade whole":
 		_cut_cards(a, "solid" if tier == "shade_far" else "leaves")
+	elif eye != "" and tier in ["near", "mid", "far", "speck"]:
+		_cut_cards(a, eye)
 	if sorted and tier != "wood" and tier != "trunk":
 		_outside_in(a, species)
 	return a
@@ -163,6 +166,7 @@ static func _cut_cards(a: Array, figure: String) -> void:
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var from := PackedInt32Array()                  # each new corner: the card's first old one, and how far along its two edges
 	var along := PackedVector2Array()
+	var kept := {}                                  # an old corner outside the cards -> its new number
 	var out := PackedInt32Array()
 	var i := 0
 	while i < idx.size():
@@ -182,9 +186,11 @@ static func _cut_cards(a: Array, figure: String) -> void:
 			i += 6
 		else:
 			for j in 3:
-				from.append(idx[i + j])
-				along.append(Vector2.ZERO)
-				out.append(first + j)
+				if not kept.has(idx[i + j]):
+					kept[idx[i + j]] = from.size()
+					from.append(idx[i + j])
+					along.append(Vector2.ZERO)
+				out.append(kept[idx[i + j]])
 			i += 3
 	for slot: Array in [[Mesh.ARRAY_VERTEX, 1], [Mesh.ARRAY_NORMAL, 1], [Mesh.ARRAY_TEX_UV, 1], [Mesh.ARRAY_TEX_UV2, 1], [Mesh.ARRAY_CUSTOM0, 4], [Mesh.ARRAY_CUSTOM1, 4]]:
 		var old = a[slot[0]]

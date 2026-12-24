@@ -4,7 +4,7 @@ extends RefCounted
 ## grows on the rocks and where the lanterns hang. To ask a mesh means to read the video memory back, and that holds the frame
 ## until the picture in work is done: 15 to 50 ms at every chunk with a field.
 ## Each mesh gets its notes as metadata: `parcel` = its surface arrays, `moss` = {surface: moss.gd scatter()},
-## `lanterns` = {surface: lamps.gd spots()}, `lanterns_at` = where the mesh stood for them. One without notes is still asked.
+## `lantern_spots` = {surface: lamps.gd spots()}, `spotted_from` = where the mesh stood for them. One without notes is still asked.
 const FILE := "res://data/mesh_notes.bin"
 const DIR := "res://assets/world/"
 

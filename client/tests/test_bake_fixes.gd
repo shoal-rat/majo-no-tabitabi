@@ -113,7 +113,7 @@ func _written() -> void:
 			for what: String in now[file][at]:
 				kinds[what] = kinds.get(what, 0) + int(scene.get_node(at).get_meta(what) == now[file][at][what])
 		scene.free()
-	t.ok(kinds.get("parcel", 0) >= 25 and kinds.get("moss", 0) >= 7 and kinds.get("lanterns", 0) >= 10, "fields, moss and lanterns are among them (%s)" % kinds)
+	t.ok(kinds.get("parcel", 0) >= 25 and kinds.get("moss", 0) >= 7 and kinds.get("lantern_spots", 0) >= 10, "fields, moss and lanterns are among them (%s)" % kinds)
 
 
 ## What the cuts take is known by number, for the mesh and for the welded one its shadow is drawn from.
