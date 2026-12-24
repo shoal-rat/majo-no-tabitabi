@@ -13,6 +13,7 @@ extends RefCounted
 
 const HEAD := "res://data/flora/woods.json"
 const BIN := "res://data/flora/woods.bin"
+const SITES := "res://data/regions.json"
 const TreeKit := preload("res://systems/world/tree_kit.gd")
 const Lands := preload("res://systems/world/lands.gd")
 const HALF := 2560.0
@@ -32,6 +33,7 @@ var _cell := 4.0
 var _bush_at := 0
 var _plants_at := 0
 var _chunks := {}          # chunk -> {prototype -> [first, count]}
+var _sites := {}           # chunk -> [Vector3(x, z, radius)]: clear ground of sites that came after the plan
 
 
 static func _open() -> bool:
@@ -56,8 +58,33 @@ func load_data() -> bool:
 		for row: Array in _head.chunks[key]:
 			kinds[str(row[0])] = [int(row[1]), int(row[2])]
 		_chunks[key] = kinds
+	_keep_clear()
 	ok = true
 	return true
+
+
+## A site may keep a circle clear of trunks (data/regions.json `open`). The generator sees to it; for a site younger than the
+## plan this does. The plan knows its circles to a cell, so a fifth less is asked for; a site with `trees` of its own has
+## them in the plan.
+func _keep_clear() -> void:
+	var rows = JSON.parse_string(FileAccess.get_file_as_string(SITES)) if FileAccess.file_exists(SITES) else null
+	for r in (rows.values() if rows is Dictionary else []):
+		if not r is Dictionary or not r.has("open") or not r.has("site") or r.has("trees"):
+			continue
+		var s := Vector3(float(r.site[0]), float(r.site[1]), float(r.open) * 0.8)
+		for i in range(floori((s.x - s.z + HALF) / TILE), floori((s.x + s.z + HALF) / TILE) + 1):
+			for j in range(floori((s.y - s.z + HALF) / TILE), floori((s.y + s.z + HALF) / TILE) + 1):
+				var key := "%d_%d" % [i, j]
+				if not _sites.has(key):
+					_sites[key] = []
+				_sites[key].append(s)
+
+
+static func _taken(sites: Array, x: float, z: float) -> bool:
+	for s: Vector3 in sites:
+		if (x - s.x) * (x - s.x) + (z - s.y) * (z - s.y) < s.z * s.z:
+			return true
+	return false
 
 
 static func floor_image() -> Image:
@@ -112,18 +139,19 @@ func has(key: String, proto: String) -> bool:
 
 
 ## x, z and scale of the plan's plants of one kind in a chunk, their yaw and tint in the last two (0..1); z NAN where a
-## later work (a district, a brook, a paved road) took the ground.
+## later work (a district, a brook, a paved road, a site) took the ground.
 func _rows(W, key: String, proto: String) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var span: Array = _chunks[key][proto]
 	var ij := key.split("_")
 	var x0 := int(ij[0]) * TILE - HALF
 	var z0 := int(ij[1]) * TILE - HALF
+	var sites: Array = _sites.get(key, [])
 	for i in int(span[1]):
 		var o := _plants_at + (int(span[0]) + i) * 8
 		var x := snappedf(x0 + _raw.decode_u16(o) * 0.005, 0.001)
 		var z := snappedf(z0 + _raw.decode_u16(o + 2) * 0.005, 0.001)
-		if W._mp and (W.districts.cleared(x, z) or W._mp.streams.submerged(x, z) or W._mp.roads.cleared(x, z)):
+		if _taken(sites, x, z) or W._mp and (W.districts.cleared(x, z) or W._mp.streams.submerged(x, z) or W._mp.roads.cleared(x, z)):
 			z = NAN
 		out.append(Vector3(x, _raw.decode_u16(o + 4) * 0.001, z))
 	return out

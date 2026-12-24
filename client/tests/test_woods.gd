@@ -72,6 +72,16 @@ func _ground(t, w, plan) -> void:
 					falls.append(at)
 	t.ok(n > 20000 and n < 75000 and ways.is_empty(), "%d plants keep off the roads (%s)" % [n, ways.slice(0, 3)])
 	t.ok(falls.size() < n / 400, "and off cliffs and water (%d: %s)" % [falls.size(), falls.slice(0, 3)])
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/regions.json"))
+	var inside := []
+	for id: String in rows:
+		var r = rows[id]
+		if r is Dictionary and r.has("open") and r.has("site") and not r.has("trees"):
+			var at := Vector2(float(r.site[0]), float(r.site[1]))
+			for q in stems:
+				if q.distance_to(at) < float(r.open) * 0.8:
+					inside.append(id)
+	t.ok(inside.is_empty(), "and out of the circles that sites keep clear (%s)" % [inside.slice(0, 5)])
 	var cells := {}
 	for p in stems:
 		cells.get_or_add(Vector2i((p / 8.0).floor()), []).append(p)

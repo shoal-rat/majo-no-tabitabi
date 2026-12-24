@@ -50,8 +50,9 @@ offsets and `tile → [species, first, count]`.
 
 ## Run it again
 
-After `gen-map.mjs`, `gen-banks.mjs` and `gen-trails.mjs` (in this order), a new site, or a change to the lands: `node tools/map/gen-woods.mjs [--preview=<file.ppm>]`, then
-`tools/map/bake.sh` for the map picture. Same input, same bytes; about 8 s.
+After `gen-map.mjs`, `gen-banks.mjs` and `gen-trails.mjs` (in this order), or a change to the lands: `node tools/map/gen-woods.mjs [--preview=<file.ppm>]`, then
+`tools/map/bake.sh` for the map picture. Same input, same bytes; about 8 s. It moves nearly every tree, and a new site does not
+need it: the circle its row in `data/regions.json` keeps clear (`open`) is taken out of the plan while it is laid (`_keep_clear`).
 
 ## Places it learned from
 
