@@ -63,14 +63,32 @@ static func face(role: String, weight: int = 400, spacing_em: float = 0.0, size:
 	if role == "display":
 		fv.variation_opentype = {WGHT: clampi(weight, 200, 900)}
 	fv.spacing_glyph = sp
-	# every role falls back to the others (a character missing from the serif subset is drawn in the kai face)
+	# every role falls back to the others: a character missing from the serif subset is drawn in the kai face, which has one
+	# weight only and is thickened to that of its neighbours
 	var fb: Array[Font] = []
 	for r in ["display", "body"]:
-		if r != role:
+		if r == role:
+			continue
+		if role == "display" and weight > 400:
+			var thick := FontVariation.new()
+			thick.base_font = base(r)
+			thick.variation_embolden = minf((weight - 400) / 700.0, 0.6)
+			fb.append(thick)
+		else:
 			fb.append(base(r))
 	fv.fallbacks = fb
 	_var[key] = fv
 	return fv
+
+
+## Has the serif subset every character of it? (Latin, digits and marks it always has.)
+static func whole(text: String) -> bool:
+	var f := base("display")
+	for i in text.length():
+		var c := text.unicode_at(i)
+		if c > 0x2e7f and not f.has_char(c):
+			return false
+	return true
 
 
 static func display(weight: int = 600, spacing_em: float = 0.0, size: float = 15.0) -> Font:

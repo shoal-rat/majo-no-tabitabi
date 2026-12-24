@@ -28,6 +28,7 @@ func run(t_) -> void:
 	var mode: String = g.mode
 	_loaded_lists()
 	await _hamlet()
+	await _broken_off()
 	_boat()
 	_scarecrow()
 	_days()
@@ -130,6 +131,31 @@ func _knock(p) -> void:
 		g.sys("ui").cancel_dialogue()
 		await t.frames(1)
 	t.ok(not p._talk, "the talk comes to its end")
+
+
+## The journey is read again in the middle of a talk that would settle something: what has been loaded knows nothing of it.
+func _broken_off() -> void:
+	var p = _come("buried_hamlet")
+	for i in p.HEAPS.size():
+		p._uncover(i, 1.0)
+	await _knock(p)
+	await _load_in_the_middle(p, p._knock)
+	for id: String in R.places:
+		if R.places[id].tongue == "milestone":
+			p = _come(id)
+			break
+	await _load_in_the_middle(p, p._ask)
+
+
+func _load_in_the_middle(p, talk: Callable) -> void:
+	g.mode = "play"
+	talk.call()
+	await t.frames(2)
+	t.ok(p._talk, "%s: they are talking" % p.id)
+	p.state().clear()
+	g.sys("story").dialogue.reset()
+	await t.frames(3)
+	t.ok(not p._talk and p.state().is_empty(), "%s: broken off by a load it has not taken place (%s)" % [p.id, p.state()])
 
 
 ## The letter boat is where it is: flying past the spring again does not throw it back to where she let it go.

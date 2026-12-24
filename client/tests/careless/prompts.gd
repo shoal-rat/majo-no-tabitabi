@@ -1,7 +1,8 @@
 extends RefCounted
 ## prompts — every "press E" of the world once (tests/test_careless.gd `--prompts[=<part of a verb>]`): she walks up to each one,
 ## presses, and looks whether anything answers. Faults: a prompt that is never offered where it stands because another is in
-## front of it, one that does nothing, one after which the game is not hers again.
+## front of it, one that does nothing, one after which the game is not hers again; and on a second round, after a reload,
+## one that stands there twice (somebody has gone and left his behind).
 
 const Acts := preload("res://tests/careless/acts.gd")
 const STILL := 2.5             # s: an answer comes within this
@@ -69,6 +70,23 @@ func walk(only := "") -> void:
 			if it == null:
 				break
 			await press(it)
+	await A.act("load", "the way round")
+	for s in stops():
+		await _down(s)
+		await A.wait(1.0)
+		_twice()
+
+
+func _twice() -> void:
+	var n := {}
+	for it in I.list:
+		var p = I.pos_of(it)
+		if p is Vector3 and _on(it):
+			var k := _name(it, p)
+			n[k] = int(n.get(k, 0)) + 1
+			if n[k] == 2 and not seen.has("2 x " + k):
+				seen["2 x " + k] = true
+				say("'%s' at %s stands there twice" % [_verb(it), p.snapped(Vector3.ONE * 0.1)])
 
 
 func _verb(it: Dictionary) -> String:

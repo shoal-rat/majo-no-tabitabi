@@ -1,8 +1,15 @@
 extends RefCounted
 ## The careless reader: she takes something up and does something else in the middle of it (tests/careless/acts.gd says what), and
-## still has to be able to finish it. The suite plays three quests with the acts that end a run and begin it anew; the whole sweep:
-##   … --only=careless --careless=<acts, comma separated, or all> [--byways=<ids> | all | none] [--story=ep1,ep2,ep3] [--mirror] [--rush] [--trace]
-## prints one line a quest and a line "CARELESS …" for every fault. `all` is one pass for each act.
+## still has to be able to finish it. The suite plays three quests with the acts that end a run and begin it anew. The sweeps, each
+## an hour of the game or more, with a line "CARELESS …" for every fault (`--only=careless --file-timeout=9000 …`):
+##   --careless=<acts, comma separated, or all>   what she does; `all` is one pass for each act
+##   --byways=<ids> | all | none                   in the middle of which byways; --mirror: she comes from the other side,
+##                                                 --rush: she gives the first answer to everything
+##   --story=<quest>[:<from>[:<to>]],…             in the middle of the chapters (apprentice, mages, flowers)
+##   --cut                                         instead of the acts she leaves in the middle of every conversation, once written
+##                                                 there and once not; what she is paid must stay what it is
+##   --prompts[=<part of a verb>] [--stage=open,done]   every "press E" of the island once
+##   --trace                                       and what took how long
 
 const Reader := preload("res://tests/careless/reader.gd")
 const Teller := preload("res://tests/careless/teller.gd")
@@ -25,16 +32,14 @@ func run(t_) -> void:
 	B = g.sys("byways")
 	var acts := str(g.params.get("careless", "load,away,die")).split(",", false)
 	var tale := str(g.params.get("story", ""))
-	if g.params.has("serve"):
-		await load("res://.tmp/hunt_story/serve.gd").new().run(t, self, str(g.params.serve))
-		return
 	if g.params.has("prompts"):
 		await _prompts()
-	var ids := str(g.params.get("byways", "none" if tale != "" or g.params.has("prompts") else "crossroad_soup,walking_stones,lantern_load"))
+	var ids := str(g.params.get("byways", "none" if tale != "" or g.params.has("prompts") else "crossroad_soup,walking_stones,good_night"))
+	var cut: bool = g.params.has("cut")
 	if ids != "none":
-		await _sweep(ids, Reader.Acts.ALL.map(func(a): return [a]) if acts[0] == "all" else [Array(acts)])
+		await _sweep(ids, [[]] if cut else Reader.Acts.ALL.map(func(a): return [a]) if acts[0] == "all" else [Array(acts)], [["leave", 0], ["kill", 1]] if cut else [])
 	if tale != "":
-		await _story(tale.split(","), acts)
+		await _story(tale.split(","), [] if cut else acts, [["leave", 1], ["kill", 3]] if cut else [])
 
 
 func _sweep(ids: String, passes: Array, cuts := []) -> void:
