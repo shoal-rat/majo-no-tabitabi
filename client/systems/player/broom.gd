@@ -33,6 +33,7 @@ var rise_rate := 0.0
 var acceleration := 0.0
 var skim := 0.0
 var boosting := false
+var thrift := 1.0               # share of the boost's mana that is due (knot "skimmer")
 var indoors := false
 var _low_tip := false
 var exhausted := false
@@ -327,7 +328,7 @@ func fly(dt: float, inp: Dictionary) -> String:
 		clear_approach()
 	boosting = not indoors and inp.boost and inp.my > 0.0 and not exhausted and not braking
 	if boosting:
-		P.mana = maxf(0.0, P.mana - BOOST_MANA * dt)
+		P.mana = maxf(0.0, P.mana - BOOST_MANA * thrift * dt)
 		if not _was_boost:
 			var cam = G.sys("camera")
 			if cam:

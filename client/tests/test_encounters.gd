@@ -34,6 +34,7 @@ func run(t_) -> void:
 	await _wings()
 	await _sight()
 	await _unseen()
+	await _night()
 	await _ground()
 	C.clear()
 	E.load_state({})
@@ -186,6 +187,38 @@ func _sight() -> void:
 		n += 1
 	t.ok(e.aggro, "it notices her once the wall is gone (%d ticks)" % n)
 	C.clear()
+
+
+## After dark the roadside has its other foes. And a band whose time comes while she stands by does not appear before her.
+func _night() -> void:
+	var sky = g.sys("sky")
+	var hour: float = sky.hour()
+	var spot := {"id": "t_spot", "x": home.x + 20.0, "z": home.z, "r": 6.0, "day": "blob", "night": "wisp", "alive": [], "spawned": false}
+	for row in [[13.0, "blob"], [23.5, "wisp"]]:
+		sky.set_hour(row[0])
+		await _ticks(4)
+		t.eq(E._spot_kind(spot), row[1], "at %d:00 the roadside has its %s" % [int(row[0]), row[1]])
+	sky.set_hour(hour)
+	await _ticks(2)
+	var c: Dictionary = E.make_group({"id": "t_due", "x": home.x + 30.0, "z": home.z, "r": 6.0, "kinds": [["blob_small", 1]], "respawn": 99.0, "plain": true})
+	var cam = g.sys("camera")
+	E.camps.append(c)
+	E.state.cleared["t_due"] = E.now()
+	C.camps_enabled = true
+	cam.set_behind(PI * 0.5)            # she looks at the place
+	cam.snap()
+	await _ticks(50)
+	E.state.cleared["t_due"] = E.now() - 120.0
+	await _ticks(90)
+	t.ok(not c.spawned, "its time has come, and she is looking: nobody steps out of the air")
+	cam.set_behind(-PI * 0.5)
+	cam.snap()
+	await _ticks(90)
+	t.ok(c.spawned, "she looks away: they are there")
+	E.despawn_group(c)
+	E.camps.erase(c)
+	E.state.cleared.erase("t_due")
+	C.camps_enabled = false
 
 
 func _unseen() -> void:
