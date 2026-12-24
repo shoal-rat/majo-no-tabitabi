@@ -291,7 +291,7 @@ drawing that can be walked in one stroke, every line once, from two of its stars
 go again line by line; after two of them the stars to begin at wear a ring. A figure that is whole goes back up into the sky and
 stays there, and a third of the lamps in the tree below take fire; after the third the tree above wears leaves of light every
 night. The hut on stilts keeps the night log that tells of it, a spyglass that names the figure still missing, and a bench on
-which one may wait for the dusk (it moves the clock, not the days played). It is walked, not flown: from the broom no star
+which one may wait for the dusk (byways `rest_until()`: the hours pass for everything). It is walked, not flown: from the broom no star
 answers.
 
 ### Smaller places
