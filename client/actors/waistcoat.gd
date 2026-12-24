@@ -1,7 +1,9 @@
 @tool
 extends RefCounted
-## The men's waistcoat. The model's is a tube the shirt's sleeves come through; here it is woven finer and has two armholes cut into
-## it, each with a corded edge that lies on the shirt: from the point of the shoulder down before the arm and up behind it.
+## The men's waistcoat and trousers. The model's waistcoat is a tube the shirt's sleeves come through; here it is woven finer and has
+## two armholes cut into it, each with a corded edge that lies on the shirt: from the point of the shoulder down before the arm and up
+## behind it.
+const Islands := preload("res://actors/cloth_islands.gd")
 const Grid := preload("res://actors/cloth_grid.gd")
 const FINER := Vector2i(4, 2)
 const MIDDLE := Vector3(0.152, 1.180, 0.001)            # a hole is what lies in an ellipsoid round the shoulder: where it is (m) …
@@ -41,7 +43,7 @@ static func cut(a: Array) -> Array:
 					near = t
 					s.p[i] = p[i].lerp(p[k], t)
 					s.uv[i] = uv[i].lerp(uv[k], t)
-					Grid._blend(from, s, i, [i, k], [1.0 - t, t])
+					Grid._blend(from, s, i, [i, k, i, i], [1.0 - t, t, 0.0, 0.0])
 					edge[i] = 0.0
 	var index := PackedInt32Array()
 	for r in s.rows - 1:
@@ -84,6 +86,17 @@ static func cut(a: Array) -> Array:
 		whole.append(rim)
 	out[Mesh.ARRAY_COLOR] = whole
 	return out
+
+
+## The trousers woven finer down the leg: thigh and shin share the threads between them, so a knee bends in a curve.
+static func trousers(a: Array) -> Array:
+	var legs := []
+	for panel: Array in Islands.panels(a):
+		var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], panel)
+		if rows.size() < 3:
+			return a
+		legs.append(Grid.weave(a, rows, FINER.x))
+	return Grid.surface(legs)
 
 
 static func _off(p: Vector3) -> float:

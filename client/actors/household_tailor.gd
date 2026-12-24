@@ -126,6 +126,8 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 		_normals(a, original, Folds.takes(piece))
 	if fine and piece == &"father_coat":
 		a = Waistcoat.cut(a)
+	elif fine and piece == &"father_skirt":
+		a = Waistcoat.trousers(a)
 	return _mesh(src, a, mat)
 
 
