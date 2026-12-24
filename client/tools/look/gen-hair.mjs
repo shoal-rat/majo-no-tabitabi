@@ -989,7 +989,8 @@ function parted(seed, low, full, grey = false) {
   M([[40, 50, 7], [31, 38, 22], [16, 42, 28], [2, 57, 24], [-9, 73 + D, 13]], 15, 0.5);
   M([[37, 58, skin(58) + 0.6], [31, 48, 19], [21, 48, 24], [11, 58, 21], [3, 69 + D * 0.8, 13]], 11.5, 0.75, { root: 0.2 });
   // along the bottom of the parting, as light as its two sides: the dark cap looked out between their roots like a crack
-  for (const [a, b, c, tone] of [[36, 42, 52, 0.6], [43, 52, 66, 0.75]]) L([[a, 58, skin(58) + 0.5], [a + 1, 47, 11], [b, 34, 13], [c, 22, 14], [c + 26, 15, 12]], { w: 11, cols: 4, tile: 5, tone, depth: 0.9, root: 0.2, rise: 0.1, taper: [0.7, 1], tip: 0.4, lean: 0.7, dull: true });
+  L([[38, 57, skin(57) + 0.4], [41, 46, 9], [48, 35, 11], [58, 24, 12], [84, 15, 11]], { w: 17, cols: 4, tile: 4, tone: 0.55, depth: 0.85, root: 0.45, rise: 0.1, taper: [0.8, 1], tip: 0.6, lean: 0.7, dull: true });
+  for (const [a, b, c, tone] of [[36, 42, 52, 0.6], [43, 52, 66, 0.75]]) L([[a, 58, skin(58) + 0.5], [a + 1, 47, 11], [b, 34, 13], [c, 22, 14], [c + 26, 15, 12]], { w: 14, cols: 4, tile: 5, tone, depth: 0.9, root: 0.2, rise: 0.1, taper: [0.7, 1], tip: 0.4, lean: 0.7, dull: true });
   // over the parting to the side
   M([[52, 26, 8], [74, 28, 20], [94, 50, 19], [104, 77, 11]], 16, 0.8);
   M([[44, 42, 8], [54, 36, 20], [72, 44, 22], [85, 62, 17], [91, 84, 8]], 14.5, 0.4);
@@ -1105,9 +1106,9 @@ function back() {
   for (let i = 0; i < 13; i++) run(mix(74, -74, i / 12) + S.j(-2, 2), { reach: i % 2 ? 90 : 110, w: S.j(18, 21), root: 0.50, rise: 0.26, swell: 0.06, arc: 0.16, fan: 0.4, tone: tones[i % 7], depth: i % 2 ? 0.85 : 1, up: i % 2 ? -1 : 0, aside: 0.16, wave: [S.j(1.2, 2.2), 0.8, S.R()] });
   for (const [a, w, tone] of [[58, 9, 0.9], [36, 10, 0.5], [13, 9, 0.95], [-9, 11, 0.6], [-31, 9, 0.85], [-54, 10, 0.5]]) run(a, { reach: 84, w, root: 0.2, arc: 0.16, fan: 0.3, tone, up: 2, aside: 0.20, wave: [S.j(1.5, 2.5), 0.9, S.R()] });
   // a few fine hairs leave the skin before the locks and break the line
-  for (let i = 0; i < 22; i++) {
-    const th = mix(68, -68, i / 21) + S.j(-2.5, 2.5), e = edge(th) + S.j(0, 2.5);
-    L([[th, e, skin(e) + 0.2], [th * 0.99, e - 4, skin(e - 4) + 5], [th * 0.98, e - S.j(8, 12), 15]], { w: S.j(2.4, 4), cols: 3, tile: 7, tone: S.j(0.35, 0.7), depth: 0.6, root: 0.3, v: [0.05, 0.75] });
+  for (let i = 0; i < 15; i++) {
+    const th = mix(68, -68, i / 14) + S.j(-2.5, 2.5), e = edge(th) + S.j(-1.5, 1);
+    L([[th, e, skin(e) + 0.2], [th * 0.99, e - 4, skin(e - 4) + 5], [th * 0.98, e - S.j(8, 12), 15]], { w: S.j(2.4, 3.4), cols: 3, tile: 7, tone: S.j(0.5, 0.8), depth: 0.8, root: 0.05, rise: 0.6, v: [0.05, 0.75] });   // they begin in a point: a blunt root hangs from the hairline like a drip
   }
   return S;
 }
