@@ -395,17 +395,33 @@ func _lay_dams() -> void:
 	for a in _dams.size():
 		for b in a:
 			_meetings(a, b, meet)
-	for again in 9:
+	for again in 12:
 		var least := 0.0
 		for m: PackedInt32Array in meet:
 			var y := maxf(_dams[m[0]][m[1]].y, _dams[m[2]][m[3]].y)
-			least = maxf(least, 2.0 * y - _dams[m[0]][m[1]].y - _dams[m[2]][m[3]].y)
-			_dams[m[0]][m[1]].y = y
-			_dams[m[2]][m[3]].y = y
+			for q in 2:
+				var d := m[2 * q]
+				for i in range(maxi(0, m[2 * q + 1] - m[4]), mini(_dams[d].size(), m[2 * q + 1] + m[4] + 1)):
+					if _dams[d][i].y < y:
+						least = maxf(least, y - _dams[d][i].y)
+						_dams[d][i].y = y
 		if least < 0.01:
 			break
 		for deck in _dams:
 			_ease(deck)
+	for d in _dams.size():                                     # one that goes on from another laps over its end: no gap in the bend
+		for end: Vector2i in [Vector2i(0, 1), Vector2i(-1, -2)]:
+			var at: Vector3 = _dams[d][end.x]
+			for b in _dams.size():
+				if b != d and (at.distance_to(_dams[b][0]) < 0.8 or at.distance_to(_dams[b][-1]) < 0.8):
+					var out: Vector3 = (at - _dams[d][end.y]) * Vector3(1, 0, 1)
+					var more: PackedVector3Array = _dams[d]
+					for i in 2:
+						at += out.normalized() * 0.45
+						if end.x == 0: more.insert(0, at)
+						else: more.append(at)
+					_dams[d] = more
+					break
 	for d in _dams.size():
 		for i in _dams[d].size():
 			_dams[d][i].y += 0.012 * d                         # (and do not flicker)
@@ -467,8 +483,11 @@ func _ease(deck: PackedVector3Array) -> void:
 		deck[i].y = maxf(deck[i].y, deck[i + 1].y - CLIMB * 0.5)
 
 
-## The points of dam a that lie beside one of dam b: [a, its point, b, its point] each.
+## The points of dam a that lie beside one of dam b: [a, its point, b, its point, how many points before and behind it lie level
+## with it] each: a landing of two metres where they come nearest.
 func _meetings(a: int, b: int, into: Array) -> void:
+	var nearest := INF
+	var first := into.size()
 	for i in _dams[a].size():
 		var least := 1.6 * 1.6
 		var with := -1
@@ -477,8 +496,15 @@ func _meetings(a: int, b: int, into: Array) -> void:
 			if d < least:
 				least = d
 				with = q
-		if with >= 0:
-			into.append(PackedInt32Array([a, i, b, with]))
+		if with < 0:
+			continue
+		if least < nearest:
+			nearest = least
+			into.insert(first, PackedInt32Array([a, i, b, with, 2]))
+			if into.size() > first + 1:
+				into[first + 1][4] = 0
+		else:
+			into.append(PackedInt32Array([a, i, b, with, 0]))
 
 
 ## Metres from the middle of the nearest dam, to within 0.7 (beyond three: INF).
