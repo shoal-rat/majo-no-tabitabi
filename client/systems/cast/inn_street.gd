@@ -27,6 +27,7 @@ var dinner := 0.0
 var host := 0.0
 var _pointed := false
 var _near := false
+var _hour := -1.0
 
 
 func setup(cast) -> void:
@@ -133,8 +134,15 @@ func tick(dt: float, p: Vector3) -> void:
 		_near = false
 		return
 	var sky = G.sys("sky")
-	if sky and G.mode == "play":
-		update(dt, sky.hour(), sky.weather.rain, not _near)
+	if not sky:
+		return
+	# The story moves the clock behind a black picture (night, then breakfast): by then everybody is where the hour has
+	# them. Nobody sets out from last night's table through the middle of her talk.
+	var hour: float = sky.hour()
+	var cut := _hour >= 0.0 and absf(wrapf(hour - _hour, -12.0, 12.0)) > 0.25
+	_hour = hour
+	if cut or G.mode == "play":
+		update(dt, hour, sky.weather.rain, cut or not _near)
 		_near = true
 
 
@@ -273,3 +281,5 @@ func _build(site: Node3D, mat: Material) -> void:
 	var table_lamp := _lamp(supper, Vector3(0.51, 1.6, 0.68))
 	table_lamp.light_energy = 0.75
 	table_lamp.omni_range = 2.56
+	# whoever passes the table has it half a metre from her face: a soft lamp, not a white one
+	table_lamp.omni_attenuation = 0.45
