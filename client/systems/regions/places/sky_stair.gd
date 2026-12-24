@@ -361,8 +361,9 @@ func _stair_part(k) -> void:
 
 # ---- the country's footpaths across the hill -------------------------------------------------------------------------
 ## They run on over the paddies on dams, a hand over the highest bank they cross, and climb to the next row by steps that
-## begin in good time. A dam ends where the paddies end, or at the stair.
+## begin in good time. A dam goes round an island of turf; it ends where the paddies end, at the stair or at the tea bench.
 func _lay_dams() -> void:
+	var tea := spot("tea_bench")
 	for l: Dictionary in W._mp.trails.lines if W._mp.trails else []:
 		if l.over:
 			continue
@@ -374,19 +375,34 @@ func _lay_dams() -> void:
 				keep += 1
 			pts = pts.slice(0, keep)
 			pts.append_array(by)
+		pts = _every(pts)
+		for i in pts.size():
+			for isle: Array in ISLES:
+				var off := pts[i] - Vector2(isle[0], isle[1])
+				if off.length() < 3.6:
+					pts[i] += off.normalized() * (3.6 - off.length())
 		var run := PackedVector2Array()
 		for p in _every(pts):
 			if p.y > STAIR_A.y and p.y < STAIR_B.y and absf(p.x - _stair_at(p.y).x) < WIDE * 0.5 + 0.34:
 				run.clear()                                    # (so far it was the stair, or ran along beside it)
-			elif T.w_at(p.x, p.y) > 0.06:
+			elif T.w_at(p.x, p.y) > 0.06 and p.distance_to(Vector2(tea.x, tea.z)) > 4.0:
 				run.append(p)
 			else:
 				_lay_dam(run)
 				run.clear()
 		_lay_dam(run)
+	for again in 3:                                            # where two meet they have one height
+		for a in _dams.size():
+			for b in a:
+				_join(_dams[a], _dams[b])
+		for deck in _dams:
+			_ease(deck)
+	for d in _dams.size():
+		for i in _dams[d].size():
+			_dams[d][i].y += 0.012 * d                         # (and do not flicker)
 
 
-## A line as points every half metre, its corners rounded.
+## A line as points every half metre, its corners rounded; it ends where it did.
 static func _every(pts: PackedVector2Array) -> PackedVector2Array:
 	var raw := PackedVector2Array()
 	var due := 0.0
@@ -396,12 +412,14 @@ static func _every(pts: PackedVector2Array) -> PackedVector2Array:
 			raw.append(pts[i - 1].move_toward(pts[i], due))
 			due += 0.5
 		due -= long
+	raw.append(pts[-1])
 	var out := PackedVector2Array()
 	for i in raw.size():
+		var wide := mini(5, mini(i, raw.size() - 1 - i))
 		var sum := Vector2.ZERO
-		for e in range(-5, 6):
-			sum += raw[clampi(i + e, 0, raw.size() - 1)]
-		out.append(sum / 11.0)
+		for e in range(-wide, wide + 1):
+			sum += raw[i + e]
+		out.append(sum / (2 * wide + 1))
 	return out
 
 
@@ -421,21 +439,40 @@ func _lay_dam(run: PackedVector2Array) -> void:
 		var s := _stair_at(run[i].y)
 		if absf(run[i].x - s.x) < WIDE * 0.5 + 1.2 and run[i].y < STAIR_B.y:
 			y[i] = maxf(y[i], s.y + 0.27)
-	for i in range(1, n):
-		y[i] = maxf(y[i], y[i - 1] - CLIMB * 0.5)
-	for i in range(n - 2, -1, -1):
-		y[i] = maxf(y[i], y[i + 1] - CLIMB * 0.5)
 	var deck := PackedVector3Array()
 	for i in n:
-		deck.append(Vector3(run[i].x, y[i] + 0.012 * _dams.size(), run[i].y))      # (two that meet do not flicker)
+		deck.append(Vector3(run[i].x, y[i], run[i].y))
 		for v in range(-3, 4):
 			for u in range(-3, 4):
 				var c := Vector2i(floori(run[i].x) + u, floori(run[i].y) + v)
 				_dammed[c] = minf(_dammed.get(c, INF), (Vector2(c) + Vector2(0.5, 0.5)).distance_to(run[i]))
+	_ease(deck)
 	_dams.append(deck)
 
 
-## Metres from the middle of the nearest dam (beyond three: INF).
+## It climbs no faster than CLIMB: what is too steep begins sooner.
+func _ease(deck: PackedVector3Array) -> void:
+	for i in range(1, deck.size()):
+		deck[i].y = maxf(deck[i].y, deck[i - 1].y - CLIMB * 0.5)
+	for i in range(deck.size() - 2, -1, -1):
+		deck[i].y = maxf(deck[i].y, deck[i + 1].y - CLIMB * 0.5)
+
+
+func _join(a: PackedVector3Array, b: PackedVector3Array) -> void:
+	for i in a.size():
+		var least := 1.6 * 1.6
+		var with := -1
+		for q in b.size():
+			var d := Vector2(a[i].x - b[q].x, a[i].z - b[q].z).length_squared()
+			if d < least:
+				least = d
+				with = q
+		if with >= 0:
+			a[i].y = maxf(a[i].y, b[with].y)
+			b[with].y = a[i].y
+
+
+## Metres from the middle of the nearest dam, to within 0.7 (beyond three: INF).
 func _off_dam(x: float, z: float) -> float:
 	return _dammed.get(Vector2i(floori(x), floori(z)), INF)
 
@@ -673,7 +710,7 @@ func _plant() -> void:
 				if over < 0.42 or over > T.S - 0.30 or T.w_at(x, z) < 0.6:
 					continue
 				var crop := crop_at(x, z)
-				if crop != 1 and crop != 2 and crop != 3 or absf(x - _stair_at(z).x) < 3.0 and z < STAIR_B.y or _off_dam(x, z) < DAM + 0.35:
+				if crop != 1 and crop != 2 and crop != 3 or absf(x - _stair_at(z).x) < 3.0 and z < STAIR_B.y or _off_dam(x, z) < DAM + 0.95:
 					continue
 				if crop == 2 and rng.randf() < 0.35:
 					continue
@@ -701,7 +738,7 @@ func _plant() -> void:
 	var ba := PackedFloat32Array()
 	for q: Array in T.rims(0.62 if not low else 1.3):
 		var p: Vector3 = q[0]
-		if absf(p.x - _stair_at(p.z).x) < 2.1 and p.z < STAIR_B.y or _off_dam(p.x, p.z) < DAM + 0.35:
+		if absf(p.x - _stair_at(p.z).x) < 2.1 and p.z < STAIR_B.y or _off_dam(p.x, p.z) < DAM + 0.95:
 			continue
 		var n: Vector3 = q[1]
 		var side := Vector3.UP.cross(n)
@@ -735,6 +772,12 @@ func wake() -> void:
 		near_root.add_child(w)
 		_hand.append([w, 0.0, 0.0])
 		hotspot(c + Vector3(0.4, 0.6, 0), 2.6, "regions.sky_stair.turn", turn_sluice.bind(q))
+	for isle: Array in ISLES:
+		solid_cylinder(Vector3(isle[0], _deck(isle[0], isle[1]) - 1.0, isle[1]), 2.3, 1.42)
+	var t := spot("tea_bench")
+	t.y = _deck(t.x, t.z)
+	solid_cylinder(t - Vector3.UP, 4.0, 1.18)
+	solid_cylinder(t, 0.10, 2.6)
 	var h := _house()
 	solid_box(Transform3D(Basis(), h + Vector3(0, 1.67, 0)), Vector3(6.4, 3.3, 4.8))
 	solid_box(Transform3D(Basis(), h + Vector3(0, -2.4, -1.6)), Vector3(8.4, 4.97, 8.2))

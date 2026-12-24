@@ -67,19 +67,19 @@ func run(t) -> void:
 
 ## Each land has its air, thicker or clearer than the country's, and it stays behind when she leaves.
 func _airs(t, g, R) -> void:
-	var P = g.sys("player")
-	var home: Vector3 = P.pos
+	var her: Node3D = g.sys("player").body
+	var home := her.global_position
 	var here: String = R.here
 	for q in [["lampwick_fen", 1.5], ["cinder_crown", 1.4], ["hollow_cedars", 1.3], ["sky_stair", 0.7]]:
 		var c: Array = R.places[q[0]].row.centre
-		P.pos = Vector3(float(c[0]), 60.0, float(c[1]))
+		her.global_position = Vector3(float(c[0]), 60.0, float(c[1]))
 		R._process(0.01)
 		t.ok(R.here == q[0] and absf(R.breath.x - q[1]) < 0.01, "%s: air %.2f times as thick" % [q[0], R.breath.x])
 		if q[0] == "lampwick_fen":
 			t.ok(R.breath.w > R.breath.y + 0.03, "blue over the fen %s" % R.breath)
 		elif q[0] == "cinder_crown":
 			t.ok(R.breath.y > R.breath.w + 0.03, "warm grey round the crown %s" % R.breath)
-	P.pos = home
+	her.global_position = home
 	R._process(0.01)
 	t.ok(R.breath.is_equal_approx(R.air.get(R.here, Vector4.ONE)), "and the land's own at home again")
 	R.settle(home)
