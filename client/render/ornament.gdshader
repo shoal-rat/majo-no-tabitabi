@@ -230,7 +230,7 @@ void fragment() {
 			if (mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)
 					|| mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
 		} else if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
-	}
+	} else if (mv_drowned(world_pos.y, CAMERA_VISIBLE_LAYERS)) discard;
 	// sills, bands and buttresses on a hollow house: nothing of them from inside
 	if (!FRONT_FACING && wall_up.x > 0.5 && wall_up.x < 1.5 && (abs(stone - 10.0) < 0.1 || abs(stone - 5.0) < 0.1)) discard;
 	ALBEDO = pigment;

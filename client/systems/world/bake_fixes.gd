@@ -3,6 +3,8 @@ extends RefCounted
 ## can be moved, so each tile is corrected as it streams in (called by world.gd):
 ##   cuts    {chunk: [{wm, box: [x0, y0, z0, x1, y1, z1], why}]}  the triangles of material wm that lie inside the box
 ##           go, from the picture and from the city's collision shell
+##   trees   {chunk: [{proto, at: [x, z], size, yaw, hue, why}]}  a tree of the grove's kit where a baked one was cut; nobody
+##           fells it (grove.lone), and the bake's own cylinder stays its trunk
 ##   kits    {name: {boxes: [[x, y0, y1, z, hx, hz]], cyls: [[x, y0, y1, z, r]]}}  the solids of a drawn thing in its own
 ##           frame, in the order of the collision bake's rows
 ##   solids  {chunk: [{kit, at: [x, y, z], yaw, why}]}  where such a thing stands without anything to stop a walker;
@@ -18,6 +20,7 @@ const SHELLS := "res://data/shells/%s.bin"     # what the country's landmarks dr
 const RUNS := "res://data/cut_runs.json"       # which triangles the cuts take, by number (tools/world/cut_runs.gd)
 
 var details := true    # the client's own additions to the landmarks are drawn (countryside.gd), so they are solid
+var trees := {}        # chunk -> rows of `trees`
 var tags: Array = []   # what the collision bake's cylinders belong to (colliders.json), set before setup()
 var _own := {}      # the tags of `own`, by number
 var _cuts := {}     # chunk -> {wm: [AABB]}
@@ -38,6 +41,7 @@ func setup(fixes: Dictionary) -> void:
 			var b: Array = r.box
 			var at := Vector3(b[0], b[1], b[2])
 			mats.get_or_add(int(r.wm), []).append(AABB(at, Vector3(b[3], b[4], b[5]) - at).grow(SLACK))
+	trees = fixes.get("trees", {})
 	if FileAccess.file_exists(RUNS) and DisplayServer.get_name() != "headless":     # (nothing is drawn there: the tests read the meshes)
 		_runs = JSON.parse_string(FileAccess.get_file_as_string(RUNS))
 	_roofs = fixes.get("roofs", {})

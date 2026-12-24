@@ -611,7 +611,10 @@ On the base:
 - The country (`menu/chart_names.gd`): the lands of `lands.json`, the shaped regions, the towns, the coves and isles, the
   wayside huts and the travel notes' places, five tiers that come in one after the other as she zooms in. A name is there
   as soon as her eyes have been where it stands (`MapFog.seen_at`, which does not take open sea for seen), so nothing
-  that lies under the veil is told. None overlaps another; the smaller tier gives way.
+  that lies under the veil is told. None overlaps another; the smaller tier gives way. Lands, small places and huts are
+  written in the kai face (14.5 and 13 u): the serif subset lacks some of their characters. A word in two hands reads badly:
+  names that stand alone (banner, name plate, prompt, tracker, the chart's upper tiers) go through `U.write()`, which takes the
+  kai face for the whole of it when the serif lacks one character.
 - The footpaths (`data/map/trails.json`) are dotted from zoom 1.35 on, piece by piece where the veil has gone.
 - Badges: teardrop pins with a white rim and a glyph. Quests are gold, places teal, races blue, finds amber. Quest
   badges carry their name in a dark pill below. Loose finds (chests, lanterns) are small diamonds. Every badge bobs

@@ -15,6 +15,8 @@ const Cords := preload("res://systems/knots/cords.gd")
 const Rules := preload("res://systems/knots/rules.gd")
 const Charms := preload("res://systems/knots/charms.gd")
 const Reeds := preload("res://systems/knots/reeds.gd")
+const Card := preload("res://ui/screens/knot_card.gd")
+const Page := preload("res://ui/screens/knots.gd")
 const LENDS := ["fire", "water", "ice", "wind", "thunder", "earth"]
 const U := Vector3.UP
 
@@ -71,6 +73,7 @@ func setup() -> void:
 
 
 func start(_loaded = null) -> void:
+	shut()
 	_cards.clear()
 	_untie_foes()
 	_skim = Rules.Skim.new()
@@ -178,7 +181,12 @@ func _refresh() -> void:
 
 ## Changing them: a page over the fire. Awaitable.
 func open() -> void:
-	await preload("res://ui/screens/knots.gd").open(G.sys("ui"), self)
+	await Page.open(G.sys("ui"), self)
+
+
+## The page away at once, if it is open.
+func shut() -> void:
+	Page.shut()
 
 
 # ---- where they come from ----------------------------------------------------------------------------------------------
@@ -259,11 +267,18 @@ func price() -> int:
 	return int(data.get("price", 90))
 
 
+## A talk, a rest or a scene has the lower third of the picture.
+func _scene() -> bool:
+	var ui = G.sys("ui")
+	var stage = ui.scr("stage") if ui else null
+	return G.mode == "talk" or G.mode == "cutscene" or (stage != null and stage.letterboxed)
+
+
 func _quiet() -> bool:
 	var ui = G.sys("ui")
 	var C = G.sys("combat")
 	var B = G.sys("byways")
-	return ui != null and ui.modals.is_empty() and G.mode == "play" and not (C and C.in_combat) and (B == null or B.can_talk())
+	return ui != null and ui.modals.is_empty() and G.mode == "play" and not _scene() and not (C and C.in_combat) and (B == null or B.can_talk())
 
 
 # ---- what they do ------------------------------------------------------------------------------------------------------
@@ -296,12 +311,16 @@ func _process(dt: float) -> void:
 		_sign_t -= dt
 		if _sign_t <= 0.0:
 			sign_id = ""
+	if Card.is_up() and _scene():
+		var again := Card.aside()
+		if not again.is_empty():
+			_cards.push_front(again)
 	_slow -= dt
 	if _slow <= 0.0:
 		_slow = 0.5
-		if not _cards.is_empty() and _quiet():
+		if not _cards.is_empty() and not Card.is_up() and _quiet():
 			var c: Array = _cards.pop_front()
-			preload("res://ui/screens/knot_card.gd").show(G.sys("ui"), self, c[0], c[1])
+			Card.show(G.sys("ui"), self, c[0], c[1])
 	reeds.update(dt)
 	if _on.is_empty():
 		return
@@ -456,7 +475,8 @@ func _on_land(_ev) -> void:
 	var at: Vector3 = P.pos
 	var E = G.sys("elements")
 	if E:
-		E.apply("earth", at, Rules.DROP_R, 0.9, {"source": P, "team": "player", "damage": Rules.DROP_DMG, "kind": "slam", "heavy": true})
+		# (no_heave: the ground would rise a metre under her feet, and she would fall through it)
+		E.apply("earth", at, Rules.DROP_R, 0.9, {"source": P, "team": "player", "damage": Rules.DROP_DMG, "kind": "slam", "heavy": true, "no_heave": true})
 		E.push(at, Rules.DROP_R + 1.0, 8.0, 0.7, "player")
 	var f = _fx()
 	if f:

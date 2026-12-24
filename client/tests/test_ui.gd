@@ -18,6 +18,7 @@ func run(tt) -> void:
 	if ui == null:
 		return
 	_basics()
+	_letters()
 	var updates := preload("res://ui/desktop_update.gd")
 	if updates.home() != "" and updates.home().contains("/.tmp/"):
 		var enabled := updates.enabled()
@@ -28,6 +29,7 @@ func run(tt) -> void:
 		t.ok(ui.settings.get_value("desktopUpdates"), "resume automatic updates")
 		ui.settings.set_value("desktopUpdates", enabled)
 	_codes()
+	await _keycaps()
 	_combat_readability()
 	await _api_smoke()
 	await _dialogue()
@@ -49,6 +51,34 @@ func _press(code: String) -> void:
 	await t.frames(2)
 
 
+## The letters of a heading are equally heavy, also those the serif lacks and the kai face lends it.
+func _letters() -> void:
+	var F := preload("res://ui/theme/mv_fonts.gd")
+	var lent := 0
+	for ch in "落雁结蓝尾巴的贼染坊七口缸":
+		lent += int(not F.base("display").has_char(ch.unicode_at(0)))
+		var k := _ink(F.display(700), ch) / _ink(F.body(), ch)
+		t.ok(k > 1.25 and k < 1.8, "%s in a heading: %.2f times the ink of the text face" % [ch, k])
+	print("  letters lent to the serif: %d of 13" % lent)
+
+
+## How much of a letter's square is black.
+static func _ink(f: Font, ch: String) -> float:
+	var line := TextLine.new()
+	line.add_string(ch, f, 48)
+	var TS := TextServerManager.get_primary_interface()
+	var sz := Vector2i(48, 0)
+	var sum := 0.0
+	for q in TS.shaped_text_get_glyphs(line.get_rid()):
+		TS.font_render_glyph(q.font_rid, sz, q.index)
+		var page: Image = TS.font_get_texture_image(q.font_rid, sz, TS.font_get_glyph_texture_idx(q.font_rid, sz, q.index))
+		var r := Rect2i(TS.font_get_glyph_uv_rect(q.font_rid, sz, q.index))
+		for y in r.size.y:
+			for x in r.size.x:
+				sum += page.get_pixel(r.position.x + x, r.position.y + y).a
+	return sum / (48.0 * 48.0)
+
+
 func _basics() -> void:
 	var w: Window = t.root
 	t.eq(w.content_scale_size, Vector2i(1280, 720), "canvas stretched from the 1280×720 reference")
@@ -58,11 +88,33 @@ func _basics() -> void:
 	t.ok(InputMap.has_action("interact") and InputMap.has_action("wheel"), "web actions in the InputMap")
 	t.eq(ui.speaker_name("fran"), g.t("story.name.fran"), "speaker name from story.name.*")
 	t.ok(ui.portrait_of("fran").ends_with("ui_portrait_fran.webp"), "painted portrait path")
+	# a name is written in one hand: the serif when it has every character, else the kai face for all of it
+	var U = load("res://ui/widgets/mv_ui.gd")
+	var F = load("res://ui/theme/mv_fonts.gd")
+	var l: Label = U.label(null, "", "display", 20, Color.WHITE, 600, 0.1)
+	U.write(l, "魔法使")
+	t.eq(l.get_theme_font("font").base_font, F.base("display"), "a name the serif has every character of")
+	U.write(l, "魔法使\u9f98")
+	t.eq(l.get_theme_font("font").base_font, F.base("body"), "one character missing: all of it in the kai face")
+	U.write(l, "Elaina 12")
+	t.eq([l.get_theme_font("font").base_font, l.text], [F.base("display"), "Elaina 12"], "and back again")
+	l.free()
 
 
 func _codes() -> void:
 	for c in ["KeyW", "Digit1", "Space", "ShiftLeft", "ArrowUp", "Mouse0", "Mouse2", "Escape"]:
 		t.eq(MvInput.event_code(MvInput.code_to_event(c)), c, "web code round trip " + c)
+
+
+## A word stands in the middle of its key and inside it, long or short.
+func _keycaps() -> void:
+	const U = preload("res://ui/widgets/mv_ui.gd")
+	for word in ["E", "Shift", "滚轮选法术"]:
+		var cap = U.keycap(ui.layers.host, word, true)
+		await t.frames(2)
+		t.eq(cap.lab.get_rect(), Rect2(Vector2.ZERO, cap.size), "%s: its box is the key" % word)
+		t.ok(cap.lab.get_minimum_size().x <= cap.size.x, "%s: the key is wide enough" % word)
+		cap.queue_free()
 
 
 func _combat_readability() -> void:

@@ -350,6 +350,8 @@ static func crown(species: String, tier: int, look: Script, season: int, hue: fl
 	if quality == "low":   # no MSAA there
 		m.set_shader_parameter("cut", Vector2(0.42, 0.0))
 	m.set_shader_parameter("thin", THIN.get(quality, THIN.high))
+	if quality == "ultra":   # there bounced light would lay the sky's blue on the shade a second time
+		m.set_shader_parameter("bounce", 0.12)
 	m.set_shader_parameter("bark_col", _lin(str(r.get("bark", "#7a5f4b"))))
 	m.set_shader_parameter("blossom", 1.0 if BLOSSOM.has(species) else 0.0)
 	if BLOSSOM.has(species):
@@ -364,10 +366,11 @@ static func crown(species: String, tier: int, look: Script, season: int, hue: fl
 
 
 ## The crown in the sun's shadow maps: near by it shows its leaves, farther off (far) only their figures.
-static func shade(species: String, far: bool, season: int) -> ShaderMaterial:
+static func shade(species: String, far: bool, season: int, look: Script) -> ShaderMaterial:
 	var r := row(species)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://render/crown_shade_far.gdshader" if far else "res://render/crown_shade.gdshader")
+	m.set_shader_parameter("look_noise", look.noise())
 	m.set_shader_parameter("crown_top", float(r.C[1]) + maxf(float(r.R[1]), 0.05))
 	m.set_shader_parameter("season_kind", season)
 	if not far:

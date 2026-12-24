@@ -35,6 +35,7 @@ uniform vec3 bark_col = vec3(0.12, 0.08, 0.05);
 uniform vec3 fruit_col = vec3(0.55, 0.03, 0.02);
 uniform float blossom = 0.0;              // 1: petals (paler, brighter, less hue shift)
 uniform float leafy = 0.0;                // the share of a blossoming crown's cards that are young leaves
+uniform float bounce = 1.0;               // how much of the engine's bounced light it takes: light() holds the sky's already
 uniform float shut = 1.25;                // how fast the sun dies inside the crown (per mean radius)
 uniform vec2 cut = vec2(0.10, 0.32);      // alpha scissor and edge: their sum is the atlas' cut-off; the first below it lets
                                           // MSAA soften a leaf's edge, (0.42, 0) without MSAA
@@ -110,6 +111,18 @@ void vertex() {
 			else if (winter == 2) UV = (fract(UV * 4.0) + vec2(1.0, 1.0)) * 0.25;
 		}
 
+		if (ortho && v_solid == 0 && sun_well((MODEL_MATRIX * vec4(axial ? CUSTOM1.xyz + NORMAL : VERTEX, 1.0)).xyz, sc, look_noise)) keep = 0.0;
+		// before the lens whole branches give way, never leaf by leaf: those in its face and those between it and the rider
+		if (main_view && v_solid == 0) {
+			vec3 cam = CAMERA_POSITION_WORLD, mid = (MODEL_MATRIX * vec4(axial ? CUSTOM1.xyz : VERTEX, 1.0)).xyz;
+			if (axial) {
+				vec3 way = M * NORMAL;
+				mid += way * clamp(dot(cam - mid, way) / max(dot(way, way), 1e-4), 0.0, 2.2);
+			}
+			float room = clamp(sc, 0.8, 1.6);
+			keep *= smoothstep(0.9 * room, 2.7 * room, distance(cam, mid)) * (1.0 - mv_leaf_fade((VIEW_MATRIX * vec4(mid, 1.0)).xyz, CAMERA_VISIBLE_LAYERS, 0.35 * room));
+		}
+
 		vec3 at, side;
 		vec3 wp = crown_corner(VERTEX, NORMAL, UV2, CUSTOM1, number, v_solid, keep, crown_c.y + 1.0 / crown_ir.y, season_kind,
 			MODEL_MATRIX, sc, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, ortho, at, side);
@@ -130,6 +143,15 @@ void vertex() {
 		float mean_ir = (crown_ir.x + crown_ir.y + crown_ir.z) / 3.0;
 		v_sun = vec3(exp(-out_d * mean_ir * shut), (out_d + 0.55) * sc * mv_light.y, clamp(1.35 - length(rel) * 0.55, 0.35, 1.0));
 		v_data = vec3(CUSTOM0.xy, number);
+		if (!ortho && v_solid < 2) {
+			// what one sees through the crown lies in its dusk: from below, the far side's leaves behind the limbs, while the near
+			// ones before them stay in the light. Without it the wood ends in front of one flat green
+			vec3 v = normalize(transpose(M) * (CAMERA_POSITION_WORLD - wp)) * crown_ir;
+			float a = dot(v, v), b = dot(rel, v), h = b * b - a * C;
+			float dusk = h <= 0.0 ? 0.0 : smoothstep(0.35, 1.25, (-b + sqrt(h)) / a * max(crown_ir.x, max(crown_ir.y, crown_ir.z)));
+			v_data.x *= 1.0 - 0.70 * dusk;
+			v_sun.x *= 1.0 - 0.55 * dusk;
+		}
 
 		wp += botanical_sway(org, at.y, sc);
 		vec3 tint = number < leafy ? vec3(0.235, 0.420, 0.090) : COLOR.rgb;
@@ -143,8 +165,7 @@ void vertex() {
 		VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 		NORMAL = normalize(mat3(VIEW_MATRIX) * (M * nm));
 #ifdef CROWN_OUT
-		// (the far bodies' stems are wound inside out: the engine turns their normals, so the full shader lights their backs)
-		v_lit = crown_light(v_solid == 2 ? -NORMAL : NORMAL, mat3(VIEW_MATRIX) * mv_fog.xyz, -normalize(VERTEX), mv_sun_col, mv_cloud_shadow(look_noise, wp),
+		v_lit = crown_light(NORMAL, mat3(VIEW_MATRIX) * mv_fog.xyz, -normalize(VERTEX), mv_sun_col, mv_cloud_shadow(look_noise, wp),
 			v_sun, v_data.x, v_solid, wp, INV_VIEW_MATRIX);
 		v_air = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #endif
@@ -153,8 +174,8 @@ void vertex() {
 
 void fragment() {
 #ifndef CROWN_OUT
-	if (v_solid < 2 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
-	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
+	if (v_solid == 1 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
+	if (v_solid > 0 && mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
 #endif
 	vec4 tx = texture(atlas, UV);
 	float sky = v_data.x, h = clamp(v_data.y, 0.0, 1.0), alpha = tx.a;
@@ -204,7 +225,8 @@ void fragment() {
 	LIGHT_VERTEX = VERTEX + mat3(VIEW_MATRIX) * mv_fog.xyz * v_sun.y;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
-	AO_LIGHT_AFFECT = 0.25 * (1.0 - smoothstep(30.0, 90.0, length(VERTEX)));
+	AO = bounce;
+	AO_LIGHT_AFFECT = bounce < 1.0 ? 0.0 : 0.25 * (1.0 - smoothstep(30.0, 90.0, length(VERTEX)));
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	mv_key_layer = mv_key_terms(FOG, vec3(0.0));

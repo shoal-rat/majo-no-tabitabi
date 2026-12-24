@@ -35,6 +35,15 @@ static func label(parent: Node, text: String, role := "body", size := 15.0, colo
 	return l
 
 
+## Write a name or a heading into a label of the display face: when the serif lacks one of its characters, all of it goes into
+## the kai face. A word in two hands reads badly.
+static func write(l: Label, text: String) -> void:
+	var serif: FontVariation = l.get_meta("serif") if l.has_meta("serif") else l.get_theme_font("font")
+	l.set_meta("serif", serif)
+	l.add_theme_font_override("font", serif if MvFonts.whole(text) else MvFonts.face("body", 400, serif.spacing_glyph, 1.0))
+	l.text = text
+
+
 static func style_label(l: Control, role := "body", size := 15.0, color := T.STAR, weight := 400, spacing := 0.0,
 		halo := false, lh := 1.4) -> void:
 	D.style_label(l, role, size, color, weight, spacing, halo, lh)
@@ -240,6 +249,8 @@ class Keycap extends Control:
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var fs := 10.5 if small else 11.5
 		D.style_label(lab, "display", fs, T.INK if paper else T.STAR, 600, 0.02)
+		# it follows the cap: out of the tree a label is as big as the default face wants it, and its words sit askew
+		lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(lab)
 		set_text(text)
 
@@ -254,8 +265,6 @@ class Keycap extends Control:
 		custom_minimum_size = Vector2(w, h)
 		size = Vector2(w, h)
 		box.size = size
-		lab.position = Vector2.ZERO
-		lab.size = size
 
 
 static func keycap(parent: Node, text: String, small := false, on_paper := false) -> Keycap:
@@ -294,7 +303,7 @@ class Seal extends Control:
 		D.style_label(lab, "display", d * 0.47, Color("#fbe7d6"), 700)
 		lab.add_theme_color_override("font_shadow_color", Color(40 / 255.0, 6 / 255.0, 14 / 255.0, 0.55))
 		lab.add_theme_constant_override("shadow_offset_y", -1)
-		lab.size = size
+		lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		lab.text = text
 		add_child(lab)
 		pivot_offset = size * 0.5
@@ -438,6 +447,20 @@ static func button(parent: Node, text: String, icon_name := "", night := false, 
 	if parent:
 		parent.add_child(b)
 	return b
+
+
+## The same button for a thumb: at least `least` large, with a rim that shows where to press.
+static func thumb(b: Btn, least: Vector2) -> void:
+	b.custom_minimum_size = b.size.max(least)
+	b.pad.x = (b.custom_minimum_size.x - b.lab.get_minimum_size().x) * 0.5
+	b.set_text(b.lab.text)
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(6)
+	sb.set_border_width_all(1)
+	sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.10)
+	sb.border_color = T.a(T.BRASS3, 0.6)
+	var rim := drawer(b, Rect2(Vector2.ZERO, b.size), func(ci: CanvasItem): ci.draw_style_box(sb, Rect2(Vector2.ZERO, b.size)))
+	rim.show_behind_parent = true
 
 
 ## A Control that calls `fn(ci)` to draw itself (one-off ornaments).

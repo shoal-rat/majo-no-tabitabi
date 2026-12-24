@@ -36,7 +36,7 @@ func _init(ui, from: float, hours: float) -> void:
 	_text = U.label(_bar, "", "display", 17, T.STAR, 600, 0.08, false, 1.2)
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.size = Vector2(80, 24)
-	_hint = U.label(_node, G.t("campfire.lapse.skip"), "body", 12.5, T.a(T.STAR, 0.6), 400, 0.06, false, 1.3)
+	_hint = U.label(_node, G.t("campfire.lapse.skip" if ui.touch == null else "campfire.lapse.tap"), "body", 12.5, T.a(T.STAR, 0.6), 400, 0.06, false, 1.3)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	modal = {"node": _node, "update": _update}
 

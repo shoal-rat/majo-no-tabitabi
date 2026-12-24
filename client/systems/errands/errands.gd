@@ -288,7 +288,7 @@ func accept(id: String) -> bool:
 	G.emit("errand:accepted", {"id": id})
 	dirty()
 	save_quiet()
-	# a step that is already met (the stars already found, the stove already burning) moves on by itself
+	# a step that is already met (the stars already found, the stove already burning, the ford frozen) moves on by itself
 	check_now(id)
 	return true
 
@@ -374,6 +374,8 @@ func check_now(id: String) -> void:
 		toast(tt("toast.starsReady"), {"icon": "star", "dur": 4})
 	if id == "er_stove" and s == "light" and not stove.is_empty() and stove.st.lit:
 		advance(id)
+	if id == "er_ford" and s == "freeze" and ford.frozen > 0.0:
+		ford.freeze()
 
 
 ## Stray stars found (the wilds' count; without the wilds system the saved wilds.stars records).

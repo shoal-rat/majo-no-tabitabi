@@ -17,8 +17,12 @@ const CELL := 60.0
 const GAP := 7.0
 const COLS := 9
 const TOP := 118.0             # where the satchel's rows begin
+const THUMB := 1.28            # the page on a touchscreen, and what its buttons measure there
+const THUMB_BTN := Vector2(112, 46)
 
+static var up                  # the page that is open
 var _ui
+var _big := 1.0
 var _f
 var _colour: Callable
 var _node: Control
@@ -42,8 +46,17 @@ var _done := false
 
 static func open(ui, f, colour: Callable) -> Array:
 	var p = new()
+	up = p
 	p._build(ui, f, colour)
-	return await p.closed
+	var pair: Array = await p.closed
+	up = null
+	return pair
+
+
+## Away with the page, nothing cooked.
+static func shut() -> void:
+	if up and is_instance_valid(up._node):
+		up._close([])
 
 
 func _build(ui, f, colour: Callable) -> void:
@@ -51,19 +64,22 @@ func _build(ui, f, colour: Callable) -> void:
 	_f = f
 	_colour = colour
 	_items = f.larder()
+	_big = 1.0 if ui.touch == null else THUMB
 	_node = CER._full(ui.layers.host, true)
 	_sheet = Control.new()
+	_sheet.scale = Vector2.ONE * _big
 	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_node.add_child(_sheet)
 	var rows := ceili(_items.size() / float(COLS))
-	_h = TOP + rows * (CELL + GAP) + 58.0
+	var foot_h := 34.0 if ui.touch == null else THUMB_BTN.y
+	_h = TOP + rows * (CELL + GAP) + foot_h + 24.0
 	_sheet.size = Vector2(W, _h)
 	MvBox.make(_sheet, "paper", Rect2(0, 0, W, _h))
 	_slots = U.drawer(_sheet, Rect2(PAD, 22, 168, 74), _draw_slots)
 	for i in 2:
 		var hit := _button(_slots, Rect2(i * 94, 0, 74, 74))
 		hit.gui_input.connect(func(e): if _click(e) and i < _in.size(): _put(_in[i]))
-	_name = U.label(_sheet, "", "display", 21, T.INK, 700, 0.06, false, 1.3)
+	_name = U.label(_sheet, "", "body", 22, T.INK, 400, 0.06, false, 1.3)
 	_name.position = Vector2(PAD + 194, 26)
 	_name.size = Vector2(W - PAD * 2.0 - 194, 28)
 	_does = U.label(_sheet, "", "body", 14.5, T.INK2, 400, 0.03, false, 1.5)
@@ -79,8 +95,8 @@ func _build(ui, f, colour: Callable) -> void:
 	var foot := HBoxContainer.new()
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	foot.add_theme_constant_override("separation", 14)
-	foot.position = Vector2(PAD, _h - 50.0)
-	foot.size = Vector2(W - PAD * 2.0, 34)
+	foot.position = Vector2(PAD, _h - foot_h - 16.0)
+	foot.size = Vector2(W - PAD * 2.0, foot_h)
 	_sheet.add_child(foot)
 	_picked = U.label(foot, "", "body", 14, T.INK, 400, 0.03, false, 1.3)
 	_picked.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -103,6 +119,8 @@ func _build(ui, f, colour: Callable) -> void:
 func _foot_button(foot: Control, key: String, call: Callable):
 	var b = U.button(foot, G.t(key), "", false, key.ends_with("cook"), 14)
 	b.custom_minimum_size = b.size
+	if _ui.touch != null:
+		U.thumb(b, THUMB_BTN)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.picked.connect(call)
 	b.hovered.connect(func(): b.set_sel(true))
@@ -148,6 +166,17 @@ func _draw_cell(ci: CanvasItem, i: int) -> void:
 		sb.border_color = T.a(T.BRASS3, 0.95 if i == _sel else 0.5)
 		sb.set_border_width_all(2 if i == _sel else 1)
 	ci.draw_style_box(sb, Rect2(0, 0, CELL, CELL))
+	if _in.size() < 2 and _goes(i):
+		U.star(ci, Vector2(CELL - 11, 11), 11, T.BRASS3)
+
+
+## Does it make something she knows of, with what is in the kettle already or, while that is empty, with anything she has?
+func _goes(i: int) -> bool:
+	for j in _items.size() if _in.is_empty() else _in:
+		var id: String = Brews.of(_f.data, _items[i].id, _items[j].id).id
+		if id != "plain" and _f.heard(id):
+			return true
+	return false
 
 
 func _draw_slots(ci: CanvasItem) -> void:
@@ -247,7 +276,7 @@ func _update(dt: float) -> void:
 	var k := clampf(_t / 0.24, 0.0, 1.0)
 	k = 1.0 - pow(1.0 - k, 3.0)
 	_sheet.modulate.a = k
-	_sheet.position = Vector2((_node.size.x - W) * 0.5, _node.size.y - _h - 26.0 + 14.0 * (1.0 - k)).round()
+	_sheet.position = Vector2((_node.size.x - W * _big) * 0.5, _node.size.y - _h * _big - 26.0 + 14.0 * (1.0 - k)).round()
 	var inp = _ui.input
 	if inp.cancel():
 		inp.eat()
@@ -260,9 +289,9 @@ func _update(dt: float) -> void:
 	if inp.U:
 		_go(_sel - COLS)
 	if inp.D:
-		_go(mini(_sel + COLS, _items.size() - 1) if _sel + COLS < _items.size() + COLS - 1 else _sel)
+		_go(mini(_sel + COLS, _items.size() - 1) if _sel / COLS < (_items.size() - 1) / COLS else _sel)
 	if inp.confirm(true):
-		if _in.size() == 2 and (_in.has(_sel) or _t < 0.0):
+		if _in.size() == 2 and _in.has(_sel):
 			_finish()
 		else:
 			_put(_sel)

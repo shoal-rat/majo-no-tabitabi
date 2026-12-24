@@ -347,7 +347,8 @@ static func ready_now() -> bool:
 
 ## a place name: warm white serif with a soft dark shadow, centred on its point. tier 0 = a region (larger, a line
 ## under it: how much of it she has explored), 1 = a place, 2 = a district of the city (shown close up); of the open
-## country (chart_names.gd) 3 = a land (straw-coloured), 4 = a small place or a hut (a ring on the spot, the name under it)
+## country (chart_names.gd), in the hand she writes with, 3 = a land (straw-coloured), 4 = a small place or a hut (a ring on
+## the spot, the name under it)
 class Place extends Control:
 	var lab: Label
 	var sub: Label
@@ -363,10 +364,10 @@ class Place extends Control:
 		lab = Label.new()
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(lab)
-		var sz: float = [17.0, 14.0, 12.0, 13.0, 12.0][t]
-		D_.style_label(lab, "display", sz, LAND_C if t == Names.LAND else LABEL_C, 700 if t == 0 else 600, 0.08 if t == 0 else 0.04, false, 1.15)
+		var sz: float = [17.0, 14.0, 12.0, 14.5, 13.0][t]
+		D_.style_label(lab, "body" if t >= Names.LAND else "display", sz, LAND_C if t == Names.LAND else LABEL_C, 700 if t == 0 else 600, 0.08 if t == 0 else 0.04, false, 1.15)
 		_shadow(lab, 6 if t == 0 else 5)
-		lab.text = text
+		U.write(lab, text)
 		var s := lab.get_minimum_size()
 		lab.size = s
 		var w := s.x
@@ -1328,7 +1329,7 @@ func _caption() -> void:
 		var delta := at - Vector2(player_at.x,player_at.z)
 		var intervals := roundi(atan2(delta.x,-delta.y) * 4.0/PI)
 		desc = G.t("chart.bearing",{"dir":G.t("chart.d"+str(posmod(intervals,8))),"m":roundi(delta.length()),"h":roundi(height)})
-	here_v.text = name
+	U.write(here_v, name)
 	here_s.text = desc
 	here_s.visible = desc != ""
 	here_k.text = G.t("chart.near" if _over else ("chart.track" if _target.is_finite() else "ui.map.here"))

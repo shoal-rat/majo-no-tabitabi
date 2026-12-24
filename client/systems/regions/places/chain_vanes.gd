@@ -43,7 +43,7 @@ func near() -> void:
 	plant()
 	var yaw := float(row.yaw)
 	var b := Basis(U_, yaw)
-	hang(4)
+	hang(3)
 	var k = part("horn", {"to": 320.0})
 	var h := _at(HORN)
 	var side := Basis(b.z, b.x, U_)                          # what is turned round the plan's x: its y runs downwind

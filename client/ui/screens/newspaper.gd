@@ -118,13 +118,13 @@ func _build() -> void:
 	# masthead over a double rule
 	_line(_body, G.t("story.paper.masthead"), "display", 40, INK, 700, 0.32, 1.15, iw, true)
 	_gap(_body, 8)
-	var double := U.drawer(_body, Rect2(0, 0, iw, 3), func(ci):
-		ci.draw_rect(Rect2(0, 0, iw, 1), RULE)
-		ci.draw_rect(Rect2(0, 2, iw, 1), RULE))
-	double.custom_minimum_size = Vector2(iw, 3)
+	var double := U.drawer(_body, Rect2(0, 0, iw, 4), func(ci):
+		_rule(ci, 0.5, iw, RULE)
+		_rule(ci, 3.5, iw, RULE))
+	double.custom_minimum_size = Vector2(iw, 4)
 	# the issue line, a thin rule under it
 	_line(_body, G.t("story.paper.issue"), "body", 12.5, INK_SOFT, 400, 0.1, 1.8, iw, true)
-	var thin := U.drawer(_body, Rect2(0, 0, iw, 1), func(ci): ci.draw_rect(Rect2(0, 0, iw, 1), RULE_THIN))
+	var thin := U.drawer(_body, Rect2(0, 0, iw, 1), func(ci): _rule(ci, 0.5, iw, RULE_THIN))
 	thin.custom_minimum_size = Vector2(iw, 1)
 	_gap(_body, 16)
 	_line(_body, G.t("story.paper.section"), "display", 18, INK, 700, 0.24, 1.4, iw, false)
@@ -181,6 +181,11 @@ func _line(parent: Control, text: String, role: String, size: float, col: Color,
 	return l
 
 
+## A printed rule. The sheet lies askew: without soft edges a line this thin breaks into dashes.
+func _rule(ci: Control, y: float, w: float, col: Color) -> void:
+	ci.draw_line(Vector2(0, y), Vector2(w, y), col, 1.0, true)
+
+
 func _gap(parent: Control, h: float) -> void:
 	var g := Control.new()
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -223,10 +228,7 @@ func _entry(name_s: String, from_s: String, note: String, mark: bool, iw: float)
 			U.hgrad(ci, Rect2(-15, 0, iw + 15, h), MARK, Color(MARK.r, MARK.g, MARK.b, 0.0))
 			ci.draw_rect(Rect2(-15, 0, 3, h), MARK_EDGE)
 		else:
-			var x := 0.0
-			while x < iw:
-				ci.draw_rect(Rect2(x, h - 1, minf(3.0, iw - x), 1), DASH)
-				x += 6.0)
+			ci.draw_dashed_line(Vector2(0, h - 0.5), Vector2(iw, h - 0.5), DASH, 1.0, 3.0, true, true))
 	paint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.move_child(paint, 0)
 	box.resized.connect(paint.queue_redraw)
