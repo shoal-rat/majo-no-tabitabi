@@ -252,6 +252,7 @@ vec3 tr_shingle(vec3 c, vec2 xz, float k, float cover, float amount, float px, f
 	float top = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d), foot = 1.0 - smoothstep(1.05 - aa, 1.2 + aa, length(o + sun * 0.28));
 	vec3 stone = mix(vec3(0.5, 0.5, 0.5), mix(vec3(0.68, 0.61, 0.5), vec3(0.46, 0.34, 0.26), step(0.7, fract(a * 3.1))), step(0.35, fract(a * 1.7)));
 	stone = mix(stone, of.rgb * mix(vec3(1.08, 1.0, 0.9), vec3(0.86, 0.95, 1.08), fract(a * 2.3)), of.w) * (0.42 + 0.54 * fract(a * 5.3));   // (darker than what they lie on, mostly: pale ones read as pits)
+	stone *= mix(1.0, 0.74, smoothstep(0.35, 0.65, mv_lum(of.rgb)));      // (on chalk and white scree they would drown in the light)
 	stone *= (1.0 + 0.16 * (1.0 - d)) * (1.0 + 0.55 * dot(o, sun) * smoothstep(0.35, 0.95, d));
 	return mix(c * (1.0 - 0.6 * foot * amount), stone, top * amount);
 }
@@ -941,8 +942,11 @@ void fragment() {
 			vec4 land_b = tr_land(lu, 2.0, home);
 			// (none on ash; near by its rim is an edge, not a mist, and it throws a little shade on the stone)
 			float ge = mix(0.015, 0.08, smoothstep(0.004, 0.05, aa)), gk = green * smoothstep(0.5, 0.66, land_b.a) + 0.9 * stroke_k;
+			if (close_by && aa < 0.035)     // (single tufts)
+				gk += 0.34 * (1.0 - smoothstep(0.012, 0.035, aa)) * dot(textureLod(look_noise, q / 0.8, amip - log2(0.8)) - 0.5, vec4(0.5, 0.7, 0.6, 0.4));
 			green = smoothstep(0.5 - ge, 0.5 + ge, gk);
-			rc *= 1.0 - 0.26 * near * smoothstep(0.4, 0.5, gk) * (1.0 - green);
+			rc *= 1.0 - 0.4 * near * smoothstep(0.33, 0.5, gk) * (1.0 - green);
+			float lip = 1.0 + 0.24 * near * smoothstep(0.66, 0.5, gk);
 			vec3 turf = c;
 			if (bare_rock) {   // on a ledge grows what the land round the wall does
 				float m3 = tr_noise(ground_noise, xz, 9.1, 0.0, mip).r, m4 = tr_noise(ground_noise, xz, 23.0, 0.45, mip).g, sunk = smoothstep(0.12, 0.5, px);
@@ -953,7 +957,7 @@ void fragment() {
 			vec3 leaves = vec3(1.0);
 			if (has_lawn_tex && green * near > 0.01)
 				leaves = mix(leaves, textureGrad(lawn_tiles, vec3(q / 2.4, 4.0), vec2(aa / 2.4, 0.0), vec2(0.0, aa / 2.4)).rgb * 2.0, near);
-			rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), turf * 0.85, 0.35 + 0.4 * lay.y) * leaves * (0.8 + 0.4 * zB.r + 1.4 * stroke_k * (1.0 - 0.6 * near)), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
+			rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), turf * 0.85, 0.35 + 0.4 * lay.y) * leaves * lip * (0.8 + 0.4 * zB.r + 1.4 * stroke_k * (1.0 - 0.6 * near)), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
 		} else {
 			green = 0.0;
 		}
