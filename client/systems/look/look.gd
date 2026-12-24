@@ -1147,19 +1147,19 @@ static func _fp_ribbon(g: Dictionary, bl: Array, a: Vector3, b: Vector3, w: floa
 
 
 ## Re-centre grass rings on a point (the camera): each ring snaps to its own cell grid, so blades never swim. above = its
-## height over the ground: the rings too small to see from there are hidden (RING_TOP), like the bare ones (_grass_mark_bare).
+## height over the ground: the rings too small to see from there are hidden (RING_TOP).
 static func grass_follow(node: Node3D, pos: Vector3, above := 0.0) -> void:
-	var p := Vector2(pos.x, pos.z)
-	node.set_meta("follow_at", p)
-	if node.has_meta("clear_zones") and p.distance_to(node.get_meta("clear_at", Vector2.INF)) > GRASS_CLEAR_STEP:
-		_grass_clear_near(node, p)
 	for i in node.get_child_count():
 		var ring := node.get_child(i) as Node3D
-		ring.visible = not ring.get_meta("bare", false) and above < float(ring.get_meta("top", INF)) * (1.05 if ring.visible else 0.95)
+		ring.visible = above < float(ring.get_meta("top", INF)) * (1.05 if ring.visible else 0.95)
 		var cell: float = ring.get_meta("cell", 1.0)
 		var next := Vector3(floorf(pos.x / cell) * cell, 0.0, floorf(pos.z / cell) * cell)
 		if ring.global_position != next:
 			ring.global_position = next
+	var p := Vector2(pos.x, pos.z)
+	node.set_meta("follow_at", p)
+	if node.has_meta("clear_zones") and p.distance_to(node.get_meta("clear_at", Vector2.INF)) > GRASS_CLEAR_STEP:
+		_grass_clear_near(node, p)
 	var now := Time.get_ticks_msec()
 	if now - _hold_ms >= GRASS_HOLD_STEP or now < _hold_ms:
 		_hold_ms = now
@@ -1310,15 +1310,14 @@ static func _grass_clear_near(node: Node3D, p: Vector2) -> void:
 			near_fl.append(zn)
 	node.set_meta("clear_at", p)
 	_grass_clear_set(node, near, near_fl)
-	_grass_mark_bare(node, p, near_fl)
+	_grass_hide_bare(node, p, near_fl)
 
 
 ## A ring or flower wedge whose every cell lies in a bare box (the City of Magic, a room floor: inside 0, no water
-## level) is marked "bare", and grass_follow hides it: the shader would clear every blade, but its vertices would still
-## run (in the city on high: the three near grass rings and most flower wedges, measured in docs/systems/look.md "Frame
-## cost"). Its cells' rect (_set_cells_rect) is taken round the camera, one cell for the ring's snap and GRASS_CLEAR_STEP
-## for the next pick.
-static func _grass_mark_bare(node: Node3D, p: Vector2, zones: Array) -> void:
+## level) is hidden: the shader would clear every blade, but its vertices would still run (in the city on high: the
+## three near grass rings and most flower wedges, measured in docs/systems/look.md "Frame cost"). Its cells' rect
+## (_set_cells_rect) is taken round the camera, one cell for the ring's snap and GRASS_CLEAR_STEP for the next pick.
+static func _grass_hide_bare(node: Node3D, p: Vector2, zones: Array) -> void:
 	for i in node.get_child_count():
 		var mi := node.get_child(i) as GeometryInstance3D
 		if mi == null or not mi.has_meta("cells_lo"):
@@ -1337,10 +1336,10 @@ static func _grass_mark_bare(node: Node3D, p: Vector2, zones: Array) -> void:
 				if lo.x >= c.x - h.x and lo.y >= c.y - h.y and hi.x <= c.x + h.x and hi.y <= c.y + h.y:
 					bare = true
 					break
-		mi.set_meta("bare", bare)
+		mi.visible = not bare
 
 
-## The rect (relative to the ring's snapped centre) that a ring's or wedge's cells cover, for _grass_mark_bare.
+## The rect (relative to the ring's snapped centre) that a ring's or wedge's cells cover, for _grass_hide_bare.
 static func _set_cells_rect(mi: Node, cells: Array, cell: float) -> void:
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
