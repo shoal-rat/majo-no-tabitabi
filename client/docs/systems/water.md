@@ -112,7 +112,8 @@ the current, and threads of foam that bend round what lies on the bed. Behind a 
 `systems/water/mirror.gd` draws the world above the plane from the reflected camera, for all water on the sea's plane, or, while she is
 near a lake that lies higher (`water.plane_near`: at least 18 m across, within 150 m of its edge, not behind her), for that
 lake: the plane moves there and its picture fades in within half a second. One plane at a time.
-Pools higher up and the GL renderers walk the reflected ray through the picture on the screen instead (`w_walk`).
+Pools higher up, the GL renderers and Low, which has no mirror, walk the reflected ray through the picture on the screen
+instead (`w_walk`): 15 steps, on Low 10 wider ones, on a phone on Low none.
 
 - It draws no sky, no water, no grass rings and no fx, is lit by its own sun without shadows, and clears to alpha 0: its
   alpha says where something stands, and the water shows the sky everywhere else. Things under the plane are fogged with a

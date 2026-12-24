@@ -664,16 +664,16 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 	var atlas: ImageTexture
 	var ao := {}
 	if character:
-		var shade := G == null or str(G.quality.get("name", "high")) != "low"
-		var sheet := FittedLight.find(asset_id, meshes, shade)
+		var sheet := FittedLight.find(asset_id, meshes, true)
+		if sheet.is_empty():          # another cut of the clothes (Low's shorter sleeves): its measures alone
+			sheet = FittedLight.find(asset_id, meshes, false)
 		if sheet:
 			head_c = sheet.head
 			panels = sheet.panel
 			atlas = sheet.atlas
 		else:
 			head_c = _head_centre(meshes)
-			if shade:
-				ao = _char_ao(meshes)
+			ao = _char_ao(meshes)
 	var brim_y := _brim(meshes, head_c) if character else 0.0
 	for mi: MeshInstance3D in meshes:
 		if mi.mesh == null:

@@ -1156,11 +1156,11 @@ The expression reel and the four views in `tools/look/atelier_face.json` check b
 
 ## Portable character lighting
 
-`systems/look/actor_light.gd` unpacks one 512-wide R8 texture per figure. On Medium and above,
-each opaque skin or cloth surface addresses that texture with `VERTEX_ID + ao_first`. The offset
-is zero for a runtime bake. On Low, the same small record supplies the head centre and fabric
-scale without a texture upload or occlusion lookup. A lighter cut (currently the apprentice sleeves)
-gets its own measured layout without adding any occlusion samples. A model switch does not require a new local
+`systems/look/actor_light.gd` unpacks one 512-wide R8 texture per figure, on every tier (a few
+kilobytes, one lookup per vertex). Each opaque skin or cloth surface addresses that texture with
+`VERTEX_ID + ao_first`. The offset is zero for a runtime bake. The same small record supplies the
+head centre and fabric scale. A lighter cut (currently the apprentice sleeves on Low) gets its own
+measured layout without any occlusion samples. A model switch does not require a new local
 RenderingDevice. Instances of a figure reuse its texture.
 
 The checked-in `data/actor_light.bin` has a 32-byte SHA-256 checksum, a four-byte little-endian

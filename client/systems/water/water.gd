@@ -44,6 +44,7 @@ const DROPS := preload("res://systems/water/drops.gd")
 const PLUME := preload("res://systems/water/plume.gd")
 const PRESSURE_TIER := {"low": 0, "med": 1, "high": 2, "ultra": 2}
 const CONTACT_TAPS := [0, 5, 6]  # depth taps of the foam rings round rocks and piers, per tier
+const WALK := {"low": 10}        # steps to a reflected bank where no mirror is (15), and none for a phone on low
 const FLOW_HALF := 2560.0        # the flow map's half extent (web DATA_HALF = ATLAS_HALF)
 const FLOW_N := 640              # texels per side: 8 m (web maps.js flowTexture N = DATA_HALF / 4)
 const FLOW_HALF_WIDTH := 12.0    # m from a river's line to its bank, where the river's own points name none
@@ -258,6 +259,7 @@ func make_material(calm: float) -> ShaderMaterial:
 			m.set_shader_parameter("sky_k", 1.0)
 	m.set_shader_parameter("ring_wakes", str(G.quality.get("name", "high")) != "low")   # web: wakes for WQ > 0
 	m.set_shader_parameter("contact_taps", CONTACT_TAPS[int(PRESSURE_TIER.get(str(G.quality.get("name", "high")), 2))])
+	m.set_shader_parameter("walk", 0 if G.quality.get("compact_world", false) else int(WALK.get(str(G.quality.get("name", "high")), 15)))
 	m.render_priority = -1
 	return m
 

@@ -13,7 +13,7 @@ func _one(t, id: String, path: String, full: bool) -> int:
 	Actor.fit_rest_mesh(root, id)
 	var meshes := root.find_children("*", "MeshInstance3D", true, false)
 	var low := Sheet.find(id, meshes, false)
-	t.ok(not low.is_empty() and low.atlas == null, id + " Low uses measurements without creating textures")
+	t.ok(not low.is_empty() and low.atlas == null, id + " measures alone create no texture")
 	var alternate := not full and id == "char_elaina_apprentice"
 	var sheet := Sheet.find(id, meshes, not alternate)
 	if alternate:
@@ -69,7 +69,7 @@ func _one(t, id: String, path: String, full: bool) -> int:
 			var index := int(mat.get_shader_parameter("ao_first"))
 			right = right and entries.has(k) and index == entries[k][1] and index >= 0
 			right = right and mat.get_shader_parameter("ao_tex") == sheet.atlas
-	t.ok(right and linked == (found if full else 0), id + " shared sampler with the correct offsets")
+	t.ok(right and linked == (0 if alternate else found), id + " shared sampler with the correct offsets, on every tier")
 	root.free()
 	return found
 
