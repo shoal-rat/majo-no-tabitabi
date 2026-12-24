@@ -5,6 +5,7 @@ extends RefCounted
 ##   beside    whoever stood beside her stands there again at once, whether she was busy with them or not
 ##   road      the postman stands where he stood, before his first waypoint too, and walks on with her
 ##   barrow    the baker holds the handles of the barrow
+##   ovens     a loaf in an oven is still in there, and as far as it was
 ## Written under user://test_byways_load/, never the player's save.
 
 const Play := preload("res://tests/byways/play.gd")
@@ -37,7 +38,7 @@ func run(t_) -> void:
 	await _beside()
 	await _road()
 	await _barrow()
-	await _none()
+	await _ovens()
 	sv.erase()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_DIR))
 	sv.dir = folder
@@ -143,3 +144,29 @@ func _barrow() -> void:
 	o = r.objs[0]
 	t.ok(await H.R.until(func(): return B.people.is_present("bw_mona"), 4.0), "the baker is at her barrow again")
 	t.ok(Places.flat(B.people.npcs.get_npc("bw_mona").pos, o._node.global_position) < 2.5, "… with her hands on it")
+
+
+func _ovens() -> void:
+	var at: Vector3 = Places.at(B.quests.loose_pages.nodes.bake.all[0].ovens[0].at)
+	await _at("loose_pages", "bake", at, 12.0)
+	var o = B.runs.loose_pages.objs[0]
+	o._hand(o._ovens[0])
+	await H.R.wait(4.0)
+	o._hand(o._ovens[1])
+	await H.R.wait(0.5)
+	var ages: Array = o._ovens.map(func(x): return x.age)
+	t.ok(int(o.st.dough) == 3 and ages[0] > 4.0 and ages[1] > 0.3, "two loaves are in the ovens (%s)" % [ages])
+	await _again()
+	o = B.runs.loose_pages.objs[0]
+	t.eq(int(o.st.dough), 3, "three pieces of dough are left")
+	t.ok(o._ovens[0].s != o.EMPTY and o._ovens[1].s != o.EMPTY and o._ovens[2].s == o.EMPTY, "what was in the ovens is still in there")
+	t.ok(absf(o._ovens[0].age - ages[0]) < 1.5 and absf(o._ovens[1].age - ages[1]) < 1.5, "… and as far as it was (%s, was %s)" % [o._ovens.map(func(x): return x.age), ages])
+	t.ok(o._ovens[0].loaf != null and o._ovens[0].em != null, "one sees the loaf and its steam")
+	o._ovens[0].age = o._ovens[0].t + 1.0
+	await H.R.f(3)
+	o._hand(o._ovens[0])
+	t.ok(int(o.st.got) == 1 and o._ovens[0].s == o.EMPTY, "it comes out golden")
+	await _again()
+	o = B.runs.loose_pages.objs[0]
+	t.ok(o._ovens[0].s == o.EMPTY and o._ovens[1].s != o.EMPTY and int(o.st.got) == 1, "… and does not come back")
+	await _none()
