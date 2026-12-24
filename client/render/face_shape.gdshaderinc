@@ -75,7 +75,7 @@ vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw
 	// a woman's chin draws in to a soft point; a man's jaw (his share of the ridge) runs from the ear to its corner beside the
 	// mouth and from there in to a firm chin, a third of the face wide
 	float under = 0.40 * clamp((1.336 - y) / 0.036, 0.0, 1.0);
-	float broad = 0.12 * (1.0 - smoothstep(1.330, 1.378, y)) + 0.21 * (1.0 - smoothstep(1.298, 1.334, y));
+	float broad = 0.12 * (1.0 - smoothstep(1.330, 1.378, y)) + 0.18 * (1.0 - smoothstep(1.298, 1.334, y));
 	g.x = -x * f_grow.y * (mix(under, broad, f_grow.w) + mix(0.035, 0.105, f_grow.w * f_grow.y) * exp(-pow((y - 1.372) / mix(0.022, 0.034, f_grow.w * f_grow.y), 2.0)));
 	g.y += min(2.0 * f_grow.y, 1.0) * f_grow.w * 0.0008 * (1.0 - smoothstep(1.302, 1.324, y)) * (1.0 - smoothstep(0.0, 0.016, x));
 	// the bridge of the nose lies deeper than the forehead it moves up to: bring it forward between the brows
