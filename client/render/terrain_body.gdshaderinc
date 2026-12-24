@@ -479,7 +479,7 @@ void fragment() {
 		// (from afar the few bare spots of a rich meadow close; a stony land keeps its earth)
 		bald *= mix(0.85, 0.65 * (1.0 - smoothstep(0.5, 0.62, land_b.a)), smoothstep(12.0, 50.0, dist));
 		// (on a far hillside they would read as blotches: pink ones, where it lies in its own shade)
-		bald *= 1.0 - 0.75 * smoothstep(0.035, 0.10, slope) * smoothstep(50.0, 130.0, dist);
+		bald *= 1.0 - smoothstep(0.035, 0.10, slope) * smoothstep(50.0, 130.0, dist);
 		vec3 sand_c = vec3(0.0), cold_c = vec3(0.0);
 		if (dune > 0.0) {
 			sand_c = mv_dunes(look_noise, v_wp, lay, g1, px, stroke, sand_n);
