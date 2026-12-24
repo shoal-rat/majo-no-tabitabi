@@ -655,6 +655,7 @@ func wake() -> void:
 	var xf := _raft_basis()
 	solid_box(xf * Transform3D(Basis(), Vector3(0, -0.24, 0)), Vector3(8.5, 0.48, 6.6))
 	solid_box(xf * Transform3D(Basis(U_, 0.10), Vector3(2.35, 1.0, -1.70)), Vector3(2.5, 2.2, 2.0))
+	solid_roof(xf * Vector3(2.35, 2.02, -1.70), xf.basis * Basis(U_, 0.10), 1.25, 1.0)
 	solid_cylinder(xf * Vector3(-2.75, 0.0, -1.55), 0.62, 1.0)
 	solid_box(xf * Transform3D(Basis(), Vector3(-0.35, 0.45, -2.10)), Vector3(1.1, 1.0, 0.85))
 	solid_box(xf * Transform3D(Basis(U_, -0.95), Vector3(3.15, 0.35, 1.35)), Vector3(1.75, 0.7, 0.44))
