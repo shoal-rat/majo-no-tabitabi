@@ -16,6 +16,8 @@ static func fit(root: Node, id: String) -> void:
 		if id == "char_elaina":
 			for part in ["traveller_coat", "traveller_sleeves", "traveller_satchel", "elaina_book", "elaina_paper"] + CLOAK:
 				_fit_panel(root, part)
+	elif id == "char_elaina_voile":
+		_full_gown(root)
 	elif id == "char_saya":
 		_fit_panel(root, "akari_body")
 	elif id == "char_elaina_swim_a":
@@ -69,6 +71,8 @@ static func _fit_panel(root: Node, label: String) -> void:
 			if s % 4 == 0:
 				inner = _sleeve_cut(a)
 			var limb := "L" if s < 4 else "R"
+			if s % 4 == 1:
+				_shelve(a, 1.0 if s < 4 else 2.0)
 			_sleeve(a, s % 4, inner, _bind_like(mi.skin, "J_Sec_Sleeve%s_2_01" % limb))
 			_cap(a, _bind_like(mi.skin, "J_Bip_%s_Shoulder" % limb), _bind_like(mi.skin, "J_Bip_C_UpperChest"))
 		elif label == "traveller_satchel":
@@ -77,6 +81,8 @@ static func _fit_panel(root: Node, label: String) -> void:
 				inner = a
 			elif s == 4:
 				_strap(a)
+			elif s == 5:
+				_shelve(a, 1.0)
 		elif label == "elaina_ankle":
 			_boot(a)
 		elif label == "traveller_skirt":
@@ -91,11 +97,20 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out.surface_set_name(s, src.surface_get_name(s))
 		out.surface_set_material(s, src.surface_get_material(s))
 	if label == "traveller_satchel":
-		out = Grid.few(out, [[0, 1, 2, 3, 4, 6, 7, 8, 9, 11], [5], [10, 12, 13]])      # leather, the bag with its stitched lines, brass
+		out = Grid.few(out, [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11], [10, 12, 13]])      # leather, brass
 	elif label == "traveller_sleeves":
-		out = Grid.few(out, [[0, 2, 3, 4, 6, 7], [1], [5]])      # the turned-back hems keep a surface each, for the cords along them
+		out = Grid.few(out, [range(8)])
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
+
+
+## A strip that gets a cord sewn on (needlework.gd finds its line by the chart) lies some whole sheets up in the chart: the silk sheet
+## repeats, so it looks the same, and it can share a surface with the rest of its garment.
+static func _shelve(a: Array, up: float) -> void:
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	for i in uv.size():
+		uv[i].y += up
+	a[Mesh.ARRAY_TEX_UV] = uv
 
 
 ## Her pleated skirt comes down to a hand's breadth over the knee joint, the ruffle to the knee, as she is painted: the model's own ended
@@ -112,6 +127,112 @@ static func _longer(a: Array, piece: int) -> void:
 	var chart := _chart(a, 8 if piece == 1 else 4)
 	if not chart.is_empty():
 		_refresh_frame(a, chart)
+
+
+## Her nightdress is a soft wide gown gathered under the belt. The model's own is a smooth bell whose folds are three quarters painted: here
+## its folds get deeper towards the hem and the hem wider, and every layer sewn onto it moves with the cloth it lies on.
+const GOWN := ["voile_pleats", "voile_ruffle", "voile_piping", "voile_linen", "voile_sheen", "voile_ribbon"]
+const GOWN_TOP := 0.93                   # m, just under the belt
+const GOWN_HEM := 0.20
+const GOWN_FOLD := 2.3                   # share of the model's own folds added at the hem
+const GOWN_WIDER := 0.034                # m at the hem
+const TURN := 90                         # the folds are read in steps of 4 degrees
+const STEP := 13                         # and of 6 cm
+static func _full_gown(root: Node) -> void:
+	var cloth := root.find_child(GOWN[0], true, false) as MeshInstance3D
+	if not cloth or not cloth.mesh is ArrayMesh:
+		return
+	var folds := PackedFloat32Array()
+	for label: String in GOWN:
+		var mi := root.find_child(label, true, false) as MeshInstance3D
+		if not mi or not mi.mesh is ArrayMesh or mi.mesh.get_surface_count() != 1:
+			continue
+		var src := mi.mesh as ArrayMesh
+		if not src.has_meta(&"fitted_panel"):
+			if folds.is_empty():
+				folds = _folds_of(cloth.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+			var a := src.surface_get_arrays(0)
+			_gather(a, folds)
+			var out := ArrayMesh.new()
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			out.surface_set_name(0, src.surface_get_name(0))
+			out.surface_set_material(0, src.surface_get_material(0))
+			out.surface_get_material(0).set_meta(&"outline", {"deep": 0.035})
+			src.set_meta(&"fitted_panel", out)
+		mi.mesh = src.get_meta(&"fitted_panel")
+
+
+## How far the cloth stands out from its own mean over 50 degrees round her, by height (STEP rows) and direction (TURN).
+static func _folds_of(v: PackedVector3Array) -> PackedFloat32Array:
+	var sum := PackedFloat32Array()
+	var n := PackedFloat32Array()
+	sum.resize(STEP * TURN)
+	n.resize(STEP * TURN)
+	for p in v:
+		if p.y > GOWN_TOP + 0.03 or p.y < GOWN_HEM - 0.03:
+			continue
+		var row := clampi(roundi((p.y - GOWN_HEM) / (GOWN_TOP - GOWN_HEM) * (STEP - 1)), 0, STEP - 1)
+		var c := row * TURN + posmod(roundi(atan2(p.x, p.z) / TAU * TURN), TURN)
+		sum[c] += Vector2(p.x, p.z).length()
+		n[c] += 1.0
+	var out := PackedFloat32Array()
+	out.resize(STEP * TURN)
+	for row in STEP:
+		var r := PackedFloat32Array()
+		r.resize(TURN)
+		for j in TURN:                       # an empty place lies between its neighbours
+			var weight := 0.0
+			var here := 0.0
+			for k in 5:
+				if weight > 0.0:
+					break
+				for side in ([0] if k == 0 else [-k, k]):
+					var c := row * TURN + posmod(j + side, TURN)
+					if n[c] > 0.0:
+						here += sum[c] / n[c]
+						weight += 1.0
+			r[j] = here / maxf(weight, 1.0)
+		for j in TURN:
+			var mean := 0.0
+			for k in range(-6, 7):
+				mean += r[posmod(j + k, TURN)] / 13.0
+			out[row * TURN + j] = clampf(r[j] - mean, -0.012, 0.012) if r[j] > 0.0 else 0.0
+	return out
+
+
+static func _gathered(p: Vector3, folds: PackedFloat32Array) -> Vector3:
+	var low := (GOWN_TOP - p.y) / (GOWN_TOP - GOWN_HEM)
+	if low <= 0.0 or p.y < 0.13 or absf(p.x) > 0.36:                # her sleeves and slippers wear the same silks
+		return p
+	low = minf(low, 1.0)
+	var at := (1.0 - low) * (STEP - 1)
+	var round_ := fposmod(atan2(p.x, p.z) / TAU, 1.0) * TURN
+	var row := mini(floori(at), STEP - 2)
+	var j := floori(round_)
+	var u := round_ - j
+	j = j % TURN
+	var next := (j + 1) % TURN
+	var under := lerpf(folds[row * TURN + j], folds[row * TURN + next], u)
+	var over := lerpf(folds[(row + 1) * TURN + j], folds[(row + 1) * TURN + next], u)
+	var out := lerpf(under, over, at - row) * GOWN_FOLD * smoothstep(0.0, 0.7, low) + GOWN_WIDER * low * low
+	return p + Vector3(p.x, 0.0, p.z).normalized() * out
+
+
+static func _gather(a: Array, folds: PackedFloat32Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i in v.size():
+		var p := v[i]
+		var to := _gathered(p, folds)
+		if to == p:
+			continue
+		var x := n[i].cross(Vector3.UP if absf(n[i].y) < 0.9 else Vector3.RIGHT).normalized() * 0.006
+		var y := n[i].cross(x)
+		var turned := (_gathered(p + x, folds) - _gathered(p - x, folds)).cross(_gathered(p + y, folds) - _gathered(p - y, folds)).normalized()
+		n[i] = turned if turned.dot(n[i]) > 0.0 else -turned
+		v[i] = to
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
 
 
 ## The cloak's lining lies straight under each point of its cloth. Set 3 mm further up, it came out through the cloth in teeth wherever

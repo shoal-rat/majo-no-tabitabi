@@ -37,6 +37,8 @@ var _cut: Array = []
 var _at := PackedVector3Array()
 var _lie: Array[Quaternion] = []
 var _wide := PackedVector2Array()
+var _edge := PackedVector4Array()         # each row's front and back edge, as (forward, up) of the figure
+var _soft := PackedVector2Array()
 var _actor: Actor
 var _wind := Vector3.ZERO
 var _clock := 0.0
@@ -65,6 +67,8 @@ func bind(a: Actor, seat: SeatLift) -> bool:
 	_at.resize(_rows.size())
 	_lie.resize(_rows.size())
 	_wide.resize(_rows.size())
+	_edge.resize(_rows.size())
+	_soft.resize(_rows.size())
 	return _rows.size() == SADDLE.size()
 
 
@@ -93,7 +97,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	# On a wall one knee is up at her belt and the other leg hangs. The rows lie over the raised thigh as over a lap; each
 	# one also rolls with the higher knee and turns its long axis along the line between the two.
 	var wall := smoothstep(0.0, 1.0, _wall)
-	stride *= (1.0 - wall) * (1.0 - (_actor.pose.wind_step.press if _actor.pose else 0.0))      # in a dodge the rows follow the legs, not the way
+	var press: float = _actor.pose.wind_step.press if _actor.pose else 0.0
+	stride *= (1.0 - wall) * (1.0 - press)      # in a dodge the rows follow the legs, not the way
 	var across := (k - l).normalized()
 	var split := clampf((absf(k.z - l.z) - 0.10) / 0.30, 0.0, 1.0) * (1.0 - wall)
 	var seated := maxf(0.0, (upper.normalized().z - 0.54) / 0.46) * (1.0 - split)
@@ -198,6 +203,11 @@ func _process_modification_with_delta(dt: float) -> void:
 		_at[i] = centre
 		_lie[i] = q
 		_wide[i] = Vector2(sx, sz)
+	var hang := (1.0 - wall) * (1.0 - press) * (1.0 - smoothstep(0.10, 0.40, seated)) * smoothstep(0.75, 0.92, hips.basis.y.normalized().y)
+	if _seat != null:
+		hang *= 1.0 - smoothstep(0.0, 0.3, _seat.w)
+	if hang > 0.001:
+		_plumb(hips.basis, inv.basis, hang)
 	# Every pleat broke at the height of one row, a hard corner round the knee. Let each row lean on its neighbours: cloth
 	# over a bent leg turns in a bow. Standing rows lie on one line already.
 	var last := _rows.size() - 1
@@ -219,3 +229,48 @@ func _process_modification_with_delta(dt: float) -> void:
 				centre = Vector3(c.x, lerpf(centre.y, _at[i].y, stride), c.y)
 				wide_i = wide_i.lerp(0.5 * (hi - lo) / half, stride)
 		sk.set_bone_pose(_rows[i], Transform3D(Basis(q).scaled_local(Vector3(wide_i.x, 1.0, wide_i.y)), centre))
+
+
+## Over a bent leg cloth is drawn straight from the belt to the knee and falls plumb from there: it does not go back in below it with the
+## shin, nor behind her below the seat. Only so does a low stance keep the line of a gown; it stood round her like a barrel. The two
+## edges then bend in a bow, moved out by as much as the bow would cut into a leg.
+func _plumb(out: Basis, inv: Basis, weight: float) -> void:
+	var n := _rows.size()
+	var front := 0
+	var back := 0
+	for i in n:
+		var c := out * _at[i]
+		var d := out * (_lie[i] * Vector3(0.0, 0.0, _cut[i].rz * _wide[i].y))
+		_edge[i] = Vector4(c.z + d.z, c.y + d.y, c.z - d.z, c.y - d.y)
+		if _edge[i].x > _edge[front].x:
+			front = i
+		if _edge[i].z < _edge[back].z:
+			back = i
+	var top := _edge[0]
+	var f := _edge[front]
+	var b := _edge[back]
+	for i in n:
+		var e := _edge[i]
+		var ahead := lerpf(top.x, f.x, clampf((top.y - e.y) / maxf(top.y - f.y, 0.01), 0.0, 1.0)) if i < front else f.x - 0.10 * maxf(f.y - e.y, 0.0)
+		var behind := lerpf(top.z, b.z, clampf((top.w - e.w) / maxf(top.w - b.w, 0.01), 0.0, 1.0)) if i < back else b.z + 0.10 * maxf(b.w - e.w, 0.0)
+		var more := Vector2(maxf(ahead - e.x, 0.0), maxf(e.z - behind, 0.0))
+		var need := more.x + more.y
+		var room := maxf(0.0, 3.0 * _cut[i].rz - (e.x - e.z))        # it was cut only so wide
+		if need > room:
+			more *= room / need
+		_soft[i] = Vector2(e.x + more.x, e.z - more.y)
+	var short := Vector2.ZERO
+	for i in range(1, n - 1):
+		var bow := _soft[i].lerp((_soft[i - 1] + _soft[i + 1]) * 0.5, 0.6)
+		short.x = maxf(short.x, _soft[i].x - bow.x)
+		short.y = maxf(short.y, bow.y - _soft[i].y)
+	var before := _soft[0]
+	for i in range(1, n):
+		var here := _soft[i]
+		var bow := here if i == n - 1 else here.lerp((before + _soft[i + 1]) * 0.5, 0.6)
+		before = here
+		var e := _edge[i]
+		var ahead := maxf(bow.x + short.x - e.x, 0.0) * weight
+		var behind := maxf(e.z - bow.y + short.y, 0.0) * weight
+		_wide[i].y += 0.5 * (ahead + behind) / _cut[i].rz
+		_at[i] += inv * Vector3(0.0, 0.0, 0.5 * (ahead - behind))

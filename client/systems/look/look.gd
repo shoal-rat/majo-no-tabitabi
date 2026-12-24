@@ -58,7 +58,7 @@ const SHEETS := {"cloth_traveller_wool": "res://render/tex/traveller_silks.webp"
 	"cloth_traveller_glass": "res://render/tex/traveller_silks.webp", "cloth_witch_hat": "res://render/tex/witch_hat.webp"}
 ## ... and her parts of one plain colour, in the same plum and rose.
 const DYES := {"cloth_elaina_overcoat": Color("442f46"), "cloth_elaina_turnback": Color("d9a7bf"), "cloth_elaina_hemWelt": Color("a5728f"),
-	"cloth_elaina_ankle": Color("3e2742"), "cloth_elaina_outsole": Color("b07a92"), "cloth_elaina_roseToe": Color("c08aa5")}
+	"cloth_elaina_ankle": Color("543350"), "cloth_elaina_outsole": Color("b07a92"), "cloth_elaina_roseToe": Color("c08aa5")}
 ## round 19: the ink width of skin and clothes (x the face / hair weights' base 1)
 const BODY_INK := 1.0
 const KINDS := {"cloth": 0, "skin": 1, "face": 2, "hair": 3, "eye": 4, "line": 5, "fur": 6}
@@ -693,6 +693,10 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 				if outline and not silver and not d["blend"] and float(d["alpha"]) <= 0.01 \
 						and kind != "eye" and kind != "line" and n.findn("HairBack") < 0:
 					cm.next_pass = outline_for(cm, kind, 0.12 if mi.name == "akari_witch_hat" else 0.65 if mi.name == "akari_hair" else 1.0)
+					if src and src.has_meta(&"outline"):      # what a cut wants of its line (actors/fine_cut.gd _small, garment_fit.gd _full_gown)
+						var wish: Dictionary = src.get_meta(&"outline")
+						for knob: String in wish:
+							(cm.next_pass as ShaderMaterial).set_shader_parameter(knob, wish[knob])
 				m = cm
 				_converted[key] = m
 			else:

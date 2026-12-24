@@ -6,7 +6,7 @@ extends RefCounted
 const Islands := preload("res://actors/cloth_islands.gd")
 const Grid := preload("res://actors/cloth_grid.gd")
 const FINER := Vector2i(4, 1)
-const LEG := 3
+const LEG := 2
 const MIDDLE := Vector3(0.152, 1.180, 0.001)            # a hole is what lies in an ellipsoid round the shoulder: where it is (m) …
 const REACH := Vector3(0.068, 0.118, 0.055)             # … and how far it reaches in, up and down, forward and back
 const FACING := Color("8e7399")

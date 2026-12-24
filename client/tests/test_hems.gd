@@ -2,7 +2,7 @@ extends RefCounted
 ## Nobody looks under her hems. In every motion of hers, from every place the game's camera can take round her, no line of sight
 ## reaches the upper legs under the skirt: her own cloth, boots and legs are always in the way. Measured on the drawn pose (the skinned
 ## meshes with springs, pleats and seat), without a picture. On the ground the camera stays over the ground, in the air it may hang as
-## far below her as camera.gd lets it (PITCH).
+## far below her as camera.gd lets it (PITCH). Under the nightdress there is no body between the shins and the belt, so nothing to count.
 
 const PITCH := 1.05            # rad: how far below her the orbit goes (camera.gd _orbit)
 const LENS := 0.22             # m: the lowest the lens comes over the ground
@@ -192,8 +192,11 @@ func _bind() -> void:
 				continue
 			var per: int = (part.b as PackedInt32Array).size() / v.size()
 			var step := maxi(1, v.size() / 2600)
+			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 			for i in range(0, v.size(), step):
 				if v[i].y < hip - COVER or v[i].y > hip + 0.02:
+					continue
+				if mi.name == &"traveller_skirt" and absf(uv[i].y - Lap.DARK.y) < 0.0001 and uv[i].x < 0.05:      # the lining, which covers them
 					continue
 				var most := 0
 				for k in per:

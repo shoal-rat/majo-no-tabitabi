@@ -33,6 +33,10 @@ static func apply(root: Node, id: String) -> void:
 		_once(root, "traveller_skirt", _skirt)
 	if id == "char_elaina":
 		_once(root, "traveller_coat", _coat)
+		_small(root, "elaina_ankle", ["elaina_outsole", "elaina_roseToe", "elaina_book", "elaina_paper", "elaina_stitch", "elaina_rose"])
+		_small(root, "elaina_metal", ["elaina_gem"])
+	elif id == "char_elaina_apprentice":
+		_small(root, "elaina_ankle", ["elaina_outsole", "elaina_roseToe"])
 
 
 ## Her skirt as it is, the shorts under it and the waistband in one draw; pleats and lace are read by number, 1 and 2.
@@ -47,6 +51,67 @@ static func _once(root: Node, part: String, cut: Callable) -> void:
 	if not mi.mesh.has_meta(DONE):
 		mi.mesh.set_meta(DONE, cut.call(mi.mesh, mi.skin))
 	mi.mesh = mi.mesh.get_meta(DONE)
+
+
+## Small parts of one plain colour each go into one draw with the part they lie on, their colours into its points: the boots with
+## their rose soles and cuffs, the book and its stitches; and what is gold. The stones on her boots become gold buttons, as painted.
+const Look := preload("res://systems/look/look.gd")
+const BUTTON := Color("f3b95f")
+static func _small(root: Node, host: String, parts: Array) -> void:
+	var on := root.find_child(host, true, false) as MeshInstance3D
+	var others: Array[MeshInstance3D] = []
+	for name: String in parts:
+		var mi := root.find_child(name, true, false) as MeshInstance3D
+		if mi and mi.mesh and mi.mesh.get_surface_count() == 1:
+			others.append(mi)
+	if not on or not on.mesh or not on.mesh.surface_get_material(0) is BaseMaterial3D or others.size() != parts.size():
+		return
+	if not on.mesh.has_meta(DONE):
+		var out := []
+		out.resize(Mesh.ARRAY_MAX)
+		var p := PackedVector3Array()
+		var n := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var c := PackedColorArray()
+		var b := PackedInt32Array()
+		var w := PackedFloat32Array()
+		var index := PackedInt32Array()
+		for mi: MeshInstance3D in [on] + others:
+			var a := mi.mesh.surface_get_arrays(0)
+			var from := mi.mesh.surface_get_material(0) as BaseMaterial3D
+			var dye: Color = Look.DYES.get(from.resource_name, from.albedo_color)
+			for i: int in a[Mesh.ARRAY_INDEX]:
+				index.append(p.size() + i)
+			for q: Vector3 in a[Mesh.ARRAY_VERTEX]:
+				c.append((BUTTON if mi.name == &"elaina_gem" and q.y < 0.3 else dye).srgb_to_linear())
+			for q: Vector2 in a[Mesh.ARRAY_TEX_UV]:
+				uv.append(q if mi == on else q + Vector2(0.0, 4.0))      # off the rows by which needlework.gd finds the boot's edge
+			p.append_array(a[Mesh.ARRAY_VERTEX])
+			n.append_array(a[Mesh.ARRAY_NORMAL])
+			b.append_array(a[Mesh.ARRAY_BONES])
+			w.append_array(a[Mesh.ARRAY_WEIGHTS])
+		out[Mesh.ARRAY_VERTEX] = p
+		out[Mesh.ARRAY_NORMAL] = n
+		out[Mesh.ARRAY_TEX_UV] = uv
+		out[Mesh.ARRAY_COLOR] = c
+		out[Mesh.ARRAY_BONES] = b
+		out[Mesh.ARRAY_WEIGHTS] = w
+		out[Mesh.ARRAY_INDEX] = index
+		var plain := on.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+		plain.set_meta("extras", on.mesh.surface_get_material(0).get_meta("extras", {}))
+		plain.set_meta(&"outline", {"albedo": Look.DYES.get(plain.resource_name, plain.albedo_color)})      # white by itself
+		plain.resource_name += "_all"
+		plain.albedo_color = Color.WHITE
+		plain.vertex_color_use_as_albedo = true
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+		mesh.surface_set_name(0, (on.mesh as ArrayMesh).surface_get_name(0))
+		mesh.surface_set_material(0, plain)
+		on.mesh.set_meta(DONE, mesh)
+	on.mesh = on.mesh.get_meta(DONE)
+	for mi in others:
+		mi.get_parent().remove_child(mi)
+		mi.queue_free()
 
 
 static func _bind(skin: Skin, bone: String) -> int:
@@ -235,7 +300,7 @@ static func _coat(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 			var edge := 0 if (cloth.p[(cloth.rows - 1) * cloth.cols].x > 0.0) == (mean > 0.0) else cloth.cols - 1
 			a = Grid.surface([Grid.cord(cloth, edge, 0.0042, Vector2(0.061, ROSE)), _turned(cloth, edge)])
 		_add(out, a, src, s)
-	return Grid.few(out, [[0, 1, 2, 3, 4, 5, 7, 8], [6, 10, 12, 14], [9, 11, 13, 15]])      # the last ten are the brooch
+	return Grid.few(out, [[0, 1, 2, 3, 4, 5, 7, 8], [6, 9, 10, 11, 12, 13, 14, 15]])      # the last ten are the brooch
 
 
 ## One side of the turned collar: it lies on the coat, over the cap of the sleeve and round the front edge.

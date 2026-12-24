@@ -19,6 +19,7 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform float weight = 1.0;          // face 0.45, hair 0.85 (her hair mesh x0.65), hat x0.12, double-sided garments -0.85, rest 1
 uniform float alpha_scissor = 0.0;
 uniform float ink_k = 0.0;           // round 19: 1 on skin and clothes (the coloured ink), 0 face / hair / fur
+uniform float deep = 0.0;            // m by which the hull lies further off than its cloth: a gown full of folds gets one line round it, not one along each fold
 // the hull of a face takes the person's shape with it (render/cel.gdshader, actors/faces.gd)
 uniform int face_part = 0;
 uniform vec4 shape_eye = vec4(0.0);
@@ -77,6 +78,7 @@ void vertex() {
 			t = whole * px_world;
 		}
 		vec3 off_view = vn * t + vec3(0.0, 0.0, (weight > 0.0 ? -t * 0.6 : 0.0) - 0.02 * (1.0 - calm));
+		off_view += vp.xyz * (deep / depth);
 		vec3 off_world = (INV_VIEW_MATRIX * vec4(off_view, 0.0)).xyz;
 		mat3 m = mat3(MODEL_MATRIX);
 		float s2 = max(dot(m[0], m[0]), 1e-8);

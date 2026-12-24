@@ -533,7 +533,7 @@ func _process_modification_with_delta(dt: float) -> void:
 				_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3.BACK)
 	wind_step.apply(self, sk)
 	if panels:
-		panels.apply(sk, motion.ride.brace if motion else (passenger.brace if passenger else 0.0))
+		panels.apply(sk, motion.ride.brace if motion else (passenger.brace if passenger else 0.0), 1.0 - smoothstep(0.4, 1.8, motion.speed) if motion else 1.0)
 
 
 ## A light prop on a table. Roll the wrist before touching down and
