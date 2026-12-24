@@ -15,6 +15,7 @@ const Cords := preload("res://systems/knots/cords.gd")
 const Rules := preload("res://systems/knots/rules.gd")
 const Charms := preload("res://systems/knots/charms.gd")
 const Reeds := preload("res://systems/knots/reeds.gd")
+const Page := preload("res://ui/screens/knots.gd")
 const LENDS := ["fire", "water", "ice", "wind", "thunder", "earth"]
 const U := Vector3.UP
 
@@ -71,6 +72,7 @@ func setup() -> void:
 
 
 func start(_loaded = null) -> void:
+	shut()
 	_cards.clear()
 	_untie_foes()
 	_skim = Rules.Skim.new()
@@ -178,7 +180,12 @@ func _refresh() -> void:
 
 ## Changing them: a page over the fire. Awaitable.
 func open() -> void:
-	await preload("res://ui/screens/knots.gd").open(G.sys("ui"), self)
+	await Page.open(G.sys("ui"), self)
+
+
+## The page away at once, if it is open.
+func shut() -> void:
+	Page.shut()
 
 
 # ---- where they come from ----------------------------------------------------------------------------------------------

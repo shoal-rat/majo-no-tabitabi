@@ -6,7 +6,7 @@ const Props := preload("res://systems/campfire/props.gd")
 const Fire := preload("res://systems/fx/hearth.gd")
 const Steam := preload("res://systems/regions/steam.gd")
 const WINDOW := 9.0            # s she has to make up her mind
-const NEAR := 6.0              # m
+const NEAR := 9.0              # m: from where she stood when she cast it
 const LEFT := 90.0             # m: further off than this it goes out
 const FLAT := 0.22             # m the ground may rise or fall round it
 const RISE := 0.45             # s the stones take
@@ -90,7 +90,7 @@ func _consider(p: Vector3) -> void:
 	_ember = Fire.new({"size": 0.42, "light": 0.35, "smoke": 0.5, "embers": 2})
 	G.world_root.add_child(_ember)
 	_ember.global_position = at + Vector3.UP * 0.03
-	_hot = G.sys("interact").add({"pos": at + Vector3.UP * 0.5, "radius": NEAR, "priority": 1, "prompt": G.t("campfire.do.keep"),
+	_hot = G.sys("interact").add({"pos": at + Vector3.UP * 0.5, "radius": NEAR, "priority": -3, "prompt": G.t("campfire.do.keep"),
 		"enabled": func(): return F.sitting.is_empty() and not G.sys("combat").in_combat, "on_interact": keep})
 
 

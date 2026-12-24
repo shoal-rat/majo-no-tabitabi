@@ -37,7 +37,7 @@ static func show(ui, k, id: String, tied: bool) -> void:
 	var tw := W - 132.0 - 24.0
 	var kick := U.label(c, G.t("knots.got"), "display", 11.5, T.BRASS3, 600, 0.2, false, 1.3)
 	kick.position = Vector2(132, 14)
-	var name := U.label(c, G.t("knots.%s.name" % id), "display", 20, T.INK, 700, 0.06, false, 1.3)
+	var name := U.label(c, G.t("knots.%s.name" % id), "body", 21, T.INK, 400, 0.06, false, 1.3)
 	name.position = Vector2(132, 28)
 	var after := "tied" if tied else ("no_loop" if k.loops() == 0 else "kept")
 	var does := U.label(c, G.t("knots.%s.does" % id) + G.t("knots.got." + after), "body", 13, T.INK2, 400, 0.02, false, 1.45)

@@ -666,6 +666,12 @@ func hour() -> float:
 	return HELD if sky.lake_scene else sky.hour()
 
 
+## By its lake the story keeps the late afternoon until she has flown over it: no hours go by there.
+func sun_stands() -> bool:
+	var S = G.sys("story")
+	return S != null and S.current_id() == "lake" and Places.flat(G.sys("player").pos, LAKE) <= LAKE_NEAR
+
+
 ## snap: the sun and the light are there at once (in the dark); else they glide over in a few seconds.
 func _set_offset(off: float, snap := true) -> void:
 	G.sys("save").flags()["journey_sun_offset"] = off
