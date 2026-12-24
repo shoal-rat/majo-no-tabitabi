@@ -45,6 +45,7 @@ var _vars := ""
 var _rounds := 0
 var _next := 0.0
 var _busy := false
+var _at := ""               # the step she is at, and since when (trace)
 var _t0 := 0.0
 var _scene := ""            # the step whose scene waits for her, what she has not done in it yet, and when she does the next
 var _left: Array = []
@@ -74,6 +75,11 @@ func play(quest: String, from := "", to := "") -> void:
 func _hook() -> void:
 	if _busy or P.dead or R.quest() == "":
 		return
+	if trace and "%s/%s" % [R.quest(), R.step()] != _at:
+		if _at != "":
+			print("    %s %.0f s" % [_at, R.game_time() - _t0])
+		_at = "%s/%s" % [R.quest(), R.step()]
+		_t0 = R.game_time()
 	if g.mode == "play" and not R.S.busy and not R.S.dialogue.active:
 		await _between()
 	elif not A.cuts.is_empty():
@@ -128,10 +134,7 @@ func _between() -> void:
 	var key := "%s/%s" % [R.quest(), st.id]
 	var vars := JSON.stringify(R.S.vars())
 	if key != _key:
-		if trace and _key != "":
-			print("    %s %.0f s" % [_key, R.game_time() - _t0])
 		_key = key
-		_t0 = R.game_time()
 		_rounds = 0
 		_next = R.game_time() + 0.2
 	elif vars == _vars or _rounds >= ROUNDS:

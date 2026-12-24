@@ -732,9 +732,12 @@ static func _probe(R, c: Vector3, half: float) -> void:
 ## Read lines (Space) until cond() holds (or max_s game s).
 static func _lines_until(R, cond: Callable, max_s := 60.0) -> bool:
 	var tt := 0.0
-	while not cond.call() and tt < max_s:
+	var idle := 0.0
+	while not cond.call() and tt < max_s and idle < R.patience:
+		idle += 3.0 * R.ticker.dt
 		if R.S.dialogue.active:
 			R.ui.input.press("Space")
+			idle = 0.0
 		await R.f(3)
 		tt += 3.0 * maxf(R.ticker.dt, 1.0 / 120.0)
 	return cond.call()
@@ -745,11 +748,15 @@ static func _lines_until(R, cond: Callable, max_s := 60.0) -> bool:
 static func _drive(R, id: String, max_s := 90.0) -> void:
 	var I = R.g.sys("interact")
 	var tt := 0.0
-	while R.step() == id and tt < max_s:
+	var idle := 0.0
+	while R.step() == id and tt < max_s and idle < R.patience:
+		idle += 3.0 * R.ticker.dt
 		if R.S.dialogue.active:
 			R.ui.input.press("Space")
+			idle = 0.0
 		elif I.current is Dictionary and int(I.current.get("priority", 0)) >= 9:
 			R.inp.sim_tap("interact")
+			idle = 0.0
 		await R.f(3)
 		tt += 3.0 * maxf(R.ticker.dt, 1.0 / 120.0)
 	R.ok(R.step() != id, "%s: the scene played and the step moved on (now %s)" % [id, R.step()])
