@@ -50,36 +50,44 @@ func _kit(t) -> void:
 	var a := TreeKit.leaf("oak", 100.0, 100.0, Vector3(0.9, 0.0, 0.9))
 	var b := TreeKit.leaf("oak", 100.0, 100.0, Vector3(0.0, 0.9, 0.0))
 	t.ok(absf(a.x - b.x) < 0.2 and b.y > b.x and a.y > a.z, "a drawn tint only colours the species' own green")
-	# the shorter common crowns lack only cards that render/crown.gdshader has shrunk to nothing from their distance on
-	var thin := Vector2(62, 180)
-	var early := []
-	var share := [0, 0, 0]
+	# the shade's cards are cut to their leaves: smaller figures on the same cards, nothing painted outside them
+	var img := TreeKit.atlas().get_image()
+	var cut: Array = JSON.parse_string(FileAccess.get_file_as_string(TreeKit.CUT)).tiles
+	var lost := 0
+	for tile in 16:
+		var fig := PackedVector2Array()
+		for i in range(0, cut[tile].size(), 2):
+			fig.append(Vector2(cut[tile][i], cut[tile][i + 1]) * 128.0)
+		for y in 128:
+			for x in 128:
+				if img.get_pixel((tile % 4) * 512 + x * 4 + 2, (tile / 4) * 512 + y * 4 + 2).a >= 0.42 and not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), fig):
+					lost += 1
+	t.eq(lost, 0, "no leaf is painted outside its card's figure")
+	var gone := []
 	for id: String in TreeKit._rows():
-		if id == "" or not TreeKit.has_tier(id, "mid"):
+		if id == "" or not TreeKit.has_tier(id, "far"):
 			continue
-		var whole := _ranks(TreeKit.mesh(id, "mid"))
-		for i in 2:
-			var cut: float = Grove.SHED[Grove.MID2 + i]
-			var l := smoothstep(thin.x, thin.y, TreeKit.shed_from(cut, thin))
-			var kept := _ranks(TreeKit.mesh(id, "mid", cut))
-			var stays := whole.filter(func(r): return 1.0 - smoothstep(r * 0.9, r * 0.9 + 0.1, l) > 1e-4)
-			if stays.any(func(r): return not kept.has(r)) or stays.size() > kept.size():
-				early.append("%s %.2f" % [id, cut])
-			share[1 + i] += kept.size()
-		share[0] += whole.size()
-	t.ok(early.is_empty(), "a crown loses no card before the shader has (%s)" % ", ".join(early))
-	t.ok(share[1] < share[0] * 0.8 and share[2] < share[0] * 0.5, "far crowns carry fewer corners (%s)" % [share])
+		var whole := _area(TreeKit.mesh(id, "far"))
+		var part := _area(TreeKit.mesh(id, "shade"))
+		if part.x > whole.x * 0.85 or not is_equal_approx(part.y, whole.y):
+			gone.append("%s %.2f" % [id, part.x / whole.x])
+	t.ok(gone.is_empty(), "the shade has fewer pixels to try, on cards that lie as before (%s)" % ", ".join(gone))
 
 
-## The rank of each triangle of a crown.
-func _ranks(m: ArrayMesh) -> Array:
+## What a crown's leaf cards cover of the atlas (tiles), and the plane they lie in: how many metres of card a tile is.
+func _area(m: ArrayMesh) -> Vector2:
 	var a := m.surface_get_arrays(0)
-	var c0: PackedByteArray = a[Mesh.ARRAY_CUSTOM0]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var off: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	var out := []
+	var tiles := 0.0
+	var metres := 0.0
 	for i in range(0, idx.size(), 3):
-		out.append(c0[idx[i] * 4 + 3] / 255.0)
-	return out
+		if uv[idx[i]].x < -0.5:
+			continue
+		tiles += absf((uv[idx[i + 1]] - uv[idx[i]]).cross(uv[idx[i + 2]] - uv[idx[i]])) * 8.0
+		metres += absf((off[idx[i + 1]] - off[idx[i]]).cross(off[idx[i + 2]] - off[idx[i]])) * 0.5
+	return Vector2(tiles, snappedf(metres / tiles, 0.001))
 
 
 func _rows(t) -> void:

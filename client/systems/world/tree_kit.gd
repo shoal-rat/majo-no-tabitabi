@@ -8,6 +8,7 @@ const HEAD := "res://data/flora/trees.json"
 const BIN := "res://data/flora/trees.bin"
 const ATLAS := "res://render/tex/canopy_atlas.png"
 const BARK := "res://render/tex/bark.png"
+const CUT := "res://data/flora/card_cut.json"     # tools/look/gen-card-cut.py
 const BLOSSOM := ["hawthorn", "cherry", "heather"]
 ## where the common crown starts to thin and where only its far cards are left (m), by quality
 const THIN := {"low": Vector2(30, 85), "med": Vector2(45, 125), "high": Vector2(62, 180), "ultra": Vector2(85, 240)}
@@ -29,6 +30,7 @@ const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a
 static var sorted := true   # LAB
 static var _species := {}
 static var _meshes := {}
+static var _cut: Array = []
 static var _atlas: ImageTexture
 static var _bark: Texture2DArray
 static var _file: FileAccess
@@ -74,15 +76,20 @@ static func girth(species: String, up: float, tall: float) -> float:
 
 
 static func has_tier(species: String, tier: String) -> bool:
-	return (row(species).get("mesh", {}) as Dictionary).has(tier)
+	return (row(species).get("mesh", {}) as Dictionary).has(_body(tier))
+
+
+## The body of the file that a tier wears: the shade is the far one, cut to its leaves or whole.
+static func _body(tier: String) -> String:
+	return "far" if tier.begins_with("shade") else tier
 
 
 static func _format() -> int:
 	return (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 
 
-static func _arrays(species: String, tier: String, shed := 0.0) -> Array:
-	var at = (row(species).get("mesh", {}) as Dictionary).get(tier)
+static func _arrays(species: String, tier: String) -> Array:
+	var at = (row(species).get("mesh", {}) as Dictionary).get(_body(tier))
 	if not at is Array:
 		return []
 	if _file == null:
@@ -100,19 +107,18 @@ static func _arrays(species: String, tier: String, shed := 0.0) -> Array:
 	a[Mesh.ARRAY_CUSTOM0] = _file.get_buffer(nv * 4)
 	a[Mesh.ARRAY_CUSTOM1] = _file.get_buffer(nv * 16).to_float32_array()
 	a[Mesh.ARRAY_INDEX] = _file.get_buffer(int(at[2]) * 4).to_int32_array()
-	if shed > 0.0:
-		_without(a, shed)
-	if sorted and tier in ["near", "mid", "far"]:
+	if tier == "shade":
+		_cut_cards(a)
+	if sorted and tier in ["near", "mid", "far", "shade", "shade whole"]:
 		_outside_in(a, species)
 	return a
 
 
-## One tier's mesh, built once from the raw arrays; without the cards of a rank below `shed` (render/crown.gdshader: those
-## are gone from a certain distance on). The cards' real extent is the shader's: owners set their own boxes.
-static func mesh(species: String, tier: String, shed := 0.0) -> ArrayMesh:
-	var key := species + "/" + tier + ("/%.2f" % shed if shed > 0.0 else "")
+## One tier's mesh, built once from the raw arrays. The cards' real extent is the shader's: owners set their own boxes.
+static func mesh(species: String, tier: String) -> ArrayMesh:
+	var key := species + "/" + tier
 	if not _meshes.has(key):
-		var a := _arrays(species, tier, shed)
+		var a := _arrays(species, tier)
 		var m: ArrayMesh = null
 		if not a.is_empty():
 			m = ArrayMesh.new()
@@ -120,12 +126,6 @@ static func mesh(species: String, tier: String, shed := 0.0) -> ArrayMesh:
 			m.custom_aabb = m.get_aabb().grow(1.4 if float(row(species).get("height", 5.0)) > 2.0 else 0.35)
 		_meshes[key] = m
 	return _meshes[key]
-
-
-## The distance (m) from which a common crown has lost every card of a rank up to `rank`: the turning point of
-## render/crown.gdshader's thinning between thin.x and thin.y.
-static func shed_from(rank: float, thin: Vector2) -> float:
-	return lerpf(thin.x, thin.y, 0.5 - sin(asin(1.0 - 2.0 * (rank * 0.9 + 0.1)) / 3.0))
 
 
 ## The triangles of a crown from the outside in, the upper ones a little earlier: the outer cards hide the inner ones from
@@ -152,31 +152,53 @@ static func _outside_in(a: Array, species: String) -> void:
 	a[Mesh.ARRAY_INDEX] = out
 
 
-## The mesh's arrays with only those triangles, and only their corners, whose card outlasts the thinning at `shed`.
-static func _without(a: Array, shed: float) -> void:
-	var c0: PackedByteArray = a[Mesh.ARRAY_CUSTOM0]
+## The shade's cards cut to their leaves (data/flora/card_cut.json): six corners round the painted clump instead of the
+## whole square tile, so the sun's shadow maps try a third fewer pixels, which is most of what a wood costs them. A card is
+## four corners in a row over one tile, and everything runs evenly across it.
+static func _cut_cards(a: Array) -> void:
+	if _cut.is_empty():
+		var v = JSON.parse_string(FileAccess.get_file_as_string(CUT)) if FileAccess.file_exists(CUT) else null
+		_cut = v.tiles if v is Dictionary else [[]]
+	if _cut.size() < 16:
+		return
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	var last := int(ceilf(shed * 255.0)) - 1        # the highest stored rank that is gone
-	var new_of := {}
-	var kept := PackedInt32Array()                  # old corner numbers in their new order
+	var from := PackedInt32Array()                  # each new corner: the card's first old one, and how far along its two edges
+	var along := PackedVector2Array()
 	var out := PackedInt32Array()
-	for i in range(0, idx.size(), 3):
-		if c0[idx[i] * 4 + 3] <= last:
-			continue
-		for j in 3:
-			var v := idx[i + j]
-			if not new_of.has(v):
-				new_of[v] = kept.size()
-				kept.append(v)
-			out.append(new_of[v])
+	var i := 0
+	while i < idx.size():
+		var c := idx[i]
+		var first := from.size()
+		if uv[c].x > -0.5 and i + 3 < idx.size() and idx[i + 3] == c:
+			var e1 := uv[c + 1] - uv[c]
+			var e3 := uv[c + 3] - uv[c]
+			var tile := Vector2i(((uv[c] + uv[c + 2]) * 2.0).floor())
+			var cut: Array = _cut[tile.y * 4 + tile.x]
+			for j in range(0, cut.size(), 2):
+				var d := (Vector2(tile) + Vector2(cut[j], cut[j + 1])) * 0.25 - uv[c]
+				from.append(c)
+				along.append(Vector2(d.dot(e1) / e1.length_squared(), d.dot(e3) / e3.length_squared()))
+				if j >= 4:
+					out.append_array([first, first + j / 2 - 1, first + j / 2])
+			i += 6
+		else:
+			for j in 3:
+				from.append(idx[i + j])
+				along.append(Vector2.ZERO)
+				out.append(first + j)
+			i += 3
 	for slot: Array in [[Mesh.ARRAY_VERTEX, 1], [Mesh.ARRAY_NORMAL, 1], [Mesh.ARRAY_TEX_UV, 1], [Mesh.ARRAY_TEX_UV2, 1], [Mesh.ARRAY_CUSTOM0, 4], [Mesh.ARRAY_CUSTOM1, 4]]:
-		var from = a[slot[0]]
-		var to = from.duplicate()
-		to.resize(kept.size() * slot[1])
-		for i in kept.size():
-			for j in slot[1]:
-				to[i * slot[1] + j] = from[kept[i] * slot[1] + j]
-		a[slot[0]] = to
+		var old = a[slot[0]]
+		var n: int = slot[1]
+		var new = old.duplicate()
+		new.resize(from.size() * n)
+		for k in from.size():
+			var c := from[k] * n
+			var t := along[k]
+			for j in n:
+				new[k * n + j] = old[c + j] if t == Vector2.ZERO else old[c + j] + (old[c + n + j] - old[c + j]) * t.x + (old[c + 3 * n + j] - old[c + j]) * t.y
+		a[slot[0]] = new
 	a[Mesh.ARRAY_INDEX] = out
 
 
@@ -186,7 +208,7 @@ static func reload() -> void:
 	_file = null
 	for key: String in _meshes:
 		var m: ArrayMesh = _meshes[key]
-		var a := _arrays(key.get_slice("/", 0), key.get_slice("/", 1), float(key.get_slice("/", 2)))
+		var a := _arrays(key.get_slice("/", 0), key.get_slice("/", 1))
 		if m and not a.is_empty():
 			m.clear_surfaces()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, _format())

@@ -52,7 +52,7 @@ dithered double image.
 | Tier | Mesh | Where (high) |
 | --- | --- | --- |
 | near + wood | fine crown; trunk with forked limbs and roots | inside the species' `reach` |
-| mid + trunk | common crown; plain trunk | to `THIN` (62–180 m); from 118 m and 140 m (mid2, mid3) without the cards that are gone by then |
+| mid + trunk | common crown; plain trunk | to `THIN` (62–180 m) |
 | far | the ranked cards and a stem | to about 415 m |
 | speck | a handful of triangles | to the flora distance |
 | shade | the far body, shadow maps only | inside the tree shadow distance |
