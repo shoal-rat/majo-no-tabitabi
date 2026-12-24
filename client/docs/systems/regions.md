@@ -141,8 +141,10 @@ anything and must not ask a mesh for its arrays (`get_mesh_arrays` of a SphereMe
 thread, and the two stand still for good. Load in `make_materials()`; `orb()` and `band()` make small round shapes,
 `normal_at(x, z)` tells how the ground leans and `lying(n, yaw)` lays a thing down on it.
 
-`data/regions.json` is written by hand: for each region `air` (fog, tint), `ways` (lines the woods keep open) and `trees`
-([x, z, species, height]) that belong to its places; `tools/map/gen-woods.mjs` reads the last two. Names and lines of text are
+`data/regions.json` is written by hand: for each region `air`, `ways` (lines the woods keep open) and `trees`
+([x, z, species, height]) that belong to its places; `tools/map/gen-woods.mjs` reads the last two. `air` is `fog`, how many times
+as thick as the country's (Sky Stair 0.7, Cinder Crown 1.4, Lampwick Fen 1.5, Hollow Cedars 1.3), and `tint`, its colour against
+the country's: `R.breath` follows her into it within some seconds and `systems/sky` lays it on the haze and the ground mist. Names and lines of text are
 in `data/locales_client/regions.json` under `regions.name.<id>`, `regions.sub.<id>`, `regions.<id>.*`.
 
 **天水阶, the Sky Stair.** Five wheels, 24 to 36 m across, lift the brook hub to foot to a pool at the top; from there it
@@ -166,7 +168,8 @@ Mist lies in the hollows before sunrise and after rain (`render/fen_mist.gdshade
 
 **烬冠, the Cinder Crown.** Three wells of mineral water stand in the broken summit at 118, 146 and 156 m
 (`render/mineral_lake.gdshader`: turbid colour, crusts of sulphur along the shore, a patch that boils) and over the crown a
-column of steam 300 m high that everybody on the island can see (`steam.gd`, `render/steam_puff.gdshader`). A cast of hers
+column of steam 300 m high that everybody on the island can see (`steam.gd`, `render/steam_puff.gdshader`: it comes in breaths, each
+wider and thicker than the pause after it, wanders on its way up and comes apart at its head). A cast of hers
 colours the well it goes into, each element in its own colour, spreading from where it struck; the column takes the mean of
 the three. On the rim hangs a dyer's rack with three stamped cloths: orders for the colour of the evening steam. Whoever
 gives the mountain that colour and lets it stand for some breaths has filled the order, and far away a bell answers.
@@ -192,7 +195,8 @@ their stumps. `columns.gd` makes both out of one irregular honeycomb: every cell
 corner, so there are no gaps, and a side is built only where the neighbour is lower. What each cell is follows from where it
 lies: at the plateau's edge it is as high as the plateau less what has broken off, before the wall a stump, further out a
 terrace 0.46 m over the next, so that she walks everywhere without a jump. The wall's face stands 5.6 m before the edge of the
-ground (`DEEP`): from a distance the ground is drawn with 4 m and 8 m triangles, which would look over it. Six stacks of the
+ground (`DEEP`): from a distance the ground is drawn with 4 m and 8 m triangles, which would look over it. Where that strip lies under a
+lawn the columns are as high as the lawn would be there (`_brow()`), so that one looks from the grass over their heads. Six stacks of the
 same columns stand in the sea (`STACKS`), and beyond 690 m a honeycomb twice as broad takes the place of all of it. The bands of life on the rock (weed, barnacles, the
 black, the orange, the grey, turf) are `render/basalt.gdshader`'s, by height over the sea. A stair of narrower columns runs
 from the end of the mill path down through a cleft and along the wall (`column_stair`, 239 m); the ground under it and under
@@ -210,11 +214,15 @@ climbs it in three turns to a bobbin as big as a house. Eight pockets of coloure
 ledge, one each by the way, in the Slot, in the cove at its end, on the saddle over the sea and under the first ridge). In
 the dyers' yard eight vats stand round a mast, each before its own two bars of cloth, so that the yard lies in the valley like
 a flower with eight petals. Everything made of cloth here shares one material (`Dyes.cloth()`, `render/dyed_cloth.gdshader`):
-a piece knows which of the eight colours is its own, and `have[i]` says how far that colour has climbed. Pouring an earth into
+a piece knows which of the eight colours is its own, and `have[i]` says how far that colour has climbed. The sun behind a length
+shows through it, brighter between the folds, the ground throws light up on its hem, and a few hang there dyed from other years. Pouring an earth into
 its vat therefore dyes the lengths behind it, a ribbon of the mast, every eighth pennant of the line that runs 270 m from the
 bobbin down to the yard, and a streamer on the hill. The cloth gives way to her (`her`) and fills with a cast of wind (`gust`).
 From the Spindle's foot a course of cloth gates leads the broom through the Slot, out between floats on the sea and up to the
 bell on the saddle; the best time is kept, nothing depends on it.
+Along both feet of the Slot lies what has come down from its walls (`_talus()`): between the way's flat floor and a wall as steep as
+a house the height grid's 2 m triangles stand up like a row of tents. The slope starts a step before the first of them, lies over
+all of them up to about 3 m, is solid, and leaves a bay where the red earth is dug.
 
 **白梳滩, the White Combs** (`places/white_combs.gd`, `places/buried_hamlet.gd`, `places/salt_sledges.gd`, `sand_sail.gd`):
 crescent dunes that lie across the island's wind, cream on the long back and rosy in the lee, with ripples the ground's shader
@@ -224,7 +232,8 @@ courses of nine pairs of ribbon poles, 0.7 to 0.8 km each, that all end in the s
 the broom (`broom.reins`): she keeps her riding seat, `sand_sail.gd` moves her. It slides down a slope, the wind at its back
 takes it up the next, over a crest it leaves the ground, and what is fast enough skims the water; between two poles the wind
 gives it 4 m/s. On average it is slower than the broom's cruise (12 to 13 m/s), so it is no short cut. Best times are kept.
-Out in the surf seven white fins stand side by side. The wind leaves them in seven strands (`render/wind_strand.gdshader`) that
+Out in the surf seven white fins stand side by side. The wind leaves them in seven strands (`render/wind_strand.gdshader`: each a
+skein of thin threads that begin and end where they like) that
 stream out over the sea; a broom that weaves through all six gaps, seaward through one and landward through the next, plaits
 them. The plait hangs there until the next day, and the region is hers.
 In 沙下村 the dune has walked into the houses. Five heaps of sand (their material is the ground's own) hide a weather vane, a
@@ -235,12 +244,14 @@ half door knows what each was; when all five have been told of, lamps burn at ni
 `render/cold_shore.gdshaderinc`): behind the Frostwatch a glacier comes down to the sea. The generator gives its back
 (`ice`, an ellipse the ground's shader paints as firn); the front is built on the outline of that ground: `_trace()` walks out
 from the glacier's middle degree by degree, `_wall()` sets hewn blocks along it, none flush with the next, `_arch()` lets
-some of them reach 90 m out into the lagoon (`ARCH`: the deck one walks on, the underside one flies under). `ice.gd` makes two
-kinds of body: `hewn()` cuts a box by planes and gives every face a thin rim that glows, for what has just broken; `block()`
-melts the same planes round, for what has been in the water. Old ice is opaque, with cracks and bubbles at three depths
+some of them reach 90 m out into the lagoon (`ARCH`: the deck one walks on, the underside one flies under). Where the rock stands
+back behind that outline the blocks reach further in, so that nobody looks behind them. Three falls hang frozen on the cliff
+(`_fall()`): pipes that begin in the rock, spread at three ledges and go under the snow wherever it lies at their foot, where
+the splash has frozen into a fan. `ice.gd` makes two kinds of body: `hewn()` cuts a box by planes and gives every face a thin rim
+that glows, for what has just broken; `block()` melts the same planes round, for what has been in the water. Old ice is opaque, with cracks and bubbles at three depths
 (`glacier_ice`); the pieces on the black sand, the blocks with something in them and the seals' stones are seen through
-(`clear_ice`: the finished picture, read back where the bent ray comes out). Four towers stand loose before the front: while
-she looks on, one falls now and then, and the bergs ride its swell.
+(`clear_ice`: the finished picture, read back where the bent ray comes out; `milk` clouds it, as in the blocks sawn for the
+hut). Four towers stand loose before the front: while she looks on, one falls now and then, and the bergs ride its swell.
 What fell into the crevasse at the upper bridge comes out at the front sixty-one years later: an ice cutter has done that sum
 in a ledger in the hut on the west shore. Five things drift in clear ice (`FINDS`); a cast of wind or the bow of her broom
 pushes them, the current turns them slowly, and within `REACH` of the slip the hook catches them; fire (a cast or the hut's
@@ -284,11 +295,11 @@ id is one of the map's coves (`regions.json` `coves`) takes its place, size and 
 | 潮池湾 lighthouse_cove | five rock basins with what lives in them | find a shell for a hermit crab that lives in a thimble | Botanical Beach, Yaquina Head |
 | 玻璃湾 west_cove | the ruin of a bottle works, a window frame on the sand | gather six pieces of sea glass; the evening sun lays them out in colours | Seaham, the glass cone at Catcliffe |
 | 漂木湾 cedar_cove | silver trunks, a windbreak | set seven stones one on the other, letting go at the right moment | Rialto Beach, Ruby Beach |
-| 海豹滩 silver_cove | six seals and an old one on watch | come close while it is not looking, sit down, keep still | Blakeney Point, the Farne Islands |
+| 海豹滩 silver_cove | six seals and an old one on watch | come close while it is not looking (a walk is not heard, a sprint is), sit down, keep still | Blakeney Point, the Farne Islands |
 | 落花湾 blossom_cove | old cherries over the water | write a line in the sand; half a day later there is an answer, three times | Kaizu-Osaki on Lake Biwa |
 | 琥珀湾 amber_cove | groynes, brushwood fences, the amber fishers' nets | when the sun is low, find four pieces by their flash and blow the sand off | the Curonian Spit, Jantarny |
 | 彩沙湾 downs_cove | five fans of coloured sand, a stall with bottles | fill a bottle in layers of her own choice; the last five stay on the plank | Alum Bay |
-| 暖石汤 warmstone_bath | three basins the warm water has built itself, a roofed footbath, three capybaras | sit with her feet in the water: a quarter of a minute makes her whole | Baishuitai, the footbaths under Aso |
+| 暖石汤 warmstone_bath | three basins the warm water has built itself (`basin(…, sinter)` in `forms.gd`: a rim in scalloped steps), a roofed footbath, three capybaras | sit with her feet in the water: a quarter of a minute makes her whole | Baishuitai, the footbaths under Aso |
 | 琉璃浪 glass_slope | a tongue of lava that shot off a ledge, curled over and stood still as glass: 68 m from shoulder to lip end, thick and blue in the back, clear in the lip, froth of pumice, tears on threads (`render/wave_glass.gdshader`, opaque: how far light has run in it is baked into UV2) | walk or fly through the barrel: each of its 36 flutes has its note; a gust plays it from end to end, fire wakes the heat it was born with | Lipari, Landmannalaugar |
 | 墨湾 ink_cove | black sand between black walls, raked in rings round three stones (`render/raked_sand.gdshader`), a board of nine lines by nine laid out in shell | play five in a row against the crab it belongs to (`five.gd`); a wave clears the board | Reynisfjara, Punaluʻu |
 | 千轮杉 thousand_ring | the oldest tree, see the Hollow Cedars above | read the ten rings that tell something; sit on the bracket fungus outside the knot-hole | the Jomon cedar and Wilson's stump on Yakushima, fire-hollowed redwoods |
@@ -325,7 +336,7 @@ row beside `site`, `script` and `k`: `yaw`, `trees`, `ways`, `open` (no trunk wi
 what its script asks for (`lost`: where the scarecrow's thing lies; `hang`: where the kite hangs, from the foot of its tree).
 
 Stones that stand in the open wear `render/field_stone.gdshader` (`stone()` in `wayside.gd`; `rise()` tells the points how high
-above the ground they are): three painted tones, cracks that end, rounds of lichen, rain marks, moss where water stays.
+above the ground they are): three painted tones, cracks that end, lichens in soft lobes, rain marks, moss where water stays.
 Vertex alpha says how rough it is: 1 weathered, 0 worn smooth by hands or feet. The door's pane reads the finished opaque
 picture; crowns (alpha to coverage) are not in it yet and stand black there, so the pane paints those itself.
 

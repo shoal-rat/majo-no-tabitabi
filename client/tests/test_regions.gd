@@ -40,6 +40,7 @@ func run(t) -> void:
 		R.settle(Vector3(float(c[0]) + 2400.0 * (1.0 if float(c[0]) < 0.0 else -1.0), 60.0, float(c[1])))
 		t.ok(p.near_state == 0 and p.near_root == null, id + " goes when she has left")
 		t.eq(Vector2i(p.draws, p.tris), before, id + " leaves nothing behind")
+	_airs(t, g, R)
 	if R.places.has("sky_stair"):
 		_stair(t, g, R)
 	for s: Dictionary in R.sites:
@@ -62,6 +63,27 @@ func run(t) -> void:
 			R.places[id].state().clear()
 			R.places[id].begin()
 	R.set_process(true)
+
+
+## Each land has its air, thicker or clearer than the country's, and it stays behind when she leaves.
+func _airs(t, g, R) -> void:
+	var P = g.sys("player")
+	var home: Vector3 = P.pos
+	var here: String = R.here
+	for q in [["lampwick_fen", 1.5], ["cinder_crown", 1.4], ["hollow_cedars", 1.3], ["sky_stair", 0.7]]:
+		var c: Array = R.places[q[0]].row.centre
+		P.pos = Vector3(float(c[0]), 60.0, float(c[1]))
+		R._process(0.01)
+		t.ok(R.here == q[0] and absf(R.breath.x - q[1]) < 0.01, "%s: air %.2f times as thick" % [q[0], R.breath.x])
+		if q[0] == "lampwick_fen":
+			t.ok(R.breath.w > R.breath.y + 0.03, "blue over the fen %s" % R.breath)
+		elif q[0] == "cinder_crown":
+			t.ok(R.breath.y > R.breath.w + 0.03, "warm grey round the crown %s" % R.breath)
+	P.pos = home
+	R._process(0.01)
+	t.ok(R.breath.is_equal_approx(R.air.get(R.here, Vector4.ONE)), "and the land's own at home again")
+	R.settle(home)
+	R.here = here
 
 
 func _stair(t, g, R) -> void:
@@ -343,6 +365,13 @@ func _silver(t, g, p) -> void:
 	P.speed = 0.0
 	_run_for(p, 45.0, p._heart)
 	t.ok(p._gone < 0.0, "and come back when all is still")
+	p._up = false
+	p._phase = 4.0
+	P.speed = P.WALK
+	_run_for(p, 2.5, p._heart)
+	t.ok(p._gone < 0.0 and p._warn < 0.1, "a walk is not heard while the old one's head is down")
+	P.speed = 0.0
+	_run_for(p, 3.0, p._heart)
 	_run_for(p, 9.0, p._heart)
 	p._sit_down()
 	_run_for(p, 9.0, p._heart)

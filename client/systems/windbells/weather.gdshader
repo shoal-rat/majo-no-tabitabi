@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform int effect = 0;
 uniform float strength = 1.0;
 uniform float opening = 0.0;
+global uniform vec4 mv_sky;          // x night 0..1
 varying vec2 tile;
 varying float opacity;
 
@@ -70,5 +71,6 @@ void fragment() {
 	float r = dot(v, v);
 	float k = 1.0 - smoothstep(0.03, 1.0, r);
 	ALBEDO = effect == 2 ? mix(vec3(0.42, 0.67, 0.87), vec3(0.93, 0.97, 1.0), clamp(0.6 + v.y * 0.48 - v.x * 0.18, 0.0, 1.0)) : vec3(0.84, 0.94, 1.0);
+	ALBEDO *= mix(vec3(1.0), vec3(0.24, 0.31, 0.46), mv_sky.x);      // (by night it has the Moon's light, not the day's)
 	ALPHA = opacity * k * k;
 }

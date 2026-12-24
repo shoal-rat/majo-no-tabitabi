@@ -245,6 +245,7 @@ func _fallen() -> void:
 ## has washed down lies before it: one slope of clay from the way up to over her head, its upper edge run out in tongues.
 const TALUS := [0.3, 0.9, 1.6, 2.4, 3.3, 4.3]     # m over the foot: the heights at which it follows the wall
 const TALUS_STEP := 0.7                          # m along the way
+const TALUS_REACH := 13.0                        # m from the middle of the way: in the bends the outer wall stands that far off
 
 func _talus(way: Array) -> void:
 	# the ground's corners round the way: between them it is two flat triangles, and either way of cutting a tile is covered
@@ -270,6 +271,11 @@ func _talus(way: Array) -> void:
 		var one := a + (b - a) * fx + (c - a) * fz if fx + fz < 1.0 else d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
 		var two := a + (b - a) * fx + (d - b) * fz if fx > fz else a + (d - c) * fx + (c - a) * fz
 		return maxf(one, two)
+	var over := func(p: Vector2) -> float:           # what the ground reaches round a spot: the clay lies on it
+		var y: float = crag.call(p)
+		for q: Vector2 in [Vector2(0.38, 0), Vector2(-0.38, 0), Vector2(0, 0.38), Vector2(0, -0.38)]:
+			y = maxf(y, crag.call(p + q))
+		return y
 	# the middle of the way, its corners rounded
 	var mid := PackedVector2Array()
 	var due := 0.0
@@ -304,7 +310,7 @@ func _talus(way: Array) -> void:
 			out.append(d)
 			var u := 0.8
 			var h: float = crag.call(line[i] + d * u)
-			while u < 8.0:                           # the foot: from here it goes up a man's height within a step
+			while u < TALUS_REACH - 1.5:             # the foot: from here it goes up a man's height within a step
 				var up: float = crag.call(line[i] + d * (u + 0.9))
 				if up - h > 1.3:
 					break
@@ -312,9 +318,9 @@ func _talus(way: Array) -> void:
 				h = crag.call(line[i] + d * u)
 			base.append(h)
 			for l in TALUS.size():
-				while u < 9.5 and crag.call(line[i] + d * u) < h + TALUS[l]:
+				while u < TALUS_REACH and crag.call(line[i] + d * u) < h + TALUS[l]:
 					u += 0.1
-				far_[l].append(u if u < 9.5 else INF)
+				far_[l].append(u if u < TALUS_REACH else INF)
 		# it stands before the farthest tip of every tent, and runs evenly along them
 		var there := PackedFloat32Array()
 		for i in m:
@@ -322,6 +328,8 @@ func _talus(way: Array) -> void:
 			for e in range(-3, 4):
 				if far_[-1][clampi(i + e, 0, m - 1)] == INF:
 					w = minf(w, maxf(0.0, absf(e) - 1.0) / 3.0)
+			var bay := (line[i] + out[i] * 2.4).distance_to(Vector2(_pockets[2].x, _pockets[2].z))       # (the red earth is dug here)
+			w *= smoothstep(1.3, 3.0, bay)
 			there.append(w if i > 2 and i < m - 3 else 0.0)
 		for l in TALUS.size():
 			var tip := PackedFloat32Array()
@@ -351,6 +359,8 @@ func _talus(way: Array) -> void:
 					u = far_[l][i] - 0.10 + rill + maxf(0.0, TALUS[l] - top) * 1.1
 					y = base[i] + TALUS[l] + 0.04
 				var q := line[i] + out[i] * u
+				if v > 0 and (v < 2 or TALUS[v - 2] <= top):          # (its upper edge goes into the wall)
+					y = maxf(y, over.call(q) + 0.05)
 				if there[i] < 1.0:                         # where the wall ends it sinks into the ground
 					y = lerpf(crag.call(q) - 0.5, y, there[i])
 				at.append(Vector3(q.x, y, q.y))
