@@ -71,7 +71,8 @@ func enter(to: String, restore := false, hold := 0.0) -> void:
 		for row in q.get("keeps", []):
 			if (row.nodes as Array).has(to):
 				Timber.again(self, row.timber)
-	waiting = Cond.first_unmet(_when(), self)
+	# what had been begun before the journey was saved goes on, unless its condition `holds` it
+	waiting = "" if restore and not (rec.o as Dictionary).is_empty() and not def.get("holds", false) else Cond.first_unmet(_when(), self)
 	if waiting == "":
 		_begin(restore)
 	B.dirty()

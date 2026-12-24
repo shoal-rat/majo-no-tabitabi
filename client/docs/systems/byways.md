@@ -133,6 +133,10 @@ done and won). Written at every node and every finished objective, restored ther
 (`o`). A journey without the field starts with none; a quest or node that is no longer in the data lapses and may be
 offered again.
 
+`start()` runs before the journey is on, under a sky that does not know its hour yet. So what is under way goes on one
+frame of the journey later (`_go_on()`): first everybody stands where their story has them, whoever is in sight included,
+then the nodes are set up again. What had been begun stays begun, whatever its `when` says by then.
+
 ## Writing one
 
 A row in a pack of `data/byways/index.json`:
@@ -183,6 +187,9 @@ lies still), `gem.gdshader` (cut stones), `picture.gdshader` (the framed drawing
 not quite there) are the five of this folder.
 
 ## Tests
+
+`tests/test_byways_load.gd`: a journey left in the middle and gone on with through the real Continue: the hour, whoever stood
+beside her, the postman on his road, the barrow, the ovens.
 
 `tests/test_byways.gd`: the data, the places against ground, water, colliders and the wind's passes, the air from ring to
 ring of every race (hers as wide as she is, and the other one's curve), every lasting change
