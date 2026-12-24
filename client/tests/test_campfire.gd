@@ -4,6 +4,7 @@ extends RefCounted
 
 const Brews := preload("res://systems/campfire/brews.gd")
 const Thoughts := preload("res://systems/campfire/thoughts.gd")
+const Guest := preload("res://systems/campfire/guest.gd")
 const FLAT := Vector2(1500.0, 300.0)
 
 var t
@@ -29,6 +30,7 @@ func run(t_) -> void:
 	ui = g.sys("ui")
 	_rules()
 	_words()
+	_who()
 	var before := [g.mode, P.pos, sv.state.duplicate(true), sv.started, sv.disabled]
 	sv.disabled = true
 	sv.started = true
@@ -43,6 +45,7 @@ func run(t_) -> void:
 	await _brews()
 	await _leave()
 	await _own()
+	_company()
 	F.start()
 	g.params.erase("god")
 	sv.state = before[2]
@@ -238,6 +241,57 @@ func _own() -> void:
 	t.ok(F.own.root == null and F.spots.is_empty(), "left behind it goes out")
 	var steep := _steep()
 	t.ok(not F.own.good(steep), "not on a slope")
+
+
+## Who comes by which light, all lands, many evenings.
+func _who() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var day := {}
+	var dark := {}
+	for i in 600:
+		for land in Guest.WHO:
+			if land not in ["day", "night"]:
+				day[Guest.pick(land, false, rng)] = true
+				dark[Guest.pick(land, true, rng)] = true
+	t.ok(day.has("robin") and not day.has("owl") and not day.has("hedgehog"), "a robin by day, owl and hedgehog keep to the dark")
+	t.ok(dark.has("owl") and dark.has("hedgehog") and not dark.has("robin"), "and by night the other way round")
+	var known: Array = Guest.PLACE.keys()
+	t.ok((day.keys() + dark.keys()).all(func(k): return k == "" or k in known), "every one of them knows how near it dares")
+
+
+## Each comes from ahead, over the ground (the owl through the air), sits down by the fire looking into it, and goes again.
+func _company() -> void:
+	for kind: String in Guest.PLACE:
+		var c = Guest.come(kind, at, Basis.IDENTITY)
+		if c == null:
+			t.ok(false, kind + " finds a way to the fire")
+			continue
+		var most := 0.0                                  # m a step: nobody jumps
+		var high := 0.0
+		var n := 0
+		var last: Vector3 = c.node.global_position
+		while not c.there and n < 3600:
+			c.update(1.0 / 60.0)
+			n += 1
+			var p: Vector3 = c.node.global_position
+			most = maxf(most, Vector2(p.x - last.x, p.z - last.z).length() if n > 1 else 0.0)
+			high = maxf(high, p.y - W.height_at(p.x, p.z))
+			last = p
+		var to_fire: Vector3 = at - c.node.global_position
+		t.ok(c.there and n < 1500, "%s is there after %.0f s" % [kind, n / 60.0])
+		t.ok(absf(Vector2(to_fire.x, to_fire.z).length() - Guest.PLACE[kind][0]) < 0.12, "%s: as near as it dares" % kind)
+		t.ok(absf(angle_difference(c.node.rotation.y, atan2(to_fire.x, to_fire.z))) < 0.1 and most < 0.09, "%s: its face to the flames, no leap on the way (%.3f m)" % [kind, most])
+		t.ok(high > 1.5 if kind == "owl" else high < 0.02, "%s: %.1f m over the grass" % [kind, high])
+		for i in 90:
+			c.update(1.0 / 60.0)
+		t.ok(absf(c.node.global_position.y - W.height_at(c.node.global_position.x, c.node.global_position.z)) < 0.02, kind + " sits on the ground")
+		c.leave()
+		for i in 2400:
+			if c.node == null:
+				break
+			c.update(1.0 / 60.0)
+		t.ok(c.node == null, kind + " is gone in the end")
 
 
 # ---- small things ------------------------------------------------------------------------------------------------------
