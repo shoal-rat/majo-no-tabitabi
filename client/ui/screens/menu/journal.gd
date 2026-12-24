@@ -5,7 +5,8 @@ extends Control
 ## in story order, active first and main first inside, the byways (menu/roadside.gd) in a chapter of their own after the
 ## episode under way; opens on what she follows, else on the bookmark, the first leaf.
 ## Keys: ← → sub-page, ↑ ↓ entry, F filter, Enter follow, X set aside. Sources: ui.providers.journal / lore (web shapes), notes from the save
-## (elementNotes), wilds from the wilds system (menu/wilds.gd).
+## (elementNotes), wilds from the wilds system (menu/wilds.gd). In a journal from before, the lore begins with what is new
+## since (menu/addenda.gd).
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
@@ -15,6 +16,7 @@ const Bookmark = preload("res://ui/screens/menu/bookmark.gd")
 const Notes = preload("res://ui/screens/menu/notes.gd")
 const Wilds = preload("res://ui/screens/menu/wilds.gd")
 const Roadside = preload("res://ui/screens/menu/roadside.gd")
+const Addenda = preload("res://ui/screens/menu/addenda.gd")
 
 const MODES: Array[String] = ["quests", "lore", "notes", "wilds"]
 const FILTERS: Array[String] = ["all", "active", "done"]
@@ -142,6 +144,13 @@ func show_page() -> void:
 	render()
 
 
+## Turned up at what is new since this journal was last open.
+func open_addenda() -> void:
+	mode = "lore"
+	render()
+	menu.refresh_hints()
+
+
 ## keep: the id of the entry to stay on.
 func render(keep := "") -> void:
 	if sp.is_empty():
@@ -175,7 +184,7 @@ func render(keep := "") -> void:
 	elif mode == "wilds":
 		data = Wilds.entries(ui)
 	else:
-		data = lore
+		data = (Addenda.rows() if not ui.model.sample.has("lore") else []) + lore
 	K.clear(list_box)
 	K.free_ghost(sp.det)
 	K.clear(sp.det)
@@ -193,7 +202,11 @@ func render(keep := "") -> void:
 		heads[c.list[0]] = c
 	var rows := []
 	var first := true
+	var notes := mode == "lore" and data[0].has("addenda")
 	for q in data:
+		if notes and (first or not q.has("addenda")):
+			K.chapter(list_box, G.t("addenda.name" if first else "ui.journal.lore"), "", false, first)
+			notes = first
 		if heads.has(q):
 			var ch: Dictionary = heads[q]
 			K.chapter(list_box, ch.title, ch.count, ch.done == ch.of, first)
@@ -219,8 +232,11 @@ func render(keep := "") -> void:
 					K.row_icon(r, "pin", 15.0, T.WINE)
 				K.row_chip(r, Roadside.chip(q), not done and not q.get("aside", false))
 			_:
-				K.row_icon(r, "ema", 16.0, T.INK2)
-				K.row_title(r, str(q.get("title", "")))
+				if q.has("addenda"):
+					Addenda.row(r, q)
+				else:
+					K.row_icon(r, "ema", 16.0, T.INK2)
+					K.row_title(r, str(q.get("title", "")))
 		rows.append(r)
 	var start := 0
 	if mode == "quests":
@@ -323,6 +339,9 @@ func _detail(i: int) -> void:
 	if q.get("road", false):
 		Roadside.detail(flow, q, _objective, _changed)
 		return
+	if q.has("addenda"):
+		Addenda.detail(flow, q, data, menu, func(k: int): nav.set_i(k))
+		return
 	var v := K.det_flow(flow)
 	if mode == "lore" and q.get("id") == "c_e1_page":
 		var leaf := preload("res://ui/widgets/story_leaf.gd").new()
@@ -418,6 +437,9 @@ func keys(inp) -> void:
 		K.sfx("ui_move", 0.5)
 		return
 	if nav:
+		if data[nav.i].has("addenda") and inp.confirm(true):
+			Addenda.mark(menu, data[nav.i])
+			return
 		if data[nav.i].get("bookmark", false) and inp.confirm(true):
 			var q: Dictionary = data[nav.i]
 			if q.has("clue"):
@@ -438,6 +460,8 @@ func hints() -> Array:
 		if Roadside.rows().size():
 			out.append(["byways.ui.hintFollow", {"key": "A" if ui.input.using_pad else "Enter"}])
 			out.append(["byways.ui.hintAside", {"key": "RS" if ui.input.using_pad else "X"}])
+	elif mode == "lore" and data.size() and data[0].has("addenda"):
+		out.append(["addenda.hint", {"key": "A" if ui.input.using_pad else "Enter"}])
 	return out
 
 

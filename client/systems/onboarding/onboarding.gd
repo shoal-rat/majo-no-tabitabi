@@ -13,8 +13,11 @@ extends Node
 ##   .state → {cur, t, gap, done}
 ## s = {play_t, walk_t, broom_t, broom_total, road_t, respawned, look_acc, cur, at}. Beats whose systems are absent
 ## (elements, combat, wilds) simply never come up.
+##
+## A journal from before the land grew gets a page about it, once (addenda.gd).
 
 const GAP := 20.0   # seconds between two cards (tests: --tipGap=n)
+const Addenda := preload("res://systems/onboarding/addenda.gd")
 
 const FLIGHT_LESSONS := ["broom_call", "broom_climb", "boost", "empty", "dive", "land", "rings"]
 
@@ -28,6 +31,7 @@ const START := {"has_flown": false, "play_t": 0.0, "walk_t": 0.0, "broom_t": 0.0
 	"look_acc": 0.0, "gap_t": 8.0, "cur": null, "cur_t": 0.0, "skip": null, "scan_t": 0.0, "at": 0.0}
 var s := START.duplicate()
 var evs: Dictionary = {}
+var addenda: Addenda
 
 
 func setup() -> void:
@@ -44,7 +48,10 @@ func setup() -> void:
 
 ## Completion lives in the save. Live key presses, the active coach and
 ## unfinished actions belong only to the journey that observed them.
-func _start(_event) -> void:
+func _start(event) -> void:
+	addenda = Addenda.new()
+	if not (event is Dictionary and event.get("loaded", false)):
+		Addenda.begun()
 	var ui = G.sys("ui")
 	if ui:
 		ui.coach({}, &"onboarding")
@@ -373,6 +380,8 @@ func _process(dt: float) -> void:
 				continue
 			if evs.has(b.id) or (b.get("check") is Callable and not b.get("shown_only", false) and G.mode == "play" and _safe(b.check)):
 				_mark(b, "known")
+	if addenda:
+		addenda.tick(dt, s.cur == null and _danger_t <= 0.0 and not _busy() and not _rings_running())
 	var cur = s.cur
 	if cur:
 		if _busy() or _flight_paused(cur.id) or (_danger_t > 0.0 and not _compact):
