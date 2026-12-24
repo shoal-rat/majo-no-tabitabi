@@ -11,6 +11,8 @@ const TURNS := 12              # places round her at each height
 const COVER := 0.15            # m of the leg under the hip joint nobody ever sees
 const SLACK := 0.004           # share of the lines that may graze a hem
 
+const Lap := preload("res://actors/lap_drape.gd")
+
 var t
 var g
 var P
@@ -20,7 +22,8 @@ var sk: Skeleton3D
 var gp: Array[Transform3D] = []
 var parts: Array = []
 var marks := []                # [part, vertex]: the points nobody may see
-var worst := {}
+var board := false
+var seen_at := []              # [part, vertex] of what was seen in the last look
 
 
 func run(t_) -> void:
@@ -127,6 +130,7 @@ func _watch(outfit: String, name: String, start: Callable, times: Array) -> void
 	g.sys("camera").set_behind(0.6)
 	g.sys("camera").snap()
 	await _ticks(40)
+	board = name == "bench"
 	await start.call()
 	var f := 0
 	var most := 0.0
@@ -208,6 +212,11 @@ func _look() -> Array:
 		var p: PackedVector3Array = part.p
 		for i in (part.i as PackedInt32Array):
 			faces.append(p[i])
+	if board:                            # the plank she sits on, as the benches of this world are made
+		var hip := gp[sk.find_bone("J_Bip_C_Hips")].origin
+		var corner := [Vector3(-0.6, 0, -0.30), Vector3(0.6, 0, -0.30), Vector3(0.6, 0, 0.13), Vector3(-0.6, 0, 0.13)]
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			faces.append(Vector3(hip.x, hip.y - Lap.SEAT - 0.004, hip.z) + corner[i])
 	var tm := TriangleMesh.new()
 	tm.create_from_faces(faces)
 	var at: Vector3 = gp[sk.find_bone("J_Bip_C_Hips")].origin
@@ -217,6 +226,7 @@ func _look() -> Array:
 	var free: bool = P.state in ["air", "glide", "broom"] and P.pos.y - ground > 1.2
 	var seen := 0
 	var all := 0
+	seen_at.clear()
 	var from := {}
 	var inv := root.affine_inverse()
 	for k in TURNS:
@@ -235,6 +245,7 @@ func _look() -> Array:
 				var way := (lens - p).normalized()
 				if tm.intersect_segment(p + way * 0.004, lens).is_empty():
 					seen += 1
+					seen_at.append(mark)
 					var key := "%d°%s" % [roundi(rad_to_deg(wrapf(yaw - atan2(root.basis.z.x, root.basis.z.z), -PI, PI))), " low" if pitch > 0.5 else ""]
 					from[key] = from.get(key, 0) + 1
 	var best := ""

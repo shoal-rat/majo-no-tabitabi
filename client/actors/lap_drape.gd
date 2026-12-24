@@ -547,10 +547,10 @@ func _drape(sk: Skeleton3D) -> void:
 	for j in COUNT:
 		var d := _directions[j]
 		var side := 1.0 if d.y > 0.0 else -1.0
-		var mask_l := smoothstep(-0.49, 0.14, d.x - l.x)
-		var mask_r := smoothstep(-0.49, 0.14, r.x - d.x)
+		var mask_l := smoothstep(-0.49 if _festival else -0.60, 0.14, d.x - l.x)
+		var mask_r := smoothstep(-0.49 if _festival else -0.60, 0.14, r.x - d.x)
 		var reach := maxf(left * side * mask_l, right * side * mask_r)
-		var angle := clampf((reach - 0.50) * 0.88 if not _festival else reach - 0.40, 0.0, 1.6)
+		var angle := clampf(reach - 0.40 if _festival else (reach - 0.38) * 0.92, 0.0, 1.6)
 		angle *= smoothstep(0.025, 0.68, absf(d.y))
 		# Lift as the knee arrives, trail it briefly on the way down.
 		angle = maxf(angle, lerpf(_fold[j],angle,follow))
@@ -559,7 +559,7 @@ func _drape(sk: Skeleton3D) -> void:
 		var breeze := maxf((_wind.z*d.y + _wind.x*d.x) + 0.3*_wind.y,0.0)
 		var billow := minf(0.145, breeze*0.042) * (0.82 + 0.18*sin(_t*6.4 + j*PI/4))
 		angle += billow*absf(d.y)
-		var lateral := maxf(0.0, (l.x if d.x > 0 else -r.x) - 0.12) * d.x * absf(d.x)
+		var lateral := maxf(0.0, (l.x if d.x > 0 else -r.x) - (0.12 if _festival else 0.04)) * (1.0 if _festival else 1.4) * d.x * absf(d.x)
 		lateral += billow*d.x
 		var hinge := Vector3(0, 0.052, side * (0.046 if _festival else 0.053))
 		var basis := Basis(Vector3.BACK, lateral*(1.0-weight)) * Basis(Vector3.RIGHT, -side*angle*(1.0-weight))
