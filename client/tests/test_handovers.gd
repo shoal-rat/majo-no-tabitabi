@@ -29,6 +29,8 @@ func run(t_) -> void:
 	await g.sys("world").settle(base)
 	await _ticks(4)
 	await _wheel()
+	await _dodge()
+	await _fall()
 	I.sim_release_all()
 	g.params.erase("wings")
 	P.hp = P.max_hp
@@ -77,5 +79,44 @@ func _up(h: float) -> void:
 
 
 ## A dodge cut short by the wings is over: magic and walls are hers again.
+func _dodge() -> void:
+	await _up(60.0)
+	P.dodge_cd = 0.0
+	P.air_dodge = true
+	t.ok(P._start_dodge(P._zero_input()) and P.dodge_t > 0.3, "she dodges in the air")
+	I.sim_down("jump")
+	P._start_glide()
+	t.eq(P.state, "glide", "and opens her wings")
+	await _ticks(60)
+	t.ok(P.state == "glide" and P.dodge_t <= 0.0, "a second later the dodge is behind her (%.2f s left)" % P.dodge_t)
+
+
 ## Caught by the wings, a long fall is not charged when she touches the grass.
+func _fall() -> void:
+	await _up(90.0)
+	for i in 60 * 4:
+		await t.physics_frame
+		if P.vel.y < -27.0:
+			break
+	t.ok(P.vel.y < -24.5, "she falls hard (%.1f m/s)" % P.vel.y)
+	I.sim_down("jump")
+	P._start_glide()
+	await _ticks(90)
+	t.ok(P.state == "glide" and P.vel.y > -8.0, "the wings hold her (%.1f m/s)" % P.vel.y)
+	P.body.global_position.y = P.ground_y_at(P.pos.x, P.pos.z, P.pos.y) + 1.2
+	P.vel = Vector3(0, -1.0, 0)
+	P.set_state("air")                                       # she lets the wings go a step above the ground
+	var hard := [0.0]
+	var cb := func(ev): hard[0] = float(ev.speed)
+	g.on("player:land", cb)
+	var hp: float = P.hp
+	for i in 60:
+		await t.physics_frame
+		if P.state == "ground":
+			break
+	g.off("player:land", cb)
+	t.eq(P.state, "ground", "she is down")
+	t.ok(P.hp >= hp and hard[0] < 9.0, "a step down is a step down (hp %.0f of %.0f, %.1f m/s)" % [P.hp, hp, hard[0]])
+
+
 ## Over a wall: the camera keeps its side, and the jump in the air is hers again.
