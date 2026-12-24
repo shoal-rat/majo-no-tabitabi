@@ -98,7 +98,7 @@ func _build_knot() -> void:
 	knot.set_meta("ring", U.drawer(knot, Rect2(4, 0, 21, 21), func(ci):
 		if _knot_id != "":
 			Cords.draw(ci, _knot_id, Vector2(10.5, 10.5), 9.0, G.sys("knots").tint(_knot_id).lightened(0.25))))
-	knot.set_meta("lb", U.label(knot, "", "display", 11.5, T.STAR, 600, 0.08, true, 1.0))
+	knot.set_meta("lb", U.label(knot, "", "body", 12.5, T.STAR, 400, 0.08, true, 1.0))
 	knot.set_meta("time", U.drawer(knot, Rect2(0, 18, 10, 3), func(ci):
 		if _knot_id != "":
 			ci.draw_line(Vector2(9, 1.5), Vector2(9 + (ci.size.x - 18) * _knot_k, 1.5), T.a(G.sys("knots").tint(_knot_id).lightened(0.3), 0.95), 1.6, true)))
@@ -141,7 +141,7 @@ func _build_brew() -> void:
 	brew.set_meta("ring", U.drawer(brew, Rect2(6, 4, 13, 13), func(ci):
 		ci.draw_circle(Vector2(6.5, 6.5), 2.6, _brew_col, true, -1.0, true)
 		ci.draw_arc(Vector2(6.5, 6.5), 5.4, -PI * 0.5, -PI * 0.5 + TAU * maxf(0.02, _brew_f), 28, _brew_col, 1.7, true)))
-	brew.set_meta("lb", U.label(brew, "", "display", 11.5, T.STAR, 600, 0.08, true, 1.0))
+	brew.set_meta("lb", U.label(brew, "", "body", 12.5, T.STAR, 400, 0.08, true, 1.0))
 	status_row.add_child(brew)
 	brew.visible = false
 
