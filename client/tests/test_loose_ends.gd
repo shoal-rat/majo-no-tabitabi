@@ -1,0 +1,68 @@
+extends RefCounted
+## What only goes wrong the second time, or behind her back: logs that pile up, trees that refuse to burn, a craft the dial
+## does not hear of, a cairn read just before she leaves, the sea built before the ground, bare ground that grows grass
+## again, bald sheep, the rain without a name on the map, the frame under the menu, spray over a lake.
+
+const Look := preload("res://systems/look/look.gd")
+const Sheep := preload("res://systems/life/herds_sheep.gd")
+const MapPage := preload("res://ui/screens/menu/map.gd")
+const CraftData := preload("res://systems/craft/craft_data.gd")
+
+var t
+var g
+var P
+
+
+func run(t_) -> void:
+	t = t_
+	await t.boot()
+	g = t.root.get_node("G")
+	P = g.sys("player")
+	var mode: String = g.mode
+	var home: Vector3 = P.pos
+	g.mode = "play"
+	await _woodpile()
+	g.mode = mode
+	P.teleport(home)
+
+
+## The logs of the first lesson: whoever comes back finds the same pile, not one more.
+func _woodpile() -> void:
+	var C = g.sys("craft")
+	var had := g.params.has("craft")
+	g.params["craft"] = true
+	var s: Dictionary = CraftData.SITES.filter(func(q): return q.kind == "woodpile")[0]
+	var at := Vector3(float(s.x), g.sys("world").height_at(float(s.x), float(s.z)), float(s.z))
+	var away := at + Vector3(500.0, 0.0, 0.0)
+	var visit := func(p: Vector3) -> int:
+		P.teleport(p, false)
+		await t.frames(2)
+		C.lessons._site_t = 0.0
+		C.lessons._update_sites(0.1)
+		return C.parts.size()
+	await visit.call(away)
+	var before: int = C.parts.size()
+	var laid: int = await visit.call(at) - before
+	t.eq(laid, s.parts.size(), "the pile lies there")
+	for i in 3:
+		await visit.call(away)
+		await visit.call(at)
+	t.eq(C.parts.size() - before, laid, "after three more visits there is still one pile")
+	var kept = C.parts.back()
+	kept.global_position = away
+	await visit.call(away)
+	t.eq(C.parts.size() - before, 1, "what she took along stays with her, the rest goes")
+	C.remove_part(kept)
+	if not had:
+		g.params.erase("craft")
+
+
+## Forty trees that were put out must not keep the next one from burning.
+## With the thread or the rewind learnt, two keys are held instead of tapped: the dial says so from then on.
+## A cairn can be read only once: what it shows is noted with the stone, not with the word that comes later.
+## Behind the title the ground is laid over many frames: the sea waits for it.
+## Paved ground stays bare while she walks: the rings that hold nothing are not drawn, at any step.
+## The wool is laid out for every new flock (a second journey bakes them again).
+## Rain on its way has no badge on the map, only its name.
+## The world stands still under the menu's paper. A new size of the window empties that frame: it is drawn once more.
+## Spray torn off a lake falls back onto the lake, however high it lies.
