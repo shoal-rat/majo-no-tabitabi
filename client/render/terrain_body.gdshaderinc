@@ -797,6 +797,20 @@ void fragment() {
 			float run = length(broad.xy), ny = mix(lay.y, min(broad.z, 0.35), 0.75);
 			wn = normalize(mix(lay, vec3(vec2(broad.x, -broad.y) / max(run, 1e-3) * sqrt(1.0 - ny * ny), ny).xzy, steep * smoothstep(0.1, 0.3, run)));
 		}
+		// The fire mountain (systems/world/dykes.gd gully()): rain has cut its flanks into gullies that run straight down, and on
+		// some of the ribs between them the last lava lies in long dark tongues.
+		float cut = 0.0, lava = 0.0;
+		vec2 cone = xz - vec2(-1665.0, -1290.0);
+		float cone_d = length(cone);
+		if (cone_d < 560.0 && on_ground > 0.5) {
+			float ca = atan(cone.y, cone.x), k = smoothstep(130.0, 205.0, cone_d) * (1.0 - smoothstep(420.0, 560.0, cone_d)) * smoothstep(0.1, 0.22, slope);
+			float ph = 15.0 * ca + 1.7 * sin(cone_d / 90.0) + 2.1 * sin(2.0 * ca + 0.7);
+			cut = k * smoothstep(0.1, 1.0, cos(ph) + 0.8 * (g2 - 0.5));
+			wn = normalize(wn - vec3(-cone.y, 0.0, cone.x) / cone_d * (0.42 * k * sin(ph)));
+			float lp = 7.0 * ca + 1.1 * sin(cone_d / 120.0 + 2.0) + 1.2 * sin(3.0 * ca + 1.9), li = floor(lp / TAU + 0.5);
+			float reach = 230.0 + 230.0 * tr_h21(vec2(mod(li + 14.0, 7.0), 3.1)), off = abs(lp / TAU - li) + 0.3 * (g2 - 0.5) + 0.16 * (n2 - 0.5);
+			lava = k * smoothstep(0.03, -0.03, off - mix(0.07, 0.19, smoothstep(170.0, reach, cone_d))) * smoothstep(12.0, -12.0, cone_d + 60.0 * (g2 - 0.5) - reach);
+		}
 		face_n = wn;
 		// the face's own plane: metres along it and up it (the plan where it faces the sky)
 		bool top = wn.y > 0.8, side = abs(wn.x) > abs(wn.z);
@@ -854,6 +868,7 @@ void fragment() {
 			float rill = smoothstep(0.10, 0.0, abs(rl.b - 0.5)) * 0.6 + smoothstep(0.13, 0.0, abs(rl.g - 0.5)) * 0.7;
 			rc = mix(rc, beds * mix(vec3(1.06, 1.04, 1.0), vec3(0.66, 0.68, 0.76), clamp(rill, 0.0, 1.0) * steep), clay);
 		}
+		rc = mix(rc, vec3(0.088, 0.078, 0.098), 0.82 * lava) * (1.0 - vec3(0.24, 0.27, 0.2) * cut);
 		// (no stone is darker than a painter would lay it in: slate and gorge walls are a mid grey, or their shade is a hole)
 		rc *= 1.0 + 0.045 * (1.0 - smoothstep(0.06, 0.32, mv_lum(rc))) / max(mv_lum(rc), 0.03);
 		// (warm and cool zones, and a buttress of rusty stone here and there)
@@ -911,7 +926,10 @@ void fragment() {
 		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus);
 		if (green + 0.9 * stroke_k > 0.42) {
 			vec4 land_b = tr_land(lu, 2.0, home);
-			green = smoothstep(0.42, 0.58, green * smoothstep(0.5, 0.66, land_b.a) + 0.9 * stroke_k);   // (none on ash)
+			// (none on ash; near by its rim is an edge, not a mist, and it throws a little shade on the stone)
+			float ge = mix(0.015, 0.08, smoothstep(0.004, 0.05, aa)), gk = green * smoothstep(0.5, 0.66, land_b.a) + 0.9 * stroke_k + 0.22 * (zB.a - 0.5) * near;
+			green = smoothstep(0.5 - ge, 0.5 + ge, gk);
+			rc *= 1.0 - 0.34 * near * smoothstep(0.36, 0.5, gk) * (1.0 - green);
 			vec3 turf = c;
 			if (bare_rock) {   // on a ledge grows what the land round the wall does
 				float m3 = tr_noise(ground_noise, xz, 9.1, 0.0, mip).r, m4 = tr_noise(ground_noise, xz, 23.0, 0.45, mip).g, sunk = smoothstep(0.12, 0.5, px);
@@ -930,6 +948,13 @@ void fragment() {
 		float wetb = (1.0 - smoothstep(-0.2, 0.2, h - 1.3 - 2.6 * zB.b - 0.9 * stroke_k)) * smoothstep(-1.4, -0.3, h) * smoothstep(20.0, 45.0, f.b);
 		rc *= mix(vec3(1.0), mix(vec3(0.8, 0.85, 0.95), vec3(0.42, 0.47, 0.5), smoothstep(0.03, 0.2, mv_lum(rc))), wetb);   // (dark stone loses less by it)
 		rc = mix(rc, vec3(0.11, 0.13, 0.08), 0.5 * (1.0 - smoothstep(-0.2, 0.6, h)) * smoothstep(-2.5, -0.5, h));
+		// a wall that stands in a river: dark and wet a hand's breadth to a metre up, moss in its joints above that
+		if (close_by && steep > 0.5 && h < 9.0 && f.b < 45.0) {
+			float soaked = (1.0 - smoothstep(-0.12, 0.12, h - 0.5 - 1.1 * zB.b - 0.8 * stroke_k)) * smoothstep(0.5, 0.8, steep);
+			rc *= mix(vec3(1.0), vec3(0.6, 0.65, 0.7), soaked);
+			float seams = clamp(1.6 * fr.joint + 0.5 * fr.rim * smoothstep(0.5, 0.62, zB.g), 0.0, 1.0) * smoothstep(0.42, 0.6, zA.b + 0.25) * (1.0 - smoothstep(4.0, 9.0, h)) * (1.0 - soaked);
+			rc = mix(rc, ROCK_MOSS * (0.7 + 0.9 * zB.r), 0.8 * seams * near);
+		}
 		// the rock a fall runs down: dark and wet (so the white sheet reads against it)
 		float wetf = 0.0;
 		for (int i = 0; i < map_wet_n; i++) {

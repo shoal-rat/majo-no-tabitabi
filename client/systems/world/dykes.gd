@@ -4,8 +4,77 @@ extends "res://systems/world/crags.gd"
 ## out of the slope now, a few metres thick, broken into blocks, breached here and there. Every way and place lies in a breach.
 
 const DYKES := {"id": "dykes", "at": Vector2(-1665, -1290), "dip": Vector2.ZERO, "step": 0.0, "rise": 18.0, "wet": false, "seed": 211}
+## The mountain's middle, its eastern horn, and where a notch stands open beside its summit. In the height grid the rim has two
+## equal horns, and the mountain looks like a cat's head.
+const CONE := Vector2(-1665, -1290)
+const HORN := Vector2(-1528, -1290)
+const NOTCH := Vector2(-1742, -1146)
 const RAYS := 19
 const DARK := 0.56          # basalt, darker and colder than the cinder it stands in (the paint's shade, v_col.a)
+
+
+static var _worn := PackedInt32Array()     # the ground that has fallen in: nothing the plan has set stands on it
+
+
+## The crater's rim as it stands now: the eastern horn has fallen in to a long low shoulder with a few teeth.
+static func wear_rim(mp, h: PackedFloat32Array, n: int) -> void:
+	_worn = PackedInt32Array()
+	for spot: Vector2 in [HORN, NOTCH]:
+		var reach := 112 if spot == HORN else 44
+		var side := reach + 1          # (2 m a cell, both ways)
+		var i0 := int((spot.x + 2560.0) * 0.5) - reach / 2
+		var j0 := int((spot.y + 2560.0) * 0.5) - reach / 2
+		var out := (spot - CONE).normalized()
+		var d := PackedFloat32Array()
+		d.resize(side * side)
+		for j in side:
+			for i in side:
+				var k := (j0 + j) * n + i0 + i
+				var p := Vector2((i0 + i) * 2.0 - 2560.0, (j0 + j) * 2.0 - 2560.0)
+				var by := 0.0
+				if spot == HORN:
+					var cap := 203.0 + 5.0 * sin(p.x * 0.09 + p.y * 0.052) + 3.0 * sin(p.y * 0.19)
+					by = minf(0.0, (cap - h[k]) * 0.9)
+				else:
+					var q := p - spot
+					var along := q.dot(out.orthogonal()) / 10.0
+					by = -23.0 * exp(-along * along) * (1.0 - smoothstep(10.0, 38.0, absf(q.dot(out))))
+				if p.distance_to(spot) > reach - 2.0 or by > -0.02:
+					continue
+				d[j * side + i] = by
+				h[k] += by
+				if by < -0.5:
+					_worn.append(int((p.y + 2560.0) / CELL) * int(5120.0 / CELL) + int((p.x + 2560.0) / CELL))
+		mp.register_region("crater", i0, j0, side, side, d)
+
+
+## The flanks are cut into gullies that run straight down, fifteen of them (the paint draws them: render/terrain_body.gdshaderinc):
+## 1 on the floor of one, -1 on the rib between two.
+static func gully(p: Vector2) -> float:
+	var q := p - CONE
+	var a := q.angle()
+	return cos(15.0 * a + 1.7 * sin(q.length() / 90.0) + 2.1 * sin(2.0 * a + 0.7))
+
+
+## What the plan has planted on the steep ribs is gone: trees hold in the gullies and on the gentle ground below.
+func _strip() -> void:
+	var near := {}
+	for k in _ways:
+		for q: Vector4 in _ways[k]:
+			if Vector2(q.x, q.z).distance_to(CONE) < 560.0:
+				var e := ceili((q.w + 5.0) / 8.0)
+				for j in range(-e, e + 1):
+					for i in range(-e, e + 1):
+						near[Vector2i(floori(q.x / 8.0) + i, floori(q.z / 8.0) + j)] = true
+	for j in range(-128, 129):
+		for i in range(-128, 129):
+			var q := CONE + Vector2(i, j) * CELL + Vector2(1.5, 1.5)
+			var d := q.distance_to(CONE)
+			if d < 125.0 or d > 510.0 or gully(q) > 0.45 or near.has(Vector2i(floori(q.x / 8.0), floori(q.y / 8.0))):
+				continue
+			if W.height_at(q.x, q.y) > 14.0 and _lie(q).length() > 0.6:
+				_cover(q)
+	cells.append_array(_worn)
 
 
 func _init(world, falls: Array, ways: Dictionary) -> void:
@@ -27,6 +96,9 @@ func build() -> void:
 				rim = r
 		var q := c + d * (rim + rng.randf_range(10.0, 80.0))
 		_run(q, d, rng.randf_range(60.0, 220.0), rng.randf_range(5.0, 10.0), rng.randf_range(11.0, 27.0), rng)
+	for b: Array in blocks:
+		_stone(b[0], b[1], rng)
+	_strip()
 	ms = Time.get_ticks_msec() - t0
 
 

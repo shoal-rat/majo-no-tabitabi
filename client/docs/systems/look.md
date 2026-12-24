@@ -730,7 +730,10 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   ledge's height, z how deep the joints are, w how green the ledges.
 - **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, within ~50 m with the lawn's own leaves in
   it, here and there a garden hanging a few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (about
-  40°; on a talus close together, in grit), a dark wet foot with weed at the sea, wet rock where a fall runs. The Frostwatch's snow lies on ledges, heads and
+  40°; on a talus close together, in grit), a dark wet foot with weed at the sea, a hand's breadth to a metre of wet stone where a wall stands in a river and moss in
+  its joints above that, wet rock where a fall runs. On the fire mountain rain has cut gullies straight down the flanks and the
+  last lava lies in dark tongues on some ribs between them (the same gullies as in `systems/world/dykes.gd`: trees hold
+  there and nowhere else on the steep). The Frostwatch's snow lies on ledges, heads and
   gullies in drifts some 100 m long, and up the crown on ever steeper faces; the bare stone between is colder there, and
   nothing in the pattern is small enough to turn the wall to cloth from afar. A round hill turns to stone only from about
   38°, so it has one or two rock faces, not a rash of them. On a beach and on a

@@ -236,6 +236,7 @@ func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
 	streams.build(self, h, n)
 	_skerry(h, n)
 	preload("res://systems/world/skerries.gd").sink(self, h, n)
+	preload("res://systems/world/dykes.gd").wear_rim(self, h, n)
 	roads.grade_banks(self, h, n)
 
 

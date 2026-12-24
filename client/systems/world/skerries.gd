@@ -29,6 +29,9 @@ const CHIPS := [
 	[-2310, -1370, 7], [-688, -1294, 4], [-2066, 654, 5], [-2022, 712, 4], [-1612, 748, 4], [2262, -664, 4], [-1012, -1354, 5],
 	[2204, -678, 7], [1840, 918, 5], [2202, -650, 4], [2254, -612, 4],
 ]
+## The black needles of the Ink Cove (systems/regions/places/ink_cove.gd): x, z, how high, how wide at the foot (radius)
+const NEEDLES := [[-1637.0, -1513.0, 5.6, 2.5], [-1640.5, -1518.0, 8.8, 2.1], [-1634.2, -1517.8, 3.4, 1.5], [-1604.5, -1511.5, 4.9, 2.2],
+	[-1601.0, -1516.0, 7.3, 1.9], [-1607.8, -1517.0, 2.4, 1.2]]
 const HALF := 2560.0
 const STEP := 2.0
 
@@ -64,4 +67,7 @@ static func towers() -> Array:
 		out.append({"kind": "stack", "x": float(r[0]), "z": float(r[1]), "base": -7.0, "top": tall * lerpf(0.92, 0.74, smoothstep(10.0, 45.0, tall)) * rng.randf_range(0.9, 1.05),
 			"r": float(r[3]) * rng.randf_range(0.62, 0.84), "taper": rng.randf_range(0.6, 0.86), "sides": rng.randi_range(5, 7), "seed": rng.randi_range(1000, 900000),
 			"trees": 1 if tall > 16.0 and rng.randf() < 0.55 else 0, "autumn": false})
+	for r: Array in NEEDLES:
+		out.append({"kind": "stack", "x": float(r[0]), "z": float(r[1]), "base": -4.0, "top": float(r[2]), "r": float(r[3]), "taper": 0.5, "sides": 5,
+			"seed": int(-r[0]) * 31 + int(-r[1]), "trees": 0, "autumn": false})
 	return out

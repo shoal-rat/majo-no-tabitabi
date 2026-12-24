@@ -1647,15 +1647,6 @@ func _attach() -> void:
 		rng.seed = int(c.wall.seed)
 		for t: Array in c.trees:
 			_tree(_pick(rng, t[0]), t[1], t[2], rng, 0.24, Color(), t[3])
-		for b: Array in c.blocks:
-			_rock(b[0], b[1], rng)
-			if b[1] > 0.8:       # (as solid as it looks: a round of rock, the middle of it in the ground)
-				var ball := SphereShape3D.new()
-				ball.radius = float(b[1]) * 0.72
-				var lump := CollisionShape3D.new()
-				lump.shape = ball
-				lump.position = (b[0] as Vector3) - Vector3(0, float(b[1]) * 0.3, 0)
-				body.add_child(lump)
 	for c in _cyls:
 		if MP.under_rock(c[0], c[3]):
 			continue

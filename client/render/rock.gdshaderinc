@@ -65,10 +65,10 @@ MvRock mv_rock(vec2 q, float aa, float big, float built, bool close_by) {
 	float kf = 1.0 - smoothstep(0.05, 0.11, aa);
 	if (close_by && kf > 0.0) {
 		vec4 f = rock_cut(0.0, q, aa, vec2(2.2, 3.1), 0.25, 0.71);
-		r.tilt += (f.rg - FACET_REST.xy) * FACET_TILT * 0.42 * kf;
-		r.tone += 1.7 * (f.b - FACET_REST.z) * kf;
+		r.tilt += (f.rg - FACET_REST.xy) * FACET_TILT * 0.6 * kf;
+		r.tone += 2.3 * (f.b - FACET_REST.z) * kf;
 		float seam = rock_joint(f.a, 2.2, 0.02, aa);
-		r.joint = max(r.joint, seam * 0.6 * kf);
+		r.joint = max(r.joint, seam * 0.78 * kf);
 		float kl = 1.0 - smoothstep(0.025, 0.05, aa);
 		if (kl > 0.0)
 			r.lip = kl * max(rock_joint(rock_cut(0.0, q + vec2(0.035, 0.08), aa, vec2(2.2, 3.1), 0.25, 0.71).a, 2.2, 0.035, aa) - seam, 0.0);

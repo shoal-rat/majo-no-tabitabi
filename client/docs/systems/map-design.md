@@ -304,7 +304,8 @@ of rock read as an unfinished block. When the world loads, `systems/world/crags.
 against fourteen of them (`WALLS`: the Frostwatch and the rim of its tarn, the chalk coast, the table, the cedar gorge, the
 south cliffs, the spring's head, the long edge, the mirror lake, the west scarp, the lighthouse bluffs, two heads and the
 west shore), and `systems/world/skerries.gd` puts hewn stacks where the grid had cones in the sea. Neither writes any data:
-heights in, triangles out, one worker thread a wall. A wall lower than 18 m is dressed in a smaller measure.
+heights in, triangles out, one worker thread a wall. (What stands in the sea and the fire mountain's rim are changed in the
+grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_rim()`, called by `map_patch.gd`.) A wall lower than 18 m is dressed in a smaller measure.
 
 | | real place | what we took |
 |---|---|---|
@@ -313,7 +314,10 @@ heights in, triangles out, one worker thread a wall. A wall lower than 18 m is d
 | Ledges | Huangshan's pines, the Verdon's terraces | stone along the brink, turf with a torn rim behind it, a few trees together that lean out to the light |
 | Scree | the Wastwater Screes (Lake District) | half cones in the gullies, 28 to 34 degrees, flatter towards the toe, painted by the ground they run out on, the largest blocks furthest out: wall and meadow join in a slope |
 | Far blocks | the boulder field of the Cinque Torri (Dolomites) | round the two mountains a few great blocks have rolled 26 to 95 m out among the trees, small ones beside them |
-| Dykes | the walls that run out from Shiprock (New Mexico) | nineteen spokes of dark basalt down the flanks of the fire mountain (`systems/world/dykes.gd`), 5 to 9 m thick and up to 17 m high, broken into blocks, breached where a way or a place lies |
+| Dykes | the walls that run out from Shiprock (New Mexico) | nineteen spokes of dark basalt down the flanks of the fire mountain (`systems/world/dykes.gd`), 5 to 10 m thick and up to 27 m high, broken into blocks, breached where a way or a place lies |
+| The fire mountain's flanks | the rain gullies of the Koko Crater (Oahu), the lava tongues of the Teide (Tenerife) | fifteen gullies run straight down between ribs, on some ribs a long dark tongue of the last lava; trees hold in the gullies and on the gentle ground below, not on the ribs |
+| The fire mountain's rim | the broken rim of the Rano Kau (Rapa Nui) | the eastern horn has fallen in to a long low shoulder with a few teeth, a notch stands open beside the summit: no two horns alike |
+| Blocks | any foot of any cliff | heaps of two to five along the feet with gaps between them; along the paths under the Frostwatch stones from a fist to a table on both sides |
 | Sea stacks | the Duncansby Stacks and the Old Man of Hoy (Caithness, Orkney) | square-shouldered towers in level beds, a wave-cut foot, turf on the broad heads |
 
 - **They leave free what the island is played on** (`Crags.kept`): 3.5 m either side of every trail's line, the regions' own
@@ -324,7 +328,9 @@ heights in, triangles out, one worker thread a wall. A wall lower than 18 m is d
   narrower one is tried.
 - **Nothing grows inside them**: the ground they cover is marked (`map_patch.gd` `under_rock`, 4 m cells), and grass, trees
   and trunks keep off it.
-- **They are solid as drawn**, scree and stacks included (`landform_solid`, shapes `crag_*`), so she can stand on a ledge.
+- **Their ledges are no lids**: a brink stands at most 2.6 m and a twentieth of its face's height before the wall, and has
+  slumped, here more, there less, so no wall shows a box against the sky.
+- **They are solid as drawn**, scree, stacks and every block over half a metre included (`landform_solid`, shapes `crag_*`), so she can stand on a ledge.
 - **They wear the ground's own material** ([look.md](look.md) §Rock). The vertex colour says how: r 1, g 1 less what is
   weathered, b 0.5 for hewn rock, 0 for a broken piece that is stone on its upper side too (a ledge's brink), 1 for ground
   (the scree); between two of them the paint tears its own rim; a is the shade in corners and cracks.

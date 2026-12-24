@@ -17,10 +17,10 @@ extends RefCounted
 ## Where walls are dressed. at, r: the circle; wide: a pillar's width (m); beds: metres from break to break; proud: how far
 ## it stands out, in widths; rise: a wall lower than this gets none; tall: the share of the wall a pillar climbs; dip: the
 ## beds' fall (x, z; metres a metre); step: how much of every break is ledge on a wall that leans; wet: they stand in a lake
-## or a river as well; bar: a circle (x, z, r) that stays as it is.
+## or a river as well; bar: a circle (x, z, r) that stays as it is; ways: above this height stones line the paths.
 const WALLS := [
 	{"id": "frostwatch", "at": Vector2(64, -954), "r": 500.0, "wide": Vector2(36, 84), "beds": Vector2(48, 104), "proud": Vector2(0.17, 0.27),
-		"rise": 60.0, "tall": Vector2(0.35, 0.95), "dip": Vector2(0.16, 0.05), "step": 0.0, "top": 640.0, "seed": 11},
+		"rise": 60.0, "tall": Vector2(0.35, 0.95), "dip": Vector2(0.16, 0.05), "step": 0.0, "top": 640.0, "seed": 11, "ways": 40.0},
 	{"id": "tarn rim", "at": Vector2(92, -608), "r": 62.0, "wide": Vector2(5, 12), "beds": Vector2(4, 9), "proud": Vector2(0.2, 0.34),
 		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17},
 	{"id": "chalk coast", "at": Vector2(-980, 600), "r": 230.0, "wide": Vector2(20, 46), "beds": Vector2(18, 44), "proud": Vector2(0.16, 0.28),
@@ -234,7 +234,56 @@ func build() -> void:
 				if at.y > 3.0 and _open(q.x, q.y) and _lie(q).length() < 0.62 and not _in_the_way(at, out, size + 1.0, size + 1.0):
 					blocks.append([at, size])
 				q += Vector2.from_angle(rng.randf() * TAU) * (size + rng.randf_range(2.0, 6.0))
+	if wall.has("ways"):
+		_beside(rng)
+	for b: Array in blocks:
+		_stone(b[0], b[1], rng)
 	ms = Time.get_ticks_msec() - t0
+
+
+## A block that lies on the ground: five to seven uneven sides, a belly, a worn shoulder, a head that is not level. Its foot is
+## in the ground; one a walker could stumble over is solid.
+func _stone(at: Vector3, size: float, rng: RandomNumberGenerator) -> void:
+	var m := rng.randi_range(5, 7) if size > 1.2 else 5
+	var turn := rng.randf() * TAU
+	var long := rng.randf_range(1.0, 1.5)
+	var plan := PackedVector2Array()
+	for k in m:
+		var o := Vector2.from_angle(TAU * (k + rng.randf_range(-0.3, 0.3)) / m) * rng.randf_range(0.8, 1.1) * size
+		plan.append(Vector2(o.x * long, o.y).rotated(turn))
+	var tip := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.05, 0.45)
+	var high := size * rng.randf_range(0.6, 1.05)
+	var off := Vector2.from_angle(rng.randf() * TAU) * size * rng.randf_range(0.0, 0.25)
+	var rings: Array = []
+	for level: Array in [[-0.55, 0.95, 0.5], [0.18, 1.0, 0.95], [0.78, 0.72, 1.0], [0.92, 0.0, 1.0]]:
+		var pts := PackedVector3Array()
+		var tone := PackedFloat32Array()
+		for k in m:
+			var o: Vector2 = plan[k] * float(level[1]) * (rng.randf_range(0.86, 1.08) if level[1] > 0.0 else 1.0) + off * maxf(level[0], 0.0)
+			pts.append(at + Vector3(o.x, float(level[0]) * high + (o.dot(tip) + rng.randf_range(-0.07, 0.07) * size if level[0] > 0.0 else 0.0), o.y))
+			tone.append(level[2])
+		pts.append(pts[0])
+		tone.append(tone[0])
+		rings.append([pts, tone, 0.3 if level[0] > 0.7 else 0.0, false])
+	var grp := _group(Vector2(at.x, at.z))
+	_skin(grp.near, rings, grp if size > 0.55 else {})
+	if size > 2.2:
+		_skin(grp.far, [rings[0], rings[2], rings[3]], {})
+
+
+## Stones of all sizes on both sides of the paths through a mountain's scree: thick at the edge, thinning out away from it.
+func _beside(rng: RandomNumberGenerator) -> void:
+	for l: Dictionary in MP.trails.lines:
+		for i in l.pts.size() - 1:
+			var a: Vector2 = l.pts[i]
+			var b: Vector2 = l.pts[i + 1]
+			if a.distance_to(wall.at) > float(wall.r) or W.height_at(a.x, a.y) < float(wall.ways):
+				continue
+			for k in ceili(a.distance_to(b) / 1.8):
+				var side := (b - a).normalized().orthogonal() * (-1.0 if rng.randf() < 0.5 else 1.0)
+				var q := a.lerp(b, rng.randf()) + side * (1.3 + 4.2 * pow(rng.randf(), 1.8))
+				if _open(q.x, q.y):
+					blocks.append([Vector3(q.x, W.height_at(q.x, q.y), q.y), 0.13 + 0.8 * pow(rng.randf(), 3.2)])
 
 
 static func _shuffle(a: Array, rng: RandomNumberGenerator) -> void:
