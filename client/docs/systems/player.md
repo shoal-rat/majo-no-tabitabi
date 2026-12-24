@@ -154,6 +154,16 @@ wind, bank with her, cup the air on the last 2.6 m and go out in flakes. She lan
 takes no fall damage. The [patrols](combat.md#passing-a-patrol) hear a gliding witch at 0.45 of the distance. Where a
 [return bell](windbells.md) still sleeps the wind lends her nothing, and a flight that drifts in is set down.
 
+### Air that carries her
+
+Both ways of flying ask [the winds](winds.md) each tick. On the broom: `broom.air` (x, z a push to the side, y lift; it is
+added to her speed, and what a wall takes off her is counted without it) and `broom.carried` (0…1: she leans to one side in
+a warm column, and the lean has become a circle inside it; the lens comes round with her, `_pace` is how fast she goes; she
+takes the whole lean however slow that is, and slips only a third as far to the side).
+Lift does not brake her, and a dive through rising air is no faster. On the wings: `winds.under(pos)` in place of the
+elements' wind alone, and the same circle. The camera has `air` (she is carried: further back, looking up) and `air_open`
+(the top: wide, looking down over the land), both set by `systems/winds/signs.gd`.
+
 ### Low passes and overhangs
 
 Holding boost, forward and descend follows the land instead of starting the automatic brake.

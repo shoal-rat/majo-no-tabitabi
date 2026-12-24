@@ -97,6 +97,7 @@ func run(t) -> void:
 	t.ok(not hit.is_empty() and absf(hit.position.y - float(hero.top)) < 6.0, "the tallest tower is solid, its top at %.0f m (%s)" % [float(hero.top), str(hit.get("position"))])
 	_arch_clearance(t, space, L.arches[0])
 	_hewn(t, lf, space, hero)
+	_walls(t, w, lf, space)
 	var water = g.sys("water")
 	for p: Dictionary in L.pools:
 		t.ok(absf(water.level_at(float(p.x), float(p.z)) - float(p.level)) < 0.1, "pool %s holds water at %.1f m" % [p.id, float(p.level)])
@@ -111,6 +112,54 @@ func run(t) -> void:
 	t.ok(absf(p.pos.y - w.height_at(1310,-580)) < 0.45, "older saves stand on top of the rebuilt plateau")
 	sv.state = old
 	await t.settle_crowds()
+
+
+# The great walls wear pillars (crags.gd), solid ones, and none of them stands on a path or on what the data has put there.
+func _walls(t, w, lf, space: PhysicsDirectSpaceState3D) -> void:
+	t.ok(int(lf.stats.get("pillars", 0)) > 600 and int(lf.stats.get("crag_blocks", 0)) > 200, "pillars stand against the great walls (%s)" % str(lf.stats.get("pillars")))
+	var body: StaticBody3D = lf.root.get_node("landform_solid")
+	var under := func(p: Vector3) -> bool:
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 60.0, p + Vector3.UP * 0.6)
+		var hit := space.intersect_ray(q)
+		return not hit.is_empty() and hit.collider == body and str(body.shape_owner_get_owner(body.shape_find_owner(hit.shape)).name).begins_with("crag_")
+	var solid := 0
+	for mi in lf.root.find_children("crag_*_near", "MeshInstance3D", true, false):
+		var c: Vector3 = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX][0]
+		solid += int(under.call(Vector3(c.x, maxf(w.height_at(c.x, c.z), 0.0), c.z)))
+	t.ok(solid > 0, "and are solid")
+	var blocked := PackedStringArray()
+	for l: Dictionary in w._mp.trails.lines:
+		for i in l.pts.size() - 1:
+			for u in 3:
+				var q: Vector2 = l.pts[i].lerp(l.pts[i + 1], u / 3.0)
+				if under.call(Vector3(q.x, w.height_at(q.x, q.y), q.y)):
+					blocked.append("%s %s" % [l.id, q])
+	var kept: Dictionary = lf.Crags.kept(w)
+	for cell: Vector2i in kept:
+		for p: Vector4 in kept[cell]:
+			if under.call(Vector3(p.x, p.y, p.z)):
+				blocked.append(str(p))
+	t.ok(blocked.is_empty(), "every path and place lies open (%s)" % ", ".join(blocked.slice(0, 6)))
+	var trunks := 0
+	for key: String in w._cols:
+		if w._mp.touches(key) and w._cols[key].has("file"):
+			var raw = JSON.parse_string(FileAccess.get_file_as_string(w.DIR + "colliders/" + str(w._cols[key].file)))
+			for c: Array in w.placed_cylinders(key, raw.get("cyls", []) if raw is Dictionary else []):
+				trunks += int(w._mp.under_rock(c[0], c[3]) and int(c[5]) == w._flora_tag)
+	t.eq(trunks, 0, "no tree stands inside a pillar")
+	# before the cliffs the grid's cones are gone, and hewn stacks stand there
+	var Skerries := preload("res://systems/world/skerries.gd")
+	var left := 0
+	for r: Array in Skerries.ROCKS + Skerries.CHIPS:
+		left += int(w.height_at(r[0], r[1]) > 0.5)
+	t.eq(left, 0, "no cone of the height grid is left in the sea")
+	var standing := 0
+	for r: Dictionary in Skerries.towers():
+		var q := PhysicsRayQueryParameters3D.create(Vector3(r.x, 200.0, r.z), Vector3(r.x, 1.0, r.z))
+		var hit := space.intersect_ray(q)
+		standing += int(not hit.is_empty() and hit.collider == body and absf(hit.position.y - float(r.top)) < 8.0)
+	var due := Skerries.ROCKS.size() + Skerries.NEEDLES.size()
+	t.ok(standing == due, "%d of %d stacks and needles stand in their place, solid" % [standing, due])
 
 
 # The bay's rock is cut in flat faces with edges between them, steps back in ledges, and is solid where it is drawn.

@@ -43,6 +43,9 @@ offsets and `tile → [species, first, count]`.
   sees the same trees. A planted tree's number starts at `OWN` (100000): old saves keep their felled trees.
 - `placed_cylinders()` drops the colliders of trees that went and adds one for each new stem.
 - A stem on a slope starts lower, so its downhill side meets the ground.
+- A wood stands in groups: `_stand` lifts and lowers all plants of the plan together, some 40 m of them at a time, by 0.74 to
+  1.16, so no edge is an even hem. Cedars and the trees a place asked for (`trees` in `data/regions.json`) keep the height
+  they were given. A plant under a pillar of a great wall (`map_patch.gd` `under_rock`) is left out.
 - Stone pine, poplar, cherry and cedar are new to the bake: `enlist()` gives them a prototype row and an empty block.
 - `giants` in a land's row plants trees of a given height range on a loose grid of their own (`gap`), away from the brook: the
   Hollow Cedars' 555 cedars of 40 to 61 m, with the ordinary stand of maples, beeches and pines under them. A stem thicker than

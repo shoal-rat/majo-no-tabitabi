@@ -98,6 +98,66 @@ void main() {
 """
 
 
+## Coarse cloth has a vertex every few centimetres: one closed corner among open ones painted a square patch with a hard edge
+## on a back or a sleeve. The authoring bake lets each value take half of what its neighbours along the edges hold, EVEN times
+## over; corners at one place that look the same way count as one. Dense parts keep their shape.
+const EVEN := 3
+
+static func even(values: PackedByteArray, arr: Array) -> PackedByteArray:
+	var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx = arr[Mesh.ARRAY_INDEX]
+	if not idx is PackedInt32Array or values.size() != pos.size() or nrm.size() != pos.size():
+		return values
+	var one := PackedInt32Array()     # the shared corner of each vertex
+	one.resize(pos.size())
+	var at := {}
+	for i in pos.size():
+		var key := Vector3i((pos[i] * 5000.0).round())
+		var here: PackedInt32Array = at.get(key, PackedInt32Array())
+		one[i] = i
+		for j in here:
+			if nrm[j].dot(nrm[i]) > 0.3:
+				one[i] = j
+				break
+		if one[i] == i:
+			here.append(i)
+			at[key] = here
+	var now := PackedFloat32Array()
+	var share := PackedFloat32Array()
+	now.resize(pos.size())
+	share.resize(pos.size())
+	for i in pos.size():
+		now[one[i]] += values[i]
+		share[one[i]] += 1.0
+	for i in pos.size():
+		if share[i] > 0.0:
+			now[i] /= share[i]
+	var links := {}
+	for t in range(0, idx.size(), 3):
+		for k in 3:
+			var a := one[idx[t + k]]
+			var b := one[idx[t + (k + 1) % 3]]
+			if a != b:
+				links[Vector2i(mini(a, b), maxi(a, b))] = true
+	for pass_ in EVEN:
+		var sum := PackedFloat32Array()
+		sum.resize(now.size())
+		share.fill(0.0)
+		for e: Vector2i in links:
+			sum[e.x] += now[e.y]
+			sum[e.y] += now[e.x]
+			share[e.x] += 1.0
+			share[e.y] += 1.0
+		for i in now.size():
+			if share[i] > 0.0:
+				now[i] = lerpf(now[i], sum[i] / share[i], 0.5)
+	var out := values.duplicate()
+	for i in pos.size():
+		out[i] = clampi(roundi(now[one[i]]), 0, 255)
+	return out
+
+
 ## Each bake has submitted, synced and copied its output to ImageTextures.
 ## The two reusable pipelines and the local device outlive individual models.
 static func release() -> void:

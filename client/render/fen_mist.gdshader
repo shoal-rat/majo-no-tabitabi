@@ -43,7 +43,8 @@ void fragment() {
 	// far off it is one with the air over the land; near by it is the blue of the water it rises from
 	ALBEDO = mix(vec3(0.46, 0.62, 0.84), vec3(0.78, 0.87, 0.96), smoothstep(0.30, 0.72, bank)) * mix(1.0, 0.86, layer * 0.0 + mv_sky.y);
 	EMISSION = shine * near_wicks * (0.4 + 0.9 * bank);
-	ALPHA = clamp(d, 0.0, 0.34);
+	// (a sheet level with the eye is a line across the whole picture: there it is only a breath)
+	ALPHA = clamp(d, 0.0, mix(0.05, 0.34, smoothstep(0.012, 0.10, flat_)));
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 	ALBEDO = mv_surface_out(ALBEDO);
 }

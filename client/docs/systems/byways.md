@@ -18,8 +18,8 @@ It reads `state.story` and `state.quests` and never writes them. The main quest 
 | `marks.gd`, `marks/<kind>.gd` | what stays: lamps, mills, a cloud, a footbridge, a garden, a boat, a choir … |
 | `jobs.gd` | the day work on the two boards: which slip is up, what it pays |
 | `mail.gd` | letters that come back later, and the byways' own food |
-| `lens.gd`, `strip.gd`, `flash.gd` | the close look at something in her hands (it ends by itself when she is hit, falls or is no longer there); the slip of paper low on the screen for what the hands keep in step; signals of light |
-| `rider.gd`, `beast.gd`, `ghost.gd` | somebody else on a broom; a stag or a dog; prints in the grass of something nobody sees |
+| `lens.gd`, `strip.gd`, `flash.gd` | the close look at something in her hands (it ends by itself when she is hit, falls or is no longer there); the slip of paper low on the screen for what the hands keep in step, or for a sentence in pieces (`torn()`, the [winds](winds.md)' letter); signals of light |
+| `rider.gd`, `beast.gd`, `ghost.gd` | somebody else on a broom, or on foot (`foot`, `clip`); a stag or a dog; prints in the grass of something nobody sees |
 | `sign.gd`, `easel.gd`, `timber.gd` | the slip of paper by somebody with an offer; the sketchbook over the view; the beams and planks of the broken bridge |
 | `props.gd`, `props_*.gd` | their things, built in code with the finish of the world's dressing (`Props.make(name, arg)` finds the file) |
 

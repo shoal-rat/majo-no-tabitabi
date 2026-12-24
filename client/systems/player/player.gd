@@ -1826,10 +1826,16 @@ func _start_glide(asked := false) -> void:
 
 
 func _step_glide(dt: float, I: Dictionary) -> void:
+	var air = G.sys("winds")
+	# in a warm column a lean to one side becomes a circle, as on the broom
+	var round_ := 0.0
+	if air and not wind_landing and absf(I.mx) > 0.25 and I.my >= 0.0:
+		round_ = air.round_turn(pos, yaw, Vector2(vel.x, vel.z).length(), signf(I.mx))
+	broom.carried = Broom.damp(broom.carried, 1.0 if round_ > 0.0 else 0.0, 4.0, dt)
 	if I.wish > 0.0:
 		var want := atan2(I.wx, I.wz)
 		var d := angle_difference(yaw, want)
-		var rate := clampf(d * 3.0, -GLIDE_TURN, GLIDE_TURN)
+		var rate := -signf(I.mx) * round_ if round_ > 0.0 else clampf(d * 3.0, -GLIDE_TURN, GLIDE_TURN)
 		yaw += rate * dt
 		bank_t = clampf(-rate * 0.3, -0.6, 0.6)
 	else:
@@ -1841,10 +1847,9 @@ func _step_glide(dt: float, I: Dictionary) -> void:
 	vel.z = Broom.damp(vel.z, cos(yaw) * fwd, 2.4, dt)
 	var lift := 0.0
 	var tail := 0.0
-	var el = G.sys("elements")
-	if not wind_landing and el and el.has_method("wind_at"):
-		var w: Vector3 = el.wind_at(pos + Vector3(0, 1, 0))
-		lift = maxf(0.0, w.y)
+	if not wind_landing and air:
+		var w: Vector3 = air.under(pos + Vector3(0, 1, 0))
+		lift = w.y
 		tail = w.x * sin(yaw) + w.z * cos(yaw)
 		vel.x += w.x * 0.6 * dt
 		vel.z += w.z * 0.6 * dt

@@ -299,6 +299,9 @@ func setup() -> void:
 	if opening:
 		await _progress(0.26, "props")
 	_load_tables()
+	if _mp:
+		landforms = preload("res://systems/world/landforms.gd").new()
+		landforms.hew(self, _mp)
 	country.setup(self)
 	if q.get("name") != "low":
 		preload("res://systems/world/sea_stacks.gd").coast(root, details.material())
@@ -315,8 +318,7 @@ func setup() -> void:
 	plots.setup(self)
 	meadow.setup(_grass, understory._material)
 	botany.setup(root, _look_cls, str(q.get("name", "high")), meadow, _proto)
-	if _mp:
-		landforms = preload("res://systems/world/landforms.gd").new()
+	if landforms:
 		landforms.setup(self, _mp)
 	if not G.has_sys("water"):
 		_make_water()
@@ -337,6 +339,8 @@ func setup() -> void:
 	for pid in _protos: # instance prototypes are small (81, ~25 MB in all): load them once, up front
 		if not grove.takes(pid):
 			_proto(pid)
+	if landforms:
+		landforms.hewn()
 	var c := _camera()
 	var at: Vector3 = c.global_position if c else anchor("home")
 	if at == Vector3.INF:

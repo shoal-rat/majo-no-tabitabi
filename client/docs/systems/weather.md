@@ -27,6 +27,9 @@ answers whether it is raining at a point.
   - gate / collision / repair → arrival, hat / depart → farewell, at (−2160, −510), r 290 m
 
   The presets are `sky.CUES`. The blend is `1 − smoothstep(.6r, r, d)`.
+- **A passing cell.** `cell(fields, x, z, r)` puts a storm of its own over one place through the same cue (blend as above);
+  `cell(null)` takes it away and the story's cue comes back with the next check. The [winds](winds.md) use it for the one
+  cloud that crosses her way.
 - **Rain at a point.** `rain_at(p)` = mix(front rain, cue rain, cue weight) × (1 − lake clearing).
   `is_raining_at(x, z)` = `rain_at ≥ .34` and no roof (a physics ray up from 1 m over the ground). The elements'
   `is_raining_at` (spell rain first) asks it. That covers the wet status, fires going out and the audio rain bed.

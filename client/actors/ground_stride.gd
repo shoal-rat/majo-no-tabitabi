@@ -156,7 +156,7 @@ func _ankle(t: float, span: float) -> Vector3:
 	# down to follow it. Keep the heel and toe roll through that arc.
 	var drop := maxf(_height(t) - 0.035 - y, 0.0)
 	var length := sqrt(drop * drop + z * z)
-	var over := length - 0.708
+	var over := length - 0.7125
 	var ease := maxf(0.0, 0.042 - absf(over))
 	var fold := (maxf(0.0, over) + ease * ease / (4.0 * 0.042)) / maxf(length, 0.1)
 	var free := smoothstep(planted, planted + 0.032, t) * (1.0 - smoothstep(0.968, 1.0, t))
@@ -165,7 +165,7 @@ func _ankle(t: float, span: float) -> Vector3:
 
 func _height(t: float) -> float:
 	var wave := 0.5 + 0.5 * cos(2.0 * TAU * (t - planted * lead))
-	return lerpf(0.814 + 0.035 * wave, 0.841 - 0.056 * wave, jog)
+	return lerpf(0.826 + 0.038 * wave, 0.858 - 0.050 * wave, jog)
 
 
 ## Ankle targets are relative to the projected travel axis, not the
@@ -178,7 +178,8 @@ func shoe(foot: Vector3, s: float, path: Basis, sk: Skeleton3D) -> Vector3:
 
 
 ## The pelvis rises across the support leg in a walk but sinks on load
-## during a run. Respect both leg lengths, also in double support.
+## during a run. Respect both leg lengths, also in double support. She
+## walks tall: the knee under her keeps some 20 degrees, in a run 48.
 func pelvis(sk: Skeleton3D, path: Basis) -> Vector3:
 	var rise := _height(phase)
 	var sway := side * lerpf(0.024, 0.008, jog)
@@ -190,4 +191,4 @@ func pelvis(sk: Skeleton3D, path: Basis) -> Vector3:
 
 static func _ceiling(at: Vector3, x: float) -> float:
 	var d2 := (at.x - x) * (at.x - x) + at.z * at.z
-	return at.y + 0.035 + sqrt(maxf(0.02, 0.714 * 0.714 - d2))
+	return at.y + 0.035 + sqrt(maxf(0.02, 0.7185 * 0.7185 - d2))

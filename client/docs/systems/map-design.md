@@ -297,12 +297,46 @@ Measured 2026-12-10 (round 20 = the same build at `bc74164`):
   and two joint patterns on every rock pixel; the first place to look if high needs it back). Low: own GPU time
   8.9/11.6/9.9 → 10.1/10.6/10.0 ms, primitives +0.4 M (bay), +0.6 M (frost).
 
-## 7. Renders (scratch, not committed)
+## 7. The great walls
 
-Phase 1: `.tmp/map/overview.png` (the island with anchors, places, roads), `.tmp/map/design_map.png` (the designed
-heights), the paint-overs `.tmp/map/sketch_*.jpg`. Round 1 as built: `.tmp/map/compare_1.jpg` … `compare_4.jpg` (the
-12 vistas, the 4 sketch cameras and the journey start, before | after, same cameras, 10:30) and
-`.tmp/map/compare_map.jpg` (one pause-map crop per wonder, `tools/map/bake.sh --crop=…`).
-Round 21: `.tmp/rock/compare_1.jpg` … `compare_6.jpg` (15 of round 1's cameras plus three close ones: a tower face at
-40 m, the cliff arch at 60 m, the Frostwatch foot at 150 m; round 20 | round 21) and `.tmp/rock/compare_map.jpg`
-(one pause-map crop per landmark, before | after).
+A wall of the height grid is one plane from its foot to its crest: two metres a cell draw nothing smaller, so 200 to 670 m
+of rock read as an unfinished block. When the world loads, `systems/world/crags.gd` lays a second and a third size of form
+against thirteen of them (`WALLS`: the Frostwatch and the rim of its tarn, the chalk coast, the table, the cedar gorge, the
+spring's head, the long edge, the mirror lake, the west scarp, the lighthouse bluffs, two heads and the west shore; the
+painted downs have none, they are clay and rain rounds clay off), and `systems/world/skerries.gd` puts hewn stacks where the grid had cones in the sea, and the black needles of the Ink Cove. Neither writes any data:
+heights in, triangles out, one worker thread a wall. (What stands in the sea and the fire mountain's rim are changed in the
+grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_rim()`, called by `map_patch.gd`.) A wall lower than 18 m is dressed in a smaller measure.
+
+| | real place | what we took |
+|---|---|---|
+| Pillars | El Capitan and the Cathedral Rocks (Yosemite), the aiguilles of Chamonix | on the two mountains they end as needles, elsewhere broad and chiselled off; buttresses shoulder to shoulder with gullies between them, each climbing the fall line from break to break; at a break a slab has come off one side and leaves a ledge; the breaks lie in the beds of the mountain, which all dip one way |
+| Flakes and ribs | the exfoliating walls of the same valley | sheets that come out of the face higher up; small ribs a third as wide at the foot, so three sizes stand side by side |
+| Ledges | Huangshan's pines, the Verdon's terraces | stone along the brink, turf with a torn rim behind it, a few trees together that lean out to the light |
+| Scree | the Wastwater Screes (Lake District) | half cones in the gullies, 28 to 34 degrees, flatter towards the toe, painted by the ground they run out on, the largest blocks furthest out: wall and meadow join in a slope |
+| Far blocks | the boulder field of the Cinque Torri (Dolomites) | round the two mountains a few great blocks have rolled 26 to 95 m out among the trees, small ones beside them |
+| Dykes | the walls that run out from Shiprock (New Mexico) | fifteen fins of dark basalt that run out from the middle of the fire mountain (`systems/world/dykes.gd`), 3 to 7 m thick and up to 21 m high, broken into blocks, breached where a way or a place lies |
+| The fire mountain's flanks | the rain gullies of the Koko Crater (Oahu), the lava tongues of the Teide (Tenerife) | fifteen gullies run straight down between ribs, on some ribs a long dark tongue of the last lava; trees hold in the gullies and on the gentle ground below, not on the ribs |
+| The fire mountain's rim | the broken rim of the Rano Kau (Rapa Nui) | the eastern horn has fallen in to a long low shoulder with a few teeth, a notch stands open beside the summit: no two horns alike |
+| Blocks | any foot of any cliff | heaps of two to five along the feet with gaps between them; along the paths under the Frostwatch stones from a fist to a table on both sides; round its tarn heaps of scree, the large stones in the middle |
+| Sea stacks | the Duncansby Stacks and the Old Man of Hoy (Caithness, Orkney) | square-shouldered towers in level beds, a wave-cut foot, turf on the broad heads |
+
+- **They leave free what the island is played on** (`Crags.kept`): 3.5 m either side of every trail's line, the regions' own
+  ways, boards, open lines and the slot, every landmark, placement, small place and region spot, footings of old walls, the
+  way through under the arch, what one sees a fall over, the stray stars, cairns and
+  puzzles, a page's whole arena, and the line a ring course is flown along; nor does rock hang over
+  any of it. No pillar stands on a road, a stream or a stair,
+  before a fall, in a gully that would swallow it, or past a corner of the wall where nothing is behind it: there a
+  narrower one is tried.
+- **Nothing grows inside them**: the ground they cover is marked (`map_patch.gd` `under_rock`, 4 m cells), and grass, trees
+  and trunks keep off it.
+- **Their ledges are no lids**: a brink stands at most 2.6 m and a twentieth of its face's height before the wall, and has
+  slumped, here more, there less, so no wall shows a box against the sky.
+- **They are solid as drawn**, scree, stacks and every block over half a metre included (`landform_solid`, shapes `crag_*`), so she can stand on a ledge.
+- **They wear the ground's own material** ([look.md](look.md) §Rock). The vertex colour says how: r 1, g 1 less what is
+  weathered, b 0.5 for hewn rock, 0 for a broken piece that is stone on its upper side too (a ledge's brink), 1 for ground
+  (the scree); between two of them the paint tears its own rim; a is the shade in corners and cracks.
+- **Two meshes a group of 256 m**, near and far; the far one leaves out cracks, worn edges, ribs and every stone under two
+  metres. It takes over at 560 m; round the tarn, where the scree is thousands of small stones, at 300 m, with the stones from
+  0.9 m up. In all 1250 pillars, 3600 blocks and 190 k triangles near, cut in a second on the worker threads.
+
+`tests/test_landforms.gd` (`_walls`) sends a ray down on every trail and every kept place, and looks for trunks under rock.

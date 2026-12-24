@@ -4,7 +4,7 @@
 "resident2": [["_hair$", "#ad978d"], ["hairShade$", "#907c79"], ["hairGlint$", "#cfb6a7"], ["_coat$", "#6b4d38"], ["_blouse$", "#7a5a40"], ["_collar$", "#e6dac6"], ["_skirt$", "#54433b"]],
 "fran": [["_hair$", "#363f5c"], ["hairShade$", "#3f4768"], ["hairGlint$", "#5d6a94"], ["_(coat|hat|hatEdge)$", "#3a3b58"], ["_(lining|hatUnder)$", "#2c3052"], ["hatRibbon$|_accent$", "#b9525a"], ["_collar$", "#cfcfe0"], ["_blouse$", "#efe4dc"]],
 "saya": [["_hair$", "#4c4658"], ["hairShade$", "#3f394c"], ["hairGlint$", "#867e92"], ["_(coat|hat)$", "#54546f"], ["_(lining|hatUnder)$", "#40426a"], ["_blouse$", "#f6e8dc"], ["_collar$", "#6d7098"], ["hatRibbon$", "#d79ab4"]],
-"mother": [["_hair$", "#e6b9ad"], ["hairShade$", "#cb9f9b"], ["hairGlint$", "#ffe6da"], ["_blouse$", "#e6d3bd"], ["_collar$", "#f7ecda"], ["_skirt$", "#8d6c74"], ["_sash$", "#d8b79f"], ["shawl", "#ecdabb"]],
+"mother": [["_hair$", "#e6b09a"], ["hairShade$", "#cb988a"], ["hairGlint$", "#ffe6da"], ["_blouse$", "#e6d3bd"], ["_collar$", "#f7ecda"], ["_skirt$", "#8d6c74"], ["_sash$", "#d8b79f"], ["shawl", "#ecdabb"]],
 "father": [["_hair$", "#9f705e"], ["hairShade$", "#845c51"], ["hairGlint$", "#c7a08c"], ["_coat$", "#8b5441"], ["_blouse$", "#efe2d5"], ["_collar$", "#f7eddf"], ["_skirt$", "#54464a"], ["_leather$", "#5b4038"]],
 "exam": [["_hair$", "#974245"], ["hairShade$", "#7c373b"], ["hairGlint$", "#c9736e"], ["_(coat|hat|hatEdge)$", "#6d4c70"], ["_(lining|hatUnder)$", "#593c60"], ["hatRibbon$|_accent$", "#cf7f96"], ["_collar$", "#77507c"], ["_edge$", "#d697ab"], ["_blouse$", "#f6eae6"]],
 "innkeeper": [["_hair$", "#97593f"], ["hairShade$", "#7d4936"], ["hairGlint$", "#c3937a"], ["_blouse$", "#efe0c6"], ["_collar$", "#f4e7d0"], ["_skirt$", "#446468"], ["_sash$", "#e8d4b4"], ["shawl", "#e6c46c"]],

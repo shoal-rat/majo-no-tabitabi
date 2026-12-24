@@ -125,13 +125,13 @@ class Glass:
 		var z := x.cross(d)
 		var low: Array = []
 		var top: Array = []
-		var cut := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * 0.9
+		var cut := x.rotated(d, rng.randf() * TAU) * rng.randf_range(0.6, 1.1)
 		for i in sides:
 			var a := TAU * (i + rng.randf_range(-0.22, 0.22)) / sides
 			var r := wide * rng.randf_range(0.7, 1.15)
 			var o := x * cos(a) * r + z * sin(a) * r * 0.62
 			low.append(foot + o - d * 0.4)
-			top.append(foot + o * rng.randf_range(0.30, 0.55) + d * (long + o.dot(cut)))
+			top.append(foot + o * rng.randf_range(0.12, 0.40) + d * (long + 2.2 * o.dot(cut)))
 		var tone := rng.randf()
 		for i in sides + 1:                                      # the sides, then the cut
 			var c: Array = [low[i], low[(i + 1) % sides], top[(i + 1) % sides], top[i]] if i < sides else top
@@ -323,12 +323,19 @@ func _spray(s: Glass, tips: Array) -> void:
 		var rad: float = float(t[1]) * (0.88 + 0.10 * minf(1.0, behind * 2.0)) + s.rng.randf_range(-0.05, 0.16)
 		var r := lerpf(0.045, 0.24, pow(s.rng.randf(), 2.2)) * (1.0 - 0.5 * minf(1.0, behind))
 		s.drop(Vector3(c.x, c.y + sin(a) * rad, c.z - cos(a) * rad), r, Vector3(0, -1, 0), s.rng.randf_range(0.12, 0.85))
-	for q in int(26 * many):
+	for q in int(12 * many):                                 # splinters, a handful from one root: some fell into the ground when it burst
 		var end := q % 2 == 0
 		var x := (X0 if end else X1) + s.rng.randfn(0.0, 4.0) + (-4.0 if end else 5.0)
 		var z := ROOT + s.rng.randf_range(-6.0, 18.0)
-		var long := s.rng.randf_range(0.7, 2.6) * (1.0 if q % 7 else 1.7)
-		s.shard(on_ground(x, z, -0.2), Vector3(s.rng.randf_range(-0.35, 0.35), 1.0, s.rng.randf_range(0.05, 0.65)).normalized(), long, long * s.rng.randf_range(0.13, 0.22))
+		var steep := Vector2(ground(x + 0.8, z) - ground(x - 0.8, z), ground(x, z + 0.8) - ground(x, z - 0.8)).length() / 1.6
+		var tall := s.rng.randf_range(0.7, 2.4)
+		for i in 3 + s.rng.randi() % 3:
+			var a := s.rng.randf() * TAU
+			var far_ := (0.10 + 0.34 * s.rng.randf()) * minf(1.0, tall) if i else 0.0
+			var long := tall * (1.0 if i == 0 else s.rng.randf_range(0.25, 0.72))
+			var lean := Vector3(cos(a) * (0.12 + far_), 1.0, sin(a) * (0.12 + far_) + 0.22).normalized()
+			if steep < 0.9:                                      # (on the cliff they would hang in the air)
+				s.shard(on_ground(x + cos(a) * far_, z + sin(a) * far_, -0.12 * long), lean, long, long * s.rng.randf_range(0.075, 0.13) + 0.03)
 
 
 ## A splash that stood still: a ring of claws bending outwards, a tear off the tip of each.

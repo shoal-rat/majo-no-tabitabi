@@ -13,6 +13,9 @@ extends RefCounted
 ## Nothing here runs per frame.
 
 const Wonders := preload("res://systems/world/wonder_detail.gd")
+const Crags := preload("res://systems/world/crags.gd")
+const Dykes := preload("res://systems/world/dykes.gd")
+const Skerries := preload("res://systems/world/skerries.gd")
 const WAYTREE := "waytree"
 const GROUP := 160.0
 const NEAR := 560.0
@@ -32,6 +35,8 @@ var ready_ok := false
 var crag := false
 var stats := {}
 var _wonders: Wonders
+var _crags: Array[Crags] = []
+var _crag_task := -1
 var _task := -1
 var _q := "high"
 # worker results
@@ -45,6 +50,31 @@ var _fixed: Dictionary = {}      # tower ids a bridge stands on (no fused column
 var _foam_v := PackedVector3Array()   # r21: the surf ring round every tower foot in the sea (falls.gdshader mode 4)
 var _foam_uv := PackedVector2Array()
 var _foam_i := PackedInt32Array()
+
+
+## The pillars of the great walls, on worker threads while the rest of the world is set up. They need the ground, the paths
+## and the districts, no more; and they are done (hewn) before the first plant is read, for none grows under them.
+func hew(world, mp) -> void:
+	W = world
+	MP = mp
+	L = mp.L
+	var ways := Crags.kept(W)
+	for k in Crags.WALLS.size():
+		_crags.append(Crags.new(W, k, L.get("falls", []), ways))
+	_crags.append(Dykes.new(W, L.get("falls", []), ways))
+	_crag_task = WorkerThreadPool.add_group_task(func(k: int) -> void: _crags[k].build(), _crags.size())
+
+
+func hewn() -> void:
+	if _crag_task < 0:
+		return
+	WorkerThreadPool.wait_for_group_task_completion(_crag_task)
+	_crag_task = -1
+	var side := int(5120.0 / Crags.CELL)
+	MP.rock.resize(side * side / 8)
+	for c: Crags in _crags:
+		for k in c.cells:
+			MP.rock[k >> 3] |= 1 << (k & 7)
 
 
 func setup(world, mp) -> void:
@@ -139,6 +169,7 @@ func join_build() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	hewn()
 
 
 # =================================================================================================================
@@ -155,7 +186,7 @@ func _build() -> void:
 	for b: Dictionary in L.get("bridges", []):
 		_fixed[str(b.get("ta", ""))] = true
 		_fixed[str(b.get("tb", ""))] = true
-	for t: Dictionary in L.get("towers", []):
+	for t: Dictionary in L.get("towers", []) + Skerries.towers():
 		_tower(t, nz)
 	for b: Dictionary in L.get("bridges", []):
 		_bridge(b, nz)
@@ -447,7 +478,17 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 	var rt := r * _prof(top, base, hgt, taper, kind, spec)
 	var fray := RandomNumberGenerator.new()
 	fray.seed = int(t.seed) * 17 + 3
-	for lod in 2:
+	if t.has("bald"):       # (a needle: nothing but stone, broken off slantwise)
+		var way := Vector2.from_angle(fray.randf() * TAU) * fray.randf_range(0.5, 1.1)
+		for lod in 2:
+			var from: PackedVector3Array = last if lod == 0 else afar[afar.size() - 1]
+			var head: Array = [from, PackedVector3Array(), PackedVector3Array()]
+			for q in from:
+				var o := Vector2(q.x - c.x, q.z - c.z)
+				head[1].append(Vector3(c.x + o.x * 0.72, q.y + 0.35 * rt + 0.6 * o.dot(way), c.z + o.y * 0.72))
+				head[2].append(Vector3(c.x + way.x * 0.3 * rt, q.y + 0.95 * rt, c.z + way.y * 0.3 * rt))
+			_hewn(g.near if lod == 0 else g.far, head, g if lod == 0 else {}, paint)
+	for lod in 0 if t.has("bald") else 2:
 		var cap: Array = []
 		var rim: PackedVector3Array = afar[afar.size() - 1]
 		if lod == 0:
@@ -462,7 +503,7 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 				ring.append(q)
 			cap.append(ring)
 		_strip(g.near if lod == 0 else g.far, cap, true, g if lod == 0 else {}, Callable(), 1.4)
-		if lod == 0 and _wonders:
+		if lod == 0 and _wonders and not t.has("plain"):      # (the wonders' own small forms: a draw or two each)
 			var rows: Array = []
 			for i in rings.size():
 				if i % maxi(1, rings.size() / 9) == 0 or absf(rings[i][0].y) < 1.5:
@@ -1549,13 +1590,11 @@ func _forest(zn: Dictionary) -> void:
 # main thread: nodes
 # =================================================================================================================
 
-func _attach() -> void:
-	var body := StaticBody3D.new()
-	body.name = "landform_solid"
-	root.add_child(body)
+## The rock of each group: a mesh near by, one for afar, what it is touched by. Returns the near triangles.
+func _rocks(groups: Dictionary, called: String, body: StaticBody3D, near := NEAR) -> int:
 	var tris := 0
-	for k in _groups:
-		var g: Dictionary = _groups[k]
+	for k in groups:
+		var g: Dictionary = groups[k]
 		for lod in 2:
 			var a: Array = g.near if lod == 0 else g.far
 			if (a[0] as PackedVector3Array).is_empty():
@@ -1570,14 +1609,14 @@ func _attach() -> void:
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			var mi := MeshInstance3D.new()
-			mi.name = "rock_%d_%d_%s" % [k.x, k.y, "near" if lod == 0 else "far"]
+			mi.name = "%s_%d_%d_%s" % [called, k.x, k.y, "near" if lod == 0 else "far"]
 			mi.mesh = m
 			if lod == 0:
-				mi.visibility_range_end = NEAR
+				mi.visibility_range_end = near
 				mi.visibility_range_end_margin = 30.0
 				tris += (a[2] as PackedInt32Array).size() / 3
 			else:
-				mi.visibility_range_begin = NEAR
+				mi.visibility_range_begin = near
 				mi.visibility_range_begin_margin = 30.0
 			root.add_child(mi)
 			W.skin.wear(mi)
@@ -1585,9 +1624,42 @@ func _attach() -> void:
 			var sh := ConcavePolygonShape3D.new()
 			sh.set_faces(g.faces)
 			var cs := CollisionShape3D.new()
+			cs.name = "%s_%d_%d" % [called, k.x, k.y]
 			cs.shape = sh
 			body.add_child(cs)
+	return tris
+
+
+## What of a block of trees still stands free now that the walls have pillars.
+func _outside(buf: PackedFloat32Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for o in range(0, buf.size(), 20):
+		var p := Vector3(buf[o + 3], buf[o + 7] + 1.0, buf[o + 11])
+		if not MP.under_rock(p.x, p.z):
+			out.append_array(buf.slice(o, o + 20))
+	return out
+
+
+func _attach() -> void:
+	var body := StaticBody3D.new()
+	body.name = "landform_solid"
+	root.add_child(body)
+	var tris := _rocks(_groups, "rock", body)
+	for pid in _inst:
+		_inst[pid] = _outside(_inst[pid])
+	for c: Crags in _crags:
+		stats["pillars"] = int(stats.get("pillars", 0)) + c.pillars
+		stats["pillar_tris"] = int(stats.get("pillar_tris", 0)) + _rocks(c.groups, "crag_" + str(c.wall.id).replace(" ", "_"), body, float(c.wall.get("near", NEAR)))
+		stats["crag_ms"] = maxi(int(stats.get("crag_ms", 0)), c.ms)
+		stats["crag_trees"] = int(stats.get("crag_trees", 0)) + c.trees.size()
+		stats["crag_blocks"] = int(stats.get("crag_blocks", 0)) + c.blocks.size()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(c.wall.seed)
+		for t: Array in c.trees:
+			_tree(_pick(rng, t[0]), t[1], t[2], rng, 0.24, Color(), t[3])
 	for c in _cyls:
+		if MP.under_rock(c[0], c[3]):
+			continue
 		var sh := CylinderShape3D.new()
 		sh.radius = float(c[4])
 		sh.height = float(c[2]) - float(c[1])
@@ -1688,8 +1760,9 @@ func _attach() -> void:
 	stats["groups"] = _groups.size()
 	stats["instances"] = ninst
 	stats["trunks"] = _cyls.size()
-	print("[landforms] %d rock groups (%d near tris), %d trees and blocks, %d water meshes, built in %d ms" % [
-		_groups.size(), tris, ninst, _water.size(), int(stats.get("build_ms", -1))])
+	print("[landforms] %d rock groups (%d near tris), %d pillars (%d tris, %d ms, %d trees, %d blocks), %d trees and blocks, %d water meshes, built in %d ms" % [
+		_groups.size(), tris, int(stats.get("pillars", 0)), int(stats.get("pillar_tris", 0)), int(stats.get("crag_ms", 0)), int(stats.get("crag_trees", 0)), int(stats.get("crag_blocks", 0)), ninst, _water.size(), int(stats.get("build_ms", -1))])
 	_groups.clear()
 	_inst.clear()
 	_water.clear()
+	_crags.clear()

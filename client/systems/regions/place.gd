@@ -17,9 +17,10 @@ extends RefCounted
 ##   from, to: metres at which it is drawn (0 = always; use two parts for two levels of detail)
 ##   finish: "paint" (render/ornament.gdshader, vertex colours, UV.x picks a finish) | "rock" (the terrain's own rock) |
 ##           a ShaderMaterial made in make_materials()
-## surface(name, arrays, {…}) is the same for ready-made surface arrays; sow(name, mesh, rows, {to, cell, finish}) sets
-## out many copies of a small mesh in cells, each cell one draw while it is near. forms.gd has houses, benches, lamps,
-## boats and paths to put into a kit.
+## surface(name, arrays, {…}) is the same for ready-made surface arrays; sow(name, mesh, rows, {to, cell, finish, lite, fine})
+## sets out many copies of a small mesh in cells: a cell of the near part stands in the world only while the eye is close
+## enough to see it, and beyond `fine` metres it draws the plainer mesh `lite`. forms.gd has houses, benches, lamps, boats
+## and paths to put into a kit.
 
 const Kit := preload("res://systems/world/wonder_mesh.gd")
 const Forms := preload("res://systems/regions/forms.gd")
@@ -42,6 +43,7 @@ var tris := 0
 var _near_cost := Vector2i.ZERO   # draws, triangles of the near part
 var _parts: Array = []          # [name, kit | surface arrays | [mesh, rows], options] of the build under way
 var _shapes: Array = []         # collision shapes made on the worker thread, set into the world one a frame
+var _cells: Array = []          # of the near part: [name, copies, options, middle, its node or null]
 var _hot: Array = []
 var _guests: Array = []         # [kind, spots, from, to, group or null, s to wait]
 var _guest_t := 0.0
@@ -99,13 +101,32 @@ func sow(part_name: String, mesh: Mesh, rows: PackedFloat32Array, options := {})
 		if not by.has(key):
 			by[key] = PackedFloat32Array()
 		by[key].append_array(rows.slice(i * 12, i * 12 + 12))
+	var fine := float(options.get("fine", 0.0))
 	for key: Vector2i in by:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = by[key].size() / 12
-		mm.buffer = by[key]
-		_parts.append(["%s %d %d" % [part_name, key.x, key.y], mm, options])
+		var mid := Vector3.ZERO
+		for i in range(0, by[key].size(), 12):
+			mid += Vector3(by[key][i + 3], by[key][i + 7], by[key][i + 11])
+		mid /= by[key].size() / 12
+		var place_ := "%s %d %d" % [part_name, key.x, key.y]
+		if fine <= 0.0:
+			_parts.append([place_, _copies(mesh, by[key]), options, mid])
+			continue
+		var close := options.duplicate()
+		close["to"] = fine
+		_parts.append([place_, _copies(mesh, by[key]), close, mid])
+		var away := options.duplicate()
+		away["from"] = fine
+		away["shadow"] = false
+		_parts.append([place_ + " lite", _copies(options.lite, by[key]), away, mid])
+
+
+static func _copies(mesh: Mesh, rows: PackedFloat32Array) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = rows.size() / 12
+	mm.buffer = rows
+	return mm
 
 
 ## The ground's normal, measured e metres to each side.
@@ -351,55 +372,26 @@ func build(is_near: bool) -> void:
 	else:
 		far()
 	for p: Array in _parts:
-		if p[1] is MultiMesh:
-			p.append(p[1])
-		elif p[1] is Array:
+		if p[1] is Array:
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p[1])
-			p.append(m)
-		else:
-			p.append(p[1].build() if p[1]._p.size() > 0 else null)
+			p[1] = m
+		elif not p[1] is MultiMesh:
+			p[1] = p[1].build() if p[1]._p.size() > 0 else null
 
 
 func attach(is_near: bool) -> void:
-	var holder := root
 	if is_near:
 		near_root = Node3D.new()
 		near_root.name = "near"
 		root.add_child(near_root)
-		holder = near_root
 	for p: Array in _parts:
-		if p[3] == null:
-			continue
-		var o: Dictionary = p[2]
-		var mi: GeometryInstance3D
-		var mesh: Mesh = p[3].mesh if p[3] is MultiMesh else p[3]
-		var many: int = p[3].instance_count if p[3] is MultiMesh else 1
-		if p[3] is MultiMesh:
-			mi = MultiMeshInstance3D.new()
-			mi.multimesh = p[3]
-		else:
-			mi = MeshInstance3D.new()
-			mi.mesh = mesh
-		mi.name = str(p[0])
-		mi.material_override = _finish(o.get("finish", "paint"))
-		mi.visibility_range_begin = float(o.get("from", 0.0))
-		mi.visibility_range_end = float(o.get("to", 0.0))
-		if mi.visibility_range_begin > 0.0:
-			mi.visibility_range_begin_margin = 12.0
-		if mi.visibility_range_end > 0.0:
-			mi.visibility_range_end_margin = 12.0
-		mi.extra_cull_margin = float(o.get("margin", 0.0))     # m its shader may move it out of its place
-		if not bool(o.get("shadow", true)):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(mi)
-		var n := 0
-		for s in mesh.get_surface_count():
-			n += many * mesh.surface_get_array_index_len(s) / 3
-		draws += 1
-		tris += n
-		if is_near:
-			_near_cost += Vector2i(1, n)
+		if is_near and p.size() > 3 and float(p[2].get("to", 0.0)) > 0.0:      # (sown)
+			p.append(null)
+			_cells.append(p)
+		elif p[1] != null:
+			_set_out(p, near_root if is_near else root)
+	open_cells(sys._her)
 	_parts = []
 	if is_near:
 		near_state = 2
@@ -409,6 +401,68 @@ func attach(is_near: bool) -> void:
 	else:
 		far_ready = true
 		begin()
+
+
+## A part steps into the world.
+func _set_out(p: Array, holder: Node3D) -> GeometryInstance3D:
+	var o: Dictionary = p[2]
+	var mi: GeometryInstance3D
+	if p[1] is MultiMesh:
+		mi = MultiMeshInstance3D.new()
+		mi.multimesh = p[1]
+	else:
+		mi = MeshInstance3D.new()
+		mi.mesh = p[1]
+	mi.name = str(p[0])
+	mi.material_override = _finish(o.get("finish", "paint"))
+	mi.visibility_range_begin = float(o.get("from", 0.0))
+	mi.visibility_range_end = float(o.get("to", 0.0))
+	if mi.visibility_range_begin > 0.0:
+		mi.visibility_range_begin_margin = 12.0
+	if mi.visibility_range_end > 0.0:
+		mi.visibility_range_end_margin = 12.0
+	mi.extra_cull_margin = float(o.get("margin", 0.0))     # m its shader may move it out of its place
+	if not bool(o.get("shadow", true)):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = not bool(o.get("hidden", false))
+	holder.add_child(mi)
+	_tally(p, 1, holder == near_root)
+	return mi
+
+
+func _tally(p: Array, sign_: int, is_near: bool) -> void:
+	var mesh: Mesh = p[1].mesh if p[1] is MultiMesh else p[1]
+	var many: int = p[1].instance_count if p[1] is MultiMesh else 1
+	var n := 0
+	for s in mesh.get_surface_count():
+		n += many * mesh.surface_get_array_index_len(s) / 3
+	draws += sign_
+	tris += sign_ * n
+	if is_near:
+		_near_cost += Vector2i(1, n) * sign_
+
+
+## Every 0.2 s: the sown cells that can be seen from `eye` stand in the world, the others wait.
+func open_cells(eye: Vector3) -> void:
+	for p: Array in _cells:
+		var far_off := eye.distance_to(p[3])
+		var reach := float(p[2].to) + 24.0
+		if p[4] == null:
+			if far_off < reach:
+				p[4] = _set_out(p, near_root)
+		elif far_off > reach + 24.0:
+			p[4].queue_free()
+			p[4] = null
+			_tally(p, -1, true)
+
+
+## A sown part shows or waits for its hour, those of its cells too that come into the world later.
+func show_sown(part_name: String, shown: bool) -> void:
+	for p: Array in _cells:
+		if str(p[0]).begins_with(part_name):
+			p[2]["hidden"] = not shown
+			if p[4]:
+				p[4].visible = shown
 
 
 ## Once every 0.5 s: a group that has left comes again, at the nearest spot that is not under her eyes.
@@ -472,6 +526,7 @@ func leave() -> void:
 			ws.remove_body(m)
 	_water.clear()
 	_body = null
+	_cells.clear()
 	if near_root:
 		draws -= _near_cost.x
 		tris -= _near_cost.y

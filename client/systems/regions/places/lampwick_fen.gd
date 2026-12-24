@@ -603,8 +603,8 @@ func _small() -> void:
 		k.face(mid - side * 0.9, mid + side * 0.9, tip_ + side * 0.15, tip_ - side * 0.15, col, 5, 0.35, 1.0)
 		if i % 3 == 0:
 			var at := mid.lerp(tip_, 0.62)
-			for e in 5:
-				k.bead(at + Vector3(k.jitter(-0.05, 0.05), k.jitter(-0.05, 0.05), k.jitter(-0.05, 0.05)) + side * 3.0, 0.017, 0.022, Color("9c6b38"))
+			for e in 3:                                      # a bunch of small brown ears
+				k.lathe(at + Vector3(k.jitter(-0.05, 0.05), k.jitter(-0.07, 0.05), k.jitter(-0.05, 0.05)) + side * 3.0, PackedVector2Array([Vector2(0.002, -0.032), Vector2(0.020, 0.0), Vector2(0.002, 0.030)]), Color("9c6b38"), 4)
 	sow("clump", k.build(), clump, {"to": 150.0, "cell": 45.0, "shadow": false})
 	var pads := PackedFloat32Array()
 	for i in 210 if not low else 80:
