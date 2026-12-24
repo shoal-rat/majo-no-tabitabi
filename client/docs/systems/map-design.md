@@ -301,23 +301,27 @@ Measured 2026-12-10 (round 20 = the same build at `bc74164`):
 
 A wall of the height grid is one plane from its foot to its crest: two metres a cell draw nothing smaller, so 200 to 670 m
 of rock read as an unfinished block. When the world loads, `systems/world/crags.gd` lays a second and a third size of form
-against thirteen of them (`WALLS`: the Frostwatch, the chalk coast, the table, the cedar gorge, the south cliffs, the
-spring's head, the long edge, the mirror lake, the west scarp, the lighthouse bluffs, two heads and the west shore), and
-`systems/world/skerries.gd` puts hewn stacks where the grid had cones in the sea. Neither writes any data: heights in,
-triangles out, one worker thread a wall.
+against fourteen of them (`WALLS`: the Frostwatch and the rim of its tarn, the chalk coast, the table, the cedar gorge, the
+south cliffs, the spring's head, the long edge, the mirror lake, the west scarp, the lighthouse bluffs, two heads and the
+west shore), and `systems/world/skerries.gd` puts hewn stacks where the grid had cones in the sea. Neither writes any data:
+heights in, triangles out, one worker thread a wall. A wall lower than 18 m is dressed in a smaller measure.
 
 | | real place | what we took |
 |---|---|---|
-| Pillars | El Capitan and the Cathedral Rocks (Yosemite) | buttresses shoulder to shoulder with gullies between them, each climbing the fall line from break to break; at a break a slab has come off one side and leaves a ledge; the breaks lie in the beds of the mountain, which all dip one way |
+| Pillars | El Capitan and the Cathedral Rocks (Yosemite), the aiguilles of Chamonix | on the two mountains they end as needles, elsewhere broad and chiselled off; buttresses shoulder to shoulder with gullies between them, each climbing the fall line from break to break; at a break a slab has come off one side and leaves a ledge; the breaks lie in the beds of the mountain, which all dip one way |
 | Flakes and ribs | the exfoliating walls of the same valley | sheets that come out of the face higher up; small ribs a third as wide at the foot, so three sizes stand side by side |
 | Ledges | Huangshan's pines, the Verdon's terraces | stone along the brink, turf with a torn rim behind it, a few trees together that lean out to the light |
 | Scree | the Wastwater Screes (Lake District) | half cones in the gullies, 28 to 34 degrees, flatter towards the toe, painted by the ground they run out on, the largest blocks furthest out: wall and meadow join in a slope |
 | Far blocks | the boulder field of the Cinque Torri (Dolomites) | round the two mountains a few great blocks have rolled 26 to 95 m out among the trees, small ones beside them |
+| Dykes | the walls that run out from Shiprock (New Mexico) | nineteen spokes of dark basalt down the flanks of the fire mountain (`systems/world/dykes.gd`), 5 to 9 m thick and up to 17 m high, broken into blocks, breached where a way or a place lies |
 | Sea stacks | the Duncansby Stacks and the Old Man of Hoy (Caithness, Orkney) | square-shouldered towers in level beds, a wave-cut foot, turf on the broad heads |
 
 - **They leave free what the island is played on** (`Crags.kept`): 3.5 m either side of every trail's line, the regions' own
-  ways, every landmark, placement and region spot, and the line a ring course is flown along. No pillar stands on a road, a
-  stream or a stair, before a fall, or past a corner of the wall where nothing is behind it: there a narrower one is tried.
+  ways, boards, open lines and the slot, every landmark, placement, small place and region spot, footings of old walls, the
+  way through under the arch, what one sees a fall over, and the line a ring course is flown along; nor does rock hang over
+  any of it. No pillar stands on a road, a stream or a stair,
+  before a fall, in a gully that would swallow it, or past a corner of the wall where nothing is behind it: there a
+  narrower one is tried.
 - **Nothing grows inside them**: the ground they cover is marked (`map_patch.gd` `under_rock`, 4 m cells), and grass, trees
   and trunks keep off it.
 - **They are solid as drawn**, scree and stacks included (`landform_solid`, shapes `crag_*`), so she can stand on a ledge.

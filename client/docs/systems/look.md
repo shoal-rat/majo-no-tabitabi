@@ -696,7 +696,7 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   (shade). `rock_tiles.png` holds the blocks and, in its second layer, what has broken off them: turn, tip, tone, distance to
   the nearest open joint, all with mip-maps, so a far block fades and never glitters. A wall turns in steps of 40°, every
   buttress on its own side of them, so a mountain a kilometre off shows a few big planes instead of a mosaic.
-- **Ledges** stand 30 m or so apart (times `ROCK_BIG`) at uneven heights, each on its own stretch of 40–120 m, thin at both
+- **Ledges** (on slopes too steep to walk up) stand 30 m or so apart (times `ROCK_BIG`) at uneven heights, each on its own stretch of 40–120 m, thin at both
   ends (`tr_ledge`; one in five runs on and on), and every buttress carries its own a little higher or lower than the
   next, so no line runs round a mountain. Turf or a lit lip on top, below it an undercut that runs out into the wall.
   Between them the stone is bedded, 3–8 m a bed, each a shade paler or deeper than the next, and gone here and there.
@@ -710,10 +710,13 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   clearly instead.
 - **Light and shade as a painter lays them.** Whatever the hour, a plane turned to the sun's side of its wall is pale
   and warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade.
-  Shaded rock takes a clear, cool sky light, dark stone more of it than pale (3.0 to 1.66 times, `light()`), and where
-  shade, foot and stain meet the stone keeps 0.55 of its value and never less than 0.15: a gorge is dim, not black, and a
-  shadow on chalk is no pane of blue glass. A plane the sun grazes stands in half light instead of flickering between the
-  two. Corners behind a pillar and cracks in it carry a painted shade (`v_col.a`).
+  Shaded rock takes a clear, cool sky light, dark stone more of it than pale (4.0 to 1.66 times, `light()`), and where
+  shade, foot and stain meet the stone keeps 0.55 of its value and never less than 0.10: a gorge is dim, not black (0.10 and
+  more on the screen, linear), cinder in the sun stays deep, and a shadow on chalk is no pane of blue glass. A plane the sun grazes stands in half light instead of flickering between the
+  two, and every painted plane takes two fifths of its light by the way the wall or the hewn face under it stands (`v_face`): turned
+  from the sun it is a tone in the wall, never a hole in it. Corners behind a pillar and cracks in it carry a painted shade
+  (`v_col.a`), and no sun runs down inside a crack (`v_rock.w`), where it would be a bright string. Turf on a ledge is
+  shaded as turf.
 - **Colour** is the land's own stone (`mv_land` layer 3), or the landform's `map_tint`, lifted where it is darker than a
   mid grey; tall warm and cool zones that lie like water stains down a wall, warmer at the foot and paler and colder from
   90 to 420 m up, a rusty cast on a buttress here and there. The region's style (`data/map/landforms.json` `tint[].style`,
@@ -721,7 +724,7 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   ledge's height, z how deep the joints are, w how green the ledges.
 - **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, within ~50 m with the lawn's own leaves in
   it, here and there a garden hanging a few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (about
-  40°), a dark wet foot with weed at the sea, wet rock where a fall runs. The Frostwatch's snow lies on ledges, heads and
+  40°; on a talus close together, in grit), a dark wet foot with weed at the sea, wet rock where a fall runs. The Frostwatch's snow lies on ledges, heads and
   gullies in drifts some 100 m long, and up the crown on ever steeper faces; the bare stone between is colder there, and
   nothing in the pattern is small enough to turn the wall to cloth from afar. A round hill turns to stone only from about
   38°, so it has one or two rock faces, not a rash of them. On a beach and on a

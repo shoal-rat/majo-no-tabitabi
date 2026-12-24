@@ -31,8 +31,8 @@ const WALLS := [
 		"rise": 26.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.03, 0.09), "step": 0.3, "top": 150.0, "seed": 41, "wet": true},
 	{"id": "south cliffs", "at": Vector2(1660, 800), "r": 580.0, "wide": Vector2(18, 44), "beds": Vector2(16, 38), "proud": Vector2(0.15, 0.27),
 		"rise": 28.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.05, 0.05), "step": 0.35, "top": 200.0, "seed": 53, "bar": Vector3(1440, 530, 105)},
-	{"id": "spring head", "at": Vector2(1414, 468), "r": 46.0, "wide": Vector2(9, 21), "beds": Vector2(8, 17), "proud": Vector2(0.17, 0.28),
-		"rise": 13.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.06, 0.04), "step": 0.35, "top": 90.0, "seed": 57, "wet": true, "bar": Vector3(1452, 552, 60)},
+	{"id": "spring head", "at": Vector2(1404, 460), "r": 34.0, "wide": Vector2(9, 21), "beds": Vector2(8, 17), "proud": Vector2(0.17, 0.28),
+		"rise": 13.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.06, 0.04), "step": 0.35, "top": 90.0, "seed": 57, "wet": true},
 	{"id": "long edge", "at": Vector2(610, -200), "r": 400.0, "wide": Vector2(13, 30), "beds": Vector2(9, 20), "proud": Vector2(0.16, 0.28),
 		"rise": 18.0, "tall": Vector2(0.55, 1.0), "dip": Vector2(0.02, 0.08), "step": 0.45, "top": 110.0, "seed": 61},
 	{"id": "mirror lake", "at": Vector2(100, 500), "r": 230.0, "wide": Vector2(11, 27), "beds": Vector2(9, 21), "proud": Vector2(0.17, 0.28),
@@ -99,6 +99,8 @@ static func kept(world) -> Dictionary:
 			for k in ceili(a.distance_to(b) / 6.0):
 				var q := a.lerp(b, k * 6.0 / a.distance_to(b))
 				keep.call(q.x, q.y, 3.5)
+	for p: Dictionary in world._mp.L.get("pools", []):
+		keep.call(float(p.x), float(p.z), float(p.r) + 9.0)
 	for m: Dictionary in _data("res://data/gen/landmarks.json").get("LANDMARKS", []):
 		keep.call(float(m.x), float(m.z), float(m.r) + 8.0)
 	var placed := _data("res://data/gen/placements.json")
@@ -121,6 +123,12 @@ static func kept(world) -> Dictionary:
 			var q := from.lerp(to, 0.45 + 0.08 * k)
 			for up: float in [0.0, 14.0, 28.0]:
 				keep.call(q.x, q.y, 11.0, up)
+	for f: Dictionary in world._mp.L.get("falls", []):     # (what one sees a fall over)
+		var bot := Vector2(f.bottom[0], f.bottom[2])
+		var way := Vector2(f.out[0], f.out[1]).normalized()
+		for k in 9:
+			var q := bot + way * (6.0 + 9.0 * k)
+			keep.call(q.x, q.y, float(f.w) * 0.5 + 5.0 + k)
 	for m: Dictionary in _data("res://data/world_fixes.json").get("grass_clear", []):   # (footings of walls)
 		keep.call(float(m.x), float(m.z), maxf(float(m.get("r", 0.0)), maxf(float(m.get("hx", 0.0)), float(m.get("hz", 0.0)))) + 2.0)
 	for g: Dictionary in _data("res://data/map/regions.json").get("regions", []):
@@ -136,6 +144,24 @@ static func kept(world) -> Dictionary:
 		for q in g.get("log", {}).values():
 			if q is Array:
 				keep.call(q[0], q[2], 16.0)
+	var sites := _data("res://data/regions.json")
+	for id: String in sites:
+		if not sites[id] is Dictionary:
+			continue
+		var row: Dictionary = sites[id]
+		if row.has("site"):
+			keep.call(row.site[0], row.site[1], minf(float(row.get("r", 10.0)), 40.0) + 4.0)
+		for q: Array in row.get("clear", []):
+			keep.call(q[0], q[1], float(q[2]) + 3.0)
+		for q: Array in row.get("trees", []):
+			keep.call(q[0], q[1], 3.0)
+		for line: Array in row.get("trails", []) + row.get("boards", []) + row.get("ways", []):
+			for i in line.size() - 1:
+				var a := Vector2(line[i][0], line[i][1])
+				var b := Vector2(line[i + 1][0], line[i + 1][1])
+				for k in maxi(ceili(a.distance_to(b) / 6.0), 1):
+					var q := a.lerp(b, k * 6.0 / maxf(a.distance_to(b), 6.0))
+					keep.call(q.x, q.y, 3.5)
 	return out
 
 
@@ -185,6 +211,19 @@ func build() -> void:
 	for p: Vector2 in feet:
 		if rng.randf() < 0.3:
 			_fan(p, rng)
+	var big := clampf(float(wall.rise) / 26.0, 0.6, 1.5)
+	for p: Vector2 in feet:       # along the foot lies what breaks off the wall, in heaps with gaps between them
+		if rng.randf() > 0.3:
+			continue
+		var out := -_lie(p).normalized()
+		var q := p + out * rng.randf_range(-1.0, 4.0) * big
+		var way := out.orthogonal() * (-1.0 if rng.randf() < 0.5 else 1.0)
+		for k in rng.randi_range(2, 5):
+			var size := (0.5 + 2.0 * pow(rng.randf(), 2.0)) * big
+			var at := Vector3(q.x, W.height_at(q.x, q.y), q.y)
+			if at.y > -1.0 and _open(q.x, q.y) and _lie(q).length() < 1.1 and _free(at, size, 0.9) and not _in_the_way(at, out, size + 1.0, size + 1.0):
+				blocks.append([at, size])
+			q += way * (size + rng.randf_range(0.6, 3.2)) + out * rng.randf_range(-1.6, 1.6)
 	if float(wall.step) == 0.0:   # what rolled far out from a mountain: a few great blocks among the trees, small ones beside them
 		for i in range(0, feet.size(), 9):
 			var out := -_lie(feet[i]).normalized()
@@ -449,15 +488,23 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 		var pts: PackedVector3Array = edge[0]
 		var back: PackedVector3Array = foot_next[0]
 		var at := _corners(m, cracks)
-		for k in pts.size():
-			var h := _between(hang, at, k)
-			var q: Vector3 = own[0][k + 0] + run
-			if last:
-				h = 0.0
-			var to := back[k].lerp(Vector3(q.x, back[k].y, q.z), h if k > 0 and k < pts.size() - 1 else 0.0)
-			pts[k] = to
-			ledge = maxf(ledge, Vector2(to.x - back[k].x, to.z - back[k].z).length())
 		var tall := levels[i + 1] - levels[i]
+		var most := 2.6 + 0.045 * tall     # (a face leans with its wall: straight up it would end in a box with a wide lid)
+		var worn := PackedFloat32Array()   # and its brink has slumped, here more, there less
+		for k in m:
+			worn.append(rng.randf_range(0.08, 0.7))
+		for k in pts.size():
+			var q: Vector3 = own[0][k] + run
+			var h := _between(hang, at, k) if not last and k > 0 and k < pts.size() - 1 else 0.0
+			var to := back[k].lerp(Vector3(q.x, back[k].y, q.z), h)
+			var deep := Vector2(to.x - back[k].x, to.z - back[k].z).length()
+			if deep > most:
+				to = back[k].lerp(to, most / deep)
+				deep = most
+			if not last:
+				to.y -= deep * _between(worn, at, k)
+			pts[k] = to
+			ledge = maxf(ledge, deep)
 		if tall > wide * 0.7:   # a tall face is broken once more, and bulges a little there
 			var t := rng.randf_range(0.34, 0.66)
 			var mid: Array = [PackedVector3Array(), low[1], 0.0, true]
@@ -493,7 +540,7 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 			var c := (g[0] as Vector3) + Vector3(0, 0.3 * float(g[2]) + 1.0, 0)
 			rings.append(_ring([_at(path, minf(c.y, crest)), g[1], 0.0, float(g[3]) * 0.86], next, cracks, 99, 0.7, 0.7))
 			if flat:
-				ledges.append([pts, g[1], float(g[2])])
+				ledges.append([pts, g[1], float(g[2]), pts])
 		else:
 			var lip := clampf(tall * 0.03, 0.6 * _fine, 1.5)     # the worn upper edge
 			var under := edge.duplicate()
@@ -511,7 +558,7 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 			rings.append(under)
 			rings.append(edge)
 			if ledge > 2.4:
-				ledges.append([pts, g[1], ledge])
+				ledges.append([pts, g[1], ledge, back])
 		shape = next
 	var grp := _group(p)
 	_skin(grp.near, rings, grp)
@@ -783,6 +830,10 @@ func _grow(ledges: Array, rng: RandomNumberGenerator) -> void:
 		var at := rng.randi_range(1, pts.size() - 3)
 		for i in rng.randi_range(1, 4):
 			var k := clampi(at + rng.randi_range(-1, 1), 1, pts.size() - 3)
-			var q := pts[k].lerp(pts[k + 1], rng.randf())
+			var t := rng.randf()
+			var q := pts[k].lerp(pts[k + 1], t)
+			var rest: Vector3 = (l[3][k] as Vector3).lerp(l[3][k + 1], t) - q      # from the brink in to the wall
+			var deep := Vector2(rest.x, rest.z).length()
 			var back := rng.randf_range(0.8, maxf(1.0, minf(l[2] * 0.6, 6.0)))
-			trees.append([rng.randf() < 0.03, Vector3(q.x - out.x * back, q.y - 0.3, q.z - out.y * back), rng.randf_range(0.6, 1.4), out])
+			q += rest * minf(back / deep, 0.6) if deep > 0.5 else Vector3(-out.x, 0.0, -out.y) * back
+			trees.append([rng.randf() < 0.03, q - Vector3(0, 0.3, 0), rng.randf_range(0.6, 1.4), out])

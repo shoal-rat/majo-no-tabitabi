@@ -44,10 +44,12 @@ MvRock mv_rock(vec2 q, float aa, float big, float built, bool close_by) {
 	float s = aa / big;
 	vec2 size = vec2(20.0, 30.0) * big;
 	vec4 b = rock_cut(0.0, q, aa, vec2(62.0, 150.0) * big, -0.12, 0.71), a = rock_cut(0.0, q, aa, size, 0.2, 0.0);
-	float ka = 0.75 - 0.5 * smoothstep(0.25, 1.0, s), kb = 0.28 - 0.13 * built;
+	float ka = 0.75 - 0.5 * smoothstep(0.25, 1.0, s), kb = 0.44 - 0.26 * built;
 	MvRock r;
-	r.tilt = ((a.rg - FACET_REST.xy) * ka + (b.rg - FACET_REST.xy) * kb) * FACET_TILT;
-	r.tone = 1.7 * (a.b - FACET_REST.z) * ka + 1.2 * kb * (b.b - FACET_REST.z);
+	vec3 tb = b.rgb - FACET_REST;
+	tb /= 1.0 + 2.4 * abs(tb);    // (so large a plane never turns right away from its neighbours)
+	r.tilt = ((a.rg - FACET_REST.xy) * ka + tb.xy * kb) * FACET_TILT;
+	r.tone = 1.7 * (a.b - FACET_REST.z) * ka + 1.2 * kb * tb.z;
 	r.joint = rock_joint(a.a, size.x, 0.09, aa) * mix(0.62, 0.34, smoothstep(0.1, 0.7, s));   // (from afar a hair)
 	r.lip = 0.0;
 	r.face = a.r;

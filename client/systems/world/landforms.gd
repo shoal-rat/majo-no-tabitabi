@@ -14,6 +14,7 @@ extends RefCounted
 
 const Wonders := preload("res://systems/world/wonder_detail.gd")
 const Crags := preload("res://systems/world/crags.gd")
+const Dykes := preload("res://systems/world/dykes.gd")
 const Skerries := preload("res://systems/world/skerries.gd")
 const WAYTREE := "waytree"
 const GROUP := 160.0
@@ -60,6 +61,7 @@ func hew(world, mp) -> void:
 	var ways := Crags.kept(W)
 	for k in Crags.WALLS.size():
 		_crags.append(Crags.new(W, k, L.get("falls", []), ways))
+	_crags.append(Dykes.new(W, L.get("falls", []), ways))
 	_crag_task = WorkerThreadPool.add_group_task(func(k: int) -> void: _crags[k].build(), _crags.size())
 
 
@@ -1647,6 +1649,13 @@ func _attach() -> void:
 			_tree(_pick(rng, t[0]), t[1], t[2], rng, 0.24, Color(), t[3])
 		for b: Array in c.blocks:
 			_rock(b[0], b[1], rng)
+			if b[1] > 0.8:       # (as solid as it looks: a round of rock, the middle of it in the ground)
+				var ball := SphereShape3D.new()
+				ball.radius = float(b[1]) * 0.72
+				var lump := CollisionShape3D.new()
+				lump.shape = ball
+				lump.position = (b[0] as Vector3) - Vector3(0, float(b[1]) * 0.3, 0)
+				body.add_child(lump)
 	for c in _cyls:
 		if MP.under_rock(c[0], c[3]):
 			continue
