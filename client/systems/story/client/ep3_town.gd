@@ -595,7 +595,7 @@ var _lamp_mat_off: Material
 var _lamp_mat_on: Material
 var _lamp_mat_hard: Material
 var fire_fx = null              # the brazier's fire (a hearth node under the bowl) while it burns
-var d_state := ""               # "" | "wait" | "talk" | "light" | "self" | "after"
+var d_state := ""               # "" | "wait" | "talk" | "light" | "self" | "lit" | "burns" | "after"
 var _last_form := "small"
 var lantern: Node3D
 var _south_on := false
@@ -618,7 +618,7 @@ func reset8(k: String, restore: bool) -> void:
 		basket.visible = k in GATE or k in TOWN_DAY or k == "c_e3_dusk"
 	d_state = ""
 	if k == "c_e3_dusk" and not X.done("e3_dusk"):
-		d_state = "after" if X.done("e3_duskLit") else "wait"
+		d_state = "burns" if X.done("e3_duskLit") else "wait"
 	_south_on = false
 	if lantern:
 		lantern.visible = false
@@ -709,8 +709,10 @@ func _dusk(P) -> void:
 				await X.say("c_e3_dusk", {"npc": "seniorGuard", "still": true})
 				if d_state == "talk":       # neither hook ran (a load mid-line)
 					d_state = "wait"
-		"after":
-			pass
+		"burns":                            # the journey was left in the middle of the old guard's talk: he begins it again
+			if X.flat(P.pos, X.anchor("c_e3_brazier")) < 6.0 and not P.on_broom:
+				d_state = "lit"
+				_lit_then_talk()
 
 
 func hook_duskLight(_a, _ctx) -> void:
