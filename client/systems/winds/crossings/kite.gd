@@ -1,6 +1,7 @@
 extends RefCounted
-## kite — a child's kite has torn its string. It dances off with the wind; whoever is quick has it by the string before it is
-## too high, and brings it back to the one who stands below and waves. It leads nowhere, and nobody is cross when it is gone.
+## kite — a child's kite has torn its string. It dances off with the wind, the child runs after it through the grass; whoever is
+## quick has it by the string before it is too high, and brings it back to the one who stands down there and waves. It leads
+## nowhere, and nobody is cross when it is gone.
 
 const Silk := preload("res://systems/wilds/wind_silk.gd")
 const SILK := preload("res://systems/wilds/wind_silk.gdshader")
@@ -11,6 +12,9 @@ const NEAR := 3.6              # m from the kite, or from its string
 const STRING := 9.0            # m of it are left
 const BACK := 7.5              # m from the child: it takes the kite out of her hand
 const PRIZE := 15
+const RUN := 3.2               # m/s: the child after its kite
+const RUNS := 26.0             # m, then it is out of breath
+const MEETS := 24.0            # m: from here on it comes to meet her
 const KEEP := 150.0            # s she may take over it
 const TOW := Vector3(2.9, 2.7, 1.2)    # m from her while she has it: to her side, up, a little ahead; so it never flies into the lens
 const BIG := 2.4               # it is a large kite for a small child
@@ -27,7 +31,13 @@ var _v := Vector3.ZERO
 var _t := 0.0
 var _hunt := -1.0
 var _child: Node3D
-var _home := Vector3.ZERO
+var _home := Vector3.ZERO      # where it stands
+var _ran := 0.0
+var _legs := 0.0               # m/s it runs at
+var _face := 0.0
+var _wave := 0.0
+var _free := true              # nothing before its feet, asked five times a second
+var _feet := 0.0
 var _kite: MeshInstance3D
 var _string: MeshInstance3D
 var _from := Vector3.ZERO
@@ -110,9 +120,7 @@ func _open(p: Vector3) -> bool:
 func tick(dt: float, p: Vector3) -> bool:
 	_t += dt
 	var P = G.sys("player")
-	_child.wait(_home, p if state != HOME else _p, dt)
-	_child.global_position = _home
-	_child.rotation = Vector3(0, _child.rotation.y, 0)
+	_run(dt, p)
 	match state:
 		LOOSE:
 			_loose(dt, p)
@@ -157,6 +165,48 @@ func tick(dt: float, p: Vector3) -> bool:
 				leave()
 				return true
 	return false
+
+
+## The child: after it through the grass as long as it is loose and nothing stands in its way, up to her when she comes down.
+func _run(dt: float, p: Vector3) -> void:
+	var to := _p if state == LOOSE or state == GONE else p
+	var way := Vector2(to.x - _home.x, to.z - _home.z)
+	var far := way.length()
+	way /= maxf(far, 0.01)
+	var on := false
+	match state:
+		LOOSE: on = far > 2.0 and _ran < RUNS
+		HERS: on = far > 2.6 and far < MEETS and p.y - _home.y < MEETS
+		HOME: on = far > 2.6 and _t < 5.0
+	_feet -= dt
+	if on and _feet <= 0.0:
+		_feet = 0.2
+		_free = _path(way)
+	_legs = move_toward(_legs, RUN if on and _free else 0.0, 9.0 * dt)
+	if _legs > 0.05:
+		_home.x += way.x * _legs * dt
+		_home.z += way.y * _legs * dt
+		_home.y = G.sys("world").height_at(_home.x, _home.z)
+		_ran += _legs * dt if state == LOOSE else 0.0
+	_face = lerp_angle(_face, atan2(way.x, way.y), 1.0 - exp(-7.0 * dt))
+	_child.global_position = _home
+	_child.rotation = Vector3(0, _face, 0)
+	if _child.actor == null:
+		return
+	_child.actor.move(_legs / float(CHILD.scale))
+	_wave = _wave - dt if _legs < 0.3 else 0.0
+	if _legs < 0.3 and _wave <= 0.0:
+		_wave = 3.5
+		_child.actor.play("wave")
+
+
+## Dry, no step and no wall for the next two metres that way.
+func _path(way: Vector2) -> bool:
+	var W = G.sys("world")
+	var P = G.sys("player")
+	var q := _home + Vector3(way.x, 0, way.y) * 2.0
+	q.y = W.height_at(q.x, q.z)
+	return absf(q.y - _home.y) < 1.3 and q.y > 1.6 and not P.world_is_water(q.x, q.z) and P.ray(_home + Vector3(0, 0.7, 0), q + Vector3(0, 0.7, 0)).is_empty()
 
 
 ## It gets away from whoever is slow: off with the wind, up and down like a swallow, a little out of her way at the last moment.
@@ -234,6 +284,13 @@ func _pin(on: bool) -> void:
 	var ui = G.sys("ui")
 	if ui:
 		ui.set_markers([{"id": "winds_child", "pos": _home + Vector3(0, 1.9, 0), "icon": "side", "kind": "npc", "label": G.t("winds.kite.child"), "color": "#f2d9a0", "range": 600.0}] if on else [], "winds")
+
+
+## Off with the wind; but one that she has by its string stays with her until it is home.
+func part() -> void:
+	if state == LOOSE:
+		state = GONE
+		_t = 0.0
 
 
 func leave() -> void:

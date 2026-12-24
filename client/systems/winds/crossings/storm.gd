@@ -180,11 +180,17 @@ func tick(dt: float, p: Vector3) -> bool:
 		leave()
 		return true
 	if _t > LASTS or (_was_in and off > R + 70.0):
+		D.S.met("storm")
+		part()
+	return false
+
+
+## It rains itself out, and its light goes up into the rest of the sky.
+func part() -> void:
+	if _end < 0.0:
 		_end = 0.0
 		_clear()
-		D.S.met("storm")
 		D.sfx("thunder", {"pos": _c, "vol": 0.5, "pitch": 0.7})
-	return false
 
 
 ## The feelers grow down for WARN seconds to where she is about to be; then it comes down the same way.

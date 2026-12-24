@@ -29,7 +29,7 @@ vec3 curve(int i, float k) {
 vec3 strand(int i, float k, float side, float high, float own) {
 	vec3 way = normalize(breath_into[i].xyz - breath_from[i].xyz), out_ = normalize(vec3(way.z, 0.0, -way.x) + vec3(1e-4, 0.0, 0.0));
 	float a = k * 9.0 + own;
-	return curve(i, k) + out_ * (side + 1.9 * cos(a)) + vec3(0.0, high + 1.2 * sin(a), 0.0);
+	return curve(i, k) + out_ * (side + 1.9 * cos(a) + 0.45 * cos(k * 23.0 + own * 2.0)) + vec3(0.0, high + 1.2 * sin(a) + 0.6 * sin(k * 29.0 + own * 3.0), 0.0);
 }
 
 // and with its curl: x where on the way, y how large
@@ -57,7 +57,7 @@ void vertex() {
 		float wide = max(0.03, d * 0.0038) * (0.25 + 3.0 * x * (1.0 - x) * (0.45 + 0.55 * x)) * (0.8 + 0.5 * hash(id + 4.4));
 		p += normalize(cross(on, to) + vec3(0.0, 1e-4, 0.0)) * v_q.y * wide;
 		v_a = smoothstep(0.0, 0.2, at) * (1.0 - smoothstep(0.72, 1.0, at)) * smoothstep(0.0, 0.5, x) * (1.0 - smoothstep(0.72, 1.0, x));
-		v_a *= mix(0.62, 0.86, smoothstep(20.0, 90.0, d)) * smoothstep(7.0, 18.0, d) * (1.0 - smoothstep(180.0, 260.0, d));
+		v_a *= mix(0.44, 0.86, smoothstep(20.0, 90.0, d)) * smoothstep(9.0, 24.0, d) * (1.0 - smoothstep(180.0, 260.0, d));
 		v_kind = 0.0;
 		v_col = mix(vec3(1.0), mv_hor, 0.20);
 	} else {

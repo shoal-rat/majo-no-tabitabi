@@ -5,6 +5,7 @@ extends RefCounted
 ## eclipse. Every one of them can be left alone. Each is a script in crossings/:
 ##   begin(p, v) -> bool     has it room here? Then it is on its way
 ##   tick(dt, p) -> bool     true when it is over
+##   part()                  there is no place for it here (a race, a sleeping wind bell): it goes the way it would go by itself
 ##   leave()                 away with it at once
 ##   birds(flock, rows, t)   (some) what it adds to the birds of signs.gd
 ##   push(p) -> Vector3      (some) the wind it brings
@@ -21,6 +22,7 @@ const FIRST := 40.0            # s of flight before the first
 const GAP_LOW := 75.0          # and between two of them
 const GAP_HIGH := 140.0
 const AGAIN := 6.0             # nothing had room: it looks once more after this
+const SAME := 420.0            # and between two of the same kind: a night has only a few to choose from
 const LOW := 14.0              # m over the ground: below that she is not up in the sky
 const CLEAR := 250.0           # m round what she is about
 const PURSE := 60              # stardust a game day, all of them together
@@ -31,6 +33,8 @@ var now = null
 var kind := ""
 var rng := RandomNumberGenerator.new()
 var _wait := FIRST
+var _last := ""
+var _since := 0.0              # s of flight since then
 var _bag: Array = []
 
 
@@ -43,14 +47,17 @@ func _init(winds) -> void:
 func tick(dt: float, p: Vector3, flying: bool) -> void:
 	if now != null:
 		if S.calm:
-			now.leave()
-			_over()
-		elif now.tick(dt, p):
+			if G.mode != "play":
+				stop()
+				return
+			now.part()
+		if now.tick(dt, p):
 			_over()
 		return
 	if not flying:
 		return
 	_wait -= dt
+	_since += dt
 	if _wait > 0.0:
 		return
 	_wait = AGAIN
@@ -58,7 +65,8 @@ func tick(dt: float, p: Vector3, flying: bool) -> void:
 		return
 	var v: Vector3 = G.sys("player").vel
 	for i in SCRIPTS.size():
-		if start(_next(), p, v):
+		var k := _next()
+		if (k != _last or _since > SAME) and start(k, p, v):
 			return
 
 
@@ -83,6 +91,8 @@ func stop() -> void:
 
 func _over() -> void:
 	now = null
+	_last = kind
+	_since = 0.0
 	kind = ""
 	_wait = rng.randf_range(GAP_LOW, GAP_HIGH)
 

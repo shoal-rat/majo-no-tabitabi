@@ -6,6 +6,7 @@ const Rider := preload("res://systems/byways/rider.gd")
 const GOAL_LOW := 460.0        # m to the place
 const GOAL_HIGH := 920.0
 const WIDE := 0.9              # rad either side of the way she is going
+const RISE := 45.0             # m the land on the straight way there may stand over her: no race ends at a cliff
 const SPEED := 16.3            # m/s: a broom at its ease does 15, in a hurry 26 as long as the mana lasts
 const PRIZE := 20
 const IN := 30.0               # m round the middle of the place: there
@@ -48,6 +49,8 @@ func begin(p: Vector3, v: Vector3) -> bool:
 			continue
 		if D.S.still(float(e.l.x), float(e.l.z), 0.0) or _shut(Vector3(float(e.l.x), 0, float(e.l.z))) or D.floor_at(float(e.l.x), float(e.l.z)) > p.y + 90.0:
 			continue
+		if _crest(p, to) > p.y + RISE:
+			continue
 		fit = absf(d - 660.0) + off * 200.0
 		best = e.l
 	if best.is_empty():
@@ -61,6 +64,15 @@ func begin(p: Vector3, v: Vector3) -> bool:
 	D.root.add_child(_r)
 	_r.global_position = _p
 	return true
+
+
+## The highest land on that way.
+func _crest(p: Vector3, to: Vector2) -> float:
+	var top := -INF
+	var n := ceili(to.length() / 40.0)
+	for i in range(1, n + 1):
+		top = maxf(top, D.floor_at(p.x + to.x * i / n, p.z + to.y * i / n))
+	return top
 
 
 static func _shut(q: Vector3) -> bool:
@@ -152,10 +164,14 @@ func _end(first: bool, p: Vector3) -> void:
 		fx.burst("pages", p + Vector3(0, 0.5, 0), {"scale": 1.4})
 	var tale: Dictionary = D.rumour(p) if D.rng.randf() < 0.4 or D.left() < PRIZE else {}
 	if tale.is_empty():
-		D.pay(PRIZE, p)
-		D.say("winds.courier.won", {"place": _name}, "flag", 5.0)
+		D.say("winds.courier.won" if D.pay(PRIZE, p) > 0 else "winds.courier.even", {"place": _name}, "flag", 5.0)
 	else:
 		D.tell(tale, "winds.courier.tale")
+
+
+func part() -> void:
+	if state < THERE:
+		_leave_her()
 
 
 func _leave_her() -> void:

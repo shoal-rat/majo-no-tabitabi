@@ -24,6 +24,7 @@ const MATES := 2                                 # birds that come over and circ
 const BIG := 1.5                                 # the birds are larger than life
 const READ := 0.024                              # and never smaller than this share of their distance: no dots over the next hill
 const HUGE := 6.0
+const FADE := 0.8                                # of a column's strength a second: so it comes into sight and goes out of it
 const KETTLE := 46.0                             # m from the lowest of them to the highest
 const OVER := 20.0                               # m the middle of them stays over her, as long as the air reaches
 const BREATHS := 8                               # breaths of wind that run up a slope she flies along, or with a valley's wind
@@ -45,6 +46,7 @@ var _foot := PackedVector4Array()
 var _body := PackedVector4Array()
 var _tint := PackedVector4Array()
 var _slots: Array = [null, null, null]           # which column each third of the copies and of the birds belongs to
+var _show: Array[float] = [0.0, 0.0, 0.0]        # and how much of it one sees by now
 var _turn := 0
 var _share := 1.0
 var _t := 0.0
@@ -177,15 +179,28 @@ func tick(dt: float) -> void:
 	if cam and cam.cam:
 		_eye = cam.cam.global_position
 	near.begin()
+	var new := false
 	for i in MOST:
 		var s = _slots[i]
 		if s == null:
+			continue
+		var on: bool = S.close.has(s)
+		_show[i] = move_toward(_show[i], s.power if on else 0.0, dt * FADE)
+		if _body[i].y != _show[i]:
+			_body[i].y = _show[i]
+			new = true
+		if not on and (_show[i] <= 0.0 or s.d > S.FAR):
+			_free(i)
+			new = true
 			continue
 		_ring(s, i, dt)
 		# what each does in the ring thirty times a second, two hills away ten times
 		var every := 2 if s.d < 140.0 else 6
 		if (_turn + i * 2) % every == 0:
 			_circle(s, i)
+	if new:
+		for m in _mats:
+			m.set_shader_parameter("body", _body)
 	if S.column != null and S.column != _of and _slots.has(S.column):
 		_take(S.column)
 	if _of != null:
@@ -200,35 +215,46 @@ func tick(dt: float) -> void:
 	_her(dt)
 
 
+func shows(s) -> bool:
+	return _slots.has(s)
+
+
 ## Which columns are in sight; asked twice a second (winds.gd _survey). Each keeps its own third of the copies and its birds
-## for as long as it is one of them.
+## for as long as it is one of them, and until it has faded; the next one waits for that.
 func columns() -> void:
-	for i in MOST:
-		if _slots[i] != null and not S.close.has(_slots[i]):
-			if _of == _slots[i]:
-				_of = null
-			_slots[i] = null
-			_body[i] = Vector4(10.0, 0.0, 0.0, 0.0)
-			flocks[i].clear()
+	var new := false
 	for s in S.close:
-		var i := _slots.find(s)
-		if i < 0:
-			i = _slots.find(null)
-			_slots[i] = s
-			var c := Color(str(TINTS.get(s.drift, "ffffff"))).srgb_to_linear()
-			_foot[i] = Vector4(s.at.x, s.at.y, s.at.z, s.r)
-			_tint[i] = Vector4(c.r, c.g, c.b, 1.0 if s.drift == "ash" else 0.0)
-			_pace[i] = float(_rows.get(s.birds, _rows.eagle)[4]) * 0.82 / (s.r * 0.67)
-			_ring(s, i, 0.0)
-			_circle(s, i)
-		_body[i] = Vector4(s.h, s.power, float(DRIFTS.get(s.drift, 0)), float(i))
-	_drift.visible = not S.close.is_empty()
-	_lines.visible = _drift.visible
-	if _drift.visible:
+		var i := _slots.find(null)
+		if i < 0 or _slots.has(s):
+			continue
+		new = true
+		_slots[i] = s
+		_show[i] = 0.0
+		var c := Color(str(TINTS.get(s.drift, "ffffff"))).srgb_to_linear()
+		_foot[i] = Vector4(s.at.x, s.at.y, s.at.z, s.r)
+		_body[i] = Vector4(s.h, 0.0, float(DRIFTS.get(s.drift, 0)), float(i))
+		_tint[i] = Vector4(c.r, c.g, c.b, 1.0 if s.drift == "ash" else 0.0)
+		_pace[i] = float(_rows.get(s.birds, _rows.eagle)[4]) * 0.82 / (s.r * 0.67)
+		_ring(s, i, 0.0)
+	if new:
+		_drift.visible = true
+		_lines.visible = true
 		for m in _mats:
 			m.set_shader_parameter("foot", _foot)
 			m.set_shader_parameter("body", _body)
 			m.set_shader_parameter("tint", _tint)
+
+
+func _free(i: int) -> void:
+	if _of == _slots[i]:
+		_of = null
+	_slots[i] = null
+	_show[i] = 0.0
+	_body[i] = Vector4(10.0, 0.0, 0.0, 0.0)
+	flocks[i].clear()
+	if _slots.count(null) == MOST:
+		_drift.visible = false
+		_lines.visible = false
 
 
 ## The ring goes round as one, the way the air does, and keeps a little higher than she is: a ring of birds is what one
@@ -261,7 +287,7 @@ func _count(s) -> int:
 func _circle(s, k: int) -> void:
 	var f = flocks[k]
 	f.begin()
-	var show := smoothstep(0.1, 0.5, s.power)
+	var show := smoothstep(0.1, 0.5, _show[k])
 	if show > 0.02:
 		var q: Array = _rows.get(s.birds, _rows.eagle)
 		var n := _count(s)
@@ -299,7 +325,7 @@ func _with_her(dt: float) -> void:
 		return
 	_home = _home + dt if S.column != _of else 0.0
 	var q: Array = _rows.get(_of.birds, _rows.eagle)
-	var show := smoothstep(0.1, 0.5, _of.power)
+	var show := smoothstep(0.1, 0.5, _show[k])
 	var n := _count(_of)
 	var far := 0.0
 	for i in MATES:
