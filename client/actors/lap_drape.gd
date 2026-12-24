@@ -12,6 +12,7 @@ const ON_BENCH := [[50.0, 100.0, 150.0], [85.0, 170.0, FALL], [158.0, FALL, FALL
 const ON_GROUND := [[52.0, 74.0, 84.0], [72.0, 88.0, 95.0], [100.0, 108.0, 110.0], [140.0, 143.0, 145.0], [170.0, 171.0, 172.0]]
 const UNDER := [0.080, 0.095, 0.105]
 const OVER := [0.045, 0.045, 0.025, 0.0, 0.0]   # and how much higher its front lies at the first joint: on the skirt, not under it
+const LEVEL := preload("res://actors/panel_hang.gd").LEVEL
 const SEAT := 0.123                       # m from her hips down to the board …
 const FLOOR := 0.107                      # … and to the ground
 # What her skirt falls over on the broom, in the frame of her hips, cruising and at full speed at once (two points, their radii): her
@@ -21,16 +22,17 @@ const LEGS := [[Vector3(0.072, -0.038, -0.003), Vector3(0.085, -0.099, 0.322), 0
 	[Vector3(-0.050, -0.012, -0.012), Vector3(0.050, -0.012, -0.012), 0.086, 0.086], [Vector3(-0.035, 0.055, -0.008), Vector3(0.035, 0.055, -0.008), 0.088, 0.088]]
 const STOPS := [[Vector3(0.409, -0.145, -0.119), Vector3(-0.671, -0.145, 0.274), 0.036, 0.036], [Vector3(0.305, -0.185, -0.243), Vector3(-0.508, -0.072, 0.562), 0.036, 0.036],
 	[Vector3(0.111, 0.105, -0.035), Vector3(0.142, -0.085, -0.094), 0.045, 0.045]]
-# What the coat goes round when she rolls: thighs, shins, hips (their radius, m), and how close it comes to them.
+# What the coat goes round when the wind presses it on her: thighs, shins, hips (their radius, m), and how close it comes to them.
 const LIMBS := [0.078, 0.078, 0.060, 0.060, 0.100]
 const SNUG := 0.022
-const LAPPED := Vector2(0.45, 1.45)       # bend of the hips (rad) from which her skirt is on her way to lie in her lap, and where it does
 const WAYS := 48                          # round her
 const STRIDE := 0.012                     # m along the cloth
-const LONG := 36                          # steps
+const LONG := 38                          # steps
+const SPAN := 0.43                        # m of her pleated skirt from the belt to the ruffle's edge
+const GATHERED := 0.73                    # on a seat the pleats are pushed together: the skirt ends at her knees, not in the air before them
 var weight := 0.0
-var tumble := 0.0      # she rolls (0..1): nothing hangs, all of it stays closed round her legs
-var tucked := 0.0      # … and as far as her knees are up at her chest it lies in her lap (actor.gd lays the fold)
+var press := 0.0       # the wind carries her (wind_step.gd): nothing hangs, all of it lies closed round her legs
+var trail := Vector3.ZERO   # … and its hem lags behind them that far (m, her frame)
 var on_bench := false
 var on_ground := false
 var frame_time := 0.0
@@ -85,6 +87,13 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 		for k in source.get_blend_shape_count():
 			mesh.add_blend_shape(source.get_blend_shape_name(k))
 		mesh.add_blend_shape(Fit.TUCK)
+		var pleats := []
+		if not festival:
+			var a := source.surface_get_arrays(1)
+			var shape := a.duplicate(true)
+			_rebind(a, skin, start, hp.origin)
+			_ride(a, shape, hp.origin, 8)
+			pleats = [a, shape]
 		for s in source.get_surface_count():
 			var a := source.surface_get_arrays(s)
 			var keys: Array[Array] = []
@@ -101,6 +110,8 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 					_cut(a, shape, hp.origin.y, 6)
 				else:
 					_ride(a, shape, hp.origin, 8 if s == 1 else 4)
+			elif s == 0 and not festival:
+				_lining(sk, skin, a, shape, pleats)
 			keys.append(shape)
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, keys)
 			mesh.surface_set_name(s, source.surface_get_name(s))
@@ -108,6 +119,15 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 		source.set_meta(&"lap_mesh", mesh)
 	skirt.mesh = source.get_meta(&"lap_mesh")
 	skirt.skin = skin
+	var band := skirt.get_surface_override_material(0) as ShaderMaterial
+	if not festival and band and band.next_pass:
+		# the lining is one sheet seen from both sides: its ink lies behind it, or it would fill the side that faces away in black.
+		# No creases either: they are looked up by the number of the vertex (cel.gdshader ao_tex), and its points have none there.
+		band = band.duplicate()
+		band.set_shader_parameter("has_ao", false)
+		band.next_pass = band.next_pass.duplicate()
+		(band.next_pass as ShaderMaterial).set_shader_parameter("deep", 0.035)
+		skirt.set_surface_override_material(0, band)
 
 
 ## Each pleat takes two adjacent supports. Keep the existing spine
@@ -142,6 +162,140 @@ func _rebind(a: Array, skin: Skin, start: int, centre: Vector3) -> void:
 		for h in range(k+2,4):
 			b[base+h] = 0
 			w[base+h] = 0.0
+
+
+## The lining closes her skirt from below: a sheet from the inside of the pleats, a hand above the hem, to each of her thighs and
+## between them. Outside it hangs on the pleats, inside it goes with the legs, so it is shut in every pose and from everywhere. At each
+## thigh it ends in a cuff (CUFF) that lies just outside her, also between the legs: ending on the skin itself, it went into the flesh
+## above that line as soon as a knee came up. On the way it runs through two rings (ROUND): one hangs from her hips like a petticoat's
+## hem, one goes with the thighs and stands off behind and at the sides. Stretched straight from a hem that lies higher than her seat
+## (a fall, a deep landing, the grass, the cloth gathered over the broom) it would cut through her.
+## Drawn with the waistband (surface 0), in the colours of the pleats: where it comes to the top for a moment, it is one more fold.
+const LINED := 0.185                      # m down the thigh: its end, inside the leg
+const CUFF := [0.142, 0.025]              # m down the thigh, and off that end
+const AROUND := 16                        # points round one thigh; the first and the last lie between the legs
+const DARK := Vector2(0.004, 0.094)       # the silk sheet's swatch of the skirt: u from the fold to the crest
+# m under the hip joint, off her, share of the hips in its weights, how far round it stands off (cosine from behind: none … all of it)
+const ROUND := [[0.168, 0.029, 1.0, -0.94, -0.74], [0.119, 0.058, 0.0, -0.86, -0.34]]
+# The same two on the broom and on a seat (m under the hip joint, off her): she sits on this cloth, and the branch lies under it. At
+# one point (GRIP: its number round the leg, how far it is drawn in, m) the first goes inside her left hand, which holds on behind her.
+const ASTRIDE := [[0.085, 0.045], [0.135, 0.025]]
+const GRIP := [11, 0.055]
+
+
+## A line round both of her thighs, y m high, off m outside the lining's end: a point between the legs, then round the leg from the
+## inside in front to the inside behind.
+static func _line(y: float, off: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for side: float in [1.0, -1.0]:
+		for k in AROUND + 1:
+			var turn := deg_to_rad(lerpf(-82.0, 262.0, (k - 1.0) / (AROUND - 2.0)))
+			out.append(Vector3((0.0665 + (0.044 + off) * sin(turn)) * side, y, (0.051 + off) * cos(turn)) if k % AROUND else Vector3(0.0, y, 0.0))
+	return out
+
+
+static func _lining(sk: Skeleton3D, skin: Skin, a: Array, shape: Array, pleats: Array) -> void:
+	var rows := Fit._chart(pleats[0], 8)
+	if rows.is_empty():
+		return
+	var legs := [_slot(sk, skin, "J_Bip_L_UpperLeg"), _slot(sk, skin, "J_Bip_R_UpperLeg")]
+	var hips := _slot(sk, skin, "J_Bip_C_Hips")
+	var p := PackedVector3Array()
+	var tuck := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var b := PackedInt32Array()
+	var w := PackedFloat32Array()
+	var hem: Array = rows[-1]
+	var over: Array = rows[-2]
+	for j in hem.size():
+		p.append(_inside(pleats[0], over[j], hem[j]))
+		tuck.append(_inside(pleats[1], over[j], hem[j]))
+		uv.append(DARK + Vector2(0.034 * (j % 2), 0.0))
+		for k in 4:
+			b.append(pleats[0][Mesh.ARRAY_BONES][4 * hem[j] + k])
+			w.append(pleats[0][Mesh.ARRAY_WEIGHTS][4 * hem[j] + k])
+	var joint := sk.get_bone_global_rest(sk.find_bone("J_Bip_L_UpperLeg")).origin
+	var rings := PackedInt32Array()
+	var many := 2 * (AROUND + 1)
+	for ring: Array in ROUND + [[]]:
+		var line := _line(joint.y - (CUFF[0] if ring else LINED), CUFF[1] if ring else 0.0)
+		rings.append(p.size())
+		for i in many:
+			var at := line[i]
+			var sat := at
+			var share := 0.0
+			if ring:
+				var turn := PI * (i % (AROUND + 1)) / AROUND
+				var out_x := (1.0 if i <= AROUND else -1.0)
+				var way := Vector2(sin(turn) / 0.130, cos(turn) / 0.0695).normalized()
+				share = smoothstep(ring[3], ring[4], -cos(turn))
+				var low: Array = ASTRIDE[rings.size() - 1].duplicate()
+				if rings.size() == 1:
+					low[1] -= GRIP[1] * exp(-pow((i % (AROUND + 1) - GRIP[0]) / 0.8, 2.0))
+				at = at.lerp(Vector3((0.130 * sin(turn) + way.x * ring[1]) * out_x, joint.y - ring[0], 0.0695 * cos(turn) + way.y * ring[1]), share)
+				sat = sat.lerp(Vector3((0.130 * sin(turn) + way.x * low[1]) * out_x, joint.y - low[0], 0.0695 * cos(turn) + way.y * low[1]), share)
+				share *= float(ring[2])
+			var own := (1.0 if i % (AROUND + 1) % AROUND else 0.5) * (1.0 - share)      # the point between the legs goes with both
+			p.append(at)
+			tuck.append(sat)
+			uv.append(DARK + Vector2(0.020, 0.0))
+			b.append_array([legs[i / (AROUND + 1)], legs[1 - i / (AROUND + 1)], hips, 0])
+			w.append_array([own, 1.0 - share - own, share, 0.0])
+	var first := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var out := PackedVector3Array()          # its cloth looks outwards like the pleats'; from below one sees its inside
+	out.resize(p.size())
+	var flat := func(i: int, j: int, k: int) -> void:
+		var face := (p[j] - p[i]).cross(p[k] - p[i])
+		if face.length_squared() > 1e-14:
+			index.append_array([first + i, first + k, first + j])
+			for v: int in [i, j, k]:
+				out[v] += face
+	for j in hem.size() - 1:
+		var to := PackedInt32Array()             # which points of the first ring this column and the next run to
+		for c in 2:
+			var at := roundi(atan2(p[j + c].x, p[j + c].z) / PI * AROUND)
+			to.append(rings[0] + (at if at >= 0 else AROUND + 1 - at))
+		flat.call(j, j + 1, to[0])
+		if to[0] != to[1]:
+			flat.call(j + 1, to[1], to[0])
+	for i in many - 1:
+		if i % (AROUND + 1) == AROUND:
+			continue
+		for r in rings.size() - 1:
+			flat.call(rings[r] + i, rings[r] + i + 1, rings[r + 1] + i)
+			flat.call(rings[r] + i + 1, rings[r + 1] + i + 1, rings[r + 1] + i)
+		var middle: int = rings[-1] + (0 if i < AROUND else AROUND + 1)      # the loop's own fan, from the point between the legs
+		flat.call(middle, rings[-1] + i, rings[-1] + i + 1)
+	for i in out.size():
+		out[i] = out[i].normalized() if out[i].length_squared() > 1e-16 else Vector3.UP
+	a[Mesh.ARRAY_VERTEX] += p
+	a[Mesh.ARRAY_NORMAL] += out
+	a[Mesh.ARRAY_TEX_UV] += uv
+	a[Mesh.ARRAY_BONES] += b
+	a[Mesh.ARRAY_WEIGHTS] += w
+	a[Mesh.ARRAY_INDEX] = index
+	shape[Mesh.ARRAY_VERTEX] += tuck
+	shape[Mesh.ARRAY_NORMAL] += out
+	if a[Mesh.ARRAY_TANGENT] != null:
+		var along := PackedFloat32Array()
+		for i in p.size():
+			along.append_array([1.0, 0.0, 0.0, 1.0])
+		a[Mesh.ARRAY_TANGENT] += along
+		shape[Mesh.ARRAY_TANGENT] += along
+
+
+## A point on the inside of a pleat, halfway between its last two rows.
+static func _inside(a: Array, over: int, hem: int) -> Vector3:
+	return (a[Mesh.ARRAY_VERTEX][over] as Vector3).lerp(a[Mesh.ARRAY_VERTEX][hem], 0.55) - a[Mesh.ARRAY_NORMAL][hem] * 0.002
+
+
+static func _slot(sk: Skeleton3D, skin: Skin, bone: String) -> int:
+	for k in skin.get_bind_count():
+		if skin.get_bind_name(k) == bone:
+			return k
+	skin.add_named_bind(bone, sk.get_bone_global_rest(sk.find_bone(bone)).affine_inverse())
+	return skin.get_bind_count() - 1
 
 
 ## Leave the waistband with the torso. Fan the front over the two thighs,
@@ -239,7 +393,7 @@ func _ride(a: Array, shape: Array, hip: Vector3, count: int) -> void:
 			var u := (w + 1) % WAYS
 			var f := at - int(at)
 			# in front it slides forward over her knees as she sits down
-			var s := minf(along / 0.32, 1.02) * minf(lerpf(_reach[w], _reach[u], f), 0.32 * (1.0 + 0.28 * smoothstep(0.55, 0.95, p.z / Vector2(p.x, p.z).length()))) / STRIDE
+			var s := minf(along / SPAN, 1.02) * minf(lerpf(_reach[w], _reach[u], f), SPAN) / STRIDE
 			var k := mini(int(s), LONG - 1)
 			var here := _ways[w][k].lerp(_ways[w][k + 1], s - k)
 			var next := _ways[u][k].lerp(_ways[u][k + 1], s - k)
@@ -269,12 +423,18 @@ func _floor_fold(sk: Skeleton3D) -> void:
 		var phi := clampf(atan2(knee.y-0.02,knee.z-0.025),0.23,0.68)
 		var rot := (1.02+phi)*front
 		var grow := 1.0 if not _festival else 1.19
-		var size := Vector3(1.0+0.18*back,lerpf(0.55+minf(d.y,0.0)*0.13,grow*1.17,front),lerpf(0.90,grow,front))
+		var size := Vector3(1.0+0.18*back,lerpf(0.55+minf(d.y,0.0)*0.13 if _festival else 0.60,grow*1.17,front),lerpf(0.90,grow,front))
 		var drape := Basis(Vector3.RIGHT,-rot)*Basis.from_scale(size)
 		var tuck := pivot - drape*pivot
-		tuck.y += front*((0.132 if _festival else 0.083)-0.017*side) + 0.013*back
+		# her right knee stands five centimetres higher than the left: the cloth lies a hand's breadth of skin and air over both
+		tuck.y += front*(0.132-0.017*side if _festival else 0.097-0.036*side) + 0.013*back
 		tuck.x += d.x*0.024*front
-		sk.set_bone_pose(_bones[j],Transform3D(drape,tuck))
+		sk.set_bone_pose(_bones[j],Transform3D(drape,tuck) * _gathered())
+
+
+## The pleats of a seated skirt, shortened from the hips down.
+func _gathered() -> Transform3D:
+	return Transform3D.IDENTITY if _festival else Transform3D(Basis.from_scale(Vector3(1.0, GATHERED, 1.0)), Vector3(0.0, 0.07 * (1.0 - GATHERED), 0.0))
 
 
 ## An open coat over this skirt.
@@ -327,21 +487,23 @@ func _spread(sk: Skeleton3D) -> void:
 			up = face
 
 
-## A roll: head over heels a skirt that hangs from the belt opens like a flower. Every pleat turns with the thigh it lies on and
-## closes on it; once the knees are up it is the fold of the broom, turned on with the thighs.
+## The dodge: every pleat turns with the thigh it lies on and closes on it.
 func _close(sk: Skeleton3D) -> void:
 	var inv := sk.get_bone_global_pose(_hip).affine_inverse()
 	var left := _flex(inv, sk, _left, _knee_l)
 	var right := _flex(inv, sk, _right, _knee_r)
-	tucked = smoothstep(LAPPED.x, LAPPED.y, 0.5 * (left + right)) * tumble
-	var much := smoothstep(0.0, 1.0, tumble)
+	var out_l := maxf(0.0, _aside(inv, sk, _left, _knee_l))
+	var out_r := maxf(0.0, -_aside(inv, sk, _right, _knee_r))
+	var much := smoothstep(0.0, 1.0, press)
 	for j in COUNT:
 		var d := _directions[j]
 		var bend := lerpf(right, left, smoothstep(-0.49, 0.54, d.x))
+		# her hips turn a shoulder into the way, so the leg drawn after lies out to her side: that side's cloth lies on it too
+		var aside := out_l * smoothstep(-0.25, 0.85, d.x) - out_r * smoothstep(-0.25, 0.85, -d.x)
 		var front := smoothstep(-0.30, 0.55, d.y)
-		# in front it lies in her lap; behind it is drawn tight over the seat and along under the thighs
-		var turn := lerpf(clampf(bend, -0.6, 0.9), lerpf(clampf(bend, -0.6, 1.45), maxf(0.0, bend - 1.38), front), weight)
-		var basis := Basis(Vector3.RIGHT, -turn) * Basis(Vector3(-d.y, 0.0, d.x), -0.31 * (1.0 - weight * front) * (0.35 + 0.65 * absf(d.y)))
+		# in front it lies in her lap; behind it goes less with a rising leg, or it would cut through her seat
+		var turn := lerpf(clampf(bend, -0.6, 0.9 if d.y > 0.0 else 0.9 * (0.35 + 0.65 * front)), lerpf(clampf(bend, -0.6, 1.45), maxf(0.0, bend - 1.38), front), weight)
+		var basis := Basis(Vector3.BACK, aside) * Basis(Vector3.RIGHT, -turn) * Basis(Vector3(-d.y, 0.0, d.x), -0.31 * (1.0 - weight * front) * (0.35 + 0.65 * absf(d.y)))
 		var hinge := Vector3(0.0, -0.038, -0.003)
 		sk.set_bone_pose(_bones[j], sk.get_bone_pose(_bones[j]).interpolate_with(Transform3D(basis, hinge - basis * hinge), much))
 	if not _coat.is_empty():
@@ -353,7 +515,12 @@ static func _flex(inv: Transform3D, sk: Skeleton3D, hip: int, knee: int) -> floa
 	return atan2(d.z, -d.y)
 
 
-## Her coat goes from the waist to the heels by the shortest way round her, whichever way is up.
+static func _aside(inv: Transform3D, sk: Skeleton3D, hip: int, knee: int) -> float:
+	var d := inv * sk.get_bone_global_pose(knee).origin - inv * sk.get_bone_global_pose(hip).origin
+	return atan2(d.x, -d.y)
+
+
+## Her coat goes from the waist to the heels by the shortest way round her.
 func _wrap(sk: Skeleton3D, much: float) -> void:
 	var hip := sk.get_bone_global_pose(_hip)
 	var side := hip.basis.x.normalized()
@@ -367,7 +534,7 @@ func _wrap(sk: Skeleton3D, much: float) -> void:
 	for ids: PackedInt32Array in _coat:
 		var root := sk.get_bone_global_rest(ids[0]).origin - sk.get_bone_global_rest(_hip).origin
 		var way := Vector2(root.x, root.z).normalized()
-		var goal := heels + side * (0.09 * way.x) + behind * (0.08 * way.y)
+		var goal := heels + side * (0.09 * way.x) + behind * (0.08 * way.y) + trail
 		for k in ids.size():
 			var g := sk.get_bone_global_pose(ids[k])
 			var reach := sk.get_bone_rest(ids[mini(k + 1, ids.size() - 1)]).origin
@@ -394,8 +561,8 @@ func _wrap(sk: Skeleton3D, much: float) -> void:
 
 func reset() -> void:
 	_fold.fill(0.0)
-	tumble = 0.0
-	tucked = 0.0
+	press = 0.0
+	trail = Vector3.ZERO
 	air = Vector3.ZERO
 	_wind = Vector3.ZERO
 
@@ -406,10 +573,8 @@ func drape(sk: Skeleton3D) -> void:
 	if _bones.is_empty():
 		return
 	_drape(sk)
-	if tumble > 0.001 and not _festival:
+	if press > 0.001 and not _festival:
 		_close(sk)
-	else:
-		tucked = 0.0
 
 
 func _drape(sk: Skeleton3D) -> void:
@@ -438,25 +603,32 @@ func _drape(sk: Skeleton3D) -> void:
 	# The coat ran several small spring steps. This pass runs only on
 	# the final one and has the full frame to recover after a step.
 	var follow := 1.0 - exp(-24.0 * dt)
+	# Her hips pitch forward in a low stance: the pleats behind her fall towards the ground, as far as the legs let them, instead of
+	# standing out with the hips and through the coat.
+	var up := sk.get_bone_global_pose(_hip).basis.y
+	var fall := 0.0 if _festival else LEVEL * clampf(atan2(up.z, up.y), 0.0, 0.6) * (1.0 - smoothstep(1.0, 3.5, _wind.length()))
 	for j in COUNT:
 		var d := _directions[j]
 		var side := 1.0 if d.y > 0.0 else -1.0
-		var mask_l := smoothstep(-0.49, 0.14, d.x - l.x)
-		var mask_r := smoothstep(-0.49, 0.14, r.x - d.x)
+		var mask_l := smoothstep(-0.49 if _festival else -0.60, 0.14, d.x - l.x)
+		var mask_r := smoothstep(-0.49 if _festival else -0.60, 0.14, r.x - d.x)
 		var reach := maxf(left * side * mask_l, right * side * mask_r)
-		var angle := clampf(reach - (0.475 if not _festival else 0.40), 0.0, 1.6)
+		var angle := clampf(reach - 0.40 if _festival else (reach - 0.38) * 0.92, 0.0 if d.y > 0.0 else -fall, 1.6 if _festival else 1.9)
 		angle *= smoothstep(0.025, 0.68, absf(d.y))
 		# Lift as the knee arrives, trail it briefly on the way down.
 		angle = maxf(angle, lerpf(_fold[j],angle,follow))
 		_fold[j] = angle
 		# Only the free edge ripples, and only on the leeward side.
-		var breeze := maxf((_wind.z*d.y + _wind.x*d.x) + 0.3*_wind.y,0.0)
+		var breeze := maxf((_wind.z*d.y + _wind.x*d.x) + 0.3*_wind.y,0.0) * (1.0 if _coat.is_empty() or d.y > 0.0 else 0.3)      # little wind under a coat
 		var billow := minf(0.145, breeze*0.042) * (0.82 + 0.18*sin(_t*6.4 + j*PI/4))
 		angle += billow*absf(d.y)
-		var lateral := maxf(0.0, (l.x if d.x > 0 else -r.x) - 0.12) * d.x * absf(d.x)
+		# a leg out to her side takes its half of the skirt along, the more of it the higher the knee is, and square to the way it lies
+		var high := 0.0 if _festival else sin(angle)
+		var lateral := maxf(0.0, (l.x if d.x > 0 else -r.x) - (0.12 if _festival else 0.04)) * (1.0 if _festival else 1.4) \
+			* lerpf(d.x * absf(d.x), signf(d.x) * smoothstep(0.0, 0.5, absf(d.x)), high)
 		lateral += billow*d.x
 		var hinge := Vector3(0, 0.052, side * (0.046 if _festival else 0.053))
-		var basis := Basis(Vector3.BACK, lateral*(1.0-weight)) * Basis(Vector3.RIGHT, -side*angle*(1.0-weight))
+		var basis := Basis(Vector3(0.0, side * high, sqrt(1.0 - high * high)), lateral*(1.0-weight)) * Basis(Vector3.RIGHT, -side*angle*(1.0-weight))
 		var draped := Transform3D(basis, hinge - basis*hinge)
 		if on_bench:
 			# The cloth fans out at the sides. Press the lower pleats
@@ -468,7 +640,7 @@ func _drape(sk: Skeleton3D) -> void:
 			# At the front edge the pleats can hang past the board.
 			pinch.z.y = -0.34 * smoothstep(0.02, 0.5, d.y) * flatten
 			var belt := Vector3(0, 0.036, 0.153)
-			draped = Transform3D(pinch, belt - pinch * belt) * draped
+			draped = Transform3D(pinch, belt - pinch * belt) * draped * _gathered()
 		if weight > 0.96 and not _festival:
 			draped = _stream(j, smoothstep(0.96, 1.0, weight)) * draped
 		sk.set_bone_pose(_bones[j], draped)

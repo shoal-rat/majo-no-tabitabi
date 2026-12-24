@@ -16,6 +16,9 @@ uniform vec4 look_a = vec4(0.5, 0.0, 0.5, 0.8);
 uniform float band_off = 0.0;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D pal_tex : filter_nearest, repeat_disable;
+// The townswoman's shawl and blouse are kept colours, the same on everybody, and two of them in a street looked like twins.
+// She wears no hat: that slot of the palette dyes her shawl, and the blouse is linen with a breath of it.
+uniform bool shawled = false;
 
 varying vec3 v_wp;
 varying vec3 v_col;
@@ -57,6 +60,9 @@ void vertex() {
 	int slot = part < 0.5 ? -1 : part < 1.5 ? 0 : part < 2.5 ? 1 : part < 3.5 ? 2 : part < 5.5 ? 3 : -1;
 	if (slot >= 0) {
 		c = texelFetch(pal_tex, ivec2(slot, int(id)), 0).rgb * UV.y;
+	} else if (shawled && part < 0.5 && c.b < 0.25 * c.r && c.g > 0.38 * c.r) {      // two yellows nothing else of her has
+		vec3 dye = texelFetch(pal_tex, ivec2(1, int(id)), 0).rgb;
+		c = c.g > 0.58 * c.r ? dye * (c.r / 0.76) : mix(vec3(0.66, 0.57, 0.45), dye, 0.3) * (c.r / 0.54);
 	}
 	v_col = c;
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
