@@ -275,7 +275,9 @@ def gate(t):
 
 
 def fronts(t):
-    """Timber for the two houses the story lives in, field stones under their walls, but for the doors."""
+    """Timber for the two houses the story lives in, field stones under their walls, but for the doors; a rose up the blank
+    ground floor across from the crown country's inn."""
+    ivy(t, "5_11", -1276.0, 478.15, math.pi / 2, 50.0, 6.0, 89)
     t.lay("18_9", "front", (2055.0, 24.0, -26.74), 0.0, seed=0)
     t.lay("18_10", "front", (2220.0, 19.0, 56.26), 0.0, seed=1)
     for v in (t.out["18_9"]["front"], t.out["18_10"]["front"]):

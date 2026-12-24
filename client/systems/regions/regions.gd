@@ -8,7 +8,8 @@ extends Node
 ##
 ##   var R = G.sys("regions")
 ##   R.at(x, z) -> String        the region whose ground it is, "" outside
-##   R.share(id) -> float        how much she stands in it, 0..1, eased over about 3 s (air, music)
+##   R.share(id) -> float        how much she stands in it, 0..1, eased over about 3 s
+##   R.breath -> Vector4         the air where she is against the land's own: thickness, tint (sky.gd draws it)
 ##   R.place(id)                 the region's script
 ##   R.state(id) -> Dictionary   what is saved for it in state.regions[id]: {seen, done, …}
 ## Events: region:arrive {id, first}, region:done {id}.
@@ -22,10 +23,13 @@ const FAR := 460.0             # … and freed again
 const EASE := 0.45             # 1/s: share() follows her
 const AGAIN := 600.0           # s before a region's name is shown again on coming back
 const ARRIVE := 1.2            # s inside before it counts as arriving
+const BREATH := 0.25           # 1/s: the air follows her from land to land
+const CUT := 60.0              # m in one frame: she was set down there, nothing eases
 
 var rows: Array = []           # data/map/regions.json regions
 var sites: Array = []          # the smaller ones: data/regions.json rows with a site
-var air: Dictionary = {}
+var air: Dictionary = {}       # id -> its air, as breath
+var breath := Vector4.ONE
 var places: Dictionary = {}    # id -> place.gd
 var here := ""                 # the region she is in
 var paths                      # paths.gd: finger posts and steps along the footpaths
@@ -37,7 +41,8 @@ var _tick_t := 0.0
 var _in_t := 0.0
 var _shown: Dictionary = {}    # id -> time its name was last shown
 var _time := 0.0
-var _jobs: Array = []          # [task id, place, near?]
+var _jobs: Array = []          # [task id (-1: it has run), place, near?]
+var _alone := DisplayServer.get_name() == "headless"     # its stand-in for a renderer keeps the meshes in lists without a lock
 var _queue: Array = []         # [place, near?]
 var _her := Vector3.INF
 
@@ -59,7 +64,8 @@ func setup() -> void:
 			if not (t[id] is Dictionary):
 				continue
 			if t[id].get("air") is Dictionary:
-				air[id] = t[id].air
+				var tint: Array = t[id].air.tint
+				air[id] = Vector4(t[id].air.fog, tint[0], tint[1], tint[2])
 			if t[id].get("site") is Array or coves.has(id):
 				var one: Dictionary = t[id].duplicate()
 				one["id"] = id
@@ -138,6 +144,7 @@ func _process(dt: float) -> void:
 	var pos = p.pos if p and p.get("pos") is Vector3 else null
 	if pos == null:
 		return
+	var cut: bool = _her.distance_squared_to(pos) > CUT * CUT
 	_her = pos
 	paths.tick(dt, _her)
 	for id in places:
@@ -147,11 +154,14 @@ func _process(dt: float) -> void:
 			q.settle_shape()
 			q.call_guests(dt, _her)
 			q.tick(dt, _her)
+	breath = breath.lerp(air.get(here, Vector4.ONE), 1.0 - exp(-BREATH * dt))
 	_tick_t -= dt
-	if _tick_t > 0.0:
+	if _tick_t > 0.0 and not cut:
 		return
 	_tick_t = 0.2
 	_look_round(0.2)
+	if cut:
+		breath = air.get(here, Vector4.ONE)
 
 
 ## Every 0.2 s: which region she is in, which small places are needed.
@@ -194,15 +204,27 @@ func _arrive(id: String) -> void:
 func _pump() -> void:
 	for k in range(_jobs.size() - 1, -1, -1):
 		var j: Array = _jobs[k]
-		if not WorkerThreadPool.is_task_completed(j[0]):
+		if j[0] >= 0 and not WorkerThreadPool.is_task_completed(j[0]):
 			continue
-		WorkerThreadPool.wait_for_task_completion(j[0])
 		_jobs.remove_at(k)
-		j[1].attach(j[2])
+		_finish(j)
 		return
 	if _jobs.is_empty() and not _queue.is_empty():
-		var q: Array = _queue.pop_front()
-		_jobs.append([WorkerThreadPool.add_task(q[0].build.bind(q[1]), false, "region " + str(q[0].id)), q[0], q[1]])
+		_jobs.append(_start(_queue.pop_front()))
+
+
+func _start(q: Array) -> Array:
+	var task := WorkerThreadPool.add_task(q[0].build.bind(q[1]), false, "region " + str(q[0].id))
+	if _alone:           # two threads that make a mesh at the same moment there may be given the same one
+		WorkerThreadPool.wait_for_task_completion(task)
+		task = -1
+	return [task, q[0], q[1]]
+
+
+func _finish(j: Array) -> void:
+	if j[0] >= 0:
+		WorkerThreadPool.wait_for_task_completion(j[0])
+	j[1].attach(j[2])
 
 
 ## Tests and captures: everything asked for is built when this returns. at: also what a visitor there would need.
@@ -210,10 +232,10 @@ func settle(at_pos = null) -> void:
 	if at_pos is Vector3:
 		_her = at_pos
 		_look_round(0.0)
+		breath = air.get(here, Vector4.ONE)
 	while not _queue.is_empty() or not _jobs.is_empty():
 		for j in _jobs:
-			WorkerThreadPool.wait_for_task_completion(j[0])
-			j[1].attach(j[2])
+			_finish(j)
 		_jobs.clear()
 		var later := []
 		var busy := {}      # a place builds one of its parts at a time
@@ -223,7 +245,7 @@ func settle(at_pos = null) -> void:
 				later.append(q)
 				continue
 			busy[q[0]] = true
-			_jobs.append([WorkerThreadPool.add_task(q[0].build.bind(q[1]), false, "region"), q[0], q[1]])
+			_jobs.append(_start(q))
 		_queue = later
 	for id in places:
 		while places[id].settle_shape():
@@ -253,5 +275,6 @@ func stats() -> Dictionary:
 
 func _exit_tree() -> void:
 	for j in _jobs:
-		WorkerThreadPool.wait_for_task_completion(j[0])
+		if j[0] >= 0:
+			WorkerThreadPool.wait_for_task_completion(j[0])
 	_jobs.clear()

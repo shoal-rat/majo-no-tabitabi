@@ -278,7 +278,7 @@ City of Magic's fronts). It has no relief: what reads as age is large shapes of 
   roof and over old eaves; spires shed their rain and gilding grows nothing. The ridges of old roofs sag (`toon`,
   vertex stage).
 - **Paving** (`mv_paving`): pale and polished where people walk, a wet gutter and mossy joints along the houses, here and
-  there a stretch laid again in small setts.
+  there a stretch laid again in small setts: whole slabs are taken up for it, so its edge runs along the joints round them.
 - **Heaps and leaves**: field stones in lime (`mv_rubble`, the feet of village houses), split firewood (`mv_logs`), haystacks
   in hanging tufts with loose stalks lying every way (`mv_hay`), climbing
   plants leaf by leaf (`mv_leaves`: ivy, a creeper turning red, wisteria, roses), which also dress the bake's hedges, tubs and

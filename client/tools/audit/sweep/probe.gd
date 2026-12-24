@@ -31,6 +31,9 @@ func _init() -> void:
 	hud = false
 	dialogue = false
 	args = {"quality": "high", "god": "1"}
+	for a in OS.get_cmdline_user_args():   # a tier named on the command line wins
+		if a.begins_with("--quality="):
+			args.quality = a.get_slice("=", 1)
 
 
 func _pose_probe(c: Camera3D, _rdt: float) -> bool:

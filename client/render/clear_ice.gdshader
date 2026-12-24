@@ -15,6 +15,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 uniform float girth = 0.8;                         // m across at scale 1
 uniform float inner = 0.0;                         // light it keeps for the night
 uniform float plain = 0.0;                         // 1: a window with something behind it; even skin, the ray hardly bent
+uniform float milk = 0.0;                          // how clouded it is with fine air, 0..1
 instance uniform float held = 0.0;                 // something in it shines, 0..1
 
 varying vec3 v_p;
@@ -80,6 +81,7 @@ void fragment() {
 	back = mix(sea, back, smoothstep(0.0, 0.0006, dot(back, vec3(1.0))));   // (crowns are not in the picture)
 	vec3 soak = exp(-way * vec3(0.62, 0.13, 0.08) / max(v_across, 0.7) * 1.3);
 	vec3 through = back * soak + (1.0 - soak) * vec3(0.10, 0.44, 0.52) * day * 0.55;
+	through = mix(through, mix(vec3(0.30, 0.60, 0.70), vec3(0.66, 0.84, 0.88), clamp(0.55 * a.g + 0.55 * b.b, 0.0, 1.0)) * day * 0.80, milk * (0.55 + 0.45 * COLOR.b));
 	// its skin and the walls inside that throw the sky back
 	vec3 m = reflect(-v, nw);
 	vec3 sky = mix(mv_hor, mv_zen, pow(clamp(m.y, 0.0, 1.0), 0.6)) * mix(0.35, 1.0, smoothstep(-0.25, 0.10, m.y));

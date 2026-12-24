@@ -179,7 +179,7 @@ func tick(dt: float, her: Vector3) -> void:
 		var hears: bool = d < HEARS and not _calm
 		if hears and (P.on_broom if P else false) and d < 20.0:
 			_warn += dt * 2.0
-		elif hears and pace > 4.6:                             # running is heard with the head down, too
+		elif hears and pace > 6.4:                             # a sprint is heard with the head down, too
 			_warn += dt * 0.8
 		elif hears and _up and _phase < LOOK.y - 0.45 and pace > 0.5:
 			_warn += dt * 1.6
