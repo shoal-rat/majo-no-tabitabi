@@ -34,6 +34,12 @@ var fusions
 var arts
 var sources                          # sources.gd: where the five extra arts come from
 var time := 0.0
+## what the knots on her broom have changed (systems/knots): the next gust costs nothing; the element of a bolt she sent
+## back lies on her next lent_n charms; the charms' pause times charm_k
+var free_gust := false
+var lent := ""
+var lent_n := 0
+var charm_k := 1.0
 var time_bubbles: Array = []
 var timers: Array = []
 ## where she aims: {point, dir, target (a foe / reactor under the crosshair or locked), body} — mirrored to player.aim
@@ -857,13 +863,16 @@ func try_cast(id: String, form := "small", silent := false):
 		if not silent:
 			toast("cranesOut")
 		return null
-	if float(f.cost) > 0.0 and not P.spend_mana(float(f.cost)):
+	var cost := 0.0 if id == "wind" and free_gust else float(f.cost)
+	if cost > 0.0 and not P.spend_mana(cost):
 		if not silent:
 			toast("noMana")
 		return null
+	if id == "wind":
+		free_gust = false
 	if id == "kinkan":
 		gauge = 0.0
-	_cd[id + ":" + form] = time + float(f.cd)
+	_cd[id + ":" + form] = time + float(f.cd) * (charm_k if id == "charm" else 1.0)
 	var plan := _plan(id, form, def, f) if f.has("anim") else {"delay": 0.0}
 	if plan.get("anim", "") != "":
 		var ao := {"face_aim": true}
@@ -872,9 +881,9 @@ func try_cast(id: String, form := "small", silent := false):
 		P.play_action(plan.anim, ao)
 	if float(plan.delay) > 0.02:
 		_cue("windup", id, form)
-		_pending.append({"t": float(plan.delay), "id": id, "form": form, "cost": float(f.cost)})
+		_pending.append({"t": float(plan.delay), "id": id, "form": form, "cost": cost})
 		return {"pending": true, "spell": id, "form": form, "alive": true}
-	return _fire(id, form, float(f.cost))
+	return _fire(id, form, cost)
 
 
 func _fire(id: String, form: String, cost: float) -> Dictionary:
@@ -1404,7 +1413,7 @@ func _physics_process(dt: float) -> void:
 		_charm_t -= dt
 		if _charm_t <= 0.00001 and cooldown("charm") <= 0.0:
 			_tap = false
-			_charm_t = CHARM_RATE
+			_charm_t = CHARM_RATE * charm_k
 			_request("charm")
 	if casting:
 		if arts.holds_for("player"):

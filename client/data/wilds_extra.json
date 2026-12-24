@@ -1,0 +1,11 @@
+{
+	"note": "By hand (docs/systems/wilds.md, Chains). The cords beside the way: puzzles of several steps. at: the middle, chest: where the box rises (both in the plan of the landmark, as in data/gen/wilds.json; yaw: the way the chest looks in it). steps: what has to happen one after the other: on is the word, at the mark, within the seconds after the step before (systems/wilds/chain_rules.gd). What stands there is a place with the same id in data/regions.json.",
+	"PUZZLES": [
+		{"id": "chain_dolmen", "lm": "west_dolmen", "kind": "chain", "at": {"x": 0, "z": -4.5, "y": ["h", 0]}, "chest": {"x": -2.9, "z": -4.6, "y": ["h", 0], "yaw": 3.14}, "steps": [{"on": "steam"}, {"on": "thunder", "at": 2, "within": 50}, {"on": "thunder", "at": 0, "within": 35}, {"on": "thunder", "at": 1, "within": 35}], "loot": {"dust": 90, "items": {"glowshroom": 1}}},
+		{"id": "chain_vanes", "lm": "farm_west", "kind": "chain", "at": {"x": 0, "z": 17.0, "y": ["h", 0]}, "chest": {"x": 1.4, "z": 13.2, "y": ["h", 0], "yaw": 3.14}, "steps": [{"on": "way", "at": 0}, {"on": "way", "at": 1}, {"on": "way", "at": 2}], "loot": {"dust": 90, "items": {"pumpkin": 1}}},
+		{"id": "chain_fires", "lm": "cairn_farwest", "kind": "chain", "at": {"x": 0, "z": 0, "y": ["h", 0]}, "chest": {"x": -2.6, "z": 0.6, "y": ["h", 0], "yaw": -1.57}, "steps": [{"on": "burning", "at": 0}, {"on": "burning", "at": 1}, {"on": "burning", "at": 2}], "loot": {"dust": 90, "items": {"sunseed": 1}}},
+		{"id": "chain_slates", "lm": "cairn_westcoast", "kind": "chain", "at": {"x": 0, "z": 0, "y": ["h", 0]}, "chest": {"x": -2.4, "z": -1.4, "y": ["h", 0], "yaw": -2.2}, "steps": [{"on": "wet", "at": 0}, {"on": "wet", "at": 1}, {"on": "wet", "at": 2}], "loot": {"dust": 90, "items": {"glowshroom": 1}}},
+		{"id": "chain_bell", "lm": "sea_pier", "kind": "chain", "at": {"x": 0, "z": 13.3, "y": ["abs", 1.66]}, "chest": {"x": 0.72, "z": 18.4, "y": ["abs", 1.66], "yaw": -1.57}, "steps": [{"on": "up"}, {"on": "stands"}, {"on": "hangs"}, {"on": "ring"}], "loot": {"dust": 90, "items": {"fish": 1}}},
+		{"id": "chain_frogs", "lm": "reed_tarn", "kind": "chain", "at": {"x": -10.5, "z": 0, "y": ["h", 0]}, "chest": {"x": -11.4, "z": -4.0, "y": ["h", 0], "yaw": -1.57}, "steps": [{"on": "warm"}, {"on": "near", "at": 2}, {"on": "near", "at": 4}, {"on": "near", "at": 1}], "loot": {"dust": 90, "items": {"rice": 1}}}
+	]
+}

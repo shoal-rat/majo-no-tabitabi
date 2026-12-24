@@ -1,5 +1,6 @@
 extends RefCounted
-## The 17 landmark puzzles of the open country (web src/gameplay/wilds-puzzles.js; PUZZLES in data/gen/wilds.json).
+## The landmark puzzles of the open country: the web's 17 (src/gameplay/wilds-puzzles.js; PUZZLES in data/gen/wilds.json)
+## and the chains of this client (data/wilds_extra.json).
 ## Every puzzle is answered by the element system's own rules (G.sys("elements") reactors), never by a scripted key:
 ##   beacon  fire / sun lights the basket or lamp (a 'lantern' reactor)        → the sealed chest beside it opens
 ##   bramble fire burns the dry thicket away (wood, burnout)                    → the chest it hid
@@ -9,6 +10,7 @@ extends RefCounted
 ##   circle  wet stones conduct: one thunder strike charging all 13 stones       → the chest rises
 ##   wheel   gusts spin the wind wheel (three in quick succession)              → the lid lifts
 ##   lantern fire warms the sky lantern: it rises and drifts on the wind         → catch it (never lost)
+##   chain   several things one after the other (systems/regions/chain.gd)       → the chest rises
 ## State wstate().puzzles[id]: "solved" (mechanism done, chest unopened) | "open" (looted). Mid-states (a frozen pool,
 ## a flying lantern) are not saved: they are physical and simply happen again. Positions: data/wilds_sites.json.
 
@@ -16,6 +18,8 @@ const Props = preload("res://systems/wilds/props.gd")
 const VIS := 260.0                       # puzzle props draw within this (web chest cull 220 m + a margin)
 const RUBBLE_TINT := {"pass_rockfall": Color("#908b82"), "old_quarry": Color("#a3977f"), "south_aqueduct": Color("#a09a8e")}
 const NEUTRAL := 0.608                   # the sculpt GLB's neutral grey (web rock-family NEUTRAL ~#9b9b9b)
+const DEEP := 1.4                        # m a hidden chest comes up from
+const KNOTTED := 3                       # the chains that have a knot in the box: the first three she opens
 
 var W                                    # the wilds system
 var list: Array = []                     # runtime records {def, kind, pos, chest, ...}
@@ -37,7 +41,7 @@ func _E():
 func init() -> void:
 	for r in W.SITES.get("puzzles", []):
 		_sites[str(r.id)] = r
-	for def in W.D.get("PUZZLES", []):
+	for def in W.puzzle_defs():
 		if not W.LM.has(str(def.lm)) or not has_method("_k_" + str(def.kind)):
 			continue
 		var p := _build(def)
@@ -245,7 +249,7 @@ func _solve(p: Dictionary, o := {}) -> bool:
 		return false
 	_set_state(p, "solved")
 	if not o.get("silent", false):
-		W._toast(W.tt("toast.solved." + p.kind), {"icon": "quest", "dur": 4.0})
+		W._toast(G.t(p.said) if p.has("said") else W.tt("toast.solved." + p.kind), {"icon": "quest", "dur": 4.0})
 		W._sfx("crystal_chime", {})
 	if p.has("on_solved"):
 		p.on_solved.call(o)
@@ -333,8 +337,8 @@ func _k_bramble(p: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(round(p.pos.x * 7.0 + p.pos.z * 13.0))
 	if _briar_mats.is_empty():
-		_briar_mats = {"BriarCane_bark": Props.prop_mat(Color("#6e4537"), "bark", {"detail": 0.25, "rim": 0.25, "wrap": 0.35}),
-			"BriarLeaf_none": Props.prop_mat(Color("#66763f"), "none", {"trans": 0.45, "rim": 0.3, "wrap": 0.5}, Color.WHITE, true)}
+		_briar_mats = {"BriarCane_bark": Props.prop_mat("bark", {"detail": 0.25, "rim": 0.25, "wrap": 0.35}),
+			"BriarLeaf_none": Props.prop_mat("none", {"trans": 0.45, "rim": 0.3, "wrap": 0.5}, Color.WHITE, true)}
 	var th = Props.sculpted("briar_thicket", _briar_mats)
 	p.thicket_k = 0.95 + rng.randf() * 0.1
 	if th == null:
@@ -363,8 +367,8 @@ func _k_rubble(p: Dictionary) -> void:
 	rng.seed = int(round(p.pos.x * 11.0 + p.pos.z * 5.0))
 	var tint: Color = RUBBLE_TINT.get(p.lm, Color("#968f84")) / NEUTRAL
 	tint.a = 1.0
-	var mats := {"Rubble_rock": Props.prop_mat(Color("#a59c90"), "stone", {"detail": 0.35, "bump": 0.4, "rim": 0.22, "wrap": 0.3}, tint),
-		"Moss_none": Props.prop_mat(Color("#6c8a4a"), "none", {"rim": 0.3, "wrap": 0.5})}
+	var mats := {"Rubble_rock": Props.prop_mat("stone", {"detail": 0.35, "bump": 0.4, "rim": 0.22, "wrap": 0.3}, tint),
+		"Moss_none": Props.prop_mat("none", {"rim": 0.3, "wrap": 0.5})}
 	var pile = Props.sculpted("rubble_heap", mats)
 	if pile == null:
 		pile = _old_pile(rng)
@@ -556,21 +560,16 @@ func _k_circle(p: Dictionary) -> void:
 	p.chest_y = float(p.site.get("chestY", cpos.y))
 	cpos.y = p.chest_y
 	p.chest = _make_chest(p, cpos, float(p.site.get("chestYaw", _yaw_to(cpos, p.lm) + PI)))
-	p.chest.group.global_position.y = p.chest_y - 1.4
-	p.chest.group.visible = false
-	p.rise = -1.0
+	_bury(p)
 	_chest_interact(p, func(): return p.chest.group.global_position)
 	p.can_touch = func(): return _solved(p)
 	p.on_solved = func(o):
-		p.rise = 1.0 if o.get("silent", false) else 0.0
-		p.chest.group.visible = true
+		_raise(p, o.get("silent", false))
 		for i in p.stones.size():
 			_rune_color(p, i)
 	p.restore = func():
 		if _solved(p):
-			p.rise = 1.0
-			p.chest.group.visible = true
-			p.chest.group.global_position.y = p.chest_y
+			_raise(p, true)
 			for i in p.stones.size():
 				_rune_color(p, i)
 		if _st(p) == "open":
@@ -578,11 +577,7 @@ func _k_circle(p: Dictionary) -> void:
 	p.tick = func(dt: float, near: bool):
 		if not near:
 			return
-		if p.rise >= 0.0 and p.rise < 1.0:
-			p.rise = minf(1.0, p.rise + dt * 0.6)
-			p.chest.group.global_position.y = p.chest_y - 1.4 * pow(1.0 - p.rise, 2.0)
-			if randf() < 0.2:
-				W._burst("dust", p.chest.group.global_position)
+		_rise(p, dt)
 		# fading charge on the runes; all thirteen within 1.5 s → solved
 		var need := false
 		var t0 := INF
@@ -744,7 +739,59 @@ func _k_lantern(p: Dictionary) -> void:
 				_catch_lantern(p)
 
 
+## The box of a cord beside the way, and the state of it. What has to be done for it is a place of its own with the same id
+## (data/regions.json, systems/regions/chain.gd): that calls _solve(). Row: at, chest {x, z, y, yaw}, steps, loot.
+func _k_chain(p: Dictionary) -> void:
+	p.pos = _at(p, "pos", "at")
+	p.said = "chains.%s.solved" % p.id.trim_prefix("chain_")
+	var cpos := _at(p, "chest", "chest")
+	p.chest_y = cpos.y
+	p.chest = _make_chest(p, cpos, W.lm_yaw(p.lm) + float(p.def.chest.get("yaw", 0.0)), false)
+	_bury(p)
+	_chest_interact(p, func(): return p.chest.group.global_position)
+	p.can_touch = func(): return _solved(p)
+	p.on_solved = func(o): _raise(p, o.get("silent", false))
+	p.on_opened = func():
+		var K = G.sys("knots")
+		if K and list.filter(func(q): return q.kind == "chain" and _st(q) == "open").size() <= KNOTTED:
+			K.give(K.next())
+	p.restore = func():
+		if _solved(p):
+			_raise(p, true)
+		if _st(p) == "open":
+			p.chest.open(true)
+	p.tick = func(dt: float, near: bool):
+		if near:
+			_rise(p, dt)
+
+
 # ---- kind helpers -------------------------------------------------------------------------------------------------
+
+## A chest that is not there until its puzzle is solved: _bury() hides it, _raise() lets it come (at once, or in _rise()).
+func _bury(p: Dictionary) -> void:
+	p.rise = -1.0
+	p.chest.group.visible = false
+	p.chest.group.global_position.y = p.chest_y - DEEP
+
+
+func _raise(p: Dictionary, at_once: bool) -> void:
+	p.rise = 1.0 if at_once else 0.0
+	p.chest.group.visible = true
+	if at_once:
+		p.chest.group.global_position.y = p.chest_y
+	if p.get("chest_col") == null:
+		var at: Vector3 = p.chest.group.global_position
+		p.chest_col = Props.collider(p.root, Vector3(at.x, p.chest_y + 0.125, at.z), 0.5, p.chest_y - 0.5, p.chest_y + 0.75, "chest")
+
+
+func _rise(p: Dictionary, dt: float) -> void:
+	if p.rise < 0.0 or p.rise >= 1.0:
+		return
+	p.rise = minf(1.0, p.rise + dt * 0.6)
+	p.chest.group.global_position.y = p.chest_y - DEEP * pow(1.0 - p.rise, 2.0)
+	if randf() < 0.2:
+		W._burst("dust", p.chest.group.global_position)
+
 
 func _light(p: Dictionary, quiet := false) -> void:
 	p.lit = true

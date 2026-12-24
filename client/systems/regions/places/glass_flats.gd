@@ -66,7 +66,7 @@ var _lift_t := 0.0
 var _lit := 0.0
 var _open := 0.0
 var _night := -1.0
-var _waits := false               # she sits on the bench until it is dark
+var _waiting := false
 var _mounted := 0.0
 
 
@@ -471,7 +471,7 @@ func wake() -> void:
 	var xf := hut_at()
 	hotspot(xf * Vector3(-1.34, 1.35, 0.75), 1.5, "regions.glass_flats.log", _log)
 	hotspot(xf * Vector3(3.0, 1.2, 1.9), 1.5, "regions.glass_flats.scope", _scope)
-	hotspot(xf * Vector3(0.9, 0.8, 1.4), 1.5, "regions.glass_flats.wait", _sit, func() -> bool: return not _dark() and not _waits)
+	hotspot(xf * Vector3(0.9, 0.8, 1.4), 1.5, "regions.glass_flats.wait", _sit, func() -> bool: return not _dark() and not _waiting)
 	guests("cranes", PackedVector2Array([Vector2(-2090, 180), Vector2(-1960, 130), Vector2(-1830, 280), Vector2(-1890, 500), Vector2(-2160, 400)]), 5.5, 19.0)
 	guests("gulls", PackedVector2Array([Vector2(-2230, 330), Vector2(-2060, 560), Vector2(-2240, 180)]), 6.0, 19.0)
 	guests("glowmoths", PackedVector2Array([Vector2(-1920, 345), Vector2(-2204, 304)]), 19.0, 5.0)
@@ -832,16 +832,14 @@ func _scope() -> void:
 		say("scope_gone", {"what": "、".join(gone)}, 6.0)
 
 
-## She sits down and lets the light go. The hours pass as they do everywhere (byways rest_until): for the shops, the save and
-## whatever else counts days.
+## She sits down and lets the light go.
 func _sit() -> void:
-	var P = G.sys("player")
 	var B = G.sys("byways")
-	if _waits or P == null or B == null:
+	if _waiting or B == null:
 		return
-	_waits = true
-	if P.has_method("act"):
-		P.act("sit_ground")
+	_waiting = true
+	G.sys("player").act("sit_ground")
 	await B.rest_until(20.2)
-	_waits = false
-	say("waited")
+	_waiting = false
+	if awake:
+		say("waited")

@@ -158,6 +158,61 @@ static func band(r: float, thick: float, sides := 28, rows := 6) -> ArrayMesh:
 		return [Vector3(cos(u), 0, sin(u)) * r + d * thick, d])
 
 
+## An open tube standing up, its middle at 0: a rope, a beam of light.
+static func tube(r: float, high: float, sides := 8) -> ArrayMesh:
+	return _turned(sides, 1, func(u: float, v: float) -> Array:
+		return [Vector3(cos(u) * r, (v - 0.5) * high, sin(u) * r), Vector3(cos(u), 0, sin(u))])
+
+
+## One sheet, size metres wide and high, in the frame's x and y, its lower left corner at UV 0. For surface().
+static func sheet(frame: Transform3D, size: Vector2) -> Array:
+	var x := frame.basis.x * size.x * 0.5
+	var y := frame.basis.y * size.y * 0.5
+	var o := frame.origin
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([o - x - y, o + x - y, o + x + y, o - x + y])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([frame.basis.z, frame.basis.z, frame.basis.z, frame.basis.z])
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 0, 3, 2])
+	return arrays
+
+
+## Ground mist for render/fen_mist.gdshader: a soft-rimmed oval sheet at each of these heights over the middle.
+static func mist_sheets(mid: Vector3, wide: Vector2, ups: Array, few := false) -> Array:
+	var p := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var tri := PackedInt32Array()
+	for q in ups.size():
+		if few and q % 2:
+			continue
+		var first := p.size()
+		for r in 7:
+			var k := r / 6.0
+			for s in 48:
+				var a := TAU * s / 48.0
+				var out_ := k * (1.0 + 0.05 * sin(a * 3.0 + q) + 0.04 * sin(a * 7.0 - q * 2.0))
+				p.append(mid + Vector3(cos(a) * wide.x * out_, float(ups[q]), sin(a) * wide.y * out_))
+				n.append(Vector3.UP)
+				uv.append(Vector2(1.0 - smoothstep(0.55, 1.0, k), 0.0))
+				uv2.append(Vector2(float(q) / maxi(1, ups.size() - 1), 0.0))
+				if r:
+					var e := (s + 1) % 48
+					var lo := first + (r - 1) * 48
+					var hi := first + r * 48
+					tri.append_array(PackedInt32Array([lo + s, hi + s, hi + e, lo + s, hi + e, lo + e]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = p
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_INDEX] = tri
+	return arrays
+
+
 static func _turned(sides: int, rows: int, at: Callable) -> ArrayMesh:
 	var p := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -267,13 +322,13 @@ func sound(what: String, at: Vector3, vol := 0.5, pitch := 1.0, delay := 0.0) ->
 		au.sfx(what, {"pos": at, "vol": vol, "pitch": pitch, "delay": delay})
 
 
-## The region's activity has been finished: saved, told once.
+## The region's activity has been finished: saved, paid (regions.gd PAY) and told once.
 func done() -> void:
 	var st := state()
 	if bool(st.get("done", false)):
 		return
 	st["done"] = true
-	G.emit("region:done", {"id": id})
+	G.emit("region:done", {"id": id, "pay": sys.pay(row)})
 
 
 ## Solids of the near part (freed with it). layer as the world's structures. Asked for while the part is still being
