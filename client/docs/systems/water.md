@@ -47,7 +47,8 @@ shallow is turquoise from every angle. Things standing in the water count throug
   They stop on steep rock, where a pixel would hold more than one of their threads, and where the bed lies nearly edge on
   to the eye: there they only made scratches.
 - **Fresh water** (rivers, lakes, waters closed in by land) is greener and darkens to a deep lake colour.
-- **Horizon.** The last two degrees take the light of the air above them, so the sea ends in the sky's own colour. At
+- **Horizon.** The last two degrees take the light of the air above them, so the sea ends in the sky's own colour. Clouds on
+  the skyline colour this last strip only; the far sea below it, as one sees it from the broom, takes the clear air. At
   dusk and under cloud half of that stays the sea's own mirror, or the bright band would lift far islands off the water.
 
 ## Waves
@@ -132,7 +133,7 @@ Pools higher up and the GL renderers walk the reflected ray through the picture 
 **The rider** has a small picture of her own, drawn every frame while her reflection is in view and she flies under 16 m.
 The water reads it along the plain reflected ray with a little ripple, so she stays readable on moving water.
 
-**The sky** comes from `sky_probe.gd`: 384 × 192 px along the camera's heading, tilted up 40° through a 100° lens, drawn
+**The sky** comes from `sky_probe.gd`: 384 × 192 px from the eye's mirrored place under the plane, along the camera's heading, tilted up 40° through a 100° lens, drawn
 again every 0.3 s, after 6 m or an 8° turn, and at once when the sun jumps or the sky clouds over in one step (a cut, a
 saved game). Where the clouds are a picture traced for the main camera, the probe has one of
 its own. The flooded rice beds read the probe too. It is the only sky fresh water mirrors: pieces of the screen's own sky

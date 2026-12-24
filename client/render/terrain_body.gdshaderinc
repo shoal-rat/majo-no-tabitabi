@@ -381,10 +381,10 @@ void vertex() {
 	VERTEX.y += bank;
 	v_wp.y += bank;
 	// the water's mirror (systems/water/mirror.gd) looks up through the bed: a shelf before the far bank would stand in front
-	// of the bank's whole picture, so in there the drowned ground lies far down
+	// of the bank's whole picture, so in there the drowned ground lies flat in the plane, its back to the lens
 	if ((CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) == 0u && PROJECTION_MATRIX[3][3] < 0.5 && v_wp.y < mv_fog_clip) {
-		VERTEX.y -= 60.0;
-		v_wp.y -= 60.0;
+		VERTEX.y += mv_fog_clip - v_wp.y;
+		v_wp.y = mv_fog_clip;
 	}
 	v_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_col = COLOR;

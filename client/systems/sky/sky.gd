@@ -90,6 +90,7 @@ const MOON_SHADOW_M := 90.0   # the Moon's shadows: one square map this far, a s
 const NIGHT_EYE := 0.5   # render/post.gdshader night_eye, out of doors
 # the shade's sky fill (r17: luminous and cool by day); by night the round 15 tint, so lamp-lit rooms stay warm
 const SHADOW_TINT := Vector3(0.90, 1.04, 1.34)
+const SHADOW_TINT_GREY := Vector3(0.98, 1.07, 1.20)      # a closed sky lights from all sides: greens go quiet, not teal
 const SHADOW_TINT_NIGHT := Vector3(0.80, 0.98, 1.16)
 const BOUNCE := Vector3(0.42, 0.335, 0.27)
 
@@ -866,7 +867,7 @@ func _update(dt: float) -> void:
 	var shade := Vector3.ONE.lerp(DayKeys.at("fill", sun_dir.y), eve)
 	RenderingServer.global_shader_parameter_set("mv_hemi_sky", _lin(HEMI_SKY, hemi) * shade)
 	RenderingServer.global_shader_parameter_set("mv_hemi_gnd", _lin(HEMI_GND, hemi) * shade)
-	RenderingServer.global_shader_parameter_set("mv_shadow_tint", SHADOW_TINT.lerp(Vector3(0.946, 1.111, 1.415), overcast).lerp(SHADOW_TINT_NIGHT, dark))
+	RenderingServer.global_shader_parameter_set("mv_shadow_tint", SHADOW_TINT.lerp(SHADOW_TINT_GREY, overcast).lerp(SHADOW_TINT_NIGHT, dark))
 	RenderingServer.global_shader_parameter_set("mv_bounce", BOUNCE)
 	RenderingServer.global_shader_parameter_set("mv_light", Vector4(hemi, 1.0, 1.0, 1.0 - overcast * 0.6))
 	# the low sun's colours: by the sun's height, not by `warmth` (a clear noon is warm too), or by a story cue that asks

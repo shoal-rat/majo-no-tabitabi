@@ -32,7 +32,7 @@ vec3 mv_meadow(vec4 a, vec4 b, float swell, vec4 lie, float g1, float n3, float 
 	c *= c;
 	float v = clamp(0.47 + 1.3 * (swell - 0.5) + 0.26 * (lie.b - 0.5) + 0.34 * (g1 - 0.42) + 0.16 * (n4 - 0.42), 0.0, 1.0);
 	c *= mix(vec3(0.46, 0.66, 0.84), vec3(1.16, 1.12, 0.92), v) * (0.94 + 0.08 * n3 + 0.05 * n4);
-	return c * mix(vec3(1.0), vec3(0.84, 0.926, 1.16), mv_sky.z);
+	return c * mix(vec3(1.0), vec3(0.93, 0.93, 0.95), mv_sky.z);
 }
 // Bare earth showing through, in patches of 1-5 m with a ragged rim: level = layer 2 a.
 float mv_bald(float level, float g2, float n3, float n4) {

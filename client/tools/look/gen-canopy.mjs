@@ -266,24 +266,25 @@ function bough(seed, o) {
     }
     T.leaf(x + Math.cos(a) * L * 0.97, y + Math.sin(a) * L * 0.97, a, o.needle * 0.9 * fine, o.thick, 'needle', tone * 1.12, R(), { shadow: 0.9 });
   };
+  // the branch lies under its shoots: a dark line down the middle would make a leaf of it
+  for (let i = 0; i < 40; i++) { const [a, b] = spine(i / 40), [c, d] = spine((i + 1) / 40); T.twig(a, b, c, d, 0.0070 * (1 - i / 46), 0.0066 * (1 - i / 45), 0.34); }
   for (const [l, tone] of [[0, 0.44], [1, 0.62], [2, 0.84]]) {
     const n = o.pairs + (l ? 0 : 2);
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.3 + l * 0.3) / n, [x, y] = spine(t * 0.93);
-      // broad near the stem and thin toward the tip, every shoot of its own length: a branch, not a frond
-      const L = o.wide * Math.pow(1.02 - t, 0.72) * (0.50 + 0.50 * smooth(0, 0.22, t)) * [1.0, 0.92, 0.74][l];
-      for (const side of [-1, 1]) {
-        if (l === 2 && R() > 0.8) continue;
-        const a = -Math.PI / 2 + side * mix(1.05, 0.50, t) + (R() - 0.5) * 0.34, long = L * (0.56 + 0.48 * R()), light = tone * (0.90 + 0.2 * R());
-        for (let k = 0; k < 4; k++) {       // the lesser shoots first, the leader over them
-          const q = (k + 0.5 + 0.5 * R()) / 4.6, w = k & 1 ? 1 : -1;
-          shoot(x + Math.cos(a) * long * q, y + Math.sin(a) * long * q, a + w * (0.62 + 0.25 * R()), long * mix(0.40, 0.20, q) * (0.8 + 0.4 * R()), light * (0.84 + 0.2 * R()), o.dens, 0.86);
-        }
-        shoot(x, y, a, long, light, o.dens);
+    for (let i = 0; i < n; i++) for (const side of [-1, 1]) {
+      // by turns left and right, broad near the stem and thin toward the tip, every shoot of its own length and way: gaps
+      // stay open between them, and the outline is a branch's, not a frond's
+      if (l && R() > 0.84) continue;
+      const t = clamp((i + 0.3 + l * 0.3 + side * 0.22 + (R() - 0.5) * 0.3) / n), [x, y] = spine(t * 0.93);
+      const L = o.wide * Math.pow(1.02 - t, 0.72) * (0.50 + 0.50 * smooth(0, 0.22, t)) * [1.0, 0.92, 0.66][l];
+      const a = -Math.PI / 2 + side * mix(1.12, 0.46, t) + (R() - 0.5) * 0.5, long = L * (0.42 + 0.66 * R()), light = tone * (0.86 + 0.26 * R());
+      for (let k = 0; k < 4; k++) {       // the lesser shoots first, the leader over them
+        const q = (k + 0.5 + 0.5 * R()) / 4.6, w = k & 1 ? 1 : -1;
+        shoot(x + Math.cos(a) * long * q, y + Math.sin(a) * long * q, a + w * (0.62 + 0.25 * R()), long * mix(0.40, 0.20, q) * (0.8 + 0.4 * R()), light * (0.84 + 0.2 * R()), o.dens, 0.86);
       }
+      shoot(x, y, a, long, light, o.dens);
     }
   }
-  for (let i = 0; i < 40; i++) { const [a, b] = spine(i / 40), [c, d] = spine((i + 1) / 40); T.twig(a, b, c, d, 0.0075 * (1 - i / 46), 0.0072 * (1 - i / 45), 0.4); }
+  for (let i = 0; i < 5; i++) { const [x, y] = spine(0.10 + 0.17 * i); shoot(x, y, -Math.PI / 2 + (R() - 0.5) * 0.3, 0.19, 0.66 + 0.05 * i, o.dens); }
   const [tx, ty] = spine(0.86); shoot(tx, ty, -Math.PI / 2, 0.1, 0.9, o.dens);
   return T;
 }
