@@ -137,11 +137,12 @@ floors from the room shells, the water bodies and the web's settlements, city bo
 ring, where the look's grass stays off or short: look.md "Grass"), `set_grass_zone(id, zone | null)` (one more of
 those for a thing that comes and goes: a stall, an oven somebody uses), `set_flooded(on)`,
 `settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `ground_ready(x, z)` (the terrain
-heightfield and the chunk's colliders there are in), `fit(pos, radius, height)` (room for a body: asks the physics),
-`loose(x, z, r)` and `off(things, x, z)` (field walls, fences, hedges, bales, crops, bushes and logs have no body: their
-footprints round a place, read from the chunk files, and the distance to the nearest; for putting a place up, not per
-frame), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
+heightfield and the chunk's colliders there are in), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
 `material(id)`, `material_factory`.
+
+Putting something up in the country: `fit` sees what is solid; `loose(x, z, r)` returns the footprints of what has no body
+(field walls, fences, hedges, bales, crops, bushes, logs) round a place, `off(things, x, z)` the distance to the nearest.
+They are read from the chunk files: once per place, not per frame.
 
 Look hook: set `material_factory = func(row: Dictionary) -> Material` (systems/look does it in its setup() with
 `Look.world_material`). Setting it after chunks loaded re-resolves the materials of everything loaded. `row` is a `materials.json` row; for instance parts it also has `"instanced": true`, `"card": bool` and
