@@ -943,9 +943,7 @@ func _build() -> void:
 	var disc: Dictionary = st.get("discovered", {}) if st.get("discovered") is Dictionary else {}
 	var region := _region()
 	var wsys = G.sys("world")
-	var lake_on := false
-	if wsys and wsys.has_method("trial_lake_active"):
-		lake_on = bool(wsys.trial_lake_active())
+	var lake_on: bool = wsys != null and bool(wsys.get("flooded"))     # the exam's lake lies there from episode two on
 	var ids := ["hometown", "forest", "wilds", "bellcrown"]
 	if lake_on:
 		ids.append("trialLake")
