@@ -187,8 +187,9 @@ func tick(dt: float) -> void:
 		if s == null:
 			continue
 		var on: bool = S.close.has(s)
-		_show[i] = move_toward(_show[i], s.power if on else 0.0, dt * FADE)
-		if _body[i].y != _show[i]:
+		var was := _show[i]
+		_show[i] = move_toward(was, s.power if on else 0.0, dt * FADE)
+		if _show[i] != was:
 			_body[i].y = _show[i]
 			new = true
 		if not on and (_show[i] <= 0.0 or s.d > S.FAR):
