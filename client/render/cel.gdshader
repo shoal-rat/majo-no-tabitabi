@@ -300,6 +300,7 @@ void fragment() {
 	if (brim_y > 0.0 && (kind == 3 || face_part == 1)) {
 		// the brim lays a soft shade on the hair under it and on the top of the forehead
 		float under = smoothstep(brim_y - 0.064, brim_y - 0.004, v_obj.y) * smoothstep(-0.09, -0.01, v_obj.z);
+		if (combed) under *= 1.20 - 0.95 * COLOR.r;   // the light locks keep their light, the grooves take the shade
 		c.rgb *= mix(vec3(1.0), kind == 3 ? vec3(0.80, 0.70, 0.93) : vec3(0.88, 0.75, 0.79), under);
 	}
 	ALBEDO = c.rgb;
