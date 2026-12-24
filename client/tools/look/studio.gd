@@ -263,6 +263,10 @@ func _line_up(o: Dictionary, mid: Vector3, yaw: float) -> void:
 		a.blink_enabled = false
 		a.fidgets = false
 		a.play(str(o.get("pose", "idle")))
+		if a.current in ["sit", "sit_ground"]:      # the cloth laid over the lap, as systems/cast/cast.gd does it
+			var folds = load("res://actors/bench_cloth.gd").new()
+			folds.install(a)
+			folds.tick(a, 1.0)
 		if o.has("face"):
 			a.set_expression(str(o.face[0]), float(o.face[1]), 30.0)
 		if C.tint.has(id):
