@@ -277,7 +277,7 @@ func _let_go() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
 	_kit = null
-	if scene:
+	if is_instance_valid(scene):
 		scene.queue_free()
 	scene = null
 	cart = null
@@ -753,4 +753,5 @@ func feed() -> void:
 
 func dispose() -> void:
 	travellers.dispose()
+	travellers = null           # its questions hold this stall
 	_let_go()

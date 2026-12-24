@@ -38,6 +38,13 @@ func setup() -> void:
 	G.mode_changed.connect(_mode)
 
 
+## The journey is over: the calls of a prompt hold whoever asked for it, who in turn holds the prompt.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for it in list:
+			it.clear()
+
+
 ## Nothing is on offer out of play. Under a page this node stands still, so the prompt goes here, and is offered afresh
 ## when play goes on.
 func _mode(m: String) -> void:
