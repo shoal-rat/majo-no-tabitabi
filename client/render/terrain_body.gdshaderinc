@@ -1045,7 +1045,8 @@ void fragment() {
 		* smoothstep(-1.5, 0.0, h) * (1.0 - bare) * (1.0 - map_snow_k) * (1.0 - bald);
 	c *= mix(1.0, 0.55 + 0.45 * dn_acc.b, 0.5 * LAWN_DETAIL * det_dry * grassy);
 	v_lawn = grassy;
-	v_rock = vec4(rock * (1.0 - map_snow_k) * (1.0 - 0.7 * moss_k) * (1.0 - 0.55 * basalt), mix(1.0, rock_ao, rock), length(off_wall), crack);   // (turf on a ledge has turf's shade)
+	// (turf on a ledge has turf's shade; clay is one stuff, whether it lies as soil or stands as a wall)
+	v_rock = vec4(mix(rock * (1.0 - map_snow_k) * (1.0 - 0.7 * moss_k) * (1.0 - 0.55 * basalt), 0.7, clay), mix(1.0, rock_ao, rock), length(off_wall), crack);
 	// (deep under tall grass, thin where a land's short tufts leave the ground in the light)
 	if (close_by && dist < 32.0)
 		c *= mix(vec3(1.0), mix(mix(ROOT_SHADE, ROOT_SHADE_GREY, mv_sky.z), vec3(1.0), smoothstep(3.0, 32.0, dist)), grassy * mix(0.45, 1.0, smoothstep(0.24, 0.44, stand)));

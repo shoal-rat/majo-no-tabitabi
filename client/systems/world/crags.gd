@@ -17,8 +17,8 @@ extends RefCounted
 ## Where walls are dressed. at, r: the circle; wide: a pillar's width (m); beds: metres from break to break; proud: how far
 ## it stands out, in widths; rise: a wall lower than this gets none; tall: the share of the wall a pillar climbs; dip: the
 ## beds' fall (x, z; metres a metre); step: how much of every break is ledge on a wall that leans; wet: they stand in a lake
-## or a river as well; bar: a circle (x, z, r) that stays as it is; ways: above this height stones line the paths;
-## litter: so many small stones are tried on the ground round it.
+## or a river as well; ways: above this height stones line the paths; litter: so many small stones are tried on the ground
+## round it. The painted downs in the south have none: they are clay, and rain rounds clay off.
 const WALLS := [
 	{"id": "frostwatch", "at": Vector2(64, -954), "r": 500.0, "wide": Vector2(36, 84), "beds": Vector2(48, 104), "proud": Vector2(0.17, 0.27),
 		"rise": 60.0, "tall": Vector2(0.35, 0.95), "dip": Vector2(0.16, 0.05), "step": 0.0, "top": 640.0, "seed": 11, "ways": 40.0},
@@ -30,8 +30,6 @@ const WALLS := [
 		"rise": 60.0, "tall": Vector2(0.3, 0.98), "dip": Vector2(-0.05, 0.04), "step": 0.0, "top": 560.0, "seed": 31},
 	{"id": "cedar gorge", "at": Vector2(-790, -900), "r": 330.0, "wide": Vector2(16, 36), "beds": Vector2(14, 32), "proud": Vector2(0.14, 0.24),
 		"rise": 26.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.03, 0.09), "step": 0.3, "top": 150.0, "seed": 41, "wet": true},
-	{"id": "south cliffs", "at": Vector2(1660, 800), "r": 580.0, "wide": Vector2(18, 44), "beds": Vector2(16, 38), "proud": Vector2(0.15, 0.27),
-		"rise": 28.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.05, 0.05), "step": 0.35, "top": 200.0, "seed": 53, "bar": Vector3(1440, 530, 105)},
 	{"id": "spring head", "at": Vector2(1404, 460), "r": 34.0, "wide": Vector2(9, 21), "beds": Vector2(8, 17), "proud": Vector2(0.17, 0.28),
 		"rise": 13.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.06, 0.04), "step": 0.35, "top": 90.0, "seed": 57, "wet": true},
 	{"id": "long edge", "at": Vector2(610, -200), "r": 400.0, "wide": Vector2(13, 30), "beds": Vector2(9, 20), "proud": Vector2(0.16, 0.28),
@@ -181,12 +179,11 @@ func build() -> void:
 	var faces: Array = []
 	var c: Vector2 = wall.at
 	var r: float = wall.r
-	var bar: Vector3 = wall.get("bar", Vector3.ZERO)
 	var grid := GRID * _fine
 	for j in range(-int(r / grid), int(r / grid) + 1):
 		for i in range(-int(r / grid), int(r / grid) + 1):
 			var p := c + (Vector2(i, j) + Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))) * grid
-			if p.distance_to(c) > r or Vector2(p.x - bar.x, p.y - bar.y).length() < bar.z:
+			if p.distance_to(c) > r:
 				continue
 			var y: float = W.height_at(p.x, p.y)
 			if y < -5.0 or y > float(wall.top):

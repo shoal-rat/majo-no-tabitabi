@@ -301,9 +301,9 @@ Measured 2026-12-10 (round 20 = the same build at `bc74164`):
 
 A wall of the height grid is one plane from its foot to its crest: two metres a cell draw nothing smaller, so 200 to 670 m
 of rock read as an unfinished block. When the world loads, `systems/world/crags.gd` lays a second and a third size of form
-against fourteen of them (`WALLS`: the Frostwatch and the rim of its tarn, the chalk coast, the table, the cedar gorge, the
-south cliffs, the spring's head, the long edge, the mirror lake, the west scarp, the lighthouse bluffs, two heads and the
-west shore), and `systems/world/skerries.gd` puts hewn stacks where the grid had cones in the sea. Neither writes any data:
+against thirteen of them (`WALLS`: the Frostwatch and the rim of its tarn, the chalk coast, the table, the cedar gorge, the
+spring's head, the long edge, the mirror lake, the west scarp, the lighthouse bluffs, two heads and the west shore; the
+painted downs have none, they are clay and rain rounds clay off), and `systems/world/skerries.gd` puts hewn stacks where the grid had cones in the sea. Neither writes any data:
 heights in, triangles out, one worker thread a wall. (What stands in the sea and the fire mountain's rim are changed in the
 grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_rim()`, called by `map_patch.gd`.) A wall lower than 18 m is dressed in a smaller measure.
 
