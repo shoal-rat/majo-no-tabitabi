@@ -7,7 +7,7 @@ const MASH := ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLef
 	"KeyF", "KeyX", "Equal", "Minus", "PageUp", "PageDown", "KeyG", "KeyZ", "KeyR", "KeyT", "KeyC", "ShiftLeft", "Backspace", "Digit1", "Digit2",
 	"Digit3", "Digit4", "Digit5", "F1", "KeyM", "KeyJ", "KeyB"]
 
-const ENDS := ["talk", "dead", "fade", "wheel", "shop", "learn", "paper", "card", "ferry"]     # over once the page is shut
+const ENDS := ["talk", "dead", "fade", "wheel", "shop", "learn", "paper", "card", "ferry", "fire", "pot", "knots", "hours"]     # over once the page is shut
 
 
 func sweep() -> void:
@@ -58,6 +58,7 @@ func _one(name: String, state: Callable, k: String) -> void:
 		g.emit("settings:changed", sv.settings)
 	elif name in ENDS:
 		await _shut()
+	await until(func(): return not ui.is_open and ui._menu_depth == 0, 3.0)
 	if ui.is_open or ui._menu_depth > 0:
 		found("%s + %s: a page stays (modals %d, depth %d, mode %s)" % [name, k, ui.modals.size(), ui._menu_depth, g.mode])
 		ui._discard_modals()
@@ -67,11 +68,11 @@ func _one(name: String, state: Callable, k: String) -> void:
 	await until(func(): return g.mode in ["play"] and not ui.talking and not S.busy, 9.0)
 	await wait(1.2)
 	var b := snapshot()
-	var d := differ(a, b, ["wheel"] + (["mode", "control", "talk", "modals", "depth", "paused", "scale"] if name in ENDS else []))
+	var d := differ(a, b, ["wheel"] + (["mode", "control", "talk", "modals", "depth", "paused", "scale", "muffled", "cine", "letterbox"] if name in ENDS else []))
 	if d != "":
 		found("%s + %s: %s" % [name, k, d])
-	if g.mode != "play" or Engine.time_scale != 1.0 or paused:
-		found("%s + %s: afterwards mode %s, time scale %.2f, paused %s" % [name, k, g.mode, Engine.time_scale, paused])
+	if g.mode != "play" or Engine.time_scale != 1.0 or paused or b.muffled or b.cine or b.letterbox:
+		found("%s + %s: afterwards mode %s, time scale %.2f, paused %s, %s" % [name, k, g.mode, Engine.time_scale, paused, b])
 
 
 ## Esc until every page is gone (a key capture, a sheet and a question each take one).

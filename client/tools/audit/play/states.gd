@@ -7,7 +7,10 @@ func states() -> Array:
 		["swim", _swim], ["climb", _climb], ["fight", _fight, _peace], ["charge", _charge], ["attack", _attack], ["guard", _guard], ["dodge", _dodge],
 		["wheel", _wheel], ["summon", _summon], ["ultimate", _ultimate], ["eat", _eat], ["talk", _talk], ["fade", _fade], ["dead", _dead],
 		["stagger", _stagger], ["wind", _wind], ["race", _race, _race_off], ["trial", _trial, _trial_off], ["byway", _byway, _byway_off], ["hold", _hold, _hold_off],
-		["shop", _shop], ["learn", _learn], ["paper", _paper], ["card", _card], ["ferry", _ferry]]
+		["shop", _shop], ["learn", _learn], ["paper", _paper], ["card", _card], ["ferry", _ferry],
+		["fire", _fire, _fire_off], ["pot", _pot, _fire_off], ["knots", _knots, _fire_off], ["hours", _rest, _fire_off]]
+
+var _hearth                 # the fire she sits at
 
 
 func _stand() -> void:
@@ -300,6 +303,60 @@ func _ferry() -> void:
 	g.sys("errands").talk("nera")
 	await until(func(): return ui.talking, 2.0)
 	_read_on()
+
+
+## At a fire of her own, asked what she wants to do.
+func _fire() -> void:
+	await stand()
+	_fire_off()
+	var F = g.sys("campfire")
+	var at: Vector3 = P.pos + Vector3(0, 0, 2.2)
+	_hearth = F.add({"id": "sweep", "kind": "camp", "pos": Vector3(at.x, W.height_at(at.x, at.z), at.z)})
+	F.sit(_hearth.spot)
+	await until(func(): return ui.screens.dialogue.choosing, 6.0)
+	_get_up()
+
+
+## She gets up again once nothing lies over the fire: the last of the things to do.
+func _get_up() -> void:
+	var F = g.sys("campfire")
+	for i in 2400:
+		if F.sitting.is_empty():
+			return
+		if i > 90 and i % 24 == 0 and not ui.is_open and ui.screens.dialogue.choosing:
+			ui.input.press("Digit%d" % (4 if g.sys("knots").owned() > 0 else 3))
+		await process_frame
+
+
+func _choose(n: int) -> void:
+	ui.input.press("Digit%d" % n)
+	await frames(24)
+
+
+func _pot() -> void:
+	for id in ["mushroom", "berry", "fish", "apple"]:
+		sv.state.inventory[id] = 4.0
+	await _fire()
+	await _choose(2)
+
+
+func _knots() -> void:
+	g.sys("knots").give("goose")
+	await _fire()
+	await _choose(3)
+
+
+func _rest() -> void:
+	await _fire()
+	await _choose(1)
+	await _choose(1)
+	await frames(40)
+
+
+func _fire_off() -> void:
+	if _hearth:
+		_hearth.remove()
+		_hearth = null
 
 
 func _peace() -> void:
