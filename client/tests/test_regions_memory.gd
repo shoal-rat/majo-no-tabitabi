@@ -32,6 +32,7 @@ func run(t_) -> void:
 	_guests()
 	_dusk()
 	_organ()
+	_sleeper()
 	sky.set_hour(hour)
 	g.mode = mode
 	sv.state = kept
@@ -211,6 +212,24 @@ func _organ() -> void:
 
 
 ## The sleeper she left behind waits by its flower until she comes there on foot.
+func _sleeper() -> void:
+	var p = _come("lampwick_fen")
+	var i: int = p.SLEEPY
+	var w: Dictionary = p.wisps[i]
+	p._open = 1.0
+	w.at = Vector3(p.LILY.x, p.level + 1.3, p.LILY.y)
+	p._join(i, w)
+	var away := Vector3(p.LILY.x + 60.0, p.level + 1.0, p.LILY.y)
+	p._follow(i, w, 2.3, away, {"on_broom": true, "yaw": 0.0})
+	t.eq(str(w.mode), "home", "too fast for it on the broom")
+	for k in 30 * 8:
+		p._live(i, w, 1.0 / 30.0, away)
+	t.eq(str(w.mode), "home", "it does not follow somebody who is long gone")
+	for k in 30 * 4:
+		p._live(i, w, 1.0 / 30.0, Vector3(p.LILY.x + 2.5, p.level + 1.0, p.LILY.y))
+	t.eq(str(w.mode), "with", "but comes along when she stands by its flower")
+
+
 ## The tower falls, goes under and rocks itself quiet in one movement.
 ## The long cloths over the downs are seen from far off, so they have their colours before she is near.
 ## She walked off with the stone in her hand: the next time the prompt asks her to play, not to push.

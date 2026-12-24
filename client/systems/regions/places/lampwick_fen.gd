@@ -966,7 +966,9 @@ func _live(i: int, w: Dictionary, dt: float, her: Vector3) -> float:
 				_open = minf(1.0, _open + dt * 0.35)
 				_bloom()
 				w.at = Vector3(LILY.x, level + 0.42 + 0.9 * smoothstep(0.6, 1.0, _open), LILY.y)
-				if _open >= 1.0:
+				var P = G.sys("player")
+				if _open >= 1.0 and not (P and P.on_broom) and (far_ < 6.0 or not bool(w.get("lost", false))):
+					w["lost"] = false
 					_join(i, w)
 				return lerpf(0.22, 1.0, _open)
 			return 0.17 + 0.05 * sin(float(w.t) * 1.1)
@@ -1044,8 +1046,9 @@ func _follow(i: int, w: Dictionary, dt: float, her: Vector3, P) -> void:
 		if float(w.near) > 2.2:
 			w.near = 0.0
 			_home(i)
-			if i == SLEEPY:                                  # it stays awake, by its flower
+			if i == SLEEPY:                                  # it stays awake, by its flower, till she comes there on foot
 				_open = 0.5
+				w["lost"] = true
 			say("lost")
 		return
 	w.near = 0.0
