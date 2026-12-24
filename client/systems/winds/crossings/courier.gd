@@ -47,9 +47,9 @@ func begin(p: Vector3, v: Vector3) -> bool:
 		var off := absf(angle_difference(yaw, atan2(to.x, to.y)))
 		if d < GOAL_LOW or d > GOAL_HIGH or off > WIDE or absf(d - 660.0) + off * 200.0 > fit:
 			continue
-		if D.S.still(float(e.l.x), float(e.l.z), 0.0) or _shut(Vector3(float(e.l.x), 0, float(e.l.z))) or D.floor_at(float(e.l.x), float(e.l.z)) > p.y + 90.0:
+		if D.S.still(float(e.l.x), float(e.l.z), 0.0) or D.floor_at(float(e.l.x), float(e.l.z)) > p.y + 90.0:
 			continue
-		if _crest(p, to) > p.y + RISE:
+		if _crest(p, to) > p.y + RISE or D.shut(p, float(e.l.x), float(e.l.z)):
 			continue
 		fit = absf(d - 660.0) + off * 200.0
 		best = e.l
@@ -73,11 +73,6 @@ func _crest(p: Vector3, to: Vector2) -> float:
 	for i in range(1, n + 1):
 		top = maxf(top, D.floor_at(p.x + to.x * i / n, p.z + to.y * i / n))
 	return top
-
-
-static func _shut(q: Vector3) -> bool:
-	var bells = G.sys("windbells")
-	return bells != null and int(bells.locked_at(q)) >= 0
 
 
 func tick(dt: float, p: Vector3) -> bool:

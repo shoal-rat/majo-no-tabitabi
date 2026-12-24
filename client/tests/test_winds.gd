@@ -174,6 +174,8 @@ func _open_side(s) -> float:
 ## On the broom, at cruise from outside: over the rim she leans to one side and holds it.
 func _circle_broom() -> void:
 	fair(13.0)
+	S.sky.stop()
+	S.sky._wait = 1e9                  # nobody crosses her way meanwhile: a storm brings its own weather and takes the pinned one away
 	for row: Array in [["home", 1.0], ["home", -1.0], ["bath", 1.0]]:        # the widest sort and the narrowest
 		var s = spot(row[0])
 		var side: float = row[1]
@@ -209,7 +211,7 @@ func _circle_broom() -> void:
 			turned += angle_difference(last, P.yaw) * -side
 			last = P.yaw
 		I.sim_move(0, 0)
-		print("SAY broom column ", s.id, ", side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1), "; in after ", snappedf(way / 60.0, 0.1), " s, ", snappedf(y0 - s.at.y, 0.1), " m over its foot of ", s.h, ", never lower over the ground than ", snappedf(low, 0.1), ", power ", snappedf(s.power, 0.01))
+		print("SAY broom column ", s.id, ", side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1), "; in after ", snappedf(way / 60.0, 0.1), " s, ", snappedf(y0 - s.at.y, 0.1), " m over its foot of ", s.h, ", never lower over the ground than ", snappedf(low, 0.1), ", power ", snappedf(s.power, 0.01), ", rain ", snappedf(S.weather("rain"), 0.01))
 		t.ok(way < 60 * 5, "nothing stands in the way in (%.1f s)" % (way / 60.0))
 		t.ok(P.state == "broom", "she is still on it (%s)" % P.state)
 		t.ok(P.pos.y - y0 > 60.0, "fourteen seconds of circling without the climb key: 60 m and more (%.1f)" % (P.pos.y - y0))

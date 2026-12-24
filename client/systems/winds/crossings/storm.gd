@@ -52,7 +52,7 @@ func begin(p: Vector3, v: Vector3) -> bool:
 	var yaw: float = D.course(v) + D.rng.randf_range(-0.25, 0.25)
 	_c = p + Vector3(sin(yaw), 0, cos(yaw)) * 420.0
 	var foot: float = D.floor_at(_c.x, _c.z)
-	if D.S.still(_c.x, _c.z, 0.0) or foot > p.y + 10.0:
+	if D.S.still(_c.x, _c.z, 0.0) or foot > p.y + 10.0 or D.shut(p, _c.x, _c.z):
 		return false
 	_c.y = maxf(p.y + 34.0, foot + 78.0)
 	var E = G.sys("elements")

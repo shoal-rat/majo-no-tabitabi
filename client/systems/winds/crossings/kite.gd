@@ -107,7 +107,7 @@ func _open(p: Vector3) -> bool:
 	var W = G.sys("world")
 	var P = G.sys("player")
 	var h: float = W.height_at(_home.x, _home.z)
-	if h < 1.6 or P.world_is_water(_home.x, _home.z) or p.y - h > 130.0 or h > p.y + 30.0 or D.S.still(_home.x, _home.z, 0.0):
+	if h < 1.6 or P.world_is_water(_home.x, _home.z) or p.y - h > 130.0 or h > p.y + 30.0 or D.S.still(_home.x, _home.z, 0.0) or D.shut(p, _home.x, _home.z):
 		return false
 	for o: Vector2 in [Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4)]:
 		if absf(W.height_at(_home.x + o.x, _home.z + o.y) - h) > 0.9:

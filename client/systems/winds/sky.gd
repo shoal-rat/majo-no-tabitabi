@@ -149,6 +149,18 @@ func ridge_ahead(p: Vector3, yaw: float, far: float) -> float:
 	return top
 
 
+## Whether a wind bell still sleeps on the straight way to (x, z): there her broom would be caught.
+func shut(p: Vector3, x: float, z: float) -> bool:
+	var bells = G.sys("windbells")
+	var n := ceili(Vector2(x - p.x, z - p.z).length() / 40.0)
+	if bells == null:
+		return false
+	for i in range(1, n + 1):
+		if int(bells.locked_at(p.lerp(Vector3(x, p.y, z), float(i) / n))) >= 0:
+			return true
+	return false
+
+
 ## The way she is going, or looking when she stands in the air.
 func course(v: Vector3) -> float:
 	return atan2(v.x, v.z) if Vector2(v.x, v.z).length() > 3.0 else float(G.sys("player").yaw)
@@ -212,7 +224,7 @@ func tell(tale: Dictionary, key: String) -> void:
 	say(key, {"text": tale.text}, "side", 6.0)
 
 
-## The nearest place with a name that she has not found: {id, x, z, r}, or {}.
+## The nearest place with a name that she has not found and can get to: {id, x, z, r}, or {}.
 func unfound(p: Vector3, near: float, far: float, yaw := 0.0, wide := PI) -> Dictionary:
 	var Wl = G.sys("wilds")
 	var best := {}
@@ -220,7 +232,7 @@ func unfound(p: Vector3, near: float, far: float, yaw := 0.0, wide := PI) -> Dic
 	if Wl:
 		for e: Dictionary in Wl.lms:
 			var d := Vector2(float(e.l.x) - p.x, float(e.l.z) - p.z).length()
-			if d > near and d < d0 and not Wl.is_found(str(e.l.id)) and absf(angle_difference(yaw, atan2(float(e.l.x) - p.x, float(e.l.z) - p.z))) < wide:
+			if d > near and d < d0 and not Wl.is_found(str(e.l.id)) and absf(angle_difference(yaw, atan2(float(e.l.x) - p.x, float(e.l.z) - p.z))) < wide and not shut(p, float(e.l.x), float(e.l.z)):
 				d0 = d
 				best = e.l
 	return best
