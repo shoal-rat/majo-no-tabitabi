@@ -220,6 +220,22 @@ func state() -> Dictionary:
 	return sys.state(id)
 
 
+## A saved list of things by number (found, fitted, gone out): ints, each once. JSON gives them back as floats, and
+## Array.has(1) does not find 1.0.
+func numbers(key: String) -> Array:
+	var st := state()
+	if not (st.get(key) is Array):
+		st[key] = []
+	var l: Array = st[key]
+	if not l.is_empty() and l[0] is float:
+		var whole: Array = []
+		for v in l:
+			if not whole.has(int(v)):
+				whole.append(int(v))
+		st[key] = whole
+	return st[key]
+
+
 ## A line on the slip at the screen's edge: regions.<tongue>.<what>.
 func say(what: String, args := {}, seconds := 4.6) -> void:
 	var ui = G.sys("ui")

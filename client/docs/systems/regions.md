@@ -133,6 +133,9 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
 | `guests(kind, spots, from, to)` | small life that belongs here: cranes, dragonflies, frogs, glowmoths, gulls … by the clock |
 | `state()`, `done()` | the save's row; done() tells the quest and reward layer once |
+| `numbers(key)` | a list of indices in that row (found, fitted, gone out), as ints also after a load |
+| `today()`, `clock()` | the number of the game day, the shops' own count, and the seconds so far: waited hours are in both |
+| `begin()` | runs at every approach and after a load, so it reads what `state()` says and resets nothing she has in hand |
 
 Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 22 straw thatch (`render/thatch.gdshaderinc`), 30 dry
 stone (`render/drystone.gdshaderinc`), 31 a painted board under a roof, with a little light of its own. Sawn wood is 9

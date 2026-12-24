@@ -1,0 +1,105 @@
+extends RefCounted
+## What a land still knows when she comes back to it, or when the journey is loaded again (systems/regions, docs/systems/
+## regions.md): begin() runs at every approach and must take nothing from her; lists by number survive JSON; a waited night
+## counts as a night.
+
+var t
+var g
+var R
+var sky
+var flags: Dictionary
+
+
+func run(t_) -> void:
+	t = t_
+	await t.boot()
+	g = t.root.get_node("G")
+	R = g.sys("regions")
+	sky = g.sys("sky")
+	t.ok(R != null and R.ready_ok, "the regions system is up")
+	if R == null:
+		return
+	R.settle()
+	R.set_process(false)                                     # she stays at home: nothing may be put away behind her back
+	var sv = g.sys("save")
+	flags = sv.flags()
+	var kept: Dictionary = sv.state.duplicate(true)
+	var hour: float = sky.hour()
+	var mode: String = g.mode
+	_loaded_lists()
+	sky.set_hour(hour)
+	g.mode = mode
+	sv.state = kept
+	R.settle(g.sys("player").pos)
+	R.set_process(true)
+
+
+## The place, standing and awake, with nothing remembered.
+func _come(id: String) -> Object:
+	var p = R.place(id)
+	t.ok(p != null, id + " is there")
+	if p == null:
+		return null
+	var c: Array = p.row.centre if p.row.has("centre") else p.row.site
+	R.settle(Vector3(float(c[0]), 40.0, float(c[1])))
+	p.state().clear()
+	p.begin()
+	return p
+
+
+## As the save writes and reads it: every number comes back as a float.
+func _through_the_save(p) -> void:
+	var st: Dictionary = p.state()
+	var back: Dictionary = JSON.parse_string(JSON.stringify(st))
+	st.clear()
+	st.merge(back)
+	p.begin()
+
+
+func _loaded_lists() -> void:
+	var p = _come("west_cove")
+	p._take(0)
+	p._take(1)
+	p._fit()
+	p._take(2)
+	_through_the_save(p)
+	t.ok(range(6).filter(func(i): return p._hot[i].o.enabled.call()) == [3, 4, 5], "west cove: only the panes she has not found can still be picked up")
+	t.ok(p.near_root.get_node("pane0").visible and not p.near_root.get_node("found2").visible, "what she fitted is in the frame, what she carries is not on the sand")
+	p = _come("home_cove")
+	p._launched(0)
+	p._launched(1)
+	_through_the_save(p)
+	t.ok(p.hulls[0][2] == 1.0 and p.hulls[1][2] == 1.0 and p.hulls[2][2] == 0.0, "home cove: the boats she sent out are out")
+	p._launched(0)
+	t.ok(not p.state().get("done", false), "and none of them counts twice")
+	p = _come("amber_cove")
+	p._look(1)
+	p._look(2)
+	_through_the_save(p)
+	t.ok(p._rise[1] == 1.0 and p._rise[2] == 1.0 and p._rise[0] == 0.0, "amber cove: the pieces she uncovered lie open")
+	p._look(1)
+	p._look(2)
+	t.ok(not p.state().get("done", false), "and none of them counts twice")
+
+
+## Two heaps are cleared before she knocks for the first time: the greeting must not swallow their stories.
+func _knock(p) -> void:
+	var dialogue = g.sys("story").dialogue
+	g.mode = "play"
+	p._knock()
+	for i in 600:
+		if not p._talk:
+			break
+		dialogue.skip()
+		await t.frames(1)
+	t.ok(not p._talk, "the talk comes to its end")
+
+
+## The letter boat is where it is: flying past the spring again does not throw it back to where she let it go.
+## One night waited through (systems/byways rest) is one more day for everything that counts days.
+## Beasts that keep their hours come by the sun's clock.
+## She has played half a phrase and stands there: the sea says it again.
+## The sleeper she left behind waits by its flower until she comes there on foot.
+## The tower falls, goes under and rocks itself quiet in one movement.
+## The long cloths over the downs are seen from far off, so they have their colours before she is near.
+## She walked off with the stone in her hand: the next time the prompt asks her to play, not to push.
