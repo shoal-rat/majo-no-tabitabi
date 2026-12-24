@@ -114,8 +114,8 @@ func _brim(g: Array, under: bool) -> void:
 			var up := _up(th, maxf(t, 0.02))
 			_p[i] = brim(th, t) - up * ((0.0034 - 0.0018 * t) if under else 0.0)
 			_n[i] = -up if under else up
-			if under and r == 0:      # the lining runs on under her hair: no gap to look up into
-				_p[i] = Vector3(0.052 * sin(th), 1.500 + 0.008 * cos(th), -0.010 + 0.050 * cos(th))
+			if under and r == 0:      # the lining closes over her head, below the inner edge of the brim: no gap to look up into
+				_p[i] = Vector3(0.002 * sin(th), 1.500, -0.010 + 0.002 * cos(th))
 			elif under and r == 1:    # and comes down behind, where the hair ends lower than the scalp
 				var out := Vector3(sin(th), 0.0, cos(th))
 				var down := smoothstep(0.0, 0.55, -cos(th - 0.26))
