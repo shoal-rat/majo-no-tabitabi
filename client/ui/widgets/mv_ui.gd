@@ -240,6 +240,8 @@ class Keycap extends Control:
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var fs := 10.5 if small else 11.5
 		D.style_label(lab, "display", fs, T.INK if paper else T.STAR, 600, 0.02)
+		# it follows the cap: out of the tree a label is as big as the default face wants it, and its words sit askew
+		lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(lab)
 		set_text(text)
 
@@ -254,8 +256,6 @@ class Keycap extends Control:
 		custom_minimum_size = Vector2(w, h)
 		size = Vector2(w, h)
 		box.size = size
-		lab.position = Vector2.ZERO
-		lab.size = size
 
 
 static func keycap(parent: Node, text: String, small := false, on_paper := false) -> Keycap:
@@ -294,7 +294,7 @@ class Seal extends Control:
 		D.style_label(lab, "display", d * 0.47, Color("#fbe7d6"), 700)
 		lab.add_theme_color_override("font_shadow_color", Color(40 / 255.0, 6 / 255.0, 14 / 255.0, 0.55))
 		lab.add_theme_constant_override("shadow_offset_y", -1)
-		lab.size = size
+		lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		lab.text = text
 		add_child(lab)
 		pivot_offset = size * 0.5
