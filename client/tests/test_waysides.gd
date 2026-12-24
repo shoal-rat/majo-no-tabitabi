@@ -147,6 +147,7 @@ func _fireside(t, g, R, eight: Array) -> void:
 			await t.physics_frame
 		var here: Array = F.spots.filter(func(s): return s.id == p.id)
 		t.eq(here.size(), 1, p.id + ": she can sit down at it")
+		t.ok(p.k_ == 0 or g.has_text("regions.fireside.meet.%d" % p.k_), p.id + ": it has a first line of its own")
 		if here.is_empty():
 			continue
 		var S = Sitting.new(F, here[0])

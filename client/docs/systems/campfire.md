@@ -52,10 +52,11 @@ fire is taken away.
 - **Thoughts** (`thoughts.gd`, `campfire.think.<set>.<n>`): sets for the kind of place, the land (shore, wet, snow, high, woods,
   field), rain, a clear night and the hour, and one for anywhere; 84 lines. The last 48 she has had do not come again.
 - **Company** (`guest.gd`): three times out of four there is a chance of an animal, by land and hour: fox, deer, frog, by night
-  a hedgehog or a little owl, by day a robin. It comes from ahead, settles as near as its kind dares and goes its way when she
-  gets up. Hedgehog, owl and robin are made for this place (`little.gd`: a body and a head of 300 to 900 triangles, no
-  skeleton; waddle, hops, flight, a turning head and a peck at crumbs are reckoned there): the block-shaped cat, raccoon and
-  hedgehog of the wildlife do not bear being looked at from three metres.
+  a hedgehog or a little owl, by day a robin. It comes from ahead over open ground, settles as near as its kind dares, between
+  her and the flames (what she may choose covers the other side of the picture), and goes its way when she gets up. Hedgehog,
+  owl and robin are made for this place (`little.gd`: a body and a head of 300 to 900 triangles, no skeleton; waddle, hops,
+  flight, a turning head and a peck at crumbs are reckoned there): the block-shaped cat, raccoon and hedgehog of the wildlife
+  do not bear being looked at from three metres.
 - **Star threads** (`star_threads.gd`, `render/star_threads.gdshader`): 640 stars drawn out into threads, one draw of 17,900
   triangles, only while the hours run on a night with a clear sky.
 

@@ -144,6 +144,11 @@ func tick(dt: float, her: Vector3) -> void:
 		_show_crop()
 
 
+## Whoever sat there before left something else at each of the eight.
+func say(what: String, args := {}, seconds := 4.6) -> void:
+	super("meet.%d" % k_ if what == "meet" and k_ > 0 else what, args, seconds)
+
+
 func _sat(e: Dictionary) -> void:
 	if str(e.id) == id and not bool(state().get("done", false)):
 		done()

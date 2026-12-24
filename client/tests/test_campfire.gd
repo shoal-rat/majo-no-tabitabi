@@ -280,7 +280,7 @@ func _company() -> void:
 			last = p
 		var to_fire: Vector3 = at - c.node.global_position
 		t.ok(c.there and n < 1500, "%s is there after %.0f s" % [kind, n / 60.0])
-		t.ok(absf(Vector2(to_fire.x, to_fire.z).length() - Guest.PLACE[kind][0]) < 0.12, "%s: as near as it dares" % kind)
+		t.ok(absf(Vector2(to_fire.x, to_fire.z).length() - Guest.PLACE[kind][0].length()) < 0.12, "%s: as near as it dares" % kind)
 		t.ok(absf(angle_difference(c.node.rotation.y, atan2(to_fire.x, to_fire.z))) < 0.1 and most < 0.09, "%s: its face to the flames, no leap on the way (%.3f m)" % [kind, most])
 		t.ok(high > 1.5 if kind == "owl" else high < 0.02, "%s: %.1f m over the grass" % [kind, high])
 		for i in 90:

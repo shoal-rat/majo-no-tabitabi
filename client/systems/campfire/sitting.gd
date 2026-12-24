@@ -126,7 +126,7 @@ func _down() -> bool:
 	var land := Thoughts.land(o.pos)
 	var kind := Guest.pick(land, _night() > 0.4, rng)
 	if kind != "" and rng.randf() < 0.75:
-		guest = Guest.come(kind, o.pos, Basis(b.x * -_side, U, b.z))
+		guest = Guest.come(kind, o.pos, Basis(b.x * _side, U, b.z))
 	return true
 
 

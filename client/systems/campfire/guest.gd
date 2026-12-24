@@ -8,8 +8,12 @@ const FROM := 11.0             # m it comes from
 ## land or hour → who may come; "" = nobody this time
 const WHO := {"night": ["fox", "hedgehog", "owl", ""], "day": ["robin", "robin", "", ""], "woods": ["fox", "owl", "hedgehog", "deer", ""],
 	"field": ["hedgehog", "fox", "owl", ""], "shore": ["robin", "", ""], "snow": ["fox", "owl", ""], "high": ["fox", "deer", "owl", ""], "wet": ["frog", "frog", ""]}
-## how near the fire each dares, and the clip while it stays (little.gd moves its own)
-const PLACE := {"fox": [1.75, "Idle"], "deer": [3.6, "Idle"], "frog": [1.35, "Frog_Idle"], "hedgehog": [1.25, ""], "owl": [1.45, ""], "robin": [1.15, ""]}
+## where each settles in the fire's frame (+z the view, +x her side), and the clip while it stays (little.gd moves its own):
+## between her and the flames, as what she may choose covers the other side of the picture
+const PLACE := {"fox": [Vector3(1.55, 0, 0.62), "Idle"], "deer": [Vector3(2.1, 0, 4.4), "Idle"], "frog": [Vector3(1.24, 0, 0.52), "Frog_Idle"],
+	"hedgehog": [Vector3(1.14, 0, 0.46), ""], "owl": [Vector3(1.32, 0, 0.60), ""], "robin": [Vector3(1.02, 0, 0.42), ""]}
+const AHEAD := Vector3(0.42, 0, 0.91)
+const ROUND := Vector3(1.72, 0, 1.60)      # past the foot of the kettle's pole
 
 var kind := ""
 var node: Node3D
@@ -34,7 +38,7 @@ static func pick(land: String, night: bool, rng: RandomNumberGenerator) -> Strin
 	return "hedgehog" if who == "robin" else who
 
 
-## b: the fire's frame (+z the view); it comes from ahead and to the right, where one sees it come.
+## b: the fire's frame; it comes from ahead over open ground, where one sees it come.
 static func come(who: String, fire: Vector3, b: Basis):
 	var g = new()
 	g.kind = who
@@ -52,15 +56,15 @@ static func come(who: String, fire: Vector3, b: Basis):
 		g.node = ps.instantiate()
 		Look.apply(g.node, str(row.asset), {"creature": true})
 		G.world_root.add_child(g.node)
-		g.node.scale = Vector3.ONE * float(row.scale)
+		g.node.scale = Vector3.ONE * float(row.scale) * (0.6 if who == "frog" else 1.0)      # (seen from near it is a frog again)
 		g._clips = row.clips
 		g._speed = row.walk
 		g._ap = g.node.find_child("AnimationPlayer", true, false)
 	g._look = fire
-	var near: float = PLACE[who][0]
+	var place: Vector3 = PLACE[who][0]
 	var far_: float = Little.KINDS[who].from if g._little else 5.5 if who == "frog" else FROM
 	var W = G.sys("world")
-	for d: Vector3 in [Vector3(0.62, 0, 0.78) * far_, Vector3(0.60, 0, 0.80) * lerpf(far_, near, 0.55) + Vector3(0.5, 0, 0), Vector3(0.40, 0, 0.92) * near]:
+	for d: Vector3 in [AHEAD * far_, ROUND if place.z < ROUND.z else AHEAD * lerpf(far_, place.length(), 0.6), place]:
 		var p: Vector3 = fire + b * d
 		p.y = W.height_at(p.x, p.z)
 		g._path.append(p)
