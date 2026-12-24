@@ -39,6 +39,8 @@ var _at := PackedVector3Array()
 var _honk := 0.0
 var _tips: Array = []
 var _in := false
+var _low_t := -1.0
+var _low_y := 0.0
 
 
 func begin(p: Vector3, v: Vector3) -> bool:
@@ -52,10 +54,11 @@ func begin(p: Vector3, v: Vector3) -> bool:
 		return false
 	slot.y = maxf(p.y + 9.0, D.floor_at(slot.x, slot.z) + 14.0)
 	_v = Vector3(v.x, 0, v.z) + f * FASTER
-	_p = slot - _place(N)
+	f = Vector3(sin(_yaw), 0, cos(_yaw))
+	_p = slot - _place(N, _side(), f)
 	_at.resize(N + 1)
 	for i in N + 1:
-		_at[i] = _p + _place(i)
+		_at[i] = _p + _place(i, _side(), f)
 	return true
 
 
@@ -64,10 +67,10 @@ func _side() -> Vector3:
 
 
 ## Where the i-th flies, seen from the first; the last one is hers.
-func _place(i: int) -> Vector3:
+func _place(i: int, side: Vector3, f: Vector3) -> Vector3:
 	var rank := (i + 1) >> 1 if i <= LAST else (4 if i == N else i - 3)     # three on the short arm, five on the long one
 	var s := -_on if (i % 2 == 1 and i <= LAST) or i == N else _on
-	return _side() * (s * rank * SIDE) - Vector3(sin(_yaw), 0, cos(_yaw)) * (rank * BACK) - Vector3(0, DROP * rank, 0)
+	return side * (s * rank * SIDE) - f * (rank * BACK) - Vector3(0, DROP * rank, 0)
 
 
 func tick(dt: float, p: Vector3) -> bool:
@@ -143,14 +146,20 @@ func _lead(dt: float, p: Vector3, P) -> void:
 
 ## No lower than this with the place that is hers: there may be a hill before them.
 func _low() -> float:
-	return maxf(D.floor_at(slot.x, slot.z), D.ridge_ahead(slot, _yaw, 90.0)) + 13.0
+	if _t > _low_t:
+		_low_t = _t + 0.25
+		_low_y = maxf(D.floor_at(slot.x, slot.z), D.ridge_ahead(slot, _yaw, 90.0)) + 13.0
+	return _low_y
 
 
 func _fly(dt: float) -> void:
 	_p += _v * dt
 	var k := 1.0 - exp(-3.2 * dt)
+	var go := _v * dt
+	var side := _side()
+	var f := Vector3(sin(_yaw), 0, cos(_yaw))
 	for i in N + 1:
-		_at[i] = (_at[i] + _v * dt).lerp(_p + _place(i), k)
+		_at[i] = (_at[i] + go).lerp(_p + _place(i, side, f), k)
 	slot = _at[N]
 
 

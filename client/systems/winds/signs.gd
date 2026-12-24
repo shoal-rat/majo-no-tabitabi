@@ -11,6 +11,7 @@ const Heap := preload("res://systems/winds/heap.gd")
 const COLUMN := preload("res://systems/winds/column.gdshader")
 
 const MOST := 3                                  # columns with birds and drift
+const RING := 14                                 # birds a column at most
 const CLOUDS := 6
 const DRIFTS := {"seed": 0, "petal": 1, "heather": 1, "leaf": 2, "chaff": 3, "ash": 4, "dust": 4}
 const TINTS := {"seed": "fffdf2", "petal": "ffd0dc", "heather": "c99ad0", "leaf": "e8a04a", "chaff": "f2d58a", "ash": "6b5f66", "dust": "f0dcc0"}
@@ -23,6 +24,7 @@ const READ := 0.024                              # and never smaller than this s
 const HUGE := 6.0
 const KETTLE := 46.0                             # m from the lowest of them to the highest
 const OVER := 20.0                               # m the middle of them stays over her, as long as the air reaches
+const NONE := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 const STREAKS := 4                               # threads of air that run up a slope she flies along
 const CALLS := {"eagle": ["kite_cry", 1.0], "gull": ["kite_cry", 1.45], "crane": ["goose_high", 1.3]}
 
@@ -38,6 +40,8 @@ var _mats: Array[ShaderMaterial] = []
 var _foot := PackedVector4Array()
 var _body := PackedVector4Array()
 var _tint := PackedVector4Array()
+var _slots: Array = [null, null, null]           # which column each third of the copies and of the birds belongs to
+var _turn := 0
 var _share := 1.0
 var _t := 0.0
 var _leaf_t := 0.0
@@ -77,7 +81,7 @@ func _init(winds) -> void:
 	_mates.resize(MATES)
 	_mate_yaw.resize(MATES)
 	_mate_roll.resize(MATES)
-	flock = Meshes.Body.new("winds", Meshes.bird_mesh(true), MOST * 14, Meshes.material("bird"))
+	flock = Meshes.Body.new("winds", Meshes.bird_mesh(true), MOST * RING, Meshes.material("bird"))
 	near = Meshes.Body.new("winds_near", Meshes.bird_mesh(false), 9 + MATES, Meshes.material("bird"))
 	root.add_child(flock.node)
 	root.add_child(near.node)
@@ -150,53 +154,77 @@ static func _stroke(n: int) -> ArrayMesh:
 
 func tick(dt: float) -> void:
 	_t += dt
-	var close: Array = S.close
-	var on := not close.is_empty()
+	_turn += 1
 	var up = S.sky.now
-	_drift.visible = on
-	_lines.visible = on
-	_drift.multimesh.visible_instance_count = _drift.multimesh.instance_count / MOST * mini(close.size(), MOST)
-	_lines.multimesh.visible_instance_count = _lines.multimesh.instance_count / MOST * mini(close.size(), MOST)
-	flock.begin()
-	near.begin()
 	var cam = G.sys("camera")
 	if cam and cam.cam:
 		_eye = cam.cam.global_position
-	if on:
+	near.begin()
+	flock.n = 0
+	if not S.close.is_empty():
 		for i in MOST:
-			var s = close[i] if i < close.size() else null
+			var s = _slots[i]
 			if s == null:
-				_body[i] = Vector4(10.0, 0.0, 0.0, 0.0)
 				continue
-			_foot[i] = Vector4(s.at.x, s.at.y, s.at.z, s.r)
-			_body[i] = Vector4(s.h, s.power, float(DRIFTS.get(s.drift, 0)), float(i))
-			var c := Color(str(TINTS.get(s.drift, "ffffff"))).srgb_to_linear()
-			_tint[i] = Vector4(c.r, c.g, c.b, 1.0 if s.drift == "ash" else 0.0)
-			_circle(s, i, dt)
-		_grass(close[0], dt)
-		_cry(close[0], dt)
-	if on:
-		for m in _mats:
-			m.set_shader_parameter("foot", _foot)
-			m.set_shader_parameter("body", _body)
-			m.set_shader_parameter("tint", _tint)
+			# two hills away twenty times a second is enough
+			var every := 1 if s.d < 140.0 else 3
+			if (_turn + i) % every == 0:
+				_circle(s, i, dt * every)
+		_grass(S.close[0], dt)
+		_cry(S.close[0], dt)
+		flock.n = flock.cap
+	flock.commit()
 	if up and up.has_method("birds"):
 		up.birds(near, _rows, _t)
-	flock.commit()
 	near.commit()
 	_slope(dt)
 	_her(dt)
 
 
+## Which columns are in sight; asked twice a second (winds.gd _survey). Each keeps its own third of the copies and its birds
+## for as long as it is one of them.
+func columns() -> void:
+	for i in MOST:
+		if _slots[i] != null and not S.close.has(_slots[i]):
+			_slots[i] = null
+			_body[i] = Vector4(10.0, 0.0, 0.0, 0.0)
+			flock.n = i * RING
+			_away(RING)
+	for s in S.close:
+		var i := _slots.find(s)
+		if i < 0:
+			i = _slots.find(null)
+			_slots[i] = s
+			var c := Color(str(TINTS.get(s.drift, "ffffff"))).srgb_to_linear()
+			_foot[i] = Vector4(s.at.x, s.at.y, s.at.z, s.r)
+			_tint[i] = Vector4(c.r, c.g, c.b, 1.0 if s.drift == "ash" else 0.0)
+			_circle(s, i, 0.0)
+		_body[i] = Vector4(s.h, s.power, float(DRIFTS.get(s.drift, 0)), float(i))
+	_drift.visible = not S.close.is_empty()
+	_lines.visible = _drift.visible
+	if _drift.visible:
+		for m in _mats:
+			m.set_shader_parameter("foot", _foot)
+			m.set_shader_parameter("body", _body)
+			m.set_shader_parameter("tint", _tint)
+
+
+## The next n birds of the flock are not there.
+func _away(n: int) -> void:
+	for i in n:
+		flock.put(NONE, _eye, Vector4.ZERO, Vector4.ZERO)
+
+
 ## The birds of one column: the same way round as the air, wings still; a stroke now and then. When she is carried round
 ## herself, two of them come over and fly before her.
 func _circle(s, k: int, dt: float) -> void:
+	flock.n = k * RING
 	var q: Array = _rows.get(s.birds, _rows.eagle)
-	var n := mini(maxi(4, roundi(s.n * _share)), 14)
-	var up := smoothstep(0.1, 0.5, s.power)
-	if up < 0.02:
+	var n := mini(maxi(4, roundi(s.n * _share)), RING)
+	var show := smoothstep(0.1, 0.5, s.power)
+	if show < 0.02:
+		_away(RING)
 		return
-	var sway: float = _open * 2.2 if S.column == s else 0.0
 	var mates: bool = S.column == s
 	if mates and _of != s:
 		_of = s
@@ -207,20 +235,28 @@ func _circle(s, k: int, dt: float) -> void:
 	if s.kettle <= 0.0:
 		s.kettle = want
 	s.kettle += clampf(want - s.kettle, -2.5 * dt, 3.4 * dt)
+	var sway: float = _open * 2.2 if mates else 0.0
+	var tint := Vector4(q[0], q[1], 0.0, q[3])
+	var least: float = float(q[2]) * BIG
+	var pace: float = _t * float(q[4]) * 0.82
+	var flap: float = _t * float(q[5]) * TAU
 	for i in n:
 		var own := fposmod(sin(i * 12.9898 + k * 78.2 + s.at.x) * 43758.5453, 1.0)
-		var show := up
-		var y: float = s.kettle + (fposmod(i * 0.618 + own * 0.1, 1.0) - 0.5) * KETTLE + 3.0 * sin(_t * 0.11 + own * 30.0)
 		var rr: float = s.r * (0.46 + 0.42 * own) + sway
-		var a: float = i * TAU / n + own * 0.7 + _t * float(q[4]) * 0.82 / rr
-		var beat := maxf(0.0, sin(_t * 0.43 + own * 40.0) - 0.86) * 7.0
-		var p := Vector3(s.at.x + cos(a) * rr, minf(y, s.at.y + s.h) + 1.5 * sin(_t * 0.5 + own * 9.0), s.at.z + sin(a) * rr)
+		var a: float = i * TAU / n + own * 0.7 + pace / rr
+		var y: float = s.kettle + (fposmod(i * 0.618 + own * 0.1, 1.0) - 0.5) * KETTLE + 3.0 * sin(_t * 0.11 + own * 30.0)
+		var ca := cos(a)
+		var sa := sin(a)
+		var p := Vector3(s.at.x + ca * rr, minf(y, s.at.y + s.h) + 1.5 * sin(_t * 0.5 + own * 9.0), s.at.z + sa * rr)
 		if mates and i < MATES:
-			_mate(i, q, p, atan2(-sin(a), cos(a)), show, dt)
+			flock.put(NONE, p, tint, tint)
+			_mate(i, q, p, atan2(-sa, ca), show, dt)
 			continue
-		var big := clampf(p.distance_to(_eye) * READ, float(q[2]) * BIG, HUGE)
-		var b := Basis.from_euler(Vector3(-0.06, atan2(-sin(a), cos(a)), 0.52 + 5.0 / rr), EULER_ORDER_YXZ)     # so steep that one sees their wings
-		flock.put(b * (big * show), p, Vector4(q[0], q[1], 0.0, q[3]), Vector4(_t * float(q[5]) * TAU + own * 9.0, lerpf(float(q[7]), float(q[6]), clampf(beat, 0.0, 1.0)), 0.0, q[8]))
+		var beat := maxf(0.0, sin(_t * 0.43 + own * 40.0) - 0.86) * 7.0
+		# so steep that one sees their wings
+		var b := Basis.from_euler(Vector3(-0.06, atan2(-sa, ca), 0.52 + 5.0 / rr), EULER_ORDER_YXZ)
+		flock.put(b * (clampf(p.distance_to(_eye) * READ, least, HUGE) * show), p, tint, Vector4(flap + own * 9.0, lerpf(float(q[7]), float(q[6]), clampf(beat, 0.0, 1.0)), 0.0, q[8]))
+	_away(RING - n)
 
 
 ## One that has taken to her: ahead of her on her own circle, a little higher, looking back now and then by dropping behind.
@@ -264,8 +300,9 @@ func _cry(s, dt: float) -> void:
 		au.sfx(c[0], {"pos": Vector3(s.at.x, clampf(_eye.y + 12.0, s.at.y + 20.0, s.at.y + s.h), s.at.z), "vol": 0.8, "pitch": c[1]})
 
 
-## Over every warm place in sight a small cloud, larger with the sun; looked after twice a second (winds.gd _survey).
-func clouds() -> void:
+## Over the nearest warm places a small cloud, larger with the sun; looked after twice a second (winds.gd _survey): wide are
+## those near enough, nearest first.
+func clouds(wide: Array) -> void:
 	if _clouds == null:
 		if S.calm:
 			return
@@ -277,13 +314,11 @@ func clouds() -> void:
 			_shapes.append(Heap.fair(i))
 	_clouds.tint()
 	_clouds.begin()
-	var n := 0
-	for s in S.spots:
-		if s.d < S.FAR and s.power > 0.08 and s.mark == "" and n < CLOUDS:
-			var own := fposmod(s.at.x * 0.137, 1.0)
-			var big: float = (12.0 + 16.0 * smoothstep(0.1, 1.0, s.power)) * (0.85 + 0.3 * own)
-			_clouds.put(_shapes[n % 3], s.at + Vector3(0, s.h + 10.0, 0), Vector3(big, big * 0.92, big), s.at.z * 0.37)
-			n += 1
+	for i in mini(wide.size(), CLOUDS):
+		var s = wide[i]
+		var own := fposmod(s.at.x * 0.137, 1.0)
+		var big: float = (12.0 + 16.0 * smoothstep(0.1, 1.0, s.power)) * (0.85 + 0.3 * own) * (1.0 - smoothstep(S.FAR * 0.8, S.FAR, s.d))
+		_clouds.put(_shapes[int(own * 97.0) % 3], s.at + Vector3(0, s.h + 10.0, 0), Vector3(big, big * 0.92, big), s.at.z * 0.37)
 	_clouds.commit()
 
 

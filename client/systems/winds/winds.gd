@@ -38,6 +38,7 @@ class Spot:
 
 var spots: Array[Spot] = []
 var close: Array[Spot] = []      # those that show birds and seeds, nearest first
+var _wide: Array[Spot] = []      # those that show their cloud
 var column: Spot = null
 var deep := 0.0
 var lift := 0.0                  # what the air under her does, smoothed (the camera and the sound follow it)
@@ -237,6 +238,7 @@ func _survey(p: Vector3) -> void:
 	var rain := weather("rain")
 	var B = G.sys("byways")
 	close.clear()
+	_wide.clear()
 	for s in spots:
 		s.d = Vector2(s.at.x - p.x, s.at.z - p.z).length()
 		s.power = 0.0 if s.d > FAR else Air.warmth(h, cover, rain, s.own)
@@ -245,14 +247,21 @@ func _survey(p: Vector3) -> void:
 		if s.mark != "" and s.power > 0.0 and (B == null or B.mark(s.mark) == null):
 			s.power = 0.0
 		if s.d < SEEN and s.power > 0.05:
-			var i := 0
-			while i < close.size() and close[i].d < s.d:
-				i += 1
-			close.insert(i, s)
+			_sort_in(close, s)
+		if s.power > 0.08 and s.mark == "":
+			_sort_in(_wide, s)
 		_blow(s)
 	if close.size() > Signs.MOST:
 		close.resize(Signs.MOST)
-	signs.clouds()
+	signs.columns()
+	signs.clouds(_wide)
+
+
+static func _sort_in(row: Array[Spot], s: Spot) -> void:
+	var i := 0
+	while i < row.size() and row[i].d < s.d:
+		i += 1
+	row.insert(i, s)
 
 
 ## Within reach it is one of the elements' winds.
@@ -318,7 +327,7 @@ func _inside(p: Vector3, dt: float) -> void:
 		if column != into:
 			column = into
 			_enter(into)
-	elif column != null and (not p.is_finite() or Vector2(p.x - column.at.x, p.z - column.at.z).length() > column.r * 1.35 or p.y > column.at.y + column.h * 1.25):
+	elif column != null and (not p.is_finite() or column.power < 0.05 or Vector2(p.x - column.at.x, p.z - column.at.z).length() > column.r * 1.35 or p.y > column.at.y + column.h * 1.25):
 		column = null
 	deep = lerpf(deep, k, 1.0 - exp(-2.6 * dt))
 	lift = lerpf(lift, under(p).y if p.is_finite() else 0.0, 1.0 - exp(-4.0 * dt))
