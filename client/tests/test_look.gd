@@ -506,7 +506,7 @@ func run(t) -> void:
 	t.ok(not tops.Ring0 and tops[outer], "60 m up only the wide rings are drawn (%s)" % str(tops.keys().filter(func(k): return tops[k])))
 	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
 	t.ok((grass.get_child(0) as Node3D).visible, "... and near the ground all of them")
-	Look.grass_follow(grass, Vector3(-455.0, 21.0, 330.0))          # (out of reach of the fen, whose water is a zone once she has been there)
+	Look.grass_follow(grass, Vector3(-440.0, 21.0, 345.0))          # (out of reach of the fen and of the dew pond, whose waters are zones)
 	t.eq(ring.get_shader_parameter("clear_n"), 0, "in the open meadow the shader tests no zone")
 	t.eq(ring.get_shader_parameter("settle_n"), 0, "... no settlement")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 0.0, "... and no farm")
