@@ -337,8 +337,8 @@ func _k_bramble(p: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(round(p.pos.x * 7.0 + p.pos.z * 13.0))
 	if _briar_mats.is_empty():
-		_briar_mats = {"BriarCane_bark": Props.prop_mat(Color("#6e4537"), "bark", {"detail": 0.25, "rim": 0.25, "wrap": 0.35}),
-			"BriarLeaf_none": Props.prop_mat(Color("#66763f"), "none", {"trans": 0.45, "rim": 0.3, "wrap": 0.5}, Color.WHITE, true)}
+		_briar_mats = {"BriarCane_bark": Props.prop_mat("bark", {"detail": 0.25, "rim": 0.25, "wrap": 0.35}),
+			"BriarLeaf_none": Props.prop_mat("none", {"trans": 0.45, "rim": 0.3, "wrap": 0.5}, Color.WHITE, true)}
 	var th = Props.sculpted("briar_thicket", _briar_mats)
 	p.thicket_k = 0.95 + rng.randf() * 0.1
 	if th == null:
@@ -367,8 +367,8 @@ func _k_rubble(p: Dictionary) -> void:
 	rng.seed = int(round(p.pos.x * 11.0 + p.pos.z * 5.0))
 	var tint: Color = RUBBLE_TINT.get(p.lm, Color("#968f84")) / NEUTRAL
 	tint.a = 1.0
-	var mats := {"Rubble_rock": Props.prop_mat(Color("#a59c90"), "stone", {"detail": 0.35, "bump": 0.4, "rim": 0.22, "wrap": 0.3}, tint),
-		"Moss_none": Props.prop_mat(Color("#6c8a4a"), "none", {"rim": 0.3, "wrap": 0.5})}
+	var mats := {"Rubble_rock": Props.prop_mat("stone", {"detail": 0.35, "bump": 0.4, "rim": 0.22, "wrap": 0.3}, tint),
+		"Moss_none": Props.prop_mat("none", {"rim": 0.3, "wrap": 0.5})}
 	var pile = Props.sculpted("rubble_heap", mats)
 	if pile == null:
 		pile = _old_pile(rng)
