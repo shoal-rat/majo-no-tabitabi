@@ -706,10 +706,6 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 				m = _ao_material(m, ak, atlas, baked[1])
 			elif ao.has(ak):
 				m = _ao_material(m, ak, ao[ak])
-			# low keeps the model's own blouse: one leaf of its collar is sewn on inside out, and its ink lay on her throat like a stain
-			if character and i == 1 and mi.name == "traveller_blouse" and mi.mesh.get_surface_count() == 8:
-				m = m.duplicate()
-				m.next_pass = null
 			mi.set_surface_override_material(i, m)
 			if character and src and _re_tiny.search(src.resource_name):
 				tiny = true
