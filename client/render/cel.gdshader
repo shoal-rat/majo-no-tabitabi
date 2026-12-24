@@ -48,6 +48,11 @@ uniform vec3 head_c = vec3(0.0, 1.45, 0.0);   // the head centre in bind space (
 uniform bool head_rigid = false;     // face / hair / eyes: positions follow the head's frame back to bind space
 // hair band: x height above the head centre, y half width, z -1 - darkness (soft band), w strength
 uniform vec4 hair_b = vec4(0.0);
+// combed hair (actors/groom.gd): locks cut from the strand sheet (render/tex/hair_strands.png, tools/look/gen-hair.mjs);
+// COLOR carries each lock: r its tone, g 0 under others .. 1 on top, b its number, a how loose it hangs
+uniform bool combed = false;
+uniform bool wisps = false;          // ... its single hairs, threads that turn to the eye; dyed ones wear the model's pale "glint"
+uniform sampler2D strand_tex : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
 uniform vec3 emission_col : source_color = vec3(0.0);
 uniform float emission_k = 0.0;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
@@ -88,14 +93,15 @@ varying vec3 v_wp;
 varying vec3 v_obj;        // bind-space position relative to the head centre (web vCelObj)
 varying vec3 v_face_key;   // the key light in the head's axes (web vFaceKey)
 varying vec3 v_strand;     // hair: the strand's run (view space), from the crown whorl over the head and down its length
-varying float v_hn;        // hair: lock-by-lock noise 0..1 (shifts the sheen band)
-varying float v_fold;      // garments: how deep this texel sits in a painted fold (web celFoldD)
+varying vec2 v_own;        // x garments: how deep this texel sits in a painted fold (web celFoldD); y hair: lock-by-lock noise
+                           // 0..1 (shifts the sheen band). Pack before adding: the Compatibility renderer allows 16 varyings
 varying float v_grain;
 varying float v_det;       // the surface relief from the detail map (-0.5 .. 0.5; 0 far away / no detail)
 varying float v_fw;        // screen-space width of the key term (the key plane's anti-aliasing)
 varying float v_rim;       // the crisp rim: 1 within ~2 px (at 900 lines) of a silhouette, 0 elsewhere
 varying float v_paint;     // face: 1 lit plane, 0 painted cut (web facePaint)
-varying vec3 v_lift;       // silver hair: the painted lock planes (web silverHairPaint lift)
+varying vec4 v_lift;       // silver and combed hair: the painted lock planes, a multiplier of the light;
+                           // a: combed hair's band of light round the crown
 varying float v_back;      // the inside of single-layer cloth seen from behind
 varying float v_ao;        // the baked occlusion at the vertex: 1 open .. 0 closed in
 varying float v_crease;    // its painted shape: 0 inside a crease shade, 1 outside (a crisp edge)
@@ -113,6 +119,8 @@ const float CAST_K = 0.72;         // ... under a cast shadow (a figure in the s
 const vec3 SKIN_RAMP = vec3(1.0, 0.8, 0.82);   // the skin's shade turns warm peach-pink
 const vec3 CLOTH_RAMP = vec3(0.97, 0.88, 1.0); // cloth turns toward plum (with its own shade hue)
 bool body_part() { return kind == 0 || kind == 1; }
+// how black the hair is, 0..1 (Look._hair_band)
+float hair_dark() { return hair_b.z < -0.5 ? clamp(-hair_b.z - 1.0, 0.0, 1.0) : 0.0; }
 
 // direction to the key light (world): the sun by day, handing over to the Moon by night (systems/sky key_dir)
 vec3 cel_key_dir() {
@@ -132,6 +140,12 @@ void vertex() {
 #endif
 	mv_draw_skin(VERTEX, NORMAL, ivec4(BONE_INDICES), BONE_WEIGHTS);
 #endif
+	if (combed) {
+		// loose ends stir on their own, a few millimetres, more in a wind; the chains carry the rest
+		float t = mv_wind.w * 2.1 + COLOR.b * 6.283 + VERTEX.y * 11.0;
+		vec3 air = vec3(mv_wind.x, 0.12 * sin(t * 0.7), mv_wind.y) * (0.5 + 0.5 * sin(t)) + vec3(-mv_wind.y, 0.0, mv_wind.x) * 0.45 * sin(t * 1.7 + 1.0);
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * air * COLOR.a * COLOR.a * (0.0015 + 0.0045 * min(mv_wind.z, 1.5));
+	}
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 pb = VERTEX;
 	if (head_rigid) pb = vec3(dot(head_x.xyz, VERTEX) + head_x.w, dot(head_y.xyz, VERTEX) + head_y.w, dot(head_z.xyz, VERTEX) + head_z.w);
@@ -170,6 +184,20 @@ void vertex() {
 		vec3 posed = head_rigid ? head_x.xyz * b.x + head_y.xyz * b.y + head_z.xyz * b.z : b;
 		v_strand = (MODELVIEW_MATRIX * vec4(posed, 0.0)).xyz;
 	}
+	if (wisps) {
+		// a single hair is a thread: the mesh holds its middle, its run (NORMAL) and its half width (COLOR.g, mm). It turns
+		// to the eye and is never thinner than a pixel and a half: what it gains in width it pays in strength (v_strand.x).
+		// Below a third of that it would break up into dots, and one that runs at the eye is a dot: both go out.
+		vec3 eye = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 aside = cross(normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), normalize(eye));
+		float own = COLOR.g * 0.001, drawn = max(own, -1.5 * eye.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y)), turn = length(aside);
+		aside /= max(turn, 1e-4);
+		v_strand.x = own / drawn;
+		v_strand.x *= smoothstep(0.12, 0.40, v_strand.x) * smoothstep(0.10, 0.45, turn);
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * (INV_VIEW_MATRIX * vec4(aside * (fract(UV.x * 8.0) < 0.5 ? -drawn : drawn), 0.0)).xyz;
+		vec3 o = normalize(v_obj);   // the light falls on it as on the head it stands off
+		NORMAL = head_rigid ? head_x.xyz * o.x + head_y.xyz * o.y + head_z.xyz * o.z : o;
+	}
 }
 
 vec3 shade_col(vec3 a) {
@@ -186,7 +214,12 @@ vec3 shade_col(vec3 a) {
 void fragment() {
 	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], carried)) discard;
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(texture(albedo_tex, UV));
-	if (use_vertex_color) c *= COLOR;
+	if (use_vertex_color && !combed) c *= COLOR;
+	if (wisps && cel_q.w <= 0.0) c.rgb *= 0.24 + 0.42 * cel_lum(c.rgb);   // back from the pale dye to the tone of the locks
+	if (combed && cel_q.w <= 0.0) {
+		c.rgb = mix(vec3(cel_lum(c.rgb)), c.rgb, wisps ? 1.0 : 0.70);   // the grade gives the colour back: dyed hair comes out as painted (the glint dye is pale already)
+		c.rgb += vec3(0.022, 0.018, 0.027) * (1.0 - smoothstep(0.0, 0.05, cel_lum(c.rgb)));   // painted black still shows its locks
+	}
 	bool garment = cel_g.z > 0.5;
 	v_grain = 0.0;
 	if (cel_g.x > 0.0) {
@@ -203,7 +236,7 @@ void fragment() {
 		v_det = (h - 0.5) * (1.0 - smoothstep(4.0, 14.0, length(VERTEX)));
 		c.rgb *= max(1.0 + v_det * surf_k.w * 2.0, 0.0) * (1.0 + mot * 0.16);   // the weave a breath, the cloth's slow unevenness what one sees
 	}
-	v_fold = 0.0;
+	v_own.x = 0.0;
 	if (kind == 0 && garment) {
 		vec3 cc = c.rgb;
 		float mc = max(max(cc.r, cc.g), cc.b);
@@ -216,7 +249,7 @@ void fragment() {
 				float same = 1.0 - smoothstep(0.25, 0.6, length(cc / mc - bl / mb));
 				float ratio = clamp(lc / lb, 0.0, 1.0);
 				float lt = smoothstep(0.55, 0.85, lb);
-				v_fold = (1.0 - ratio) * same * (1.0 + 1.6 * lt);
+				v_own.x = (1.0 - ratio) * same * (1.0 + 1.6 * lt);
 				c.rgb *= mix(1.0, 1.0 / max(ratio, 0.4), 0.4 * same * (1.0 - lt));
 			}
 		}
@@ -257,14 +290,38 @@ void fragment() {
 	v_crease = has_ao ? smoothstep(CREASE - aw, CREASE + aw, v_ao) : 1.0;
 	v_paint = 1.0;
 	if (kind == 2 && cel_q.w > 0.5) v_paint = face_key_mask(v_obj, v_face_key);
-	v_lift = vec3(1.0);
+	v_lift = vec4(1.0, 1.0, 1.0, 0.0);
 	// hair: the painterly grain (vertical-stretched noise in the head's frame) doubles as the lock-by-lock shift
-	v_hn = kind == 3 ? clamp(v_grain * 1.6 + 0.5, 0.0, 1.0) : 0.5;
-	if (kind == 3 && cel_q.w > 0.0) {
+	v_own.y = kind == 3 ? clamp(v_grain * 1.6 + 0.5, 0.0, 1.0) : 0.5;
+	if (combed) {
+		vec4 st = wisps ? vec4(0.75, 0.0, 0.0, 1.0) : texture(strand_tex, UV);   // a single hair has no grooves and no band of light
+		ALPHA = wisps ? v_strand.x : st.a;
+		ALPHA_SCISSOR_THRESHOLD = 0.35;
+#ifdef MV_COVERAGE
+		ALPHA_ANTIALIASING_EDGE = 0.5;
+		ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0, 512.0);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		if (wisps) {
+			// its strength as a share of the pixel's samples, past the engine's edge filter (alpha - edge) / 0.0001 + 0.5,
+			// which would make it all or nothing
+			ALPHA = 0.9;
+			ALPHA_ANTIALIASING_EDGE = 0.55 - (v_strand.x - 0.5) * 0.0001;
+			ALPHA_TEXTURE_COORDINATE = UV * 0.001;
+		}
+#endif
+#endif
+		bool outer = FRONT_FACING || wisps;
+		if (!outer) NORMAL = -NORMAL;   // a strand has no inside: both faces take the light of the head's roundness
+		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
+		v_det = (st.r - 0.5) + (COLOR.r - 0.5) * 0.6;
+		float band;
+		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), outer, band);
+		v_lift.a = band;
+	} else if (kind == 3 && cel_q.w > 0.0) {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
 		float whorl;
-		v_lift = silver_hair_lift(UV, v_obj, dot(NORMAL, kv), 1.0 - smoothstep(0.12, 0.55, mv_sky.x), c.rgb, whorl);
-		v_lift *= lock_colour(UV, v_obj, nv, dot(NORMAL, kv), whorl);
+		v_lift.rgb = silver_hair_lift(UV, v_obj, dot(NORMAL, kv), 1.0 - smoothstep(0.12, 0.55, mv_sky.x), c.rgb, whorl);
+		v_lift.rgb *= lock_colour(UV, v_obj, nv, dot(NORMAL, kv), whorl);
 	}
 	vec3 e = mv_linear_input(emission_col) * emission_k;
 	if (kind == 4) {
@@ -315,7 +372,6 @@ void post_factors(vec3 nw, out vec3 kd, out vec3 ki) {
 	}
 }
 
-float hair_dark() { return hair_b.z < -0.5 ? clamp(-hair_b.z - 1.0, 0.0, 1.0) : 0.0; }
 
 // the hair's sheen band: a Kajiya-Kay highlight round the strands' run, shifted strand by strand so its edge breaks
 // into the locks (the band follows the hair, it is not a blob on the mesh). 0..1
@@ -324,7 +380,7 @@ float hair_sheen(vec3 N, vec3 V, vec3 L) {
 	float tl = length(T);
 	if (tl < 1e-4) return 0.0;
 	T /= tl;
-	float st = v_hn;
+	float st = v_own.y;
 	vec3 H = normalize(L + V);
 	float th = dot(normalize(T + N * (0.16 + (st - 0.5) * 0.5)), H);
 	float kk = sqrt(max(1.0 - th * th, 0.0));
@@ -364,11 +420,12 @@ void light() {
 			// the weave / grain breaks the terminator a little (cloth reads as cloth where the light turns); round 19:
 			// skin and clothes keep a crisp edge (a third of the break, narrower)
 			bool bp = body_part();
-			float d = ndl - v_fold * 0.18 + v_det * (surf == 2 ? 0.0 : 0.15) * (bp ? 0.35 : 1.0);
+			float d = ndl - v_own.x * 0.18 + v_det * (surf == 2 ? 0.0 : 0.15) * (bp ? 0.35 : 1.0);
 			float th = (cel_p.x - 0.5) * 1.6;
 			float w = max(0.043, v_fw * 1.3);
 			if (kind == 2) { th -= 0.16; w = max(w, 0.11); }
 			if (kind == 1) { th -= 0.06; w = max(w, bp ? 0.06 : 0.1); }      // skin: a soft turn into its shade
+			if (combed) { d += v_det * 0.30; w = max(w, 0.22); }             // hair: the turn frays along the strands
 			if (surf == 1 || surf == 2) w = max(w, bp ? 0.05 : 0.075);       // wool, felt: fibres soften the edge
 			float vis = smoothstep(0.16, 0.85, shadow);
 			key = smoothstep(th - w, th + w, d) * vis;
@@ -499,14 +556,24 @@ void light() {
 				float f = smoothstep(-0.1, 0.75, ndl) * 0.65 + smoothstep(-0.2, 0.9, dot(N, up)) * 0.35;
 				ind += vec3(0.55, 0.63, 0.95) * (cel_lum(Lc) * mk + 0.04) * f * f * cool * 0.08;
 			}
-			if (hair_b.w > 0.0 && hair_b.z < 0.5) {
+			if (combed || (hair_b.w > 0.0 && hair_b.z < 0.5)) {
 				// the sheen band along the strands (replaces the web's fixed ring on the head's roundness)
-				float ring = hair_sheen(N, V, L) * (0.45 + 0.55 * clamp(ndl * 0.8 + 0.3, 0.0, 1.0)) * hair_b.w * (cel_q.w > 0.0 ? 1.3 : 0.8);
+				float ring = combed ? v_lift.a * (cel_q.w > 0.0 ? 0.0 : 0.45)
+					: hair_sheen(N, V, L) * (0.45 + 0.55 * clamp(ndl * 0.8 + 0.3, 0.0, 1.0)) * hair_b.w * (cel_q.w > 0.0 ? 1.3 : 0.8);
 				float sun_e = cel_lum(Lc) / PI * (0.3 + 0.7 * key);
 				float lvl = mix((0.3 * irr_l + 1.4 * cel_lum(Lc) * mk) / PI, 0.9 * sun_e, day_k);
 				vec3 bc = mix(min(a * 1.7 + 0.08, vec3(1.0)), vec3(0.8, 0.87, 1.0), hk);
 				bc = mix(bc, vec3(0.62, 0.72, 1.0) * max(cel_lum(bc), 0.5), night_k * 0.6);
 				direct += bc * lvl * clamp(ring, 0.0, 1.0);
+			}
+			if (combed && cel_q.w <= 0.0) {
+				// painted hair keeps its dye: the sun warms it and the sky cools it a little, neither repaints it
+				vec3 own = a / max(cel_lum(a), 1e-4);
+				ind = mix(ind, own * cel_lum(ind), 0.80 * (1.0 - 0.5 * cool));
+				direct = mix(direct, own * cel_lum(direct), 0.80 * (1.0 - 0.5 * cool));
+				ind *= v_lift.rgb;
+				// (light dyes lose their locks to the grade in the sun as her silver does: see below)
+				direct *= v_lift.rgb * mix(1.0, cel_lum(v_lift.rgb), smoothstep(0.25, 0.55, cel_lum(a)) * day_k);
 			}
 			if (cel_q.w > 0.0) {
 				// silver fibre reflects the sky without becoming its saturated blue
@@ -519,14 +586,15 @@ void light() {
 				float cool_key = smoothstep(0.08, 0.58, (direct.b - direct.r) / max(0.002, key_y));
 				direct = mix(direct, ash * key_y * (1.0 + 0.12 * day_k), neutral * cool_key);
 				// the painted lock planes
-				ind *= mix(v_lift, vec3(1.04, 1.04, 1.09), 0.27 * night_k) * (1.0 + 0.15 * night_k);
-				direct *= v_lift;
+				ind *= mix(v_lift.rgb, vec3(1.04, 1.04, 1.09), 0.27 * night_k) * (1.0 + 0.15 * night_k);
+				// (in the sun the grade presses bright silver together: there the locks part by the square of it)
+				direct *= v_lift.rgb * (combed ? mix(1.0, 0.82 * cel_lum(v_lift.rgb), day_k) : 1.0);
 				// Deeper lengths stay blue-violet. Give the locks a slender light-facing
 				// edge even when the head is in open shadow.
 				float under = smoothstep(0.055, 0.34, -v_obj.y);
 				vec3 silver = mix(vec3(1.22, 1.15, 1.19), vec3(1.08, 1.02, 1.13), under);
 				ind *= silver;
-				ind += vec3(0.95, 0.86, 0.96) * (0.022 + 0.048 * day_k) * v_lift;
+				ind += vec3(0.95, 0.86, 0.96) * (0.022 + 0.048 * day_k) * v_lift.rgb;
 				float rim = smoothstep(0.58, 0.86, graze) * smoothstep(-0.05, 0.32, dot(N.xy, L.xy));
 				direct += vec3(1.0, 0.91, 0.78) * Lc * 0.12 * rim * (0.28 + 0.72 * shadow);
 			}
@@ -547,12 +615,14 @@ void light() {
 			}
 		} else if (kind == 3) {
 			float silver = smoothstep(0.16, 0.62, cel_lum(a));
-			float sweep = smoothstep(0.07, 0.5, nw.y + 0.13 * v_hn);
+			float sweep = smoothstep(0.07, 0.5, nw.y + 0.13 * v_own.y);
 			vec3 pearl = mix(vec3(0.78, 0.854, 1.074), vec3(1.12, 1.04, 0.97), sweep);
-			ind += a * pearl * fill * (0.11 + 0.46 * silver);
+			// ... and the painted locks go on under a brim: dark hair is never a hole
+			if (combed && cel_q.w <= 0.0) ind += (a + 0.006) * mix(pearl, vec3(1.02, 0.95, 1.0), 0.7) * fill * 0.62 * v_lift.rgb;
+			else ind += a * pearl * fill * (0.11 + 0.46 * silver);
 			ind += pearl * open_sky * silver * (0.052 + 0.10 * sweep) * smoothstep(0.4, 0.8, graze);
 		} else if (kind == 0 && (cloth || cel_g.z > 0.5)) {
-			float fold = clamp(v_crease * (1.0 - 0.92 * v_fold), 0.0, 1.0);
+			float fold = clamp(v_crease * (1.0 - 0.92 * v_own.x), 0.0, 1.0);
 			float dark_dye = 1.0 - smoothstep(0.038, 0.29, cel_lum(a));
 			vec3 skylight = mix(vec3(0.85, 0.86, 1.15), vec3(1.04, 0.96, 1.11), sky_k);
 			ind += a * skylight * fill * (0.105 + 0.28 * dark_dye) * mix(0.38, 1.0, fold);
@@ -567,10 +637,10 @@ void light() {
 	} else {
 		// ---- lamps and other local lights: RE_Direct_Toon --------------------------------------------------------
 		vec3 Lc = LIGHT_COLOR * ATTENUATION;
-		float h = ndl * 0.5 + 0.5 + v_grain * cel_g.x * 0.9 - v_fold * 1.1 + v_det * 0.15;
+		float h = ndl * 0.5 + 0.5 + v_grain * cel_g.x * 0.9 - v_own.x * 1.1 + v_det * 0.15;
 		float r = smoothstep(cel_p.x - cel_p.y, cel_p.x + cel_p.y, h);
 		float gm = step(0.5, cel_g.z);
-		vec3 col = mix(shade_col(a) * (1.0 - v_fold * 0.7), a * mix(vec3(1.0), vec3(1.035, 1.0, 0.94), gm), r);
+		vec3 col = mix(shade_col(a) * (1.0 - v_own.x * 0.7), a * mix(vec3(1.0), vec3(1.035, 1.0, 0.94), gm), r);
 		float band = r * (1.0 - r) * 4.0;
 		col += a * vec3(1.0, 0.36, 0.22) * band * (cel_q.x + gm * 0.1);
 		if (kind <= 3) Lc *= min(1.0, 3.2 / max(cel_lum(Lc), 1e-4));   // no lamp past full sun on cloth / skin
@@ -597,7 +667,7 @@ void light() {
 			add += mix(a * 2.5 + 0.1, vec3(1.0, 0.96, 0.9), 0.5) * hair_sheen(N, V, L) * (0.3 + 0.7 * r) * cel_q.y * hair_day * 0.8;
 		}
 		vec3 direct = Lc * add / PI * kd;
-		if (kind == 3 && cel_q.w > 0.0) direct *= v_lift;
+		if (combed || (kind == 3 && cel_q.w > 0.0)) direct *= v_lift.rgb;
 		SPECULAR_LIGHT += direct;
 	}
 }

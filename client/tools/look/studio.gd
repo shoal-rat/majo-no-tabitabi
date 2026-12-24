@@ -213,7 +213,7 @@ func _line_up(o: Dictionary, mid: Vector3, yaw: float) -> void:
 				if n.id == id:
 					asset = n.asset
 					path = n.path
-		var a = load("res://actors/actor.gd").create(asset, path) if path else null
+		var a = load("res://actors/actor.gd").create(asset, path, load("res://actors/groom.gd").OWN.get(id, "")) if path else null
 		if a == null:
 			continue
 		load("res://actors/faces.gd").wear(a, id)

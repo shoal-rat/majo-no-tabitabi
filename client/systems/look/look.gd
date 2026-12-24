@@ -137,6 +137,8 @@ const SEASON_KINDS := {"conifer": 1, "broadleaf": 2, "bush": 3, "trunk": 4, "fer
 
 static var _shaders := {}
 static var _cel_ds: Shader
+static var _cel_cut: Shader
+static var _strands: Texture2D
 static var _noise: Texture2D
 static var _surf: TextureLayered
 static var _char_detail: Texture2D
@@ -452,8 +454,9 @@ static func cel(src: Material, kind := "", extra := {}) -> ShaderMaterial:
 		p[2] = sk[1]
 		if int(sk[0]) >= 6:
 			q[3] = 0.0   # metal / glass draw their own glint (render/cel.gdshader surf)
+	var combed := kind == "hair" and bool(ex.get("combed", false))
 	var m := ShaderMaterial.new()
-	m.shader = _cel_double() if double_sided else shader("cel")
+	m.shader = _cel_strands() if combed else _cel_double() if double_sided else shader("cel")
 	_finish_material(m, d)
 	m.set_shader_parameter("has_tex", d["tex"] != null)
 	m.set_shader_parameter("kind", KINDS.get(kind, 0))
@@ -473,6 +476,10 @@ static func cel(src: Material, kind := "", extra := {}) -> ShaderMaterial:
 	m.set_shader_parameter("head_rigid", bool(extra.get("head_rigid", false)))
 	if kind == "hair":
 		m.set_shader_parameter("hair_b", _hair_band(src, ex, extra))
+	if combed:
+		m.set_shader_parameter("combed", true)
+		m.set_shader_parameter("wisps", bool(extra.get("wisps", ex.get("wisps", false))))
+		m.set_shader_parameter("strand_tex", strands())
 	m.resource_name = n
 	if d["blend"]:
 		m.render_priority = 1
@@ -485,6 +492,21 @@ static func _cel_double() -> Shader:
 		_cel_ds = Shader.new()
 		_cel_ds.code = shader("cel").code.replace("render_mode diffuse_lambert,", "render_mode cull_disabled, diffuse_lambert,")
 	return _cel_ds
+
+
+## ... and for combed hair (actors/groom.gd), whose locks are cut from the strand sheet: the cut spreads over the
+## samples of a pixel, so the points stay thin and whole at a distance.
+static func _cel_strands() -> Shader:
+	if _cel_cut == null:
+		_cel_cut = Shader.new()
+		_cel_cut.code = "#define MV_COVERAGE\n" + _cel_double().code.replace("render_mode cull_disabled,", "render_mode cull_disabled, alpha_to_coverage_and_one,")
+	return _cel_cut
+
+
+static func strands() -> Texture2D:
+	if _strands == null:
+		_strands = load("res://render/tex/hair_strands.png")
+	return _strands
 
 
 ## Hair band (web hairBand + hairDarkTag): extras.hairBand {y, half, strength, teeth} (y above the head centre, metres),
@@ -619,7 +641,7 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 		var tiny := false
 		for i in mi.mesh.get_surface_count():
 			var src: Material = mi.get_active_material(i)
-			if src is ShaderMaterial and (src as ShaderMaterial).shader in [shader("toon"), shader("cel"), _cel_ds]:
+			if src is ShaderMaterial and (src as ShaderMaterial).shader in [shader("toon"), shader("cel"), _cel_ds, _cel_cut]:
 				continue
 			var ak := "%d:%d" % [mi.mesh.get_instance_id(), i] if character else ""
 			var baked = panels.get(ak) if character else null
@@ -644,7 +666,7 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 				# The thin silver locks overlap as they bend. An extruded
 				# backface draws ink through the neighbouring sheet on turns.
 				# Their edge colour lives on the lit strand itself.
-				var silver := kind == "hair" and (cm.get_shader_parameter("cel_q") as Vector4).w > 0.0
+				var silver := kind == "hair" and ((cm.get_shader_parameter("cel_q") as Vector4).w > 0.0 or cm.shader == _cel_cut)
 				if outline and not silver and not d["blend"] and float(d["alpha"]) <= 0.01 \
 						and kind != "eye" and kind != "line" and n.findn("HairBack") < 0:
 					cm.next_pass = outline_for(cm, kind, 0.12 if mi.name == "akari_witch_hat" else 0.65 if mi.name == "akari_hair" else 1.0)
