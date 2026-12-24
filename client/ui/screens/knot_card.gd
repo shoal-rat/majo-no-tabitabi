@@ -28,7 +28,7 @@ static func show(ui, k, id: String, tied: bool) -> void:
 	_open = root
 	var c := Control.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.position = Vector2(-W * 0.5, -H - 118.0)
+	c.position = Vector2(-W * 0.5, -H - 34.0)
 	c.size = Vector2(W, H)
 	root.add_child(c)
 	MvBox.make(c, "paper", Rect2(0, 0, W, H))

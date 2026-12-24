@@ -8,7 +8,7 @@
   "knots.goose.how": "离地不远、速度够快时收起扫帚",
   "knots.goose.where": "云上的石阶尽头有一根。二十九种元素反应全认得的人，自己也会打。",
   "knots.heron.name": "白鹭结",
-  "knots.heron.does": "站着不动，数到一又二分之一，就没有人看得见。念咒、挨打，或者多走几步，都会露馅。",
+  "knots.heron.does": "站着不动，一个半呼吸之后，就没有人看得见。念咒、挨打，或者多走几步，都会露馅。",
   "knots.heron.how": "停下脚步，站一会儿",
   "knots.heron.where": "沼泽里点灯的人用它拴船。「灰鬃」在草丛里伏了那么久，也学会了。",
   "knots.borrowed_flame.name": "借火结",
@@ -61,5 +61,6 @@
   "knots.got.kept": "先收着。到火边再换。",
   "knots.got.no_loop": "先收着。扫帚柄上还没有地方系它。",
   "knots.found": "挎包底下翻出 {n} 根打好了结的绳子。都是一路上别人塞给她的。",
-  "knots.section": "绳结"
+  "knots.section": "绳结",
+  "knots.seal": "系"
 }

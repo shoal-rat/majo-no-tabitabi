@@ -291,7 +291,7 @@ func _each() -> void:
 	var heard := func(ev): if is_same(ev.enemy, e) and not ev.dot: els.append(ev.element)
 	g.on("enemy:hit", heard)
 	for i in 4:
-		S.cast("charm", "small", {"caster": "player", "team": "player", "target": e})
+		S.cast("charm", "small", {"caster": "player", "team": "player", "target": e, "dir": (e.center() - P.pos - Vector3.UP).normalized()})
 		await _secs(0.6)
 	g.off("enemy:hit", heard)
 	t.eq([els.count("fire") >= 3, S.lent_n], [true, 0], "three charms burn, the fourth is paper again (%s)" % [els])
@@ -380,24 +380,27 @@ func _goose() -> void:
 	e.hp = 900.0
 	e.max_hp = 900.0
 	for fast in [true, false]:
-		P.teleport(at + Vector3(0, 6.0, -9.0))
+		var v := 20.0 if fast else 4.0
+		P.teleport(at + Vector3(0, 0.2, -26.0 if fast else -8.0))
 		P.yaw = 0.0
 		P.broom.mount()
 		P.set_state("broom")
-		P.broom.speed = 20.0 if fast else 4.0
-		P.vel = Vector3(0, 0, P.broom.speed)
-		await _secs(0.12)
-		P.broom.speed = 20.0 if fast else 4.0
-		P.vel = Vector3(0, 0, P.broom.speed)
+		I.sim_down("jump")
+		for i in 60:
+			P.broom.speed = v
+			P.vel = Vector3(0, P.vel.y, v)
+			await t.physics_frame
+		I.sim_up("jump")
+		var up: float = P.pos.y - W.height_at(P.pos.x, P.pos.z)
 		var hp := e.hp
 		var mana: float = P.mana
 		P.broom.dismount("manual")
 		P.set_state("air")
-		e.pos = P.pos + Vector3(0, 0, 4.0)
+		e.pos = P.pos + Vector3(P.vel.x, 0, P.vel.z) * (0.42 if fast else 0.9)
 		e.pos.y = W.height_at(e.pos.x, e.pos.z)
 		await _secs(1.6)
 		if fast:
-			t.ok(hp - e.hp > 15.0 and P.mana < mana + 6.0, "off the broom at speed she comes down like a goose: %.0f off the wolf" % (hp - e.hp))
+			t.ok(up > 2.0 and hp - e.hp > 15.0 and P.mana < mana + 6.0, "off the broom at speed, %.1f m up, she comes down like a goose: %.0f off the wolf" % [up, hp - e.hp])
 		else:
 			t.eq(e.hp, hp, "a slow dismount is a dismount")
 
@@ -453,21 +456,21 @@ func _ice() -> void:
 		E.floes.clear()
 
 
-## (x, bearing, z) of a dry level place from which deep water begins within a few metres and goes on for thirty.
+## (x, bearing, z) of a dry place at the Mirror Lake from which deep water begins within a few metres and goes on for thirty.
 func _shore() -> Vector3:
-	for c: Vector2 in [Vector2(1090, 140), Vector2(-560, 260), Vector2(2100, 460), Vector2(420, 60), Vector2(-1250, 380), Vector2(560, 820)]:
-		for i in 300:
-			var p := c + Vector2.from_angle(i * 2.4) * 12.0 * sqrt(i)
-			if P.world_is_water(p.x, p.y) or absf(W.height_at(p.x + 1.0, p.y) - W.height_at(p.x - 1.0, p.y)) > 0.5:
+	for k in 48:
+		var d := Vector2.from_angle(k * TAU / 48.0)
+		for r in range(60, 320, 2):
+			var p := Vector2(160.0, 402.0) + d * r
+			if P.world_is_water(p.x, p.y):
 				continue
-			for k in 12:
-				var d := Vector2(sin(k * TAU / 12.0), cos(k * TAU / 12.0))
-				var ok := true
-				for m in [9.0, 14.0, 20.0, 26.0, 32.0]:
-					var q: Vector2 = p + d * m
-					ok = ok and P.world_is_water(q.x, q.y) and W.water_level_at(q.x, q.y) - W.height_at(q.x, q.y) > 1.6
-				if ok and absf(W.height_at(p.x, p.y) - W.water_level_at(p.x + d.x * 9.0, p.y + d.y * 9.0)) < 1.1:
-					return Vector3(p.x, k * TAU / 12.0, p.y)
+			var ok: bool = absf(W.height_at(p.x, p.y) - W.water_level_at(p.x - d.x * 9.0, p.y - d.y * 9.0)) < 1.4 and W.fit(Vector3(p.x, W.height_at(p.x, p.y), p.y), 0.8, 2.0)
+			for m in [9.0, 14.0, 20.0, 26.0, 32.0]:
+				var q: Vector2 = p - d * m
+				ok = ok and P.world_is_water(q.x, q.y) and W.water_level_at(q.x, q.y) - W.height_at(q.x, q.y) > 1.6
+			if ok:
+				return Vector3(p.x, atan2(-d.x, -d.y), p.y)
+			break
 	return Vector3.INF
 
 

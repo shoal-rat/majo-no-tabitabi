@@ -46,7 +46,7 @@ static func _strands(id: String) -> Array:
 			return [_spline([[0, 1], [-0.36, 0.42], [-0.7, -0.18], [-0.42, -0.82], [0.14, -0.7], [0.26, -0.18], [-0.06, 0.2], [-0.3, -0.2],
 				[-0.08, -0.76], [0.46, -0.8], [0.7, -0.16], [0.34, 0.42]], true, 9)]
 		"skimmer":             # a stone that hops over water
-			return [_round(96, func(a): return Vector2(a / PI - 1.0 - 0.3 * sin(a * 3.0), -0.05 - 0.36 * cos(a * 3.0)))]
+			return [_round(96, func(a): return Vector2(0.92 * (a / PI - 1.0) - 0.28 * sin(a * 3.0), -0.05 - 0.34 * cos(a * 3.0)))]
 		"goose":
 			return [_spline([[-1, 0.62], [-0.62, 0.5], [-0.2, 0.02], [0.3, -0.55], [0, -0.92], [-0.3, -0.55], [0.2, 0.02], [0.62, 0.5], [1, 0.62]])]
 		"stitch":
@@ -173,10 +173,16 @@ static func _cord(ci: CanvasItem, s: PackedVector2Array, x: Transform2D, tint: C
 		ci.draw_polyline(x * s, tint.lightened(0.45), w * 0.27, true)
 
 
-## The cord as a thing: it goes over and under itself by its own thickness, and hangs on a loop of plain string.
+## The cord as a thing: it goes over and under itself by its own thickness.
 static func mesh(id: String, tint: Color, half: float) -> ArrayMesh:
-	var sh := shape(id)
 	var k = Kit.new()
+	into(k, id, Transform3D(), half, tint)
+	return k.build()
+
+
+## The same, tied into something larger: k a kit (systems/world/wonder_mesh.gd), xf the middle and the plane of the knot.
+static func into(k, id: String, xf: Transform3D, half: float, tint: Color) -> void:
+	var sh := shape(id)
 	var r := THICK * half * 0.5
 	for i in sh[0].size():
 		var s: PackedVector2Array = sh[0][i]
@@ -190,8 +196,7 @@ static func mesh(id: String, tint: Color, half: float) -> ArrayMesh:
 						if s[0].is_equal_approx(s[-1]):
 							off = minf(off, s.size() - 1 - off)
 						z += (1.0 if h[2] == side else -1.0) * maxf(0.0, 1.0 - off / 6.0)
-			path.append(Vector3(s[j].x * half, s[j].y * half, clampf(z, -1.0, 1.0) * r * 1.1))
-		if s[0].is_equal_approx(s[-1]):
+			path.append(xf * Vector3(s[j].x * half, s[j].y * half, clampf(z, -1.0, 1.0) * r * 1.1))
+		if s[0].is_equal_approx(s[-1]) and not path[-1].is_equal_approx(path[0]):
 			path.append(path[0])
 		k.cord(path, r, tint, 0, 5)
-	return k.build()

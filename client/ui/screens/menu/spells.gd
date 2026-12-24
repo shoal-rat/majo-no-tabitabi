@@ -263,6 +263,8 @@ func render() -> void:
 			if s.kind == "knot":
 				var c := Cell.new(true, s.id, 1, s.name, knots.tint(s.id), s.on)
 				c.cord = true
+				if c.cur_seal:
+					c.cur_seal.lab.text = G.t("knots.seal")
 				g3.add_child(c)
 				cells.append(c)
 	for i in cells.size():

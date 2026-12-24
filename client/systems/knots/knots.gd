@@ -32,6 +32,7 @@ var _echo := Rules.Echo.new()
 var _gust := 0.0               # s the free gust still waits
 var _drop := 0.0               # s she still comes down for the slam
 var _ice := 0.0                # s since the last floe of the path
+var _ice_had := 0.0            # mana at the last step on it
 var _again := {}               # the mixture that will sound once more {t, pos, els, mult}
 var _tie := {}                 # the two foes on one thread {a, b, t}
 var _tie_rest := 0.0
@@ -477,8 +478,12 @@ func _path(dt: float, p) -> void:
 	var a: Vector3 = p.pos + way * Rules.ICE_AHEAD
 	var here: Dictionary = E.floes.at(p.pos.x, p.pos.z)
 	if not here.is_empty() and here.has("path"):
-		p.mana = maxf(0.0, p.mana - Rules.ICE_MANA * dt)
+		var back: float = p.mana - _ice_had
+		p.mana = maxf(0.0, (_ice_had if back > 0.0 and back < 0.5 else p.mana) - Rules.ICE_MANA * dt)      # nothing comes back out here but what she drinks
+		_ice_had = p.mana
 		_keep("thin_ice", p.mana / p.max_mana)
+	else:
+		_ice_had = p.mana
 	if _ice < 0.12 or not p.world_is_water(a.x, a.z) or not E.floes.reach(a.x, a.z).is_empty():
 		return
 	var c := a + way * (Rules.ICE_R * 0.62)
