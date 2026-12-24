@@ -22,6 +22,7 @@ func run(t_) -> void:
 	var home: Vector3 = P.pos
 	g.mode = "play"
 	await _woodpile()
+	_trees()
 	g.mode = mode
 	P.teleport(home)
 
@@ -58,6 +59,26 @@ func _woodpile() -> void:
 
 
 ## Forty trees that were put out must not keep the next one from burning.
+func _trees() -> void:
+	var E = g.sys("elements")
+	var kept: Dictionary = E._tree_r
+	E._tree_r = {}
+	var base := Vector3(1240.0, 0.0, -120.0)
+	for i in E.TREE_CAP:
+		var at := base + Vector3(i * 3.0, 0.0, 0.0)
+		E._tree_ignite({"pos": at, "height": 8.0, "trunk_r": 0.3}, 1.0)
+		E.extinguish(E._tree_r[E._tree_key(at)])
+	var next := base + Vector3(0.0, 0.0, 9.0)
+	E._tree_ignite({"pos": next, "height": 8.0, "trunk_r": 0.3}, 1.0)
+	var r = E._tree_r.get(E._tree_key(next))
+	t.ok(r != null and E.st(r, "burning") > 0.0, "the forty-first tree burns")
+	t.ok(E._tree_r.size() <= E.TREE_CAP, "and no more are kept than before (%d)" % E._tree_r.size())
+	for q in E._tree_r.values():
+		E.extinguish(q)
+		E.unregister(q)
+	E._tree_r = kept
+
+
 ## With the thread or the rewind learnt, two keys are held instead of tapped: the dial says so from then on.
 ## A cairn can be read only once: what it shows is noted with the stone, not with the word that comes later.
 ## Behind the title the ground is laid over many frames: the sea waits for it.
