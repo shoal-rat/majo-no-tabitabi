@@ -48,9 +48,11 @@ func _twins(t, w) -> void:
 		var of: MeshInstance3D = n.get_parent()
 		var surf = of.get_active_material(0).get_shader_parameter("surf")
 		var tile: bool = surf is Vector4 and surf.x == Look.SURFACES.tile[0]
+		var cut: bool = w.bake_fixes._cuts.get(str(of.get_parent().name).trim_prefix("chunk_"), {}).has(int(n.mesh.surface_get_material(0).resource_name.trim_prefix("wm")))
 		many += 1
 		tiles += int(tile)
-		if n.mesh != of.mesh or n.mesh.shadow_mesh == null or n.transform != Transform3D.IDENTITY or tile != (n.material_override is ShaderMaterial) \
+		# (a mesh that is cut is made anew where nothing is drawn, as here: systems/world/bake_fixes.gd)
+		if n.mesh != of.mesh or n.mesh.shadow_mesh == null and not cut or n.transform != Transform3D.IDENTITY or tile != (n.material_override is ShaderMaterial) \
 				or n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or of.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			odd.append(str(of.get_path()))
 	t.ok(many > 200 and tiles > 20 and odd.is_empty(), "%d walls and %d tiled roofs throw their shadow through a twin %s" % [many - tiles, tiles, odd.slice(0, 4)])
