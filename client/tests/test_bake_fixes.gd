@@ -338,6 +338,14 @@ func _town_pieces(g) -> void:
 			var wall: Dictionary = P.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + lb.basis.z * way[0] * 12.0))
 			var gap: float = from.distance_to(wall.position) - float(way[1]) if wall else INF
 			t.ok(absf(gap) < 0.15, "line %d of the laundry is tied to a wall (%.2f m off)" % [k, gap])
+	# the notice of the third chapter hangs on the belfry with its whole width (it stood out past the corner)
+	var note: Vector3 = g.sys("story").anchor("c_e3_notice")
+	W.settle(note)
+	await t.frames(2)
+	for z: float in [-0.6, 0.6]:
+		var before := Vector3(note.x - 0.5, W.height_at(note.x, note.z) + 1.6, note.z + z)
+		var behind: Dictionary = P.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(before, before + Vector3(0.9, 0, 0)))
+		t.ok(not behind.is_empty(), "the town's notice has the belfry behind it at %.1f m" % z)
 	if alone:
 		stage._drop("town")
 
