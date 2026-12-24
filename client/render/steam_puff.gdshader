@@ -1,6 +1,7 @@
 shader_type spatial;
 // Steam that rises in puffs (systems/regions/places/cinder_crown.gd, warmstone_bath.gd): each copy of the quad climbs from
-// its foot, swells, leans away with the wind and is gone, and begins again below. The copy's transform is the foot (its
+// its foot, swells, leans away with the wind and is gone, and begins again below. It comes in breaths, three or four to the
+// column: heads that billow out with thinner, narrower steam between them; the column wanders, and aloft the wind takes it. The copy's transform is the foot (its
 // scale: how big the whole plume is). INSTANCE_CUSTOM: x where in its climb it is, y which way it swings, z how large, w its
 // own noise; its COLOR the steam's own. All are drawn in one order for ever: a puff turns over only while nobody can see it.
 render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
@@ -21,6 +22,7 @@ varying flat vec3 tint;
 varying flat float life;
 varying flat float size;
 varying flat float rise;
+varying flat float breath;                              // 1 in a head, 0 between two
 varying vec3 at;
 
 void vertex() {
@@ -29,11 +31,13 @@ void vertex() {
 	float k = length(MODEL_MATRIX[1].xyz), t = mv_wind.w;
 	life = fract(who.x + t * climb);
 	rise = pow(life, 0.90) * high;
-	size = mix(wide.x, wide.y, pow(life, 0.80)) * (0.72 + 0.56 * who.z) * k;
-	float a = who.y * TAU + life * 3.4 + sin(t * 0.05 + who.y * 9.0) * 0.4, out_ = mix(wide.x, wide.y, life) * 0.46 * (0.35 + 0.65 * who.z);
-	float blown = lean * mv_wind.z * rise * (0.25 + 0.75 * life);
+	breath = 0.5 + 0.5 * sin(who.x * TAU * 4.0 + MODEL_MATRIX[3].x);         // a puff keeps to its head all the way up
+	size = mix(wide.x, wide.y, pow(life, 0.80)) * (0.62 + 0.50 * who.z) * mix(0.66, 1.22, breath) * k;
+	float a = who.y * TAU + life * 3.4 + sin(t * 0.05 + who.y * 9.0) * 0.4, out_ = mix(wide.x, wide.y, life) * mix(0.30, 0.74, breath) * (0.35 + 0.65 * who.z);
+	float blown = lean * (0.55 + 0.75 * mv_wind.z) * rise * (0.10 + 1.05 * life * life);
 	vec3 foot = MODEL_MATRIX[3].xyz;
-	vec3 c = foot + vec3(cos(a) * out_ + mv_wind.x * blown, rise, sin(a) * out_ + mv_wind.y * blown) * k;
+	vec2 way = vec2(mv_wind.x, mv_wind.y), wander = vec2(sin(life * 4.7 - t * 0.055 + foot.x), sin(life * 3.6 - t * 0.047 + foot.z + 2.0)) * high * 0.050 * life;
+	vec3 c = foot + vec3(cos(a) * out_ + way.x * blown + wander.x, rise - 0.10 * blown * life, sin(a) * out_ + way.y * blown + wander.y) * k;
 	vec3 right = INV_VIEW_MATRIX[0].xyz, up = INV_VIEW_MATRIX[1].xyz;
 	at = c + (right * VERTEX.x + up * VERTEX.y) * size;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
@@ -51,7 +55,7 @@ void fragment() {
 	float curl = lump.r * 0.60 + texture(look_noise, s * 0.43 + seed * 1.7 + (lump.gb - 0.5) * 0.10).g * 0.40;
 	float ball = 1.0 - sqrt(r2);                                         // 1 in the middle, 0 at the rim
 	float d = smoothstep(0.02, 0.46, ball - (0.60 - curl) * 0.95);
-	float a = d * body * smoothstep(0.0, 0.07, life) * (1.0 - smoothstep(0.50, 1.0, life));
+	float a = d * body * mix(0.62, 1.10, breath) * smoothstep(0.0, 0.07, life) * (1.0 - smoothstep(0.42 + 0.20 * who.z, 0.80 + 0.20 * who.z, life));
 	// a round body, its lumps pushed into the light
 	vec3 n = normalize(vec3(q * 0.95 + (lump.gb - 0.5) * vec2(1.5), sqrt(max(0.0, 1.0 - r2)) + 0.25));
 	vec3 nw = normalize(mat3(INV_VIEW_MATRIX) * n);
