@@ -168,7 +168,9 @@ func _bind() -> void:
 		var legs := PackedByteArray()
 		for b in mi.skin.get_bind_count():
 			var nm := mi.skin.get_bind_name(b)
-			binds.append([sk.find_bone(nm) if nm != "" else mi.skin.get_bind_bone(b), mi.skin.get_bind_pose(b)])
+			var at := sk.find_bone(nm) if nm != "" else mi.skin.get_bind_bone(b)
+			nm = sk.get_bone_name(at) if at >= 0 else ""
+			binds.append([at, mi.skin.get_bind_pose(b)])
 			legs.append(int(nm.contains("UpperLeg") or nm.contains("Hips")))
 		var m := mi.mesh as ArrayMesh
 		for s in m.get_surface_count():
