@@ -968,7 +968,7 @@ static func _camp_fire(R, id: String) -> void:
 	for k in 4:
 		await R.until(three, 4.0)
 		for p in branches.call():
-			if _flat(p.global_position, ring) > 1.45:
+			if is_instance_valid(p) and _flat(p.global_position, ring) > 1.45:
 				await _thread_to(R, p, ring)
 		await R.f(10)
 		if S.dialogue.active:
