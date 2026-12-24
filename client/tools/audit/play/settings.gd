@@ -7,6 +7,7 @@ const DIR := "user://sweep_settings/"
 
 func sweep() -> void:
 	sv.dir = DIR
+	g.params["save"] = "1"             # a start reads the settings from the sweep's own folder (a headless run reads none)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	await rich()
 	await stand()
@@ -41,12 +42,12 @@ func _turn(sideways: bool) -> float:
 	cam.set_behind(0.0)
 	cam.snap()
 	await ticks(2)
-	var a: Vector3 = cam.view_dir() if cam.has_method("view_dir") else -g.camera.global_basis.z
-	var m := InputEventMouseMotion.new()
-	m.relative = Vector2(100, 0) if sideways else Vector2(0, 40)
-	Input.parse_input_event(m)
-	await ticks(12)
-	var b: Vector3 = cam.view_dir() if cam.has_method("view_dir") else -g.camera.global_basis.z
+	var a: Vector3 = -g.camera.global_basis.z
+	I.sim_look(100.0 if sideways else 0.0, 0.0 if sideways else 40.0)
+	await ticks(2)
+	I.sim_look(0.0, 0.0)
+	await ticks(40)
+	var b: Vector3 = -g.camera.global_basis.z
 	return snappedf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) if sideways else asin(b.y) - asin(a.y), 0.01)
 
 
@@ -119,6 +120,8 @@ func _rows() -> void:
 		for j in 3:                        # sliders: further away from what it was
 			if d.type == "slider":
 				await tap("ArrowLeft", 2, 3)
+			elif d.k == "trackpadMode" and v._val(d.k) != "off":   # on a Mac "auto" is on already
+				await tap("ArrowRight", 2, 3)
 		set_[d.k] = v._val(d.k)
 	await _shut()
 	print("[settings] set: ", set_)
