@@ -471,7 +471,7 @@ func _animate_crash(dt: float) -> void:
 		shake(0.22, 0.25)
 		if P:
 			P.dismount_broom("crash")
-			P.teleport(Vector3(c.roof.x - 0.65, c.roof.y + 0.12, c.roof.z), false)
+			P.put(Vector3(c.roof.x - 0.65, c.roof.y + 0.12, c.roof.z))
 			P.play_action("hit", {"face_aim": false})
 	if c.hit:
 		# she lands where she then stands for the repair step (cast stand_point), on the ridge

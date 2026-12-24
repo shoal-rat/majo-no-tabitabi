@@ -365,7 +365,7 @@ func _pick_list() -> int:
 	_le.clear()
 	_ld.resize(0)
 	for e in list:
-		if P(e, ["dead"], false) or P(e, ["dormant"], false) or P(e, ["boss"], false):
+		if P(e, ["dead"], false) or P(e, ["dormant"], false) or P(e, ["boss"], false) or P(e, ["hidden"], false):
 			continue
 		if P(P(e, ["def"]), ["no_bar", "noBar"], false):
 			continue

@@ -302,14 +302,13 @@ func talk(id: String) -> void:
 			await f(20)
 		else:
 			await go(p + Vector3(0.0, 0.0, 1.6), {"walk": true, "r": 1.2, "done": _story_offered})
-	var I = g.sys("interact")
-	var offered := await until(func(): return I.current != null, 4.0)
+	var offered := await until(_story_offered, 4.0)
 	if not offered and fly:
 		await go(p + Vector3(0.6, 0.0, 0.6), {"walk": true, "r": 0.8, "timeout": 30.0})
-		offered = await until(func(): return I.current != null, 2.0)
+		offered = await until(_story_offered, 2.0)
 	if not offered:
 		await place(p + Vector3(0.6, 0.0, 0.6))
-		offered = await until(func(): return I.current != null, 2.0)
+		offered = await until(_story_offered, 2.0)
 	ok(offered, "%s: interact offered at %s (she is at %s)" % [id, p, P.pos])
 	inp.sim_tap("interact")
 	await f(3)
@@ -373,7 +372,7 @@ func aim_at(target: Vector3) -> void:
 	var dir := (target - from).normalized()
 	P.yaw = atan2(dir.x, dir.z)
 	if cam:
-		cam.cinematic(from - dir * 0.8 + Vector3(0, 0.1, 0), target, 0.0)
+		cam.cinematic(from - dir * 0.8 + Vector3(0, 0.1, 0), target, 0.0, "inOut", true)
 	await f(2)
 
 

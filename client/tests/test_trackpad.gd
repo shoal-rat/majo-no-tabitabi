@@ -129,6 +129,7 @@ func _gameplay() -> void:
 	await t.frames(3)
 	t.ok(spells.selected != first, "native pan reaches the spell tick")
 	var second: String = spells.selected
+	inp.trackpad._last = Time.get_ticks_msec()   # momentum follows without a rest, however busy this machine is
 	t.root.push_input(pan, true)
 	await t.frames(3)
 	t.eq(spells.selected, second, "momentum cannot skip another element")

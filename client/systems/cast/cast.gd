@@ -55,6 +55,7 @@ const ENROLLED := ["invitation", "storm", "honest", "practice", "duel", "invest"
 var street := preload("res://systems/cast/inn_street.gd").new()
 var list: Array = []
 var by_id: Dictionary = {}
+var hosts: Array = []      # systems with people of their own: npc(id) -> {actor, pos_of()} | null, name_of(id) -> String | null
 var _last_tag := ""
 var _faces: Dictionary = {}
 var _pending := {}
@@ -95,6 +96,7 @@ class Npc:
 	var broom_in := 0.0
 	var paired := false        # finite shoulder marks during an authored embrace
 	var sep := Vector3.ZERO    # drawn offset that keeps her out of the heroine and the others (eased; pos untouched)
+	var bare := Vector3.INF    # set down here while the houses were out: once more when they are in, if she has not moved
 
 
 func setup() -> void:
@@ -284,7 +286,17 @@ func _locate(n: Npc, anchor_name) -> void:
 	n.walking = false
 	if anchor_name == null:
 		return
-	n.pos = stand_point(n.id, str(anchor_name))
+	_set_down(n)
+
+
+func _set_down(n: Npc) -> void:
+	n.pos = stand_point(n.id, str(n.anchor))
+	n.bare = Vector3.INF if _solid_there(n.pos) else n.pos
+
+
+func _solid_there(at: Vector3) -> bool:
+	var W = G.sys("world")
+	return W == null or not W.has_method("ground_ready") or W.ground_ready(at.x, at.z)
 
 
 func stage(force := false) -> void:
@@ -479,6 +491,8 @@ func tick(dt: float) -> void:
 		if n.anchor == null or distance > ERASE_R:
 			_erase(n)
 			continue
+		if n.pos == n.bare and _solid_there(n.pos):
+			_set_down(n)
 		if distance < SPAWN_R and n.actor == null:
 			_spawn(n)
 		var a: Actor = n.actor
@@ -634,11 +648,18 @@ func actor(id: String):
 	var n: Npc = by_id.get(id)
 	if n:
 		return n.actor
+	var x = _guest(id)
+	return x.get("actor") if x else null
+
+
+## Someone another system brought along (the pedlar, the errands' travellers): {actor, pos_of()} or null.
+func _guest(id: String):
+	for h in hosts:
+		var x = h.npc(id)
+		if x:
+			return x
 	var e = G.sys("errands")
-	if e and e.has_method("npc"):
-		var x = e.npc(id)
-		return x.get("actor") if x else null
-	return null
+	return e.npc(id) if e and e.has_method("npc") else null
 
 
 func is_present(id: String) -> bool:
@@ -649,18 +670,18 @@ func pos_of(id: String):
 	var n: Npc = by_id.get(id)
 	if n:
 		return n.pos if n.anchor != null else null
-	var e = G.sys("errands")
-	if e and e.has_method("npc"):
-		var x = e.npc(id)
-		if x and x.has_method("pos_of"):
-			return x.pos_of()
-	return null
+	var x = _guest(id)
+	return x.pos_of() if x and x.has_method("pos_of") else null
 
 
 ## Roadside travellers (errands) name themselves; the story cast's names come from story.name.*.
 func name_of(id: String):
 	if by_id.has(id):
 		return null
+	for h in hosts:
+		var nm = h.name_of(id)
+		if nm:
+			return nm
 	var e = G.sys("errands")
 	return e.name_of(id) if e and e.has_method("name_of") else null
 

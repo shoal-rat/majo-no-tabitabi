@@ -32,7 +32,8 @@
      "id": "c_e1_walkHome",
      "kind": "reach",
      "anchor": "c_e1_corner",
-     "r": 7
+     "r": 7,
+     "dy": 12
     },
     {
      "id": "c_e1_pinwheel",
@@ -103,7 +104,8 @@
      "id": "c_e1_forest",
      "kind": "reach",
      "anchor": "c_e1_forestEdge",
-     "r": 12
+     "r": 12,
+     "dy": 12
     },
     {
      "id": "c_e1_butterflies",
@@ -298,6 +300,17 @@
      }
     },
     {
+     "id": "c_e1_springThaw",
+     "kind": "combo",
+     "anchor": "c_e1_springIce",
+     "lies": ["icesheet", 2.6],
+     "element": ["fire"],
+     "ids": ["thawground", "melt"],
+     "hint_card": "combo_lies",
+     "r": 8,
+     "range": 30
+    },
+    {
      "id": "c_e1_summer",
      "aim_pin": true,
      "kind": "talk",
@@ -314,6 +327,15 @@
      }
     },
     {
+     "id": "c_e1_summerIce",
+     "kind": "combo",
+     "anchor": "c_e1_summerShade",
+     "element": ["water", "ice"],
+     "ids": ["icesheet", "freeze", "hailstorm"],
+     "r": 8,
+     "range": 30
+    },
+    {
      "id": "c_e1_autumn",
      "aim_pin": true,
      "kind": "talk",
@@ -328,6 +350,15 @@
       "season": "autumn",
       "text": "story.ep1.season.autumn"
      }
+    },
+    {
+     "id": "c_e1_autumnSteam",
+     "kind": "combo",
+     "anchor": "c_e1_autumnWash",
+     "element": ["water", "fire"],
+     "ids": ["steamcloud", "steam", "warmfog"],
+     "r": 8,
+     "range": 30
     },
     {
      "id": "c_e1_winter",
@@ -431,6 +462,15 @@
      "scene": "ep1_06",
      "hour": "afternoon",
      "season": "winter"
+    },
+    {
+     "id": "c_e1_winterRime",
+     "kind": "combo",
+     "anchor": "c_e1_winterPath",
+     "element": ["water", "fire", "ice"],
+     "ids": ["rime"],
+     "r": 8,
+     "range": 30
     },
     {
      "id": "c_e1_chase",

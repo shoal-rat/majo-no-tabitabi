@@ -1,0 +1,456 @@
+[
+	{
+		"id": "fog_post",
+		"giver": "bw_pepin",
+		"offer": { "when": { "done": "apprentice", "hour": [3.5, 8] }, "start": "wood", "starts": { "wood": "wood", "quarry": "quarry" } },
+		"nodes": {
+			"wood": {
+				"music": "pages",
+				"all": [
+					{
+						"k": "escort",
+						"npc": "bw_pepin",
+						"pts": [{ "p": [-587, -339] }, { "p": [-614, -379] }, { "p": [-641, -419] }, { "p": [-650, -432] }],
+						"v": 1.55,
+						"near": 12,
+						"when": { "hour": [3.5, 12.5] },
+						"cry": "byways.fog_post.cry",
+						"stays": true,
+						"says": [{ "i": 0, "say": "byways.fog_post.step1" }, { "i": 2, "say": "byways.fog_post.step2" }],
+						"waves": [{ "i": 0, "foes": [{ "t": "wolf", "n": 1, "p": [-604, -346], "r": 1 }] }, { "i": 1, "foes": [{ "t": "wolf", "n": 2, "p": [-632, -384], "r": 2.5 }] }]
+					}
+				],
+				"fail": { "to": "letters", "do": [{ "say": { "dlg": "fog_post_scatter", "npc": "bw_pepin" } }] },
+				"next": [{ "to": "rest" }]
+			},
+			"rest": { "all": [{ "k": "talk", "npc": "bw_pepin", "dlg": "fog_post_rest", "auto": 7 }], "next": [{ "to": "guard" }] },
+			"guard": {
+				"all": [
+					{
+						"k": "defend",
+						"at": { "p": [-652.6, -434.2] },
+						"prop": "mailbag",
+						"hp": 100,
+						"harm": 7,
+						"reach": 3.2,
+						"wake": 14,
+						"waves": [
+							{ "t": 1.5, "foes": [{ "t": "paper", "n": 2, "r": 13, "a": 0.6 }] },
+							{ "t": 16, "foes": [{ "t": "paper", "n": 2, "r": 13, "a": 2.2 }] },
+							{ "t": 30, "foes": [{ "t": "paper", "n": 1, "r": 12, "a": 4.0, "hp": 1.3 }] }
+						]
+					}
+				],
+				"fail": { "to": "letters", "do": [{ "say": { "dlg": "fog_post_scatter", "npc": "bw_pepin" } }] },
+				"next": [{ "to": "hill" }]
+			},
+			"hill": {
+				"music": "pages",
+				"all": [
+					{
+						"k": "escort",
+						"npc": "bw_pepin",
+						"pts": [{ "p": [-672, -465] }, { "p": [-699, -505] }, { "p": [-721, -538] }, { "p": [-736, -563] }],
+						"v": 1.6,
+						"near": 12,
+						"when": { "hour": [3.5, 12.5] },
+						"cry": "byways.fog_post.cry",
+						"stays": true
+					}
+				],
+				"fail": { "to": "letters", "do": [{ "say": { "dlg": "fog_post_scatter", "npc": "bw_pepin" } }] },
+				"next": [{ "to": "door" }]
+			},
+			"quarry": {
+				"music": "pages",
+				"all": [
+					{
+						"k": "sneak",
+						"to": { "p": [-668, -528], "r": 10 },
+						"zone": { "p": [-620, -520], "r": 40 },
+						"least": 2,
+						"alarm": 100,
+						"hit": 25,
+						"foes": [{ "t": "antiquarian", "n": 1, "p": [-618, -512], "r": 2 }, { "t": "antiquarian_guard", "n": 1, "p": [-632, -512], "r": 2 }]
+					}
+				],
+				"fail": { "to": "letters", "do": [{ "say": { "dlg": "fog_post_scatter_quarry" } }] },
+				"next": [{ "to": "bell" }]
+			},
+			"bell": {
+				"enter": [{ "toast": "byways.fog_post.lost" }],
+				"all": [
+					{
+						"k": "call",
+						"pts": [{ "p": [-690, -538] }, { "p": [-707, -562] }, { "p": [-728.0, -571.0] }],
+						"r": 4.5,
+						"call": { "sfx": "bell_small", "every": 3.6, "vol": 1.0, "pitch": 0.92 },
+						"finds": ["capped_stump", "stamped_post", ""],
+						"says": ["byways.fog_post.bell1", "byways.fog_post.bell2", "byways.fog_post.bell3"],
+						"area": 34
+					}
+				],
+				"next": [{ "to": "door" }]
+			},
+			"letters": {
+				"all": [
+					{
+						"k": "search",
+						"by": "way",
+						"n": 6,
+						"prop": "letter",
+						"lift": 0.55,
+						"found": "byways.fog_post.found",
+						"sfx": "paper",
+						"reach": 2.6,
+						"area": { "wood": { "p": [-642, -420], "r": 40 }, "quarry": { "p": [-660, -528], "r": 36 } },
+						"spots": {
+							"wood": [
+								{ "p": [-628, -402] },
+								{ "p": [-655, -412] },
+								{ "p": [-638, -436] },
+								{ "p": [-664, -430] },
+								{ "p": [-646, -448] },
+								{ "p": [-620, -424] },
+								{ "p": [-672, -446] },
+								{ "p": [-634, -392] }
+							],
+							"quarry": [
+								{ "p": [-650, -512] },
+								{ "p": [-672, -516] },
+								{ "p": [-684, -532] },
+								{ "p": [-661, -541] },
+								{ "p": [-648, -534] },
+								{ "p": [-690, -516] },
+								{ "p": [-678, -502] },
+								{ "p": [-656, -500] }
+							]
+						}
+					}
+				],
+				"next": [{ "to": "sort" }]
+			},
+			"sort": {
+				"enter": [{ "say": { "dlg": "fog_post_wetink" } }],
+				"any": [
+					{
+						"k": "deduce",
+						"as": "think",
+						"board": "bw_post",
+						"at": { "by": "way", "wood": { "p": [-652.6, -434.2] }, "quarry": { "p": [-667, -526] } },
+						"lift": 0.6,
+						"cards": ["bw_weather", "bw_wrap", "bw_unstamped", "bw_pepin", "bw_son", "bw_self"],
+						"slots": [{ "id": "paper", "card": "bw_wrap" }, { "id": "stamp", "card": "bw_unstamped" }, { "id": "who", "any": ["bw_pepin", "bw_son", "bw_self"] }],
+						"var": "who"
+					},
+					{
+						"k": "restore",
+						"as": "rewind",
+						"only": { "ability": "rewind" },
+						"kind": "letters",
+						"at": { "by": "way", "wood": { "p": [-653.6, -433.4] }, "quarry": { "p": [-668, -525.2] } },
+						"prop": "mailbag",
+						"r": 0.8,
+						"h": 0.8,
+						"do": [{ "var": { "who": "bw_pepin" } }]
+					}
+				],
+				"next": [{ "if": "who==bw_pepin", "to": "door" }, { "to": "wrong" }]
+			},
+			"door": { "all": [{ "k": "talk", "npc": "bw_ottilie", "dlg": "fog_post_door" }], "next": [{ "if": "tell==told", "to": "end:told" }, { "to": "end:quiet" }] },
+			"wrong": {
+				"all": [{ "k": "talk", "npc": "bw_ottilie", "dlg": { "by": "who", "bw_son": "fog_post_wrong_son", "bw_self": "fog_post_wrong_self" } }],
+				"next": [{ "to": "end:mixed" }]
+			}
+		},
+		"ends": {
+			"quiet": { "reward": { "dust": 70, "items": { "dango": 2 } }, "effects": [{ "world": "west_letterbox" }] },
+			"told": { "reward": { "dust": 70, "items": { "dango": 2 } }, "effects": [{ "world": "west_letterbox" }] },
+			"mixed": { "reward": { "dust": 60, "items": { "dango": 1 } }, "effects": [{ "world": "west_letterbox" }] }
+		}
+	},
+	{
+		"id": "borrowed_rain",
+		"giver": "bw_cecile",
+		"offer": { "when": { "passed": "apprentice.honest" }, "start": "water" },
+		"nodes": {
+			"water": {
+				"music": "flowers",
+				"all": [{ "k": "tend", "garden": "valley_garden", "cloud": { "p": [-457, 328], "h": 4.8 }, "need": 6, "over": 12, "water": 100, "r": 2.7, "reach": 32 }],
+				"next": [{ "to": "book" }]
+			},
+			"book": { "all": [{ "k": "talk", "npc": "bw_cecile", "dlg": "borrowed_rain_book" }], "next": [{ "to": "pay" }] },
+			"pay": {
+				"when": { "since": 6 },
+				"all": [
+					{
+						"k": "combo",
+						"ids": ["steam", "steamcloud", "warmfog"],
+						"at": { "p": [-450.5, 321.5] },
+						"r": 9,
+						"got": "byways.borrowed_rain.got.pay",
+						"do": [{ "burst": { "id": "steam", "p": [-450.5, 321.5], "y": 1, "scale": 3 } }, { "sfx": { "id": "steam", "p": [-450.5, 321.5] } }]
+					}
+				],
+				"next": [{ "if": "right>=4", "to": "grow" }, { "if": "flood>=3", "to": "pool" }, { "to": "thyme" }]
+			},
+			"grow": { "all": [{ "k": "talk", "npc": "bw_cecile", "dlg": "borrowed_rain_grow" }], "next": [{ "to": "end:bed" }] },
+			"pool": { "all": [{ "k": "talk", "npc": "bw_cecile", "dlg": "borrowed_rain_pool" }], "next": [{ "to": "end:pool" }] },
+			"thyme": { "all": [{ "k": "talk", "npc": "bw_cecile", "dlg": "borrowed_rain_thyme" }], "next": [{ "to": "end:thyme" }] }
+		},
+		"ends": {
+			"bed": { "reward": { "dust": 70, "items": { "sun_tea": 2 } }, "effects": [{ "world": { "id": "valley_garden", "v": "bed_$color" } }] },
+			"pool": { "reward": { "dust": 60, "items": { "sun_tea": 1 } }, "effects": [{ "world": { "id": "valley_garden", "v": "pool" } }, { "world": "valley_pool" }] },
+			"thyme": { "reward": { "dust": 60, "items": { "sun_tea": 1 } }, "effects": [{ "world": { "id": "valley_garden", "v": "thyme" } }] }
+		}
+	},
+	{
+		"id": "white_crown",
+		"giver": "bw_ruben",
+		"rumour_r": 70,
+		"offer": { "when": { "done": "apprentice", "hour": [6, 20] }, "start": "signs" },
+		"nodes": {
+			"signs": {
+				"music": "wood",
+				"all": [
+					{
+						"k": "search",
+						"n": 3,
+						"prompt": "look",
+						"sfx": "crystal_chime",
+						"stays": true,
+						"lift": 0.0,
+						"mow": 2.2,
+						"reach": 2.8,
+						"area": { "p": [-1537, 10], "r": 26 },
+						"spots": [
+							{ "p": [-1548, 2], "prop": "frost_ring", "found": "byways.white_crown.got.ring" },
+							{ "p": [-1531, -3], "prop": "rubbed_snag", "face": 0.4, "found": "byways.white_crown.got.snag" },
+							{ "p": [-1526, 24], "prop": "ice_thorn", "y": 0.03, "found": "byways.white_crown.got.thorn" }
+						]
+					}
+				],
+				"next": [{ "to": "stag" }]
+			},
+			"stag": {
+				"enter": [{ "say": { "dlg": "white_crown_signs" } }],
+				"all": [
+					{
+						"k": "hunt",
+						"at": { "p": [-1477, 13] },
+						"face": 1.2,
+						"foe": { "t": "froststag", "hp": 0.9 },
+						"body": "stag",
+						"thorn": { "fn": "ice_thorn", "bone": "Head", "at": [0.13, 1.86, 0.7] },
+						"under": 0.4,
+						"need": 3,
+						"sleep": [21, 5],
+						"hold": 5,
+						"gone": { "p": [-1476, -30] },
+						"shown": "byways.white_crown.shown",
+						"soft": "byways.white_crown.soft",
+						"var": "how",
+						"left": "spot"
+					}
+				],
+				"next": [{ "to": "horn" }]
+			},
+			"horn": { "all": [{ "k": "talk", "at": { "var": "spot" }, "lift": 0.3, "r": 3.2, "prompt": "pick", "dlg": "white_crown_horn" }], "next": [{ "to": "home" }] },
+			"home": { "all": [{ "k": "talk", "npc": "bw_ruben", "dlg": "white_crown_home" }], "next": [{ "if": "how==calm", "to": "end:calm" }, { "to": "end:felled" }] }
+		},
+		"ends": {
+			"calm": {
+				"reward": { "dust": 60, "items": { "moss_drops": 2 } },
+				"effects": [{ "world": "stag_pass" }, { "world": "stag_meadow" }, { "world": { "id": "ruben_stall", "v": "moss" } }],
+				"unlock": ["hive_ledger"]
+			},
+			"felled": { "reward": { "dust": 60, "items": { "horn_powder": 2 } }, "effects": [{ "world": { "id": "ruben_stall", "v": "powder" } }], "unlock": ["hive_ledger"] }
+		}
+	},
+	{
+		"id": "hive_ledger",
+		"giver": "bw_etta",
+		"rumour_r": 80,
+		"offer": { "when": { "done": "mages", "hour": [7, 17] }, "start": "calm" },
+		"nodes": {
+			"calm": { "music": "sun", "all": [{ "k": "combo", "ids": ["warmfog", "steam", "steamcloud"], "at": { "p": [-1708, -185] }, "r": 7 }], "next": [{ "to": "dance" }] },
+			"dance": {
+				"enter": [{ "say": { "dlg": "hive_ledger_dance", "npc": "bw_etta" } }],
+				"all": [
+					{
+						"k": "dance",
+						"mark": "bee_pane",
+						"area": { "at": { "p": [-1735, -130] }, "r": 190 },
+						"right": 0,
+						"trees": [
+							{ "at": { "p": [-1776, -50] }, "found": "byways.hive_ledger.got.right", "sfx": "wings" },
+							{ "at": { "p": [-1690, -30] }, "found": "byways.hive_ledger.got.nuts", "sfx": "leaves" },
+							{ "at": { "p": [-1786, -228] }, "found": "byways.hive_ledger.got.owl", "sfx": "feathers" }
+						]
+					}
+				],
+				"next": [{ "to": "house" }]
+			},
+			"house": { "all": [{ "k": "talk", "npc": "bw_etta", "dlg": "hive_ledger_house", "var": "home" }], "next": [{ "if": "home==wild", "to": "wild" }, { "to": "box" }] },
+			"wild": {
+				"music": "flowers",
+				"enter": [{ "toast": "byways.hive_ledger.go" }, { "sfx": { "id": "wings", "p": [-1707.28, -185], "vol": 0.9 } }],
+				"all": [
+					{
+						"k": "follow",
+						"prop": "swarm",
+						"arg": { "n": 170, "r": 1.0 },
+						"path": [{ "p": [-1707.28, -185], "y": 2.35 }, { "p": [-1722, -160] }, { "p": [-1752, -104] }, { "p": [-1775.9, -49.1], "y": 2.25 }],
+						"v": 6.5,
+						"up": 3.2,
+						"into": true,
+						"sfx": "wings",
+						"says": [[0.35, "byways.hive_ledger.way.a"], [0.8, "byways.hive_ledger.way.b"]]
+					}
+				],
+				"next": [{ "to": "page" }]
+			},
+			"page": { "enter": [{ "world": "bee_tree" }], "all": [{ "k": "talk", "npc": "bw_etta", "dlg": "hive_ledger_page" }], "next": [{ "to": "end:wild" }] },
+			"box": {
+				"music": "flowers",
+				"enter": [{ "toast": "byways.hive_ledger.goBox" }],
+				"all": [
+					{
+						"k": "follow",
+						"behind": true,
+						"prop": "swarm",
+						"arg": { "n": 170, "r": 1.0 },
+						"from": { "p": [-1707.28, -185], "y": 2.35 },
+						"to": { "p": [-1588, 328], "r": 8 },
+						"v": 14.0,
+						"wait": 36,
+						"sfx": "wings",
+						"left": "byways.hive_ledger.left"
+					}
+				],
+				"next": [{ "to": "rub" }]
+			},
+			"rub": {
+				"all": [
+					{
+						"k": "put",
+						"prop": "balm",
+						"prompt": "balm",
+						"sfx": "leaves",
+						"lift": 0.0,
+						"r": 2.2,
+						"tune": [0.9, 1.0, 1.12],
+						"spots": [{ "p": [-1589.3, 328.5] }, { "p": [-1586.7, 328.6] }, { "p": [-1588.1, 329.7] }]
+					}
+				],
+				"next": [{ "to": "jar" }]
+			},
+			"jar": { "enter": [{ "world": "bee_farm" }], "all": [{ "k": "talk", "npc": "bw_etta", "dlg": "hive_ledger_page" }], "next": [{ "to": "end:box" }] }
+		},
+		"ends": {
+			"wild": { "reward": { "dust": 55, "items": { "comb_honey": 2 } }, "effects": [{ "world": { "id": "bee_pane_after", "v": "wild" } }], "unlock": [] },
+			"box": {
+				"reward": { "dust": 55, "items": { "bloom_honey": 2 } },
+				"effects": [{ "world": { "id": "bee_pane_after", "v": "box" } }, { "stock": { "shop": "city", "row": { "item": "bloom_honey", "price": 12, "n": 2 } } }],
+				"unlock": []
+			}
+		}
+	},
+	{
+		"id": "unseen_dog",
+		"giver": "bw_ludwig",
+		"rumour_r": 90,
+		"offer": { "when": { "done": "apprentice", "hour": [6, 20] }, "start": "fetch" },
+		"nodes": {
+			"fetch": { "music": "flowers", "all": [{ "k": "fetch", "mark": "wheres_meadow", "n": 3 }], "next": [{ "to": "run" }] },
+			"run": {
+				"enter": [{ "say": { "dlg": "unseen_dog_run", "npc": "bw_ludwig" } }],
+				"music": "wood",
+				"all": [
+					{
+						"k": "follow",
+						"prop": "ghost",
+						"path": [
+							{ "p": [-1530.0, -742.0] },
+							{ "p": [-1538.0, -748.0] },
+							{ "p": [-1543.0, -757.0] },
+							{ "p": [-1537.5, -766.0] },
+							{ "p": [-1545.0, -773.0] },
+							{ "p": [-1553.5, -779.0] },
+							{ "p": [-1558.5, -786.5] }
+						],
+						"v": 5.2,
+						"up": 0.0,
+						"wait": 17,
+						"says": [[0.3, "byways.unseen_dog.way.a"], [0.66, "byways.unseen_dog.way.b"]]
+					}
+				],
+				"next": [{ "to": "wet" }]
+			},
+			"wet": {
+				"all": [
+					{
+						"k": "cast",
+						"spell": ["water", "rain"],
+						"at": { "p": [-1558.5, -786.5] },
+						"r": 3.4,
+						"n": 1,
+						"prop": "dog_puddle",
+						"rain": true,
+						"sfx": "splash",
+						"burst": "splash"
+					}
+				],
+				"next": [{ "to": "seen" }]
+			},
+			"seen": {
+				"all": [
+					{
+						"k": "scene",
+						"at": { "p": [-1558.5, -786.5] },
+						"r": 26,
+						"shots": [
+							{
+								"eye": { "from": { "p": [-1558.5, -786.5] }, "x": 2.3, "z": 2.0, "y": 1.15 },
+								"to": { "from": { "p": [-1558.5, -786.5] }, "x": 1.7, "z": 1.1, "y": 0.85 },
+								"look": { "from": { "p": [-1558.5, -786.5] }, "x": 0, "z": 0, "y": 0.42 },
+								"s": 6.0,
+								"dur": 1.2
+							}
+						],
+						"things": [{ "fn": "ghost", "arg": "wet", "at": { "p": [-1558.5, -786.5] }, "face": 0.75 }, { "fn": "dog_puddle", "at": { "p": [-1558.5, -786.5] } }],
+						"cues": [{ "t": 1.2, "toast": "byways.unseen_dog.got.wet" }, { "t": 1.0, "sfx": "rain_start", "p": { "p": [-1558.5, -786.5] }, "vol": 0.5 }]
+					}
+				],
+				"next": [{ "to": "home" }]
+			},
+			"home": { "all": [{ "k": "talk", "npc": "bw_ludwig", "dlg": "unseen_dog_home", "var": "way" }], "next": [{ "if": "way==bell", "to": "bell" }, { "to": "bath" }] },
+			"bath": {
+				"music": "home",
+				"all": [{ "k": "combo", "ids": ["steam", "steamcloud", "warmfog"], "at": { "p": [-1520.4, -733.6] }, "r": 5.0 }],
+				"next": [{ "to": "end:seen" }]
+			},
+			"bell": {
+				"music": "home",
+				"all": [{ "k": "put", "prop": "dog_bell", "prompt": "bell", "sfx": "bell_small", "lift": 0.5, "r": 2.6, "spots": [{ "p": [-1520.4, -733.6] }] }],
+				"next": [{ "to": "end:bell" }]
+			}
+		},
+		"ends": {
+			"seen": {
+				"reward": { "dust": 50, "items": { "dog_jerky": 2 } },
+				"effects": [
+					{ "burst": { "id": "steam", "p": [-1520.4, -733.6] } },
+					{ "world": { "id": "wheres_home", "v": "seen" } },
+					{ "say": { "dlg": "unseen_dog_seen", "npc": "bw_ludwig" } }
+				],
+				"unlock": []
+			},
+			"bell": {
+				"reward": { "dust": 50, "items": { "dog_jerky": 2 } },
+				"effects": [{ "world": { "id": "wheres_home", "v": "bell" } }, { "say": { "dlg": "unseen_dog_belled", "npc": "bw_ludwig" } }],
+				"unlock": []
+			}
+		}
+	}
+]

@@ -20,7 +20,10 @@ client-only upgrades (GI, volumetrics, view distance, density). The web repo sta
   - `G.data("name")` reads JSON: `data/<name>.json` holds client data written by hand, `data/gen/<name>.json` is
     converted from the web edition.
   - `G.t("key", {args})` / `G.raw("key")` read text; keys are the web locale keys (`ui.title.start` …).
-  - `G.mode` is boot | title | play | talk | menu | cutscene | ending.
+  - `G.mode` is boot | title | play | talk | menu | cutscene | ending. "menu" pauses the tree: the interface layer,
+    ui, input, audio, save and debug run on (`PROCESS_MODE_ALWAYS`), everything else stands still.
+  - `G.frame` fires once per frame the game runs. A loop that counts time or moves something awaits it, not
+    `SceneTree.process_frame`, which goes on in a pause; a timer is `create_timer(sec, false)` for the same reason.
   - `G.quality` is the tier row from `data/quality.json`.
   - `G.params` holds command-line user args after `--` (tests, captures).
 - **Systems.** `systems.json` lists `{name, script}` in init and update order, like the web `systems.manifest.json`.
@@ -47,8 +50,9 @@ client-only upgrades (GI, volumetrics, view distance, density). The web repo sta
 
 ## Tests and captures
 
-- `tools/test.sh [--only=name]`: headless; every `tests/test_*.gd` with `run(t)`. `await t.boot()` gives a
-  running game.
+- `tools/test.sh [--only=name,name…]`: headless, at a fixed 60 frames a second of game time; every `tests/test_*.gd` with
+  `run(t)`. `await t.boot()` gives a running game as it is after a boot. `tools/test_shards.sh [n]` runs the whole suite
+  in n processes at once (3 need about 6 GB). Details: `docs/systems/ci.md` "The test runner".
 - `tools/shot.sh <name> [frames] [-- args]`: a real GPU render, off-screen window, saves `.tmp/shots/<name>.png`.
   Systems read `G.params` to set up the shot (position, camera, time of day).
 - `tools/trailer/take.sh <shot>`: one trailer take from a shot file (`tools/trailer/shots/*.gd`, API in

@@ -44,6 +44,8 @@ const CUTS := {"c_e2_dawnRoof": ["innRoom", "c_e2_innLadder"], "c_e2_bill": ["in
 const OPENS := {"c_e2_think": ["c_e2_think_a", ""], "c_e2_lastSlot": ["c_e2_brooch_a", "oldWitch"],
 	"c_e2_kidsChase": ["c_e2_kidsChase_a", "e2KidA"]}
 
+var scale_parts := {}          # the jeweller's scale: {beam, pans, stone, weights} (ep2_hands.gd)
+var pane_dust: Node3D = null   # the dust on the grand inn's skylight
 var S
 var step := ""
 ## ids the running scene moves itself (the stage leaves them alone)
@@ -134,11 +136,11 @@ func reset(step_id: String, restore: bool) -> void:
 func _countdown(id: String) -> void:
 	for n in [3, 2, 1]:
 		X.coach("race.count", {"n": n}, 0.9)
-		await get_tree().create_timer(0.9).timeout
+		await get_tree().create_timer(0.9, false).timeout
 		if not is_inside_tree() or step != id:
 			return
 	X.coach("race.go", {}, 3.0)
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(3.0, false).timeout
 	if is_inside_tree() and step == id:
 		X.coach("race.hint", {}, 6.0)
 
@@ -163,12 +165,12 @@ func _opening(id: String, restore: bool) -> void:
 ## Wait (at most 25 s) for the scene before, its lines and the step's calendar card (K7, asked for as the step begins);
 ## false when the journey moved on.
 func _settled(id: String, ses) -> bool:
-	await get_tree().process_frame
+	await G.frame
 	var kit = S.layer.kit if S.layer else null
 	var T = kit.get("time") if kit else null
 	var w := 25.0
 	while w > 0.0 and (S.busy or G.mode != "play" or S.dialogue.active or (T and T.showing)) and is_inside_tree():
-		await get_tree().process_frame
+		await G.frame
 		w -= get_process_delta_time()
 	return is_inside_tree() and ses == S.session and step == id
 
@@ -282,6 +284,8 @@ func _drop(k: String) -> void:
 		_bedroll = null
 	if k == "gate":
 		_pennant = null
+		scale_parts = {}
+		pane_dust = null
 	if k == "inn":
 		_lamp = null
 	if k == "gorge":
@@ -695,16 +699,33 @@ func _build_gate(n: Node3D) -> void:
 	X.box(Vector3(0.9, 0.95, 0.6), "darkwood", Vector3(0, 0.475, 0), sn)
 	X.cyl(0.09, 0.12, 0.05, 10, "brass", Vector3(0, 0.98, 0), sn)
 	X.cyl(0.018, 0.018, 0.5, 6, "brass", Vector3(0, 1.25, 0), sn)
-	X.box(Vector3(0.62, 0.025, 0.025), "brass", Vector3(0, 1.5, 0), sn)
+	var beam := Node3D.new()      # ep2_hands.gd swings it
+	beam.position = Vector3(0, 1.5, 0)
+	sn.add_child(beam)
+	X.box(Vector3(0.62, 0.025, 0.025), "brass", Vector3.ZERO, beam)
+	X.box(Vector3(0.012, 0.16, 0.012), "brass", Vector3(0, -0.09, 0.016), beam)      # the pointer
+	scale_parts = {"beam": beam, "pans": [], "weights": [], "stone": null}
 	for sx in [-0.3, 0.3]:
-		X.cyl(0.002, 0.002, 0.3, 3, "brass", Vector3(sx, 1.35, 0), sn)
-		X.cyl(0.13, 0.11, 0.025, 12, "brass", Vector3(sx, 1.2, 0), sn)
+		var pan := Node3D.new()
+		pan.position = Vector3(sx, 0, 0)
+		beam.add_child(pan)
+		scale_parts.pans.append(pan)
+		X.cyl(0.002, 0.002, 0.3, 3, "brass", Vector3(0, -0.15, 0), pan)
+		X.cyl(0.13, 0.11, 0.025, 12, "brass", Vector3(0, -0.3, 0), pan)
+	scale_parts.stone = X.sphere(0.045, "glow", Vector3(0, -0.25, 0), scale_parts.pans[0])
+	scale_parts.stone.visible = false
+	for k in 3:
+		var w := X.cyl(0.026 - 0.004 * k, 0.03 - 0.004 * k, 0.06 - 0.012 * k, 10, "iron", Vector3(-0.055 + 0.055 * k, -0.257 - 0.006 * k, 0.02 * (k % 2)), scale_parts.pans[1])
+		w.visible = false
+		scale_parts.weights.append(w)
 	X.solid_box(Vector3(0.9, 1.0, 0.6), sc + Vector3(0, 0.5, 0), n)
 	# the grand inn's roof hatch (ep2-06)
 	var h := place("c_e2_grandHatch")
 	X.box(Vector3(1.5, 0.22, 1.2), "darkwood", h + Vector3(0, 0.11, 0), n)
 	X.box(Vector3(1.3, 0.06, 1.0), "wood", h + Vector3(0, 0.25, 0), n)
 	X.box(Vector3(0.28, 0.05, 0.06), "brass", h + Vector3(0.45, 0.3, 0), n)
+	X.box(Vector3(0.66, 0.012, 0.74), "water", h + Vector3(-0.12, 0.285, 0), n)
+	pane_dust = X.box(Vector3(0.67, 0.012, 0.75), "ash", h + Vector3(-0.12, 0.29, 0), n)      # until she blows it off
 	X.solid_box(Vector3(1.5, 0.3, 1.2), h + Vector3(0, 0.15, 0), n)
 	# the yard's apple crates (ep2-08 moves them with the thread; the scene spawns the movable ones); the drainpipe from
 	# the crash roof's eave down the wall into the yard's corner, a puddle and wet leaves at its mouth
@@ -954,7 +975,9 @@ func _build_town(n: Node3D) -> void:
 	for id in ["c_e2_awning1", "c_e2_awning2"]:
 		var a := place(id)
 		var foot := Vector3(a.x, 30.0, a.z)
-		X.cyl(0.08, 0.1, a.y - 30.0 + 0.2, 6, "darkwood", foot + Vector3(0, (a.y - 30.0 + 0.2) * 0.5, 0), n)
+		var pole: float = a.y - 30.0 + 0.2
+		X.cyl(0.08, 0.1, pole, 6, "darkwood", foot + Vector3(0, pole * 0.5, 0), n)
+		X.solid_cyl(0.1, pole, foot + Vector3(0, pole * 0.5, 0), n)
 		var hinge := Node3D.new()
 		hinge.position = Vector3(a.x, a.y + 0.2, a.z)
 		n.add_child(hinge)
@@ -966,6 +989,7 @@ func _build_town(n: Node3D) -> void:
 	var kh := place("c_e2_kitchen")
 	X.box(Vector3(0.12, 1.1, 1.3), "darkwood", Vector3(kh.x + 0.5, 31.6, kh.z), n)
 	X.box(Vector3(0.5, 0.08, 1.4), "wood", Vector3(kh.x + 0.25, 31.05, kh.z), n)
+	X.solid_box(Vector3(0.5, 0.08, 1.4), Vector3(kh.x + 0.25, 31.05, kh.z), n)
 	for k in 3:
 		X.cyl(0.04, 0.035, 0.08, 8, "plaster", Vector3(kh.x + 0.3, 31.13, kh.z - 0.4 + k * 0.4), n)
 	# the copyist's window balcony on a street wall: a slab, a rail, a desk with paper (built facing +x, turned to the
@@ -998,10 +1022,12 @@ func _build_town(n: Node3D) -> void:
 	# the grand inn's terrace: a table under a white cloth, two chairs
 	var gt := place("c_e2_terrace")
 	X.box(Vector3(1.2, 0.06, 1.2), "paper", Vector3(gt.x, gt.y + 0.76, gt.z), n)
+	X.solid_box(Vector3(1.2, 0.79, 1.2), gt + Vector3(0, 0.395, 0), n)
 	X.cyl(0.06, 0.08, 0.74, 6, "darkwood", Vector3(gt.x, gt.y + 0.37, gt.z), n)
 	for c in [Vector3(-0.9, 0, 0.3), Vector3(0.9, 0, -0.3)]:
 		X.box(Vector3(0.45, 0.06, 0.45), "wood", gt + c + Vector3(0, 0.46, 0), n)
 		X.box(Vector3(0.45, 0.5, 0.05), "wood", gt + c + Vector3(0, 0.75, 0.22 * signf(c.x)), n)
+		X.solid_box(Vector3(0.45, 1.0, 0.49), gt + c + Vector3(0, 0.5, 0), n)
 
 
 ## A holder at `at` turned by `yaw` (props built in its frame).

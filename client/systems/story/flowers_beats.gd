@@ -113,7 +113,7 @@ func _init(story) -> void:
 			C.gesture("youngGuard", "point"))
 	# the hook fires as the scene closes, and the close resets her pose: draw the wand a moment after
 	d.hook("wand", func(_a, _c):
-		(Engine.get_main_loop() as SceneTree).create_timer(0.1).timeout.connect(_act.bind("cast_raise", _npc_pos("youngGuard"))))
+		(Engine.get_main_loop() as SceneTree).create_timer(0.1, false).timeout.connect(_act.bind("cast_raise", _npc_pos("youngGuard"))))
 	d.hook("senior", func(_a, _c):
 		_hold("seniorGuard")
 		_act("stop", null))
@@ -478,7 +478,7 @@ func enter_wood() -> void:
 		await _wait(0.52)
 		if ses != S.session:
 			return
-		P.teleport(Vector3(x, gy + (3.2 if P.on_broom else 0.05), z), not P.on_broom)
+		P.put(Vector3(x, gy + (3.2 if P.on_broom else 0.05), z), not P.on_broom)
 		P.yaw = yaw
 		if P.on_broom and P.broom:
 			P.broom.heading = yaw
@@ -733,7 +733,7 @@ func _rest() -> void:
 	await _wait(0.45)
 	var cam = _cam()
 	if cam:
-		cam.cinematic(Vector3(b.x, b.y + 0.8, b.z), Vector3(b.x + 0.5, b.y + 6.0, b.z + 1.4), 0.0)
+		cam.cinematic(Vector3(b.x, b.y + 0.8, b.z), Vector3(b.x + 0.5, b.y + 6.0, b.z + 1.4), 0.0, "inOut", true)
 	_fade_ui(0.0, 0.9)
 	await S.dialogue.play("inn", {"cam": false, "keep_cam": true})
 	if S.beats:
@@ -840,8 +840,10 @@ func _pass_walker(n) -> void:
 	var d: Vector3 = _walker.dir
 	var cam = _cam()
 	if cam:
-		await cam.cinematic(Vector3(w.x + d.x * 6.0 - d.z * 3.0, w.y + 1.3, w.z + d.z * 6.0 + d.x * 3.0),
-			Vector3(w.x + d.x * 2.5, w.y + 1.0, w.z + d.z * 2.5), 1.3)
+		# over the tall grass of the slope before him
+		var lens := Vector3(w.x + d.x * 6.0 - d.z * 3.0, w.y + 1.3, w.z + d.z * 6.0 + d.x * 3.0)
+		lens.y = maxf(lens.y, _height(lens.x, lens.z) + 2.0)
+		await cam.cinematic(lens, Vector3(w.x + d.x * 2.5, w.y + 1.0, w.z + d.z * 2.5), 1.3)
 	if ses != S.session:
 		return
 	await S.dialogue.play("walker", {"cam": false, "keep_cam": true})
@@ -877,7 +879,7 @@ func _half_year(restore: bool) -> void:
 	if P:
 		if P.on_broom:
 			P.dismount_broom("ground")
-		P.teleport(Vector3(a.x + sin(f) * 7.5, a.y, a.z + cos(f) * 7.5), true)
+		P.put(Vector3(a.x + sin(f) * 7.5, a.y, a.z + cos(f) * 7.5), true)
 		P.yaw = f + PI
 	if S.beats:
 		S.beats.hour("afternoon", false)

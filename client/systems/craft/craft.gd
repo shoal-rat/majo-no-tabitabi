@@ -135,6 +135,10 @@ func learn(art: String, silent := false) -> bool:
 var busy: bool:
 	get: return mode != "off" or (rewind != null and rewind.busy)
 
+## On her feet and in control: the thread and the back-light can be used at all (the shared keys ask, spells.key_arts).
+var hands_free: bool:
+	get: return _can_use()
+
 var holding: CraftPart:
 	get: return _hold.get("body") if _hold.has("body") else null
 
@@ -1086,6 +1090,10 @@ func trees_near(pos: Vector3, r: float) -> Array:
 
 func char_tree(pos: Vector3) -> bool:
 	return trees.char_at(pos) if trees else false
+
+
+func unchar_trees(pos: Vector3, r: float, dur: float) -> int:
+	return trees.unchar(pos, r, dur) if trees else 0
 
 
 func _toast(k: String, vars: Dictionary = {}, dur := 2.2) -> void:

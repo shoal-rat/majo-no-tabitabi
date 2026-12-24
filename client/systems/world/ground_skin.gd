@@ -1,0 +1,83 @@
+extends RefCounted
+## The ground's two materials. Close by it wears render/terrain.gdshader; what lies farther off than reach() wears
+## render/terrain_far.gdshader, the same body with everything left out that has faded away by then. So where one hands
+## over to the other the picture is the same (docs/systems/look.md "The ground, near and far"; tests/test_ground_skin.gd).
+##   put(key, value)           whoever changes a parameter of the ground says it here: both materials take it
+##   wear(piece)               a tile, a rock of the landforms: it wears the one for its distance from now on. Say it again
+##                             when it gets another mesh
+##   follow(eye, fov, lines)   every frame, the camera and the lines its view is drawn in
+
+const FADE := 190.0      # m: the lawn's strokes, the paths' grain and the tide marks end here (DET_FAR in the shader)
+const FINE := 0.216      # m to a pixel: the rock's chips and near strokes end here (step_k 4 in the shader)
+const STEP := 8.0        # m the eye may move before the pieces are looked at again
+const SLACK := 12.0      # m: ... so the far one begins that much later
+const HOLD := 16.0       # m between going over and coming back: nothing flickers at the line
+
+var near: ShaderMaterial
+var far: ShaderMaterial
+var out := FADE + SLACK  # m: from here on the far one shows the same picture
+var _at := Vector3(INF, INF, INF)
+var _pieces := {}        # MeshInstance3D -> its box in the world
+var _makes := {}         # the kinds of mesh both materials are ready for
+
+
+## Without a far shader (no look system) there is one material.
+func _init(m: ShaderMaterial, far_shader: Shader) -> void:
+	near = m
+	far = m
+	if far_shader:
+		far = m.duplicate()
+		far.shader = far_shader
+
+
+func put(key: StringName, value: Variant) -> void:
+	near.set_shader_parameter(key, value)
+	if far != near:
+		far.set_shader_parameter(key, value)
+
+
+## Beyond how many metres nothing of what the far one leaves out can show: a long lens and a fine screen push it out.
+static func reach(fov: float, lines: float) -> float:
+	return maxf(FADE, FINE * lines * 0.5 / tan(deg_to_rad(clampf(fov, 1.0, 170.0)) * 0.5))
+
+
+func wear(piece: MeshInstance3D) -> void:
+	_pieces[piece] = piece.global_transform * piece.mesh.get_aabb()
+	_dress(piece)
+	_ready_for(piece)
+
+
+## A shader is built anew for every kind of mesh, and a frame that draws the first of its kind waits for it. So both
+## materials meet each kind at once, on a twin nobody sees, and none is new when a rock comes near.
+func _ready_for(piece: MeshInstance3D) -> void:
+	var make := (piece.mesh as ArrayMesh).surface_get_format(0) if piece.mesh is ArrayMesh else 0
+	if _makes.has(make) or far == near:
+		return
+	_makes[make] = true
+	for m: ShaderMaterial in [near, far]:
+		var twin := MeshInstance3D.new()
+		twin.mesh = piece.mesh
+		twin.material_override = m
+		twin.visible = false
+		piece.add_child(twin)
+
+
+func follow(eye: Vector3, fov: float, lines: float) -> void:
+	var line := reach(fov, lines) + SLACK
+	if absf(line - out) < 4.0 and eye.distance_squared_to(_at) < STEP * STEP:
+		return
+	out = line
+	_at = eye
+	for piece in _pieces.keys():
+		if is_instance_valid(piece):
+			_dress(piece)
+		else:
+			_pieces.erase(piece)
+
+
+func _dress(piece: MeshInstance3D) -> void:
+	var box: AABB = _pieces[piece]
+	var d := _at.distance_to(_at.clamp(box.position, box.end)) if _at.is_finite() else 0.0
+	var m := far if d > (out if piece.material_override == far else out + HOLD) else near
+	if piece.material_override != m:
+		piece.material_override = m

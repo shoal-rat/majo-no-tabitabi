@@ -41,7 +41,7 @@ answers whether it is raining at a point.
 - **Snow in the story's winter** (`systems/look/seasons.gd`, docs/systems/look.md §Seasons): where the look's
   `snow_at(camera) > .5` the same drops fall as slow (1–1.6 m/s), swaying round flakes 2–4 cm across (`u_snow`), and a
   heavy sky (cover .68 → .9) lets a few down even without rain (× .35). Rain that falls as snow soaks nothing.
-- **Wet ground and puddles** (`mv_weather.y`, terrain.gdshader). The ground soaks in ~40 s of rain and dries in about
+- **Wet ground and puddles** (`mv_weather.y`, `render/terrain_body.gdshaderinc`). The ground soaks in ~40 s of rain and dries in about
   2.5 min. It darkens ×(.74, .75, .79). Puddles use the web's dusk-wood formula: noise / 7 + .83, sites in flat
   hollows and the ruts of paths, threshold .64–.69, colour ×(.34, .31, .36), the sky in the emission. They show within
   140 m of the camera.
@@ -49,7 +49,8 @@ answers whether it is raining at a point.
   within 50 m. The level follows "raining at the camera" at a rate of dt × 0.8. Off on the low tier.
 - **The lake clearing.** While the step is `lake` or the eclipse runs (and the trial lake exists), a window opens
   310–530 m round the lake: cover → min(cover, .31), rain × (1 − k), warmth → .74 (`sky.clearing`). The sky shows the
-  staged late-afternoon sun (`sky.lake_scene`, angle 2.69).
+  staged late-afternoon sun (`sky.lake_scene`, angle 2.69), unless `day_runs` is set: away from the lake a
+  [byway](byways.md) may need its evening.
 - **The eclipse** (moved from `story/eclipse.gd`, which is now the fallback). It begins when she flies over the lake on
   the broom during `lake` (< 266 m) or when the quest calls `story.begin_eclipse()`. The age runs 0 → 36 s in
   `flags.journey_eclipse_age` (saved; it advances in play, talk and cutscene). At 14 s: `journey_eclipse_peak` (the

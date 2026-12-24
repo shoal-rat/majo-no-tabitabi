@@ -7,7 +7,7 @@ extends SceneTree
 ##     [--probe=x,y,z;...]   only print what stands round each point (0.25 m cells) and the surfaces under it, then stop
 ##
 ## Boots the game like the tests, then walks the world chunk by chunk (a 3x3 window of chunks at a time) and builds its
-## own collision in the default space on layers 21-23 (nothing of the game's own physics is read or changed):
+## own collision in the default space on layers 21-24 (nothing of the game's own physics is read or changed):
 ##   web colliders (colliders/<key>.json; the trees' trunk cylinders on their own layer), the static chunks' solid
 ##   triangles (chunks/<key>.glb, toon / lambert / opaque basic materials; flora, water and glow materials left out) and
 ##   the parts (room shells, animated groups) as trimeshes, plus the instances from instances/<key>.bin (analytic:
@@ -31,6 +31,7 @@ const DIR := "res://assets/world/"
 const L_COL := 1 << 20      # web colliders (not flora)
 const L_FLORA := 1 << 21    # web flora colliders (tree trunks)
 const L_MESH := 1 << 22     # static chunk + part triangles (solid materials)
+const L_PIECE := 1 << 23    # the solids of the story's own set pieces (a shelf holds a basket up)
 const M_SOLID := L_COL | L_MESH
 const CHUNK := 256.0
 const HALF := 2560.0
@@ -524,7 +525,8 @@ func _build(k: String) -> void:
 	if chunk_index.has(k):
 		var path := DIR + str(chunk_index[k].get("file", "chunks/" + k + ".glb"))
 		if ResourceLoader.exists(path):
-			var n: Node = (load(path) as PackedScene).instantiate()
+			var n: Node3D = (load(path) as PackedScene).instantiate()
+			W.bake_fixes.cut(k, n)
 			_collect(n, Transform3D.IDENTITY, solid, flo, fmat)
 			n.free()
 	var pf := PackedVector3Array()
@@ -566,7 +568,7 @@ func _build(k: String) -> void:
 	_faces[k] = {"floor": flo, "fmat": fmat}
 	# web colliders
 	if cols_index.has(k):
-		var data = _json(DIR + "colliders/" + str(cols_index[k].get("file", k + ".json")), {})
+		var data = W.bake_fixes.collision(k, _json(DIR + "colliders/" + str(cols_index[k].get("file", k + ".json")), {}))
 		if data is Dictionary:
 			var bc := _body("cols " + k, L_COL)
 			var bf := _body("flora " + k, L_FLORA)
@@ -1002,7 +1004,7 @@ func _suggest(p: Vector3, air: bool):
 
 # ---- a: chapter set pieces (systems/story/client/ep1_props.gd: built from primitives at places) ------------------------
 
-var pieces: Array = []   # {name, xf (world), aabb (mesh-local), root_y}
+var pieces: Array = []   # {name, xf (world), aabb (mesh-local), root_y, own}
 
 
 func _modules() -> void:
@@ -1019,6 +1021,10 @@ func _modules() -> void:
 	for r in pr.get_children():
 		if not (r is Node3D):
 			continue
+		var own: Array[RID] = []   # its solids: other pieces may stand on them, it does not stand on itself
+		for b: StaticBody3D in r.find_children("*", "StaticBody3D", true, false):
+			b.collision_layer |= L_PIECE
+			own.append(b.get_rid())
 		var stack: Array = [[r, (r as Node3D).transform]]
 		while not stack.is_empty():
 			var e: Array = stack.pop_back()
@@ -1026,7 +1032,7 @@ func _modules() -> void:
 			var xf: Transform3D = e[1]
 			if n is MeshInstance3D and (n as MeshInstance3D).mesh:
 				pieces.append({"name": "%s/%s" % [_place_near((r as Node3D).position), n.name], "xf": xf, "aabb": (n as MeshInstance3D).get_aabb(),
-					"root_y": (r as Node3D).position.y, "root": str(r.name)})
+					"root_y": (r as Node3D).position.y, "own": own})
 			for c in n.get_children():
 				if c is Node3D:
 					stack.append([c, xf * (c as Node3D).transform])
@@ -1064,11 +1070,13 @@ func _check_pieces(key: String) -> void:
 			# stands on the ground of its place: each foot corner against the surface under it
 			var gaps: Array = []
 			var feet: Array = []
+			_ray.exclude = pc.own
 			for c: Vector3 in cs:
 				if c.y < lo + 0.02:
-					var sup := _support(c.x, c.z, c.y + 0.6)
+					var sup := _support(c.x, c.z, c.y + 0.6, L_MESH | L_PIECE)
 					gaps.append(c.y - float(sup.y))
 					feet.append(c)
+			_ray.exclude = []
 			var mx: float = gaps.max()
 			var mn: float = gaps.min()
 			if mx > 0.12:

@@ -6,6 +6,10 @@ const U := Vector3.UP
 const R := Vector3.RIGHT
 const F := Vector3.BACK
 const COLS := [Kit.TEAL, Kit.RED, Kit.SLATE, Kit.MOSS]
+## What the houses are built of (facades.gd RECIPES): the timbered ones and the others.
+const CRAFTS := {"East": [["frame_plaster", "frame_brick", "frame_stone"], ["burgher", "palazzo", "brick", "painted", "tower", "slate", "burgher", "lodge", "brick"]],
+	"Home": [["frame_plaster", "frame_stone", "frame_plaster"], ["cottage", "mews", "cottage", "brick", "mews", "slate"]],
+	"Vine": [["frame_stone", "frame_plaster"], ["mews", "lodge", "tower", "burgher"]], "Rose": [["frame_stone", "frame_plaster"], ["mews", "lodge", "tower", "burgher"]]}
 var counts := {}
 var counters: Array = []
 var routes: Array = []
@@ -24,9 +28,14 @@ var _low := false
 var _seed := 0
 var _chimneys := PackedVector3Array()
 var _smoke: ShaderMaterial
+var _trim: RefCounted        # window_trim.gd: every window of the land keeps one clock
+var _fronts: RefCounted      # its facades.gd: the City of Magic's house fronts and these ones
+var _rows: Array = []        # every house built, as facades.gd reads it
+var _busy := PackedVector3Array()    # what stands about: x, radius, z
 
 
 func setup(w) -> void:
+	Look.wall_brush(preload("res://render/ornament.gdshader"))
 	if not active:
 		return
 	var start := Time.get_ticks_msec()
@@ -36,6 +45,8 @@ func setup(w) -> void:
 	_root.name = "Districts"
 	w.root.add_child(_root)
 	_mat = w.details.material()
+	_trim = w.trim
+	_fronts = _trim.fronts
 	_low = G.quality.get("name") == "low"
 	_begin("East", CAPITAL, 30)
 	_east()
@@ -56,6 +67,7 @@ func setup(w) -> void:
 	_rose()
 	_finish()
 	w._lamps.register_districts(_root)
+	_dress(w)
 	chart.build()
 	_meshes.clear()
 	_crowns.clear()
@@ -108,11 +120,22 @@ func _finish() -> void:
 		if DisplayServer.get_name() == "headless":
 			node.set_meta("placements", pieces)
 		node.material_override = _mat
-		if key == "lantern" or key.begins_with("joinery"):
+		var hung: PackedVector3Array = multi.mesh.get_meta("lamps", PackedVector3Array())
+		var sizes: PackedFloat32Array = multi.mesh.get_meta("lamp_sizes", PackedFloat32Array())
+		if key == "lantern":
+			hung = [Vector3(0, 3.02, 0)]
+			sizes = [1.7]
+		elif key.begins_with("joinery"):
+			hung = [Vector3(-1.61, 2.20, 5.29)]
+			sizes = [1.6]
+		if not hung.is_empty():
 			var lamps := PackedVector3Array()
+			var each := PackedFloat32Array()
 			for xf: Transform3D in pieces:
-				lamps.append(xf * (Vector3(0, 3.02, 0) if key == "lantern" else Vector3(-1.61, 2.20, 5.29)))
+				lamps.append_array(xf * hung)
+				each.append_array(sizes)
 			node.set_meta("lanterns", lamps)
+			node.set_meta("lamp_sizes", each)
 		if near:
 			node.visibility_range_end = (130 if _low else 226) + multi.get_aabb().size.length() * 0.37
 			node.visibility_range_end_margin = 14
@@ -141,6 +164,79 @@ func _instance(key: String, xf: Transform3D) -> void:
 	if not _blocks.has(key):
 		_blocks[key] = []
 	_blocks[key].append(xf)
+	var at := _base + xf.origin
+	match key.rstrip("0123456789"):
+		"lantern": _busy.append(Vector3(at.x, 0.6, at.z))
+		"stall", "tree", "tea", "bench": _busy.append(Vector3(at.x, 2.4, at.z))
+		"festival":
+			for s: float in [-6.3, 6.3]:
+				var pole := _base + xf * Vector3(s, 0, 0)
+				_busy.append(Vector3(pole.x, 0.5, pole.z))
+
+
+## Fronts for the walls of every house (facades.gd dress): what they are made of, how far each third of a wall looks before
+## the next house, storey by storey, and on which side of the door there is room for things under the shop window.
+func _dress(w) -> void:
+	for h: Dictionary in _rows:
+		var c := Vector2(h.p[0], h.p[1])
+		var near := _rows.filter(func(o): return o != h and absf(o.p[0] - c.x) < 29.0 and absf(o.p[1] - c.y) < 29.0)
+		var free := []
+		for f in 4:
+			var n := Vector2.from_angle(PI * 0.5 - h.yaw - f * PI * 0.5)
+			var half: float = (h.a[1] if f % 2 == 0 else h.a[0]) * 0.5
+			var third: Vector2 = Vector2(n.y, -n.x) * (h.a[0] if f % 2 == 0 else h.a[1]) / 3.0
+			var row := ""
+			for s in int(h.b[2]) + 1:
+				var up: float = h.y + (1.8 if s == 0 else h.low + (s - 0.5) * h.tall)
+				for part in [-1, 0, 1]:
+					var gap := 12.0
+					for o: Dictionary in near:
+						if o.y + o.low + o.b[2] * o.tall > up:
+							gap = minf(gap, _gap(c + n * half + third * part, n, o))
+					row += _fronts.DIGITS[int(gap * 2.0)]
+			free.append(row)
+		h.free = free
+		var ahead := Vector2.from_angle(PI * 0.5 - h.yaw)
+		h.put = 0
+		for bit in [1, 2]:
+			var spot: Vector2 = c + ahead * (h.a[1] * 0.5 + 0.4) + Vector2(ahead.y, -ahead.x) * (h.a[0] * (0.333 if bit == 2 else -0.333))
+			var clear: bool = _fronts.open_at(free[0], 0, -1 if bit == 1 else 1) > 3.0
+			for q in _busy:
+				clear = clear and Vector2(q.x, q.z).distance_to(spot) > q.y + 0.9
+			for way in routes:                       # nobody's path to work leads through a stack of crates
+				var path: PackedVector3Array = way.points
+				for i in range(1, path.size()):
+					var on := Geometry2D.get_closest_point_to_segment(spot, Vector2(path[i - 1].x, path[i - 1].z), Vector2(path[i].x, path[i].z))
+					clear = clear and on.distance_to(spot) > 2.6
+			h.put |= bit * int(clear)
+	var fronts := Node3D.new()
+	fronts.name = "DistrictFronts"
+	w.root.add_child(fronts)
+	_fronts.dress(fronts, _rows, _mat)
+	_rows = []
+	_busy.clear()
+
+
+## Metres from a point along a way to a house, in plan; 12 where it is not met.
+static func _gap(from: Vector2, way: Vector2, h: Dictionary) -> float:
+	var d := from - Vector2(h.p[0], h.p[1])
+	var f := Vector2.from_angle(PI * 0.5 - h.yaw)
+	var r := Vector2(f.y, -f.x)
+	var o := Vector2(d.dot(r), d.dot(f))
+	var v := Vector2(way.dot(r), way.dot(f))
+	var lo := 0.0
+	var hi := 12.0
+	for k in 2:
+		var half: float = h.a[k] * 0.5
+		if absf(v[k]) < 0.0001:
+			if absf(o[k]) > half:
+				return 12.0
+			continue
+		var a := (-half - o[k]) / v[k]
+		var b := (half - o[k]) / v[k]
+		lo = maxf(lo, minf(a, b))
+		hi = minf(hi, maxf(a, b))
+	return lo if lo <= hi else 12.0
 
 
 func _solid(p: Vector3, b: Basis, shape: Shape3D) -> void:
@@ -178,6 +274,15 @@ func _house(p: Vector3, yaw: float, style: int, sx: float, sz: float, sy: float)
 	if not _meshes.has(key):
 		_meshes[key] = Kit.new().shell(style)
 		_meshes[detail] = Kit.new().joinery(style)
+	var storeys := floori(style / 6.0) + 1
+	var low := Kit.SHOP * sy
+	var wide := 10.0 * sx
+	var trade: Array = CRAFTS.get(_city, CRAFTS.East)[int(not Kit.timbered(style))]
+	_rows.append({"p": [_base.x + p.x, _base.z + p.z], "y": _base.y + p.y, "yaw": yaw, "j": 0.0, "low": low,
+		"tall": (Kit.height(style) * sy - low) / storeys, "a": [wide, 9.0 * sz, 1, 6], "b": [wide, 9.0 * sz, storeys, clampi(roundi(wide / 2.1), 3, 6)],
+		"roof": ["side" if Kit.timbered(style) else "hip", Kit.rise(style) * sy, (5.54 - Kit.hip(style)) * sx],
+		"tim": int(Kit.timbered(style)), "as": trade[(counts[_city] * 7 + floori(counts[_city] / 3.0)) % trade.size()],
+		"over": [[0.0, _fronts.FLOOR, (4.7 if style % 3 == 0 else 8.4) * sx]]})
 	chart.roof(_base + p, xf.basis, Kit.ROOFS[style % 6])
 	_instance(key, xf)
 	_instance(detail, xf)
@@ -287,7 +392,7 @@ func _lane(path: Array, w := 6.0) -> void:
 		for s: int in [-1, 1]:
 			var edge := c + frame.z * s * w * 0.5
 			_batch.block(edge, Vector3(span, 0.173, 0.37), Kit.STONE, frame, Kit.ASHLAR)
-			_batch.block(edge - frame.z * s * 0.34, Vector3(span, 0.098, 0.26), Kit.BASEMENT, frame)
+			_batch.block(edge - frame.z * s * 0.34, Vector3(span, 0.098, 0.26), Kit.DRAIN, frame, Kit.PAVE)
 
 
 func _wall(path: Array, h: float, towers := true, k := 0) -> void:
@@ -363,7 +468,7 @@ func _court(x: float, z: float, radius: float, fountain: bool) -> void:
 		var d := _batch.radial(TAU * i / 12)
 		var t := d.cross(U) * 0.57
 		var q := p + U * 0.078 + d * radius * 0.64
-		_batch.face(q - d * radius * 0.17, q - t, q + d * radius * 0.21, q + t, Kit.BASEMENT)
+		_batch.face(q - d * radius * 0.17, q - t, q + d * radius * 0.21, q + t, Kit.INLAY, Kit.PAVE)
 	if not fountain:
 		return
 	_cylinder(p, 2.21, 0.64)
@@ -792,6 +897,7 @@ func tick(sky) -> void:
 	_smoke.set_shader_parameter("u_light", clampf(float(sky.weather.get("sunlight", 1.0)), 0.02, 1.0))
 	if minute != _minute:
 		_mat.set_shader_parameter("local_hour", hour)
+		_trim.set_hour(hour)
 		_minute = minute
 
 

@@ -101,7 +101,7 @@ static func _fire(S, ok: Callable) -> void:
 					X.coach("coach.threadHint")
 				if st.miss == 5:
 					add_carry.call()
-		await G.get_tree().process_frame
+		await G.frame
 		st.t += G.get_process_delta_time()
 		spare.t += G.get_process_delta_time()
 		if spare.t > 2.0:
@@ -250,7 +250,7 @@ static func _supper(S, ok: Callable) -> void:
 		mat.albedo_color = raw.lerp(gold, clampf(v, 0.0, 1.0)) if v <= 1.0 else gold.lerp(burnt, clampf((v - 1.0) / 0.6, 0.0, 1.0))
 		if v >= 1.6:
 			break
-		await G.get_tree().process_frame
+		await G.frame
 	X.unhot(h)
 	stick.queue_free()
 	if not ok.call():

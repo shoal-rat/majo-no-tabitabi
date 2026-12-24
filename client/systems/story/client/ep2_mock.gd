@@ -84,7 +84,7 @@ static func _mock(S, ok: Callable) -> void:
 			(rs[0] as Dictionary).cd = 1.6
 		if rs[0].state != "up" and st.end == "":
 			st.end = "won"
-		await G.get_tree().process_frame
+		await G.frame
 	X.off("spell:cast", on_cast)
 	if not ok.call():
 		return

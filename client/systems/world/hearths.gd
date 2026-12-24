@@ -2,7 +2,8 @@ extends RefCounted
 ## The rooms' hearth fire (web world/builders/journey-rooms.js buildJourneyRooms): one shared warm point light that
 ## sits in the hearth of whichever room the player stands in (her home, Fran's house, the two inns) and flickers.
 ## Port of the web's numbers: colour ffb373, 17.5 + 1.1 sin(3.77 t) cd, range 12 m, decay 1.55, at the hearth
-## (x, floor + 1.65, z - d + 2) while the player is within the room's half extent + 1 m and below floor + 4 m.
+## (x, floor + 1.65, z - d + 2) while the player is within the room's half extent + 1 m and below floor + 4 m. After dark
+## the nearest room's fire can also be seen from the street.
 ## Energy = cd / PI, as every light ported from the web (the look shaders light with LIGHT_COLOR x ATTENUATION / PI,
 ## and Godot's LIGHT_COLOR carries x PI; systems/sky/sky.gd does the same for the sun).
 
@@ -18,9 +19,11 @@ const CANDELA := 17.5
 const FLICKER := 1.1
 const RANGE := 12.0
 const DECAY := 1.55
+const SEEN := 50.0                   # metres from which a fire shows through the door after dark
 
 var light: OmniLight3D
-var room := -1
+var room := -1                       # the one she stands in
+var _at := -1                        # the one that is lit; from outside + ROOMS.size()
 var _fire: Object
 var _coals: MeshInstance3D
 
@@ -111,8 +114,7 @@ static func _furnish(parent: Node3D, m: Material) -> void:
 		var r: Array = ROOMS[i]
 		var at := Vector3(r[0], r[2], r[1])
 		var plan := mini(i, 2)
-		if i < 2:
-			Contacts.place(parent, at, i)
+		Contacts.place(parent, at, i)
 		_add(parent, "Interior%d" % i, furniture[plan], m, at, 36)
 		_add(parent, "Daylight%d" % i, pools[plan], light_mat, at, 29)
 		var book := _add(parent, "Folio%d" % i, atlas if i < 2 else ledger, m, at + BOOKS[plan], 25)
@@ -157,17 +159,41 @@ static func room_at(p: Vector3) -> int:
 	return -1
 
 
-## Each frame: p = the player's position, t = seconds.
+## The room whose open front or windows she could look into from a point outside, or -1.
+static func _seen_from(p: Vector3) -> int:
+	var best := -1
+	var far := SEEN
+	for i in ROOMS.size():
+		var r: Array = ROOMS[i]
+		var d := Vector3(r[0] - p.x, r[2] - p.y, r[1] - p.z).length()
+		if d < far:
+			far = d
+			best = i
+	return best
+
+
+## Each frame: p = the player's position, t = seconds. Indoors the fire lights the room round her. From outside, once it is
+## dark, it lights the nearest room, from the floor before the hearth so that it falls out through the door and not the wall.
 func update(p: Vector3, t: float) -> void:
 	if light == null:
 		return
-	var i := room_at(p) if p.is_finite() else -1
-	if i != room or (i >= 0 and i <= 1 and (not _fire or _fire.removed)):
-		room = i
+	room = room_at(p) if p.is_finite() else -1
+	var i := room
+	var share := 1.0
+	if i < 0:
+		var sky = G.sys("sky") if p.is_finite() else null
+		share = smoothstep(0.35, 0.75, float(sky.weather.night)) if sky else 0.0
+		i = _seen_from(p) if share > 0.0 else -1
+		if i >= 0:
+			share *= smoothstep(SEEN, SEEN * 0.7, Vector3(ROOMS[i][0], ROOMS[i][2], ROOMS[i][1]).distance_to(p))
+	var at := i if room >= 0 or i < 0 else i + ROOMS.size()
+	if at != _at or (i in [0, 1] and (not _fire or _fire.removed)):
+		_at = at
 		_grate(i)
 		light.visible = i >= 0
 		if i >= 0:
 			var r: Array = ROOMS[i]
-			light.position = Vector3(r[0], r[2] + 1.65, r[1] - r[4] + 2.0)
+			light.position = Vector3(r[0], r[2] + 1.65, r[1] - r[4] + 2.0) if room >= 0 else Vector3(r[0], r[2] + 2.3, r[1] - 2.5)
+			light.omni_range = RANGE
 	if i >= 0:
-		light.light_energy = (CANDELA + FLICKER * sin(t * 3.77)) / PI
+		light.light_energy = (CANDELA + FLICKER * sin(t * 3.77)) / PI * share

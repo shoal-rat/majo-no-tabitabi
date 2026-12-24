@@ -155,7 +155,8 @@ class Icon extends Control:
 		if name_ == "" or (glyph and glyph.visible):
 			return
 		var s := minf(size.x, size.y)
-		draw_texture_rect(MvArt.icon(name_, s, Color.WHITE), Rect2((size - Vector2(s, s)) * 0.5, Vector2(s, s)), false, col)
+		draw_texture_rect(MvArt.icon(name_, s, Color.WHITE), Rect2((size - Vector2(s, s)) * 0.5, Vector2(s, s)), false,
+			Color(1, 1, 1, col.a) if MvArt.painted(name_) else col)
 
 
 static func icon(parent: Node, name: String, units := 16.0, col := Color.WHITE) -> Icon:

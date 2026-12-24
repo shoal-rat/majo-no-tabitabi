@@ -1,0 +1,204 @@
+{
+  "client.arts.hold": "按住",
+  "client.arts.wings.due": "风跟在背后不肯走。先找个地方落脚。",
+  "client.arts.shikigami.due": "包里有什么东西在撞扣子。落了地再打开。",
+  "client.arts.sun.due": "云底下有两道光，正往一处走。得站稳了才看得清。",
+  "client.arts.moon.due": "手心凉了一下，像沾了水。先落地再说。",
+  "client.arts.kinkan.due": "包里的书页自己翻了起来。这种事，最好脚踩着地再看。",
+  "client.arts.wings.name": "光翼",
+  "client.arts.wings.desc": "从高处跳下去，在空中按住 {jump}，风就会把你托住。\n不花魔力，只花气力。松手就收。",
+  "client.arts.wings.learn": [
+    {
+      "who": "elaina",
+      "text": "（铃声停了，风没停。它绕着我转了两圈，像裁缝量尺寸。）",
+      "do": "art_wings"
+    },
+    {
+      "who": "elaina",
+      "text": "（背上忽然一轻。我回过头，多了一对光做的翅膀。）"
+    },
+    {
+      "who": "elaina",
+      "text": "（……尺寸正好。就是没人告诉我怎么收起来。）"
+    }
+  ],
+  "client.arts.wings.block": "{place}的风还睡着，托不住翅膀。{goal}。",
+  "client.arts.wings.hint": "听说归风铃醒来的时候，风会把翅膀借给摇铃的人。",
+  "client.arts.wings.tip.line": "风肯借东西的时候，最好当着它的面用一次。",
+  "client.arts.wings.tip.task": "从高处跳下去，在空中按住 {jump}，去碰那几根光羽",
+  "client.arts.wings.mark": "光羽",
+  "client.arts.wings.one": "光羽 {n}/{of}",
+  "client.arts.wings.done": "五根光羽，一根也没漏。风在背后推了我一把，还想再来一回。",
+  "client.arts.shikigami.desc": "手记折成的两只纸鸟，跟着你飞半分钟。\n应战时它们替你去啄对手，平时替你捡够不着的东西。",
+  "client.arts.shikigami.learn": [
+    {
+      "who": "elaina",
+      "text": "（包里有什么在扑腾。是那本漏星魔女的手记。）",
+      "do": "art_birds"
+    },
+    {
+      "who": "elaina",
+      "text": "（它自己翻开，松下两页，折了起来。先折头，再折翅膀，折得比我整齐多了。）"
+    },
+    {
+      "who": "elaina",
+      "text": "（其中一只的翅膀上还留着半句话：「约好的人不等人」。难怪它飞得那么急。）"
+    }
+  ],
+  "client.arts.shikigami.hint": "漏星魔女的手记还有一半没显出字来。等找到二十四颗迷星，它大概会坐不住。",
+  "client.arts.shikigami.tip.line": "头顶上有几点光，我一走近，它们就往高处躲。",
+  "client.arts.shikigami.tip.task": "放出纸鸟（{summon}），让它们去接那些怕生的星屑",
+  "client.arts.shikigami.mark": "怕生的星屑",
+  "client.arts.shikigami.one": "怕生的星屑 {n}/{of}",
+  "client.arts.shikigami.done": "怕生的星屑都到齐了。两只纸鸟歪着头看我，好像在等一句夸奖。",
+  "client.arts.sun.desc": "点按 {cast}，留下一团光，把近处的黑暗和敌人一起逼退。\n按住蓄满，光就凝成一束，一直照到你松手。",
+  "client.arts.sun.learn": [
+    {
+      "who": "elaina",
+      "text": "（海边一处，山里一处。两头的火都亮了，隔着整张地图。）",
+      "do": "art_sun"
+    },
+    {
+      "who": "elaina",
+      "text": "（两边的光在云底下碰了碰头，分出一小点，落进我手里。）"
+    },
+    {
+      "who": "elaina",
+      "text": "（不烫。它从指缝里往外漏，看样子是关不住的。）"
+    }
+  ],
+  "client.arts.sun.hint": "海岬的灯塔和山里的古堡，都有很多年没人点过火了。真想看看两处一起亮着的样子。",
+  "client.arts.sun.tip.line": "那座石头日晷上，有一格总也照不到太阳。我手里刚好有一点。",
+  "client.arts.sun.tip.task": "站到铜星对面，用光魔法照穿石环，让光落在铜星上",
+  "client.arts.sun.mark": "石盘",
+  "client.arts.sun.prompt": "看看石盘",
+  "client.arts.sun.look": [
+    {
+      "who": "elaina",
+      "text": "（一块石头日晷。中间立着一只石环，刻度里只有一格镶着铜星。）"
+    },
+    {
+      "who": "narrator",
+      "text": "盘边刻着：「太阳不肯来的日子，请你替它站到对面去。」"
+    },
+    {
+      "who": "elaina",
+      "text": "（……太阳的工作，可以随便交给路人吗？）"
+    }
+  ],
+  "client.arts.sun.miss": "光斑落在别的刻度上了。",
+  "client.arts.sun.done": "光斑正好落在铜星上。石盘底下咔哒一声，弹出一只小抽屉。",
+  "client.arts.moon.desc": "点按 {cast}，提起远处的东西；再按一次掷出去，按 {attack} 放下。\n蓄满之后放出缓速领域，里面的一切都慢下来。",
+  "client.arts.moon.learn": [
+    {
+      "who": "elaina",
+      "text": "（水面静下来，月亮漂到池边，就停在那里，像在等什么。）",
+      "do": "art_reach"
+    },
+    {
+      "who": "elaina",
+      "text": "（我伸手去捞。捞月亮这种事，大家都说捞不到。）",
+      "do": "art_moon"
+    },
+    {
+      "who": "elaina",
+      "text": "（……捞起来了。凉凉的，没什么分量，还在往下滴水。）",
+      "do": "art_look_up"
+    },
+    {
+      "who": "elaina",
+      "text": "（天上那个还好端端地挂着。那我手里这个，是谁的？）"
+    }
+  ],
+  "client.arts.moon.stones": [
+    {
+      "who": "elaina",
+      "text": "（那股托着石头走路的力气还没有散。我伸出手，它就转到我这边来了。）",
+      "do": "art_moon"
+    },
+    {
+      "who": "elaina",
+      "text": "（像提着一桶月光。明明很沉，手却一点也不酸。）"
+    }
+  ],
+  "client.arts.moon.hint": "最圆的月亮不在天上。晴朗的夜里，去西边的芦苇池边站一会儿吧，别出声，也别乱动。",
+  "client.arts.moon.shy": "水里的月亮碎了。它好像在等我站住。",
+  "client.arts.moon.prompt": "伸手去够水里的月亮",
+  "client.arts.moon.tip.line": "井口压着一块圆石头。当初把它搬上去的人，一定没想过要再搬下来。",
+  "client.arts.moon.tip.task": "对准圆石头施放牵引魔法（{cast}），把它从井口提开",
+  "client.arts.moon.mark": "压着石头的井",
+  "client.arts.moon.lid": "推一推圆石头",
+  "client.arts.moon.lidStuck": "（它纹丝不动。我倒退了两步。）",
+  "client.arts.moon.done": "井里没有水。一块木板托着篮子升上来，提手上系着纸条：「提得动石头的人，请便。」",
+  "client.arts.kinkan.desc": "打出合咏、弹回攻击、打散护盾，都会攒下光。\n攒满以后按住 {ultimate}，在眼前竖起一道光柱。",
+  "client.arts.kinkan.learn": [
+    {
+      "who": "elaina",
+      "text": "（三张书页在包里碰到一起，自己排好了先后。）",
+      "do": "art_light"
+    },
+    {
+      "who": "elaina",
+      "text": "（背面的字连成了一句话：「前面写的都是引子。攒够了，就一口气念完。」）"
+    },
+    {
+      "who": "elaina",
+      "text": "（……写这本书的人，脾气一定不太好。）"
+    }
+  ],
+  "client.arts.kinkan.hint": "石碑旁的守页者，各守着一张书页。读到第三张，它们自己会接上话。",
+  "client.arts.kinkan.tip.line": "七枚墨印围着石碑浮了起来。打散一枚，另外六枚就把它补回去。",
+  "client.arts.kinkan.tip.task": "站进圈里，对准中间，按住 {ultimate}，把七枚一起打散",
+  "client.arts.kinkan.mark": "七枚墨印",
+  "client.arts.kinkan.weak": "墨印晃了晃，又聚拢了。",
+  "client.arts.kinkan.some": "散了 {n} 枚。剩下的又把它们补了回来。",
+  "client.arts.kinkan.done": "七枚墨印一起散成了雨点。这一回，谁也没来得及补谁。",
+  "client.arts.shikigami.count": "找到了 {n} 颗，还差 {left} 颗",
+  "client.arts.sun.count": "点亮了 {n} 处，还差 {left} 处",
+  "client.arts.kinkan.count": "读过了 {n} 页，还差 {left} 页",
+  "client.arts.keys.moon": "{cast} 提起　再按 {cast} 掷出　{attack} 放下",
+  "client.arts.keys.sun": "{cast} 光球　按住蓄满 → 光束",
+  "client.arts.keys.wings": "空中按住 {jump}",
+  "client.arts.keys.thread": "{thread}",
+  "client.arts.keys.rewind": "{rewind}",
+  "client.arts.keys.shikigami": "{summon}",
+  "client.arts.keys.kinkan": "攒满以后按住 {ultimate}",
+  "ui.glyph.shikigami": "纸",
+  "ui.glyph.kinkan": "光",
+  "ui.glyph.thread": "线",
+  "ui.glyph.rewind": "溯",
+  "ui.hint.moonThrow": "掷出",
+  "ui.hint.moonDrop": "放下",
+  "ui.hint.summon": "纸鸟",
+  "ui.hint.ultimate": "聚光",
+  "ui.controls.summon": "点按牵星线　按住放纸鸟",
+  "ui.controls.ultimate": "点按溯光　蓄满时按住聚光",
+  "ui.settings.key.summon": "星线 · 纸鸟",
+  "ui.settings.key.ultimate": "溯光 · 聚光",
+  "ui.hud.gaugeReady": "聚光",
+  "ui.hud.gauge": "光",
+  "ui.touch.btn.summon": "纸鸟",
+  "ui.touch.btn.ultimate": "聚光",
+  "ui.touch.key.summon": "「纸鸟」",
+  "ui.touch.key.ultimate": "「聚光」",
+  "ui.touch.guide.thread": "星线：轻点牵东西；学会纸鸟以后，按住就把它们放出来。",
+  "ui.touch.guide.rewind": "溯光：轻点让坏掉的东西复原；光攒满以后，按住就是聚光。",
+  "ui.spells.art.kinkan.name": "聚光",
+  "ui.spells.art.kinkan.desc": "把攒下的光一口气放出去，在眼前竖起一道光柱。",
+  "ui.spells.art.shikigami.name": "纸鸟",
+  "ui.spells.art.shikigami.desc": "手记折成的两只纸鸟。应战时替你去啄对手，平时替你捡东西。",
+  "ui.spells.art.wings.desc": "从高处跳下去，在空中展开光做的翅膀，借着风慢慢往下滑。",
+  "ui.spells.art.thread.name": "牵星线",
+  "ui.spells.art.thread.desc": "从魔杖尖牵出一缕金线，牵住木头、木箱这类东西，搬到想放的地方，还能系在一起。",
+  "ui.spells.art.rewind.name": "溯光",
+  "ui.spells.art.rewind.desc": "让一样东西的来路倒着流回去：倒下的树站起来，碎石合拢，烧焦的地方返青。",
+  "ui.spells.el.moon": "把远处的东西牵到身前，再送去别的地方。沉的也行。",
+  "ui.spells.el.sun": "留得住的光。照得亮路，也逼得退东西。",
+  "spells.book.shikigami.name": "纸鸟",
+  "spells.book.shikigami.small": "纸鸟",
+  "spells.book.shikigami.desc": "手记折成的两只纸鸟，绕着你飞。",
+  "spells.book.shikigami.smallDesc": "放出两只纸鸟。",
+  "spells.msg.cranesOut": "纸鸟已经在外面了",
+  "spells.book.sun.smallDesc": "留下一团光。",
+  "spells.book.moon.smallDesc": "把准星处的东西提到身前。再次施放可以掷出，{attack} 放下。"
+}

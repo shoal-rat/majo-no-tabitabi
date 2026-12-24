@@ -8,14 +8,28 @@ extends Node
 ##   reedBank  the cranes rise off the reeds (G.sys("life").spawn("cranes", x, z, true) when the life system has it)
 ##   mill      also recorded by a wind spell aimed at the sails from close by (d < 28, aimed, |dy − 5| < 13)
 ## The set pieces themselves are world builders (web world/builders/journey-waysides.js), not this system.
+## The passport is kept here too: which of the journey's places she is in, the countries she has been to.
 ##
 ##   var TN = G.sys("travel_notes")
 ##   TN.markers() → map pins (story's map provider) · TN.journal() → lore entries · TN.record(id) · TN.points
+##   place_at(x, z, lake) → "gate" … "" on open land · country_of(place) → its row in data/gen/episodes.json (static, data alone)
+## Event: country:enter {the country's row}, once, when she first comes to it.
+
+const LOOK := 0.25             # s between two looks at the place she is in
+const STAY := 0.7              # s in a place before it counts
+const FRESH := 12.0            # s in a place (out of talks) after which the card of its country waits for her next arrival
 
 var points: Array = []          # {id, x, z, angle, radius, pos}
 var by_id: Dictionary = {}
 var _handles: Array = []
 var ready_ok := false
+var _look_t := 0.0
+var _of = null                 # the journey (save state) the next three belong to
+var _place := ""               # the journey's place she is in ...
+var _stay := 0.0               # ... and for how long
+var _came := false             # she has come here, not begun or loaded her journey here
+var _news := ""                # the country stamped last, while it is still to be announced
+static var _walls: PackedVector2Array      # the City of Magic's wall, x and z
 
 
 func setup() -> void:
@@ -129,7 +143,82 @@ func _on_cast(ev) -> void:
 		record("mill")
 
 
-func _process(_dt: float) -> void:
+## The journey's place (data/gen/journey-map.json) whose ground (x, z) is, the smaller of two that overlap; "" on open land.
+## lake: the valley of the trial is under water (a dry one has no name). It needs no world: the title names the place of a
+## saved journey with it.
+static func place_at(x: float, z: float, lake := false) -> String:
+	var best := ""
+	var least := INF
+	var spots: Dictionary = G.data("journey-map", {}).get("JOURNEY_POI", {})
+	for id: String in spots:
+		var s: Dictionary = spots[id]
+		var r := float(s.r)
+		if r >= least or Vector2(x - float(s.x), z - float(s.z)).length() >= r:
+			continue
+		if (id == "bellcrown" and not _within_walls(x, z)) or (id == "trialLake" and not lake):
+			continue
+		best = id
+		least = r
+	return best
+
+
+## The city's circle reaches out over the road: one is in the city behind its wall.
+static func _within_walls(x: float, z: float) -> bool:
+	if _walls.is_empty():
+		var plan: Dictionary = G.data("bellcrown", {})
+		for p: Array in plan.BELL_WALL:
+			_walls.append(Vector2(float(p[0]) + float(plan.BELL.x), float(p[1]) + float(plan.BELL.z)))
+	return Geometry2D.is_point_in_polygon(Vector2(x, z), _walls)
+
+
+## The country a place belongs to (a row of data/gen/episodes.json COUNTRIES), {} for open land.
+static func country_of(place: String) -> Dictionary:
+	for c: Dictionary in G.data("episodes", {}).get("COUNTRIES", []):
+		if place in c.regions:
+			return c
+	return {}
+
+
+## The place is known from now on (its name on the map), and her passport gets the country's stamp, with the stamps of all
+## countries before it on the road: a journey that is further on already has been there. A new one she has come to is
+## announced as soon as nothing else is being told, not long after she came: later it would come out of the blue.
+func _travel(p: Vector3, dt: float) -> void:
+	var st := _state()
+	var W = G.sys("world")
+	var at := place_at(p.x, p.z, W != null and W.flooded)
+	if W:
+		W.region = at
+	if not is_same(st, _of) or at != _place:
+		_came = is_same(st, _of)
+		_of = st
+		_place = at
+		_stay = 0.0
+	_stay += dt
+	var c := country_of(at)
+	if _stay < STAY or c.is_empty():
+		return
+	_discovered()[at] = true
+	if not st.stamps.get(c.id, false):
+		for k: Dictionary in G.data("episodes", {}).COUNTRIES:
+			st.stamps[k.id] = 1
+			if k.id == c.id:
+				break
+		_news = c.id if _came else ""
+	if _news == c.id and _stay < FRESH and _quiet():
+		_news = ""
+		G.emit("country:enter", c)
+
+
+func _quiet() -> bool:
+	var S = G.sys("story")
+	var ui = G.sys("ui")
+	var C = G.sys("combat")
+	if (S and (S.busy or S.dialogue.active)) or (C and C.in_combat):
+		return false
+	return ui != null and not (ui.is_open or ui.talking or ui.card_on)
+
+
+func _process(dt: float) -> void:
 	if not ready_ok:
 		return
 	var sv = G.sys("save")
@@ -137,6 +226,10 @@ func _process(_dt: float) -> void:
 	if sv == null or not sv.started or G.mode != "play" or P == null or _state().is_empty():
 		return
 	var p: Vector3 = P.pos
+	_look_t -= dt
+	if _look_t <= 0.0:
+		_look_t = LOOK
+		_travel(p, LOOK)
 	for site in points:
 		if absf(p.x - site.x) < 32.0 and Vector2(p.x - site.x, p.z - site.z).length() < 32.0 and p.y - (site.pos as Vector3).y < 49.0:
 			var dk := key(site.id)

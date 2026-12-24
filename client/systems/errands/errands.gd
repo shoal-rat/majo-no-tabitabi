@@ -31,6 +31,7 @@ var giver_of: Dictionary = {}         # npc id -> errand row
 var root: Node3D
 const Ferry := preload("res://systems/errands/ferry.gd")
 const Guild := preload("res://systems/errands/guild.gd")
+const SearchHelp := preload("res://systems/quests/search_help.gd")
 var ferry
 var guild
 var travellers: ErrandTravellers
@@ -529,8 +530,19 @@ func say(script: String, npc: String, vars = null) -> Dictionary:
 	return r if r is Dictionary else {}
 
 
+## A talk heard to its end (or skipped). One that is cut off, because she leaves for the title in the middle of it, settles
+## nothing: the errand waits where it was.
+func _told(script: String, npc: String, vars = null) -> bool:
+	var r := await say(script, npc, vars)
+	return not r.get("aborted", false)
+
+
 func talk(npc: String) -> void:
 	if not can_talk():
+		return
+	var B = G.sys("byways")
+	if B and B.speaks_for(npc):          # one of ours who has a byway as well
+		await B.talk(npc)
 		return
 	talking = true
 	if npc == Ferry.NPC and ferry:
@@ -546,8 +558,7 @@ func talk(npc: String) -> void:
 	var s = step_of(id)
 	if npc == "greta":
 		if s == "deliver":
-			await say("er_letter_deliver", npc)
-			if step_of(id) == "deliver":
+			if await _told("er_letter_deliver", npc) and step_of(id) == "deliver":
 				advance(id)
 		else:
 			await say("er_letter_greta", npc)
@@ -555,11 +566,11 @@ func talk(npc: String) -> void:
 		return
 	if r == null:
 		var res := await say(id + "_offer", npc)
-		if id == "er_hat":
-			accept(id)       # the hat is already gone: she just goes
-			hat.launch()
-		elif res.get("result") == "yes" and knows(e):
+		# the hat is already gone: she just goes
+		if (id == "er_hat" or (res.get("result") == "yes" and knows(e))) and not res.get("aborted", false):
 			accept(id)
+			if id == "er_hat":
+				hat.launch()
 		talking = false
 		return
 	if str(r.get("s", "")) == "done":
@@ -570,8 +581,7 @@ func talk(npc: String) -> void:
 	var last := str(steps[steps.size() - 1])
 	if s == last and (id != "er_ford" or ford.across):
 		var vars = {"note": G.t("gameplay.wilds.note.1")} if id == "er_stars" else null
-		await say(id + "_" + str(s), npc, vars)
-		if step_of(id) == s:
+		if await _told(id + "_" + str(s), npc, vars) and step_of(id) == s:
 			complete(id)
 		talking = false
 		return
@@ -758,11 +768,18 @@ func _tracked() -> Dictionary:
 		if r == null or str(r.get("s", "")) != "active":
 			continue
 		var p = target(str(e.id))
-		var d := Vector2(p.x - P.pos.x, p.z - P.pos.z).length() if p is Vector3 else 0.0
-		if d < bd:
+		# an errand without one place (the stray stars) never outranks one she can walk to
+		var d := Vector2(p.x - P.pos.x, p.z - P.pos.z).length() if p is Vector3 else INF
+		if best == null or d < bd:
 			bd = d
 			best = e
 	return {"e": best, "d": bd} if best != null else {}
+
+
+## An uncollected star within the search card's reach: the only time "find the stars" speaks over the main quest.
+func _star_near() -> bool:
+	var w = G.sys("wilds")
+	return w != null and not SearchHelp.nearest_star(w.star_list, G.sys("player").pos).is_empty()
 
 
 func objective(id: String) -> String:
@@ -780,7 +797,8 @@ func tracker() -> Dictionary:
 	var Q = G.sys("quests")
 	var free: bool = Q == null or (Q.active() as Array).is_empty()
 	var id := str(tr.e.id)
-	if not free and float(tr.d) > float(D.get("TRACK_NEAR", 700)) and not (id == "er_hat" and hat.state == "fly"):
+	if not free and float(tr.d) > float(D.get("TRACK_NEAR", 700)) and not (id == "er_hat" and hat.state == "fly") \
+			and not (id == "er_stars" and step_of(id) == "stars" and _star_near()):
 		return {}
 	return {"source_id": id, "title": tt("title." + id), "objective": objective(id)}
 
@@ -853,7 +871,8 @@ var _npc_objs: Dictionary = {}
 
 func npc(id: String):
 	if not npcs.has(id) or travellers == null:
-		return null
+		var B = G.sys("byways")
+		return B.npc(id) if B else null   # the byways' people are asked for by the same door
 	if not _npc_objs.has(id):
 		var x := Npc.new()
 		x.id = id
@@ -863,7 +882,8 @@ func npc(id: String):
 
 
 func name_of(id: String):
-	return tt("name." + id) if npcs.has(id) else null
+	var B = G.sys("byways")
+	return tt("name." + id) if npcs.has(id) else (B.name_of(id) if B else null)
 
 
 func seen(id: String) -> bool:

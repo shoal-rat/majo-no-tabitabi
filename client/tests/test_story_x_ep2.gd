@@ -507,6 +507,11 @@ static func _route_step(R, id: String) -> void:
 			await KitRoute.step(R, id)   # the kit's race (K4 leaders); the route keeps behind the leader, so it loses
 		"c_e2_streetTile":
 			await _tile(R, id)
+		"c_e2_innHatch":
+			await _begin(R, id)
+			await R.f(60)      # three trays go by, then the glass wants a breath of wind
+			await KitRoute._cast(R, "wind", S.anchor(id.replace("innHatch", "grandHatch")) + Vector3(0, 0.3, 0))
+			await _drive(R, id)
 		"c_e2_deskBell":
 			await _web(R)._inn_in()
 			await _begin(R, id)
@@ -656,11 +661,15 @@ static func _by_hand(R, id: String, prompt: String, left: Callable, max_s := 75.
 
 ## Room to stand at p: nothing solid at the knees or the head, and the floor under her within a step.
 static func _open(R, p: Vector3) -> bool:
+	# a ball, not a point: a house is one closed mesh to the physics, and a point in its room counts as inside the wall
 	var ss: PhysicsDirectSpaceState3D = R.P.get_viewport().get_world_3d().direct_space_state
-	var q := PhysicsPointQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.25
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
 	for h in [0.5, 1.5]:
-		q.position = p + Vector3(0, h, 0)
-		if ss.intersect_point(q, 1).size() > 0:
+		q.transform = Transform3D(Basis(), p + Vector3(0, h, 0))
+		if ss.intersect_shape(q, 1).size() > 0:
 			return false
 	return absf(_floor(R, p + Vector3(0, 1.0, 0)) - p.y) < 1.2
 
@@ -920,17 +929,17 @@ static func _rewind_at(R, at: Vector3) -> void:
 	await R.dismount()
 	if craft and craft.mode != "off":
 		R.inp.sim_tap("thread")
-		await R.f(3)
+		await R.wait(0.05)
 	if craft and craft.rewind and craft.rewind.mode == "off":
 		R.inp.sim_tap("rewind")
-		await R.f(3)
+		await R.wait(0.05)
 	await R.aim_at(at)
 	await R.wait(0.3)
 	R.inp.sim_tap("attack")
 	await R.wait(2.4)
 	if craft and craft.rewind and craft.rewind.mode != "off":
 		R.inp.sim_tap("rewind")
-		await R.f(3)
+		await R.wait(0.05)
 	if R.cam:
 		R.cam.release()
 
@@ -953,8 +962,11 @@ static func _camp_fire(R, id: String) -> void:
 				if p is Object and str(p.get("type")) == "log_short":
 					out.append(p)
 		return out
+	# a branch that breaks lies where it was again within two seconds: always wait for all three
+	var three := func(): return S.dialogue.active or branches.call().size() >= 3
 	await _lines_until(R, func(): return not S.dialogue.active and branches.call().size() >= 3)
-	for k in 3:
+	for k in 4:
+		await R.until(three, 4.0)
 		for p in branches.call():
 			if _flat(p.global_position, ring) > 1.45:
 				await _thread_to(R, p, ring)
@@ -962,6 +974,7 @@ static func _camp_fire(R, id: String) -> void:
 		if S.dialogue.active:
 			break
 	await _hands_free(R)
+	await R.until(three, 4.0)
 	var out_ring := func() -> Array:
 		var o: Array = []
 		for p in branches.call():

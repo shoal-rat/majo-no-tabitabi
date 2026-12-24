@@ -9,7 +9,8 @@
      "id": "c_e2_campDusk",
      "kind": "reach",
      "anchor": "c_e2_camp",
-     "r": 14
+     "r": 14,
+     "dy": 12
     },
     {
      "id": "c_e2_campFire",

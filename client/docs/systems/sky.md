@@ -190,6 +190,28 @@ testing again. This also handles a fixed refresh rate below the requested one. T
 the Android window, HUD and pointer transforms keep their size. The native ceiling comes from
 `Handheld.render_size`. The Web budget comes from the actual browser drawing buffer.
 
+## Scene resolution on the desktop
+
+`systems/sky/frame_governor.gd` gives up pixels of the 3D view before frames are lost; the HUD, the text and the pointer
+keep the window's full resolution. It is fed with the time between two frames of play (the engine reads no GPU times on
+Metal) and judges the mean of 0.6 s, without its longest frame.
+
+- Two looks over 18.1 ms: one step down, as far as the time asks for (x 0.82 to 0.94 a side, never under 1280x720).
+- 5 s at or under 17.3 ms: one step up (x 1.09). If that costs the frame rate it is taken back and the next try waits
+  twice as long, 90 s at most.
+- Two steps down that bring nothing (the processor or the display is the narrow place): the detail comes back and stays.
+- A window larger than 1080p starts with 1080p's pixels and climbs from there. A stall, a menu, a scene or a window
+  behind another one starts the count afresh.
+
+`render/upscale.gdshader` brings the picture back to the window: a cubic over the twelve nearest pixels whose kernel lies
+along the edge it finds there (the gradient tensor of the four nearest pixels), held within the four nearest pixels'
+range. At full size it passes the picture through. `--view-scale=0.77` fixes a scale for captures and probes, which
+otherwise always draw the size they ask for.
+
+Settings (desktop, video page): `adaptive` switches the governor, `cap60` caps the frame rate at 60 or at a whole part of
+the screen's own rate (`MvSettings.steady_rate`: 120 Hz 60, 144 Hz 72). `tests/test_web_resolution.gd` runs the governor
+against machines of a given strength.
+
 ## Portrait camera
 
 The HDR camera reuses eligible head positions on narrow lenses. Explicit camera attributes take precedence.

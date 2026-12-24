@@ -5,6 +5,9 @@ extends Node
 
 signal booted
 signal mode_changed(mode: String)
+## Once per frame the game runs, ahead of every system. Unlike SceneTree.process_frame it stands still in a pause, so a
+## story loop that counts time or moves something waits on this one: `await G.frame`.
+signal frame
 
 const SYSTEMS_MANIFEST := "res://systems.json"
 const LOCALE := "zh_CN"
@@ -17,11 +20,16 @@ var version: String = ""
 ## User args after `--` on the command line: `-- --key=value --flag` → {key: "value", flag: "1"}. Tests and captures use them.
 var params: Dictionary = {}
 ## boot | title | play | talk | menu | cutscene | ending
+## "menu" pauses the tree: the interface, sound, input and saving run on (PROCESS_MODE_ALWAYS), the world stands still.
 var mode: String = "boot":
 	set(v):
 		if v == mode:
 			return
 		mode = v
+		if is_inside_tree():
+			get_tree().paused = v == "menu"
+		if v == "menu":
+			Engine.time_scale = 1.0   # a hit-stop or slow beat it cut into must not slow the pages
 		mode_changed.emit(v)
 ## The active quality tier (a row of data/quality.json): name, render scale, shadow size, view distance, flora density …
 var quality: Dictionary = {}
@@ -40,6 +48,7 @@ var booted_ok := false
 
 
 func _ready() -> void:
+	process_priority = -1000
 	version = str(ProjectSettings.get_setting("application/config/version", "0"))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--"):
@@ -78,6 +87,10 @@ func _ready() -> void:
 		add_child(load("res://core/smoke.gd").new())
 
 
+func _process(_dt: float) -> void:
+	frame.emit()
+
+
 ## Capture runs (`-- --offscreen [--size=1920x1080]`, used by tools/shot.sh): the game renders at the full size into the
 ## root viewport (content scale "viewport"), while the OS window is 1×1 px, borderless, unfocusable and parked off the
 ## screen. Captures read the viewport texture, so nothing shows up or takes focus on the maintainer's desktop.
@@ -114,6 +127,7 @@ func preparing_title() -> bool:
 func start(world: Node3D, ui: CanvasLayer) -> void:
 	world_root = world
 	ui_root = ui
+	ui.process_mode = Node.PROCESS_MODE_ALWAYS   # pages open and close over the paused world
 	quality = _pick_quality()
 	# An earlier system may yield while its title is already interactive.
 	# Keep every later system discoverable, but don't tick it before setup.

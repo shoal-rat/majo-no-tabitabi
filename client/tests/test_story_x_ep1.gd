@@ -91,8 +91,10 @@ func _order() -> void:
 		"c_e1_day1", "c_e1_logs", "c_e1_day4", "c_e1_geckos", "c_e1_day9", "c_e1_spider", "c_e1_day15", "c_e1_greens",
 		"c_e1_day22", "c_e1_day29", "invitation", "c_e1_clap", "storm", "c_e1_breakdown", "honest", "c_e1_hearth", "c_e1_cook",
 		"c_e1_kettle", "c_e1_stove", "c_e1_weeds",
-		"c_e1_spring", "c_e1_summer", "c_e1_autumn", "c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3",
-		"c_e1_theory4", "c_e1_theory5", "c_e1_theory6", "c_e1_eave", "c_e1_chase", "c_e1_chaseRun", "c_e1_night", "c_e1_nightFly",
+		"c_e1_spring", "c_e1_springThaw", "c_e1_summer", "c_e1_summerIce", "c_e1_autumn", "c_e1_autumnSteam",
+		"c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3",
+		"c_e1_theory4", "c_e1_theory5", "c_e1_theory6", "c_e1_eave", "c_e1_winterRime", "c_e1_chase", "c_e1_chaseRun",
+		"c_e1_night", "c_e1_nightFly",
 		"c_e1_nightSky", "practice", "duel", "invest", "c_e1_walkBack",
 		"c_e1_packing", "c_e1_trunk", "c_e1_turn",
 		"c_e1_glade", "c_e1_home", "c_e1_pack", "c_e1_mirror", "c_e1_door", "c_e1_roadBread", "c_e1_roadCool",
@@ -1161,13 +1163,13 @@ static func _mirror(R, B) -> void:
 	if not live0:
 		return
 	R.ok(R.sv.flag("c_e1_robe"), "mirror: the robe on")
-	# a turn in front of it: the stick sweeps round, a few frames a step
+	# a turn in front of it: the stick sweeps round, 0.08 s a step
 	for k in 36:
 		if not bool(Y._turn.on):
 			break
 		var ang := k * PI / 6.0
 		R.inp.sim_move(cos(ang) * 0.35, sin(ang) * 0.35)
-		await R.f(5)
+		await R.wait(0.08)
 	R.inp.sim_move(0, 0)
 	await R.read(func(): return R.step() != id)
 	R.ok(R.step() != id, "mirror: a turn round in front of it (%.0f deg)" % rad_to_deg(float(Y._turn.sum)))

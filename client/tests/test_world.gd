@@ -189,9 +189,9 @@ func run(t) -> void:
 	lm.update(Vector3(5000, 33, 5000), 1.0, 0.016, w)
 	t.ok(lm.night_k > 0.99 and lm.used >= 1 and lm.bakes >= 1, "night: the map is baked (used %d, bakes %d)" % [lm.used, lm.bakes])
 	var lbox: Vector4 = RenderingServer.global_shader_parameter_get("mv_lamp_box") if RenderingServer.global_shader_parameter_get("mv_lamp_box") != null else lm._box
-	var lu := Vector2((5000.0 - lbox.x) * lbox.z, (5000.0 - lbox.y) * lbox.z)
-	var lpx: Color = lm._img.get_pixel(int(lu.x * 128.0), int(lu.y * 128.0))
-	t.ok(lpx.r > 1.0 and absf(lpx.a / (lpx.r * 0.2126 + lpx.g * 0.7152 + lpx.b * 0.0722) - 33.0) < 0.5, "pool under the lantern, lamp height in alpha (%s)" % lpx)
+	var lpx: Color = lm._img.get_pixel(int(5000.0 - lbox.x), int(5000.0 - lbox.y))
+	var over := lpx.b / (lpx.r + lpx.g)
+	t.ok(lpx.r > 1.0 and lpx.g == 0.0 and absf(over + lbox.z - 33.0) < 0.5 and absf(lpx.a / (lpx.r + lpx.g) - over * over) < 0.1, "a pool of flame under the lantern, its height and spread beside it (%s)" % lpx)
 	lm.update(Vector3(5000, 33, 5000), 0.0, 0.016, w)
 	t.ok(lm.night_k == 0.0, "day: no pools")
 	lmi.queue_free()
@@ -390,7 +390,9 @@ func _facades(t, w) -> void:
 		verts += item.mesh.surface_get_array_len(0)
 	t.ok(bound and surfaces.size() == row.mats.size(), "all facade pieces retain their materials")
 	t.ok(pieces > surfaces.size() and pieces < 3 * surfaces.size(), "bounded draw count for dense skyline")
-	t.eq(tris, int(row.tris), "whole city tile triangle count preserved")
+	# eight triangles for each little roof that data/world_fixes.json takes out of a balcony
+	var cut: Array = t.root.get_node("G").data("world_fixes", {}).cuts["1_7"]
+	t.eq(tris + 8 * cut.size(), int(row.tris), "whole city tile triangle count preserved")
 	t.ok(verts == int(row.verts) and verts < 2 * tris, "duplicate corners compacted")
 
 
@@ -436,6 +438,8 @@ func _plots(t, w) -> void:
 ## workers, and what they make is what the main thread would have made.
 func _outfits(t, w) -> void:
 	var key := "18_8"                                          # the three mills
+	# stand by them: from anywhere else the next scan drops the chunk again while it is still being finished
+	await _view(t, t.root.get_node("G"), Vector3(2176, w.height_at(2176, -384), -384))
 	var n = w._static.get(key)
 	if n is Node3D:
 		w._drop_static(key)

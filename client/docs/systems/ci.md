@@ -133,9 +133,18 @@ texture, re-record in that change.
 
 ## The test runner
 
-`tests/runner.gd`: a test file that fails to parse is a failure (it used to stall the runner, which would have held a
-CI job until its timeout); `--file-timeout=<s>` (default 900 s) fails a file that never finishes and quits; each
-file prints its time (`PASS test_audio.gd (31.2 s)`).
+`tools/test.sh` (one process) and `tools/test_shards.sh n` (every n-th file in each of n processes) run
+`tests/runner.gd` with `--fixed-fps 60`: a frame is 1/60 s of game time on any machine and under any load, so a test
+that counts frames always waits the same time. Started by hand it needs the same option.
+
+- A test file that fails to parse is a failure, and so is any script error in the game while a file runs: Godot leaves
+  the function it happens in and goes on, so the checks behind it would be missing without a word.
+- A run whose log has no `tests:` line has failed: Godot exits with 0 even when the script does not load.
+- `await t.boot()` gives each file the game as it is after a boot. If the file before it began a journey or changed a
+  setting, the game is built anew (about 8 s); else only the switches go back (keys held, pad, time scale, page, camps,
+  the test arena).
+- `--file-timeout=<s>` (default 900 s of real time) fails a file that never finishes and quits; each file prints its
+  time (`PASS test_audio.gd (31.2 s)`).
 
 `default_bus_layout.tres` carries a fixed uid in its header: a clean import used to write a random one into it, so
 every fresh checkout was dirty after the import.

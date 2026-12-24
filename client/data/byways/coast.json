@@ -1,0 +1,645 @@
+[
+	{
+		"id": "loose_pages",
+		"giver": "bw_lucie",
+		"offer": { "when": { "passed": "apprentice.c_e1_herbs" }, "start": "pages" },
+		"vars": { "torn": 0, "good": 0 },
+		"nodes": {
+			"pages": {
+				"all": [
+					{
+						"k": "fight",
+						"as": "knead",
+						"at": { "p": [2094, 190] },
+						"foes": [{ "t": "paper", "n": 1, "r": 0.2, "hp": 0.4 }],
+						"word": "byways.loose_pages.word.knead",
+						"tame": true,
+						"wind": "torn",
+						"got": "byways.loose_pages.got.knead"
+					},
+					{
+						"k": "settle",
+						"as": "wait",
+						"at": { "p": [2060, 189] },
+						"prop": "page",
+						"word": "byways.loose_pages.word.wait",
+						"need": 7,
+						"wind": "torn",
+						"got": "byways.loose_pages.got.wait"
+					},
+					{
+						"k": "chase",
+						"as": "bake",
+						"path": [{ "p": [2050, 168], "y": 1.5 }, { "p": [2064, 152], "y": 1.5 }, { "p": [2088, 158], "y": 1.5 }],
+						"prop": "page",
+						"word": "byways.loose_pages.word.bake",
+						"v": 10,
+						"stay": 3.2,
+						"shy": 6.5,
+						"catch": 2.6,
+						"hold": 0.5,
+						"lose": 70,
+						"wind": "torn",
+						"got": "byways.loose_pages.got.bake",
+						"else_do": [{ "var": { "torn": "+1", "worn": 1 } }],
+						"else": { "k": "visit", "as": "tired", "at": { "p": [2064, 153.4] }, "press": "pick", "got": "byways.loose_pages.got.bake" }
+					}
+				],
+				"next": [{ "if": "torn>=1", "to": "missing" }, { "to": "bring" }]
+			},
+			"bring": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_whole" }], "next": [{ "to": "bake" }] },
+			"missing": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_torn" }], "next": [{ "to": "bake" }] },
+			"bake": {
+				"music": "home",
+				"all": [
+					{
+						"k": "bake",
+						"mark": "loose_ovens",
+						"as": "loaves",
+						"ovens": [
+							{ "at": { "p": [2050, 168] }, "face": 0.8, "t": 24, "name": "byways.loose_pages.oven.old" },
+							{ "at": { "p": [2064, 152] }, "face": 0.1, "t": 16, "name": "byways.loose_pages.oven.maybe" },
+							{ "at": { "p": [2088, 158] }, "face": -0.7, "t": 10, "name": "byways.loose_pages.oven.hot" }
+						],
+						"open": 7,
+						"dough": 5,
+						"need": 3,
+						"var": "good",
+						"pale": "byways.loose_pages.pale",
+						"burnt": "byways.loose_pages.burnt"
+					}
+				],
+				"next": [{ "to": "taste" }]
+			},
+			"taste": { "all": [{ "k": "talk", "npc": "bw_lucie", "dlg": "loose_pages_taste" }], "next": [{ "if": "torn>=1", "to": "end:torn" }, { "to": "end:whole" }] }
+		},
+		"ends": {
+			"whole": { "reward": { "dust": 45, "items": { "sun_tea": 1 } }, "effects": [{ "world": { "id": "bread_knoll", "v": "whole" } }], "unlock": ["lantern_load", "mill_song"] },
+			"torn": { "reward": { "dust": 35, "items": { "dango": 1 } }, "effects": [{ "world": { "id": "bread_knoll", "v": "$bread" } }], "unlock": ["lantern_load", "mill_song"] }
+		}
+	},
+	{
+		"id": "lantern_load",
+		"giver": "bw_quint",
+		"offer": { "when": { "byway": "loose_pages", "hour": [16, 19.5], "dry": true }, "start": "carry" },
+		"vars": { "lit": 6, "where": "pier" },
+		"nodes": {
+			"carry": {
+				"all": [
+					{
+						"k": "carry",
+						"to": { "lm": "sea_pier", "x": 0, "z": -3, "r": 9 },
+						"n": 6,
+						"grip": 8.5,
+						"var": "lit",
+						"gusts": [
+							{ "at": { "p": [2158, 316] }, "dir": [-0.3, 1], "r": 15, "every": 9, "for": 3.2, "s": 26 },
+							{ "at": { "p": [2232, 330] }, "dir": [0.4, 1], "r": 15, "every": 8, "phase": 3, "for": 3, "s": 28 },
+							{ "at": { "p": [2305, 340] }, "dir": [-1, 0.35], "r": 16, "every": 7.5, "phase": 5, "for": 2.8, "s": 30 }
+						]
+					}
+				],
+				"next": [{ "if": "lit>=4", "to": "where" }, { "to": "search" }],
+				"fail": { "to": "search", "do": [{ "var": { "lit": 0 } }] }
+			},
+			"search": {
+				"all": [
+					{
+						"k": "search",
+						"area": { "lm": "sea_pier", "x": 0, "z": 34, "r": 46 },
+						"n": 3,
+						"prop": "lantern",
+						"lift": 0,
+						"air": true,
+						"prompt": "pick",
+						"var": "lit",
+						"reach": 3.4,
+						"sfx": "chime",
+						"found": "byways.lantern_load.found",
+						"spots": [
+							{ "lm": "sea_pier", "x": -16, "z": 30, "y": 4.2, "abs": true },
+							{ "lm": "sea_pier", "x": 14, "z": 38, "y": 6.5, "abs": true },
+							{ "lm": "sea_pier", "x": -6, "z": 52, "y": 5.0, "abs": true },
+							{ "lm": "sea_pier", "x": 24, "z": 22, "y": 3.6, "abs": true },
+							{ "lm": "sea_pier", "x": 3, "z": 66, "y": 8.0, "abs": true }
+						]
+					}
+				],
+				"next": [{ "to": "where" }]
+			},
+			"where": { "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_where", "var": "said" }], "next": [{ "to": "hang" }] },
+			"hang": {
+				"music": "dusk",
+				"all": [
+					{
+						"k": "put",
+						"by": "where",
+						"n": "lit",
+						"prop": "crook",
+						"prompt": "hang",
+						"sfx": "chime",
+						"tune": [0.8, 0.9, 1.0, 1.2, 1.34, 1.6],
+						"do": [{ "world": { "id": "pier_lamps", "n": "lit", "v": "$where" } }],
+						"spots": {
+							"pier": [
+								{ "lm": "sea_pier", "x": 1.2, "z": 0.05, "y": 2.05, "abs": true },
+								{ "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
+								{ "lm": "sea_pier", "x": 1.2, "z": 7.25, "y": 2.05, "abs": true },
+								{ "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
+								{ "lm": "sea_pier", "x": 1.2, "z": 14.45, "y": 2.05, "abs": true },
+								{ "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
+							],
+							"slope": [
+								{ "p": [2312, 338.6] },
+								{ "p": [2321.5, 341.8] },
+								{ "p": [2330.7, 342.9] },
+								{ "p": [2338.6, 344.2] },
+								{ "p": [2346.5, 345.6] },
+								{ "p": [2354.0, 347.0] }
+							],
+							"both": [
+								{ "p": [2321.5, 341.8] },
+								{ "p": [2338.6, 344.2] },
+								{ "p": [2354.0, 347.0] },
+								{ "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
+								{ "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
+								{ "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
+							]
+						}
+					}
+				],
+				"next": [{ "to": "dusk" }]
+			},
+			"dusk": { "when": { "hour": [19.6, 5] }, "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_dusk" }], "next": [{ "to": "guide" }] },
+			"guide": {
+				"when": { "hour": [19.6, 5] },
+				"music": "tide",
+				"all": [
+					{
+						"k": "guide",
+						"by": "where",
+						"from": {
+							"pier": { "lm": "sea_pier", "x": -34, "z": 116, "water": true },
+							"both": { "lm": "sea_pier", "x": 46, "z": 146, "water": true },
+							"slope": { "lm": "sea_pier", "x": -52, "z": 184, "water": true }
+						},
+						"to": { "lm": "sea_pier", "x": 0, "z": 22.6, "water": true, "r": 13, "face": 1.5708 },
+						"v": 4.6,
+						"see": 26,
+						"low": 12,
+						"call": { "sfx": "bell_small", "every": 4.2, "vol": 1.0, "pitch": 0.75 },
+						"seen": "byways.lantern_load.seen",
+						"do": [{ "world": "pier_boat" }]
+					}
+				],
+				"next": [{ "to": "last" }]
+			},
+			"last": { "all": [{ "k": "talk", "npc": "bw_quint", "dlg": "lantern_load_lit" }], "next": [{ "if": "lit>=5", "to": "end:bright" }, { "to": "end:few" }] }
+		},
+		"ends": {
+			"bright": { "reward": { "dust": 60, "items": { "sun_tea": 1 } }, "unlock": ["more_sheep", "shy_boat"] },
+			"few": { "reward": { "dust": 40, "items": { "dango": 1 } }, "unlock": ["more_sheep", "shy_boat"] }
+		}
+	},
+	{
+		"id": "mill_song",
+		"giver": "bw_nora",
+		"offer": { "when": { "passed": "apprentice.c_e1_vane" }, "start": "listen" },
+		"nodes": {
+			"listen": {
+				"all": [
+					{
+						"k": "listen",
+						"as": "big",
+						"source": { "p": [2226.8, -439.4] },
+						"r": 5,
+						"hold": 4,
+						"call": { "sfx": "koto", "every": 3.4, "pitch": 0.63, "vol": 0.8 },
+						"loop": "wind_loop",
+						"vol": 0.35,
+						"pitch": 0.6,
+						"tone": 0.63,
+						"got": "byways.mill_song.got.big"
+					},
+					{
+						"k": "listen",
+						"as": "mid",
+						"source": { "p": [2222.4, -418.4] },
+						"r": 5,
+						"hold": 4,
+						"call": { "sfx": "koto", "every": 2.2, "pitch": 0.94, "vol": 0.8 },
+						"loop": "wind_loop",
+						"vol": 0.3,
+						"pitch": 0.85,
+						"tone": 0.94,
+						"got": "byways.mill_song.got.mid"
+					},
+					{
+						"k": "listen",
+						"as": "small",
+						"source": { "p": [2244.4, -444.4] },
+						"r": 5,
+						"hold": 4,
+						"call": { "sfx": "koto", "every": 1.3, "pitch": 1.26, "vol": 0.8 },
+						"loop": "wind_loop",
+						"vol": 0.3,
+						"pitch": 1.15,
+						"tone": 1.26,
+						"got": "byways.mill_song.got.small"
+					}
+				],
+				"next": [{ "to": "tune" }]
+			},
+			"tune": {
+				"all": [
+					{ "k": "spin", "as": "big", "i": 0, "hold": 5, "keep": "m0", "at": { "p": [2226.8, -439.4] } },
+					{ "k": "spin", "as": "mid", "i": 1, "hold": 5, "keep": "m1", "at": { "p": [2222.4, -418.4] } },
+					{ "k": "spin", "as": "small", "i": 2, "hold": 5, "keep": "m2", "at": { "p": [2244.4, -444.4] } }
+				],
+				"next": [{ "to": "song" }],
+				"fail": { "to": "cloth" }
+			},
+			"cloth": {
+				"all": [
+					{
+						"k": "chase",
+						"path": [
+							{ "p": [2222, -428], "y": 2.2 },
+							{ "p": [2210, -414], "y": 1.6 },
+							{ "p": [2198, -404], "y": 1.6 },
+							{ "p": [2183, -398], "y": 1.8 },
+							{ "p": [2170, -412], "y": 1.8 },
+							{ "p": [2160, -400], "y": 0.5 }
+						],
+						"prop": "sail_cloth",
+						"v": 8.5,
+						"shy": 8,
+						"catch": 3.4,
+						"hold": 0.6,
+						"lose": 80,
+						"loop": false,
+						"else": { "k": "visit", "as": "tired", "at": { "p": [2160, -400] }, "press": "pick", "r": 3 }
+					}
+				],
+				"next": [{ "to": "mend" }]
+			},
+			"mend": { "all": [{ "k": "talk", "npc": "bw_nora", "dlg": "mill_song_mend" }], "next": [{ "to": "again" }] },
+			"again": {
+				"all": [
+					{ "k": "spin", "as": "big", "i": 0, "hold": 5, "keep": "m0", "safe": true, "at": { "p": [2226.8, -439.4] } },
+					{ "k": "spin", "as": "mid", "i": 1, "hold": 5, "keep": "m1", "safe": true, "at": { "p": [2222.4, -418.4] } },
+					{ "k": "spin", "as": "small", "i": 2, "hold": 5, "keep": "m2", "safe": true, "at": { "p": [2244.4, -444.4] } }
+				],
+				"next": [{ "to": "song" }]
+			},
+			"song": { "all": [{ "k": "talk", "npc": "bw_nora", "dlg": "mill_song_song" }], "next": [{ "to": "ride" }] },
+			"ride": {
+				"music": "flight",
+				"all": [
+					{
+						"k": "rise",
+						"at": { "p": [2205, -436] },
+						"notes": [
+							[5.4, 6.5, 7.8, 0.63],
+							[8.9, 12.7, -0.7, 0.75],
+							[3.6, 18.9, -7.6, 0.84],
+							[-4.5, 25.1, -6.4, 0.94],
+							[-7.3, 31.3, 0.6, 1.12],
+							[-2.8, 37.5, 6.1, 1.26],
+							[3.6, 43.7, 5.1, 1.5],
+							[22, 38, -16, 1.5],
+							[46, 31, -13, 1.26],
+							[52, 23, 6, 1.12],
+							[40, 16, 20, 0.94],
+							[29, 8.5, 10, 0.63]
+						],
+						"r": 5.5,
+						"up": { "r": 13, "height": 54, "strength": 11 }
+					}
+				],
+				"next": [{ "to": "last" }]
+			},
+			"last": { "all": [{ "k": "talk", "npc": "bw_grandpa", "dlg": "mill_song_last" }], "next": [{ "if": "song==night", "to": "end:night" }, { "to": "end:day" }] }
+		},
+		"ends": {
+			"day": { "reward": { "dust": 55, "items": { "dango": 2 } }, "effects": [{ "world": { "id": "mill_song", "v": "day" } }], "unlock": ["more_sheep"] },
+			"night": { "reward": { "dust": 55, "items": { "dango": 2 } }, "effects": [{ "world": { "id": "mill_song", "v": "night" } }], "unlock": ["more_sheep"] }
+		}
+	},
+	{
+		"id": "shy_boat",
+		"giver": "bw_simon",
+		"rumour_r": 80,
+		"offer": { "when": { "byway": "lantern_load", "hour": [6, 20] }, "start": "over" },
+		"nodes": {
+			"over": {
+				"all": [
+					{
+						"k": "ferry",
+						"npc": "bw_adele",
+						"from": { "p": [-1236, 606], "water": true, "y": 0.56 },
+						"to": { "p": [-1211, 590.6], "r": 5 },
+						"scream": 7.0,
+						"var": "way",
+						"timber": [{ "p": [-1229, 612], "water": true }, { "p": [-1243, 600], "water": true }],
+						"cry": "byways.shy_boat.cry",
+						"wet": "byways.shy_boat.wet",
+						"dlg": "shy_boat_rock"
+					}
+				],
+				"next": [{ "to": "shore" }]
+			},
+			"shore": { "all": [{ "k": "talk", "npc": "bw_adele", "dlg": "shy_boat_shore" }], "next": [{ "to": "wait" }] },
+			"wait": {
+				"enter": [{ "unworld": "shy_sulk" }],
+				"all": [
+					{
+						"k": "shy",
+						"prop": "eye_boat",
+						"from": { "p": [-1196, 622], "water": true },
+						"to": { "p": [-1189.4, 595.4], "water": true },
+						"stand": { "p": [-1190, 591.4], "r": 5 },
+						"v": 1.9,
+						"back": 9,
+						"says": [[0.12, "byways.shy_boat.w1"], [0.42, "byways.shy_boat.w2"], [0.74, "byways.shy_boat.w3"]],
+						"nudged": "byways.shy_boat.nudged"
+					}
+				],
+				"next": [{ "to": "moor" }]
+			},
+			"moor": {
+				"enter": [{ "stand": "shy_in" }],
+				"all": [{ "k": "talk", "npc": "bw_simon", "dlg": "shy_boat_moor", "var": "rope" }],
+				"next": [{ "if": "rope==own", "to": "end:own" }, { "to": "end:loose" }]
+			}
+		},
+		"ends": {
+			"loose": { "reward": { "dust": 45, "items": { "salt_mussels": 2 } }, "effects": [{ "unworld": "shy_in" }, { "world": { "id": "shy_boat", "v": "loose" } }] },
+			"own": { "reward": { "dust": 45, "items": { "salt_mussels": 2 } }, "effects": [{ "unworld": "shy_in" }, { "world": { "id": "shy_boat", "v": "own" } }] }
+		}
+	},
+	{
+		"id": "yesterday_fish",
+		"giver": "bw_bern",
+		"rumour_r": 80,
+		"offer": { "when": { "done": "apprentice", "hour": [5, 18] }, "start": "line" },
+		"nodes": {
+			"line": {
+				"music": "ash",
+				"all": [
+					{
+						"k": "fish",
+						"mark": "bern_rod",
+						"catch": [
+							{ "what": "lost_glove", "size": 1.3, "say": "byways.yesterday_fish.up.glove", "pull": 0.12, "beat": 2.0, "secs": 5.5 },
+							{ "what": "lost_umbrella", "say": "byways.yesterday_fish.up.umbrella", "pull": 0.3, "beat": 1.5, "secs": 8.0 }
+						]
+					}
+				],
+				"next": [{ "to": "last" }]
+			},
+			"last": {
+				"enter": [{ "say": { "dlg": "yesterday_fish_last", "npc": "bw_bern" } }],
+				"all": [
+					{
+						"k": "fish",
+						"mark": "bern_rod",
+						"catch": [{ "what": "said", "arg": "byways.yesterday_fish.words", "say": "byways.yesterday_fish.up.said", "pull": 0.24, "beat": 3.1, "secs": 10.0 }]
+					}
+				],
+				"next": [{ "to": "word" }]
+			},
+			"word": { "all": [{ "k": "talk", "npc": "bw_bern", "dlg": "yesterday_fish_word", "var": "word" }], "next": [{ "if": "word==come", "to": "throw" }, { "to": "end:keep" }] },
+			"throw": {
+				"all": [{ "k": "talk", "at": { "p": [676.2, -1009.0] }, "lift": 0.9, "r": 2.8, "prompt": "throw", "dlg": "yesterday_fish_throw" }],
+				"next": [{ "to": "end:come" }]
+			}
+		},
+		"ends": {
+			"come": {
+				"reward": { "dust": 50, "items": { "yesterday_bread": 2 } },
+				"effects": [{ "sfx": { "id": "splash", "p": [690, -1003], "vol": 0.5 } }, { "world": { "id": "yesterday_rod", "v": "come" } }],
+				"unlock": []
+			},
+			"keep": { "reward": { "dust": 50, "items": { "yesterday_bread": 2 } }, "effects": [{ "world": { "id": "yesterday_rod", "v": "keep" } }], "unlock": [] }
+		}
+	},
+	{
+		"id": "tide_choir",
+		"giver": "bw_constance",
+		"rumour_r": 100,
+		"offer": { "when": { "done": "mages", "hour": [8, 19.4] }, "start": "first" },
+		"nodes": {
+			"first": {
+				"music": "tide",
+				"all": [
+					{
+						"k": "perform",
+						"mark": "tide_seals",
+						"stand": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 },
+						"eye": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 4.7, "z": -7.6, "y": 2.4 },
+						"look": { "p": [-184.0, 0.4, 755.0] },
+						"beat": 0.62,
+						"verse": [[0, [0, 1, 2, 3, 4], 1.0], [2, 1, 1.25], [4, 2, 1.5], [6, 1, 1.25], [8, [0, 1, 2, 3, 4], 1.0], [10, 3, 1.125], [12, 4, 0.75], [14, [0, 1, 2, 3, 4], 1.0]],
+						"echo": [[1, 5, 1.0], [3, 5, 1.25], [5, 5, 1.5], [7, 5, 1.25], [9, 5, 1.0], [11, 5, 1.125], [13, 5, 0.75], [15, 5, 1.0]],
+						"again": "byways.tide_choir.again"
+					}
+				],
+				"next": [{ "to": "why" }]
+			},
+			"why": { "all": [{ "k": "talk", "npc": "bw_constance", "dlg": "tide_choir_why" }], "next": [{ "to": "ear" }] },
+			"ear": {
+				"all": [{ "k": "listen", "source": { "p": [-233.4, 797.6], "water": true }, "r": 5.5, "hold": 6.0, "dy": 6 }],
+				"done": [{ "toast": "byways.tide_choir.heard" }],
+				"next": [{ "to": "told" }]
+			},
+			"told": { "all": [{ "k": "talk", "npc": "bw_constance", "dlg": "tide_choir_told", "var": "seat" }], "next": [{ "if": "seat==near", "to": "fish" }, { "to": "dusk" }] },
+			"fish": {
+				"all": [
+					{
+						"k": "talk",
+						"at": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 4.4, "z": -1.4 },
+						"lift": 0.5,
+						"r": 2.4,
+						"prompt": "herring",
+						"dlg": "tide_choir_fish"
+					}
+				],
+				"next": [{ "to": "lure" }]
+			},
+			"lure": {
+				"all": [{ "k": "put", "prop": "herring", "prompt": "lure", "sfx": "splash", "lift": 0.52, "r": 3.4, "spots": [{ "p": [-163.4, 746.8], "water": true }] }],
+				"next": [{ "to": "dusk" }]
+			},
+			"dusk": {
+				"music": "dusk",
+				"when": { "hour": [18.0, 20.6] },
+				"all": [
+					{
+						"k": "perform",
+						"mark": "tide_seals",
+						"stand": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 },
+						"eye": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 4.7, "z": -7.6, "y": 2.4 },
+						"look": { "p": [-184.0, 0.4, 755.0] },
+						"beat": 0.62,
+						"by": "seat",
+						"verse": {
+							"first": [[0, 5, 1.0], [2, 5, 1.25], [4, 5, 1.5], [6, 5, 1.875], [8, 5, 1.6875], [10, 5, 1.5], [12, 5, 1.25], [14, 5, 1.125], [16, [0, 1, 2, 3, 4, 5], 1.0]],
+							"near": [
+								[0, 0, 1.0],
+								[1, 1, 1.125],
+								[2, 2, 1.25],
+								[3, 3, 1.5],
+								[4, 5, 2.0],
+								[6, 5, 1.875],
+								[8, [0, 1, 2, 3, 4], 1.5],
+								[10, 5, 1.6875],
+								[11, 4, 1.25],
+								[12, 3, 1.125],
+								[14, [0, 1, 2, 3, 4, 5], 1.0]
+							]
+						},
+						"echo": {
+							"first": [
+								[1, [0, 1], 1.0],
+								[3, [1, 2], 1.25],
+								[5, [2, 3], 1.5],
+								[7, [3, 4], 1.875],
+								[9, [0, 4], 1.6875],
+								[11, [1, 3], 1.5],
+								[13, [2, 4], 1.25],
+								[15, [0, 1, 2, 3, 4], 1.125]
+							],
+							"near": [[4, [0, 1], 1.0], [6, [2, 3], 0.9375], [12, [0, 2], 0.75]]
+						},
+						"again": "byways.tide_choir.again"
+					}
+				],
+				"next": [{ "to": "clap" }]
+			},
+			"clap": {
+				"music": "dusk",
+				"all": [
+					{
+						"k": "scene",
+						"at": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 },
+						"r": 14,
+						"shots": [
+							{
+								"eye": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 5.2, "z": 1.6, "y": 2.0 },
+								"look": { "from": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 }, "x": 0, "z": 0, "y": 0.8 },
+								"s": 5.4,
+								"dur": 1.6
+							}
+						],
+						"cues": [
+							{ "t": 1.9, "sfx": "hit_wood", "p": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 }, "vol": 0.8, "pitch": 1.5 },
+							{ "t": 2.52, "sfx": "hit_wood", "p": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 }, "vol": 0.8, "pitch": 1.5 },
+							{ "t": 3.1399999999999997, "sfx": "hit_wood", "p": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 }, "vol": 0.8, "pitch": 1.5 },
+							{ "t": 3.76, "sfx": "hit_wood", "p": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 }, "vol": 0.8, "pitch": 1.5 },
+							{ "t": 4.4799999999999995, "sfx": "hit_wood", "p": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 }, "vol": 0.8, "pitch": 1.5 },
+							{ "t": 5.2, "sfx": "hit_wood", "p": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 }, "vol": 0.8, "pitch": 1.5 },
+							{ "t": 2.0, "toast": "byways.tide_choir.stayed" }
+						],
+						"npc": "bw_constance",
+						"dlg": "tide_choir_end"
+					}
+				],
+				"next": [{ "if": "seat==near", "to": "end:near" }, { "to": "end:first" }]
+			}
+		},
+		"ends": {
+			"first": { "reward": { "dust": 55, "items": { "ginger_drops": 2 } }, "effects": [{ "world": { "id": "evening_choir", "v": "first" } }], "unlock": [] },
+			"near": { "reward": { "dust": 55, "items": { "ginger_drops": 2 } }, "effects": [{ "world": { "id": "evening_choir", "v": "near" } }], "unlock": [] }
+		}
+	},
+	{
+		"id": "borrowed_sun",
+		"giver": "bw_greta",
+		"rumour_r": 110,
+		"offer": { "when": { "done": "mages", "hour": [9.0, 15.2] }, "start": "top" },
+		"nodes": {
+			"top": {
+				"music": "flight",
+				"when": { "hour": [9.0, 15.2] },
+				"all": [
+					{
+						"k": "beam",
+						"mark": "rim_mirror",
+						"stand": { "p": [957.6, -709.3] },
+						"start": { "p": [925, -796] },
+						"goals": [{ "at": { "p": [957.5, -809.5] }, "r": 2.6 }],
+						"reach": { "at": { "p": [957.5, -809.5] }, "r": 46 },
+						"v": 12.0,
+						"eye": [0, 17, 21],
+						"sfx": "crystal_chime"
+					}
+				],
+				"done": [{ "world": { "id": "rim_turned", "v": "on" } }, { "toast": "byways.borrowed_sun.up" }],
+				"next": [{ "to": "fell" }]
+			},
+			"fell": { "all": [{ "k": "talk", "npc": "bw_greta", "dlg": "borrowed_sun_fell" }], "next": [{ "to": "yard" }] },
+			"yard": {
+				"music": "sun",
+				"when": { "hour": [9.0, 15.2] },
+				"all": [
+					{
+						"k": "beam",
+						"mark": "yard_glass",
+						"stand": { "p": [958.5, -808.0] },
+						"start": { "p": [956.0, -815.5] },
+						"goals": [{ "at": { "p": [949.8, -816.8] }, "r": 1.7, "as": "bench" }, { "at": { "p": [956.15, -822.73] }, "r": 1.5, "as": "window" }],
+						"reach": { "at": { "p": [953.5, -816] }, "r": 11 },
+						"v": 5.0,
+						"eye": [3.2, 7.4, 9.0],
+						"var": "spot",
+						"sfx": "chime"
+					}
+				],
+				"next": [{ "if": "spot==window", "to": "window" }, { "to": "bench" }]
+			},
+			"bench": {
+				"enter": [{ "world": { "id": "yard_sun", "v": "bench" } }],
+				"all": [
+					{
+						"k": "scene",
+						"at": { "p": [955.5, -813.5] },
+						"r": 16,
+						"shots": [
+							{ "eye": { "p": [948.54, -821.58], "y": 1.75 }, "to": { "p": [949.09, -819.54], "y": 1.45 }, "look": { "p": [951.37, -816.14], "y": 1.15 }, "s": 7.0, "dur": 1.8 }
+						],
+						"dlg": "borrowed_sun_bench"
+					}
+				],
+				"next": [{ "to": "end:bench" }]
+			},
+			"window": {
+				"enter": [{ "world": { "id": "yard_sun", "v": "window" } }],
+				"all": [
+					{
+						"k": "scene",
+						"at": { "p": [955.5, -813.5] },
+						"r": 16,
+						"shots": [
+							{ "eye": { "p": [954.55, -818.63], "y": 1.7 }, "to": { "p": [955.45, -821.03], "y": 1.4 }, "look": { "p": [956.15, -824.03], "y": 1.15 }, "s": 7.0, "dur": 1.8 }
+						],
+						"dlg": "borrowed_sun_window"
+					}
+				],
+				"next": [{ "to": "end:window" }]
+			}
+		},
+		"ends": {
+			"bench": {
+				"reward": { "dust": 60, "items": { "sun_apple": 1 } },
+				"effects": [{ "world": { "id": "yard_sun", "v": "bench" } }, { "world": { "id": "yard_apples", "v": "on" } }],
+				"unlock": []
+			},
+			"window": {
+				"reward": { "dust": 60, "items": { "sun_apple": 1 } },
+				"effects": [{ "world": { "id": "yard_sun", "v": "window" } }, { "world": { "id": "yard_apples", "v": "on" } }],
+				"unlock": []
+			}
+		}
+	}
+]

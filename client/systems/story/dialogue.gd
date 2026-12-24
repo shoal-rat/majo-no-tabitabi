@@ -466,8 +466,12 @@ static func _separate(actor: Node3D, a: Vector3, b: Vector3) -> bool:
 
 ## ★ Play a script (locale id or inline lines). Calls queue one after another.
 func play(id, opts: Dictionary = {}) -> Dictionary:
-	while _busy and not _closing:
-		await _freed
+	# nor under a page: the mode would be the menu's, not this talk's to take and give back with her control
+	while (_busy or G.mode == "menu") and not _closing:
+		if _busy:
+			await _freed
+		else:
+			await G.mode_changed
 	if _closing:
 		return {"id": id, "aborted": true, "skipped": false, "choice": null, "result": null}
 	_busy = true

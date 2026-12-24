@@ -20,7 +20,7 @@ const SAVE_KEY := "majo_no_tabitabi_episodes_save_v1"
 const SETTINGS_KEY := "majo_no_tabitabi_settings_v1"
 const AUTOSAVE := 45.0   # seconds of play between quiet autosaves (web AUTOSAVE_MS)
 ## desktop-only settings rows (systems/ui/mv_settings.gd) on top of the web defaultSettings()
-const DESKTOP_SETTINGS := {"display": "window", "vsync": true, "vibration": true}
+const DESKTOP_SETTINGS := {"display": "window", "vsync": true, "adaptive": true, "cap60": true, "vibration": true}
 
 const Flow = preload("res://systems/save/flow.gd")
 
@@ -347,19 +347,16 @@ func _collect_player(st) -> void:
 		return
 	var sp: Dictionary = st.get("player", {}) if st.get("player") is Dictionary else {}
 	st["player"] = sp
-	var p: Vector3 = P.pos
-	if P.wind_landing and P.wind_bank.is_finite():
-		p = P.wind_bank + Vector3.UP * 1.5
+	var p: Vector3 = P.rest_place()
 	sp["x"] = snappedf(p.x, 0.01)
 	sp["z"] = snappedf(p.z, 0.01)
 	sp["y"] = snappedf(p.y, 0.01)
 	sp["yaw"] = snappedf(float(P.yaw), 0.001)
-	sp["hp"] = snappedf(float(P.hp), 0.1)
-	sp["mana"] = snappedf(float(P.mana), 0.1)
-	if P.on_broom or P.wind_landing:
-		var w = G.sys("world")
-		if w and w.has_method("height_at") and P.has_method("ground_y_at"):
-			sp["y"] = snappedf(P.ground_y_at(p.x, p.z, p.y) + 0.02, 0.01)
+	# a journey left on the ground of a lost fight goes on as she would have got up from it (player.gd revive)
+	sp["hp"] = snappedf(float(P.max_hp if P.dead else P.hp), 0.1)
+	sp["mana"] = snappedf(maxf(P.mana, P.max_mana * 0.6) if P.dead else float(P.mana), 0.1)
+	# the bank the water puts her back on, for a save made afloat
+	sp["safe"] = [snappedf(P.safe.x, 0.01), snappedf(P.safe.y, 0.01), snappedf(P.safe.z, 0.01)]
 	var o = P.get("outfit")
 	if o is String and o != "":
 		st["outfit"] = o
@@ -389,18 +386,18 @@ func restore_player() -> void:
 	var w = G.sys("world")
 	var x := float(sp.x) if _num(sp.get("x")) else 2220.0
 	var z := float(sp.z) if _num(sp.get("z")) else 50.0
-	var gy: float = P.ground_y_at(x, z, (float(sp.y) + 0.5) if _num(sp.get("y")) else (w.height_at(x, z) + 1.25 if w and w.has_method("height_at") else 1000.0))
-	# A save from before a terrain change may start below the new ground.
-	if w and w.has_method("height_at"):
-		gy = maxf(gy, w.height_at(x, z))
-	var y := maxf(float(sp.y), gy) if _num(sp.get("y")) else gy
-	if w and w.has_method("settle"):
-		w.settle(Vector3(x, y, z))
-	var at := Vector3(x, y, z)
-	if w and w.has_method("clear_room_spawn"):
+	var land: float = w.height_at(x, z) if w else P.height_at(x, z)
+	var at := Vector3(x, float(sp.y) if _num(sp.get("y")) else land, z)
+	if w:
+		w.reach(at)
+		if not _num(sp.get("y")):
+			at.y = maxf(land, P.ground_y_at(x, z, land + 1.25))
 		at = w.clear_room_spawn(P, at)
-	P.teleport(at, not _num(sp.get("y")))
+	P.put(at)
 	P.yaw = float(sp.yaw) if _num(sp.get("yaw")) else 0.0
+	var bank = sp.get("safe")
+	if P.state == "swim" and bank is Array and bank.size() == 3 and bank.all(_num):
+		P.safe = Vector3(float(bank[0]), float(bank[1]), float(bank[2]))
 	var cam = G.sys("camera")
 	if cam:
 		if cam.has_method("set_behind"):

@@ -4,6 +4,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 MV_LOCAL float progress = 0.0;
 // Positive for a swept path (length in half-widths), negative for a fan.
 MV_LOCAL float lane = 0.0;
+// A band between two circles: the inner radius as a part of the outer one.
+MV_LOCAL float hollow = 0.0;
 MV_LOCAL vec4 tint : source_color = vec4(1.0);
 
 float stroke(float d, float half_width) {
@@ -71,6 +73,17 @@ void fragment() {
 		float phase = .21 + .73 * t;
 		needle = stroke(UV.y - phase + .11 * side * side, .013 + .008 * beat);
 		fill = .095 + .12 * smoothstep(UV.y - .08,UV.y + .08,phase);
+	} else if (hollow > 0.0) {
+		// Tongues of heat that lean along the band, and a front that runs from the inner rim to the outer one.
+		r = length(p);
+		float v = (r - hollow) / (1.0 - hollow);
+		float turn = atan(p.y, p.x + .00001) / TAU;
+		float s = abs(fract(turn * 18.0 + .55 * v) - .5);
+		float body = smoothstep(.03, .25, v) * (1.0 - smoothstep(.62, .92, v));
+		accent = stroke(s - .27 * (1.0 - v), .030) * body + .7 * stroke(s, .022) * smoothstep(.2, .35, v) * (1.0 - smoothstep(.35, .55, v));
+		thin = stroke(r - hollow - .012, .008);
+		needle = stroke((v - t) * (1.0 - hollow), .008 + beat * .008);
+		fill = .07 + .20 * smoothstep(v - .10, v + .03, t);
 	} else {
 		// Petals on a compass rose, each with a separate cut-out.
 		r = length(p);
@@ -97,6 +110,7 @@ void fragment() {
 	vec3 edge = mix(dye, shine, clamp(.81 * needle + .57 * rim + .21 * beat,0.,1.));
 	ALBEDO = mix(paper, edge * (1.56 + .75 * beat), line) + vec3(.34,.26,.12) * rim * beat;
 	ALPHA = min(.99, pigment + line) * smoothstep(0., .051, t) * (1.0 - smoothstep(.989,1.016,r));
+	ALPHA *= hollow > 0.0 ? smoothstep(hollow - .006, hollow + .010, r) : 1.0;
 	if (progress > 1.0) {
 		float ahead = (UV.y + 1.0 - progress) * lane;
 		ALPHA *= .68 * smoothstep(-.24, .38, ahead);

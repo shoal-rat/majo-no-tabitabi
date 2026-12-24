@@ -171,17 +171,53 @@ func inv(id: String) -> int:
 	return int(state().get("inventory", {}).get(id, 0))
 
 
+## The food the eat key would take next, {id, n, icon} (the collect system keeps it fresh; n 0 = none left).
+var _no_food := {"id": "", "n": 0, "icon": "dango"}
+
+func food() -> Dictionary:
+	if sample.has("food"):
+		return sample.food
+	if sample.has("inventory"):
+		_no_food.n = inv("dango")
+		return _no_food
+	var c = sys("collect")
+	return c.food if c and "food" in c else _no_food
+
+
+## The paper birds for their chip at the dial: {known, out (0..1 of their stay left), wait (0..1 of the pause left)}.
+var _birds := {"known": false, "out": 0.0, "wait": 0.0}
+
+func birds() -> Dictionary:
+	if sample.has("birds"):
+		return sample.birds
+	var s = sys("spells")
+	_birds.known = s != null and ability("shikigami")
+	if _birds.known:
+		var c = s.arts.cranes
+		_birds.out = clampf(1.0 - float(c.t) / float(c.life), 0.0, 1.0) if c != null else 0.0
+		_birds.wait = clampf(s.cooldown("shikigami") / float(s.Book.BOOK.shikigami.small.cd), 0.0, 1.0)
+	return _birds
+
+
+## The key of `hold` also has an art on a tap ("thread" or "rewind"), so this one is written "hold Z".
+func by_holding(hold: String) -> bool:
+	if sample.has("abilities"):
+		return true
+	var c = sys("craft")
+	return c != null and c.knows("thread" if hold == "summon" else "rewind")
+
+
 func ability(id: String) -> bool:
 	if sample.has("abilities"):
 		return bool(sample.abilities.get(id, false))
 	return bool(state().get("abilities", {}).get(id, false))
 
 
-## The Veil's depth 0..1 (the crest's moon slides over the sun); env system or sample.
+## How far the eclipse has the sun, 0..1 (the crest's moon slides over its sun); the weather or sample.
 func veil() -> float:
 	if sample.has("veil"):
 		return float(sample.veil)
-	return clampf(num(prop(sys("env"), ["veil"]), 0.0), 0.0, 1.0)
+	return clampf(num(prop(prop(sys("weather"), ["state"]), ["eclipse"]), 0.0), 0.0, 1.0)
 
 
 ## {frac 0..1, show, tired, broom} of the stamina ring (web stamina.js); player system or sample.

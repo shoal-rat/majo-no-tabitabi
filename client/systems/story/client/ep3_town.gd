@@ -633,6 +633,9 @@ func reset8(k: String, restore: bool) -> void:
 
 
 func tick8(P, dt: float) -> void:
+	for i in lamps.size():
+		if not lamps[i].firm and _wall_in(lamps[i].pos):
+			_seat_lamp(i)
 	match X.key:
 		"c_e3_board":
 			_think_line()
@@ -770,26 +773,13 @@ func _build_lamps() -> void:
 		return
 	var Pr = X.props
 	var root = Pr.group("e3_lamps")
-	var c := Vector3(float(X.FB.CROWN.x), float(X.FB.CROWN.get("y", 50.0)), float(X.FB.CROWN.z))
 	_lamp_mat_off = Pr.mat(0x4a5058, "paint")
 	_lamp_mat_on = Pr.glow_mat(Color(1.0, 0.78, 0.42, 0.95), false)
 	_lamp_mat_hard = Pr.glow_mat(Color(1.0, 0.45, 0.18, 1.0), false)
 	var iron = Pr.mat(0x2a2826, "metal")
 	var lights: bool = X.sea._q() >= 1.0
 	for i in 10:
-		# round from the north gate (angle PI: -z); a lamp that would stand on a tower's roof moves along to the walk
-		var a0 := PI + TAU * i / 10.0
-		var x := 0.0
-		var z := 0.0
-		var y := 0.0
-		for da in [0.0, 0.07, -0.07, 0.14, -0.14, 0.21, -0.21]:
-			x = c.x + sin(a0 + da) * LAMP_R
-			z = c.z + cos(a0 + da) * LAMP_R
-			y = X.S.ground(x, z, 80.0)
-			if y < c.y + 9.5:
-				break
 		var n := Node3D.new()
-		n.position = Vector3(x, y, z)
 		root.add_child(n)
 		Pr.mesh(n, Pr.cyl, iron, Vector3(0, 0.7, 0), Vector3(0.07, 1.4, 0.07))
 		var glass = Pr.mesh(n, Pr.box, _lamp_mat_off, Vector3(0, 1.62, 0), Vector3(0.32, 0.42, 0.32))
@@ -805,7 +795,31 @@ func _build_lamps() -> void:
 			li.position = Vector3(0, 1.6, 0)
 			li.visible = false
 			n.add_child(li)
-		lamps.append({"node": n, "glass": glass, "light": li, "pos": Vector3(x, y + 1.62, z), "on": false})
+		lamps.append({"node": n, "glass": glass, "light": li, "pos": Vector3.ZERO, "on": false, "firm": false})
+		_seat_lamp(i)
+
+
+## Lamp i on the wall walk: round from the north gate (angle PI: -z); one that would stand on a tower's roof moves along to
+## the walk. While the wall is out of reach only the land under it is known (not firm): once more when it is in (tick8).
+func _seat_lamp(i: int) -> void:
+	var c := Vector3(float(X.FB.CROWN.x), float(X.FB.CROWN.get("y", 50.0)), float(X.FB.CROWN.z))
+	var a0 := PI + TAU * i / 10.0
+	var at := Vector3.ZERO
+	for da: float in [0.0, 0.07, -0.07, 0.14, -0.14, 0.21, -0.21]:
+		at.x = c.x + sin(a0 + da) * LAMP_R
+		at.z = c.z + cos(a0 + da) * LAMP_R
+		at.y = X.S.ground(at.x, at.z, 80.0)
+		if at.y < c.y + 9.5:
+			break
+	var lp: Dictionary = lamps[i]
+	lp.node.position = at
+	lp.pos = at + Vector3.UP * 1.62
+	lp.firm = _wall_in(at)
+
+
+func _wall_in(at: Vector3) -> bool:
+	var W = G.sys("world")
+	return W == null or W.ground_ready(at.x, at.z)
 
 
 ## 0 off · 1 lit · 2 lit too hard (saved in the quest vars, so a load keeps the circuit)
@@ -933,8 +947,9 @@ func _south_beat() -> void:
 	var cam = G.sys("camera")
 	var lp: Vector3 = lamps[0].pos if not lamps.is_empty() else from + Vector3(0, 9, 0)
 	if cam:
-		var dir := Vector3(from.x - lp.x, 0, from.z - lp.z).normalized()
-		cam.cinematic(lp + Vector3(0, 1.2, 0) - dir * 3.0, from + Vector3(0, 1.0, 0), 1.6)
+		# over the battlements and out along the road he takes: his light grows small there
+		var out := Vector3(lp.x - float(X.FB.CROWN.x), 0, lp.z - float(X.FB.CROWN.z)).normalized()
+		cam.cinematic(lp + Vector3(0, 1.2, 0) + out * 2.2, from + (X.anchor("c_e3_road2") - from).limit_length(20.0), 1.6)
 	await X.wait(1.8)
 	if X.key != "c_e3_south":
 		return

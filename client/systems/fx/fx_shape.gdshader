@@ -107,6 +107,7 @@ void fragment() {
 				band *= 0.6 + 0.6 * n;
 				erode = -0.2 + 0.6 * age;
 				a = (fres * 0.95 + 0.05) * band * edge * sst(erode, erode + 0.3, n);
+				a *= kind > 2.5 ? smoothstep(0.0, 0.45, 1.0 - f) : 1.0;   // a pillar of light is air: no line down its sides
 			} else {
 				// billowed shell: patches of pushed air with a soft rim, not glass; the patches thin out as it ages
 				float patch = sst(erode + 0.25, erode + 0.6, n);

@@ -65,7 +65,7 @@ static func _conjure(S, ok: Callable) -> void:
 		st.t = float(st.t) + dt
 		ring.rotation.y = float(st.t) * 0.8
 		ring.scale = Vector3.ONE * (1.0 + 0.06 * sin(float(st.t) * 3.0))
-		await G.get_tree().process_frame
+		await G.frame
 	X.off("spell:cast", on_cast)
 	X.unhot(h)
 	if not ok.call():
@@ -78,6 +78,6 @@ static func _conjure(S, ok: Callable) -> void:
 	while t < 1.2 and ok.call():
 		t += G.get_process_delta_time()
 		ring.scale = Vector3.ONE * (1.0 + t * 2.4)
-		await G.get_tree().process_frame
+		await G.frame
 	ring.queue_free()
 	await X.say("c_e2_conjure_b")

@@ -117,14 +117,14 @@ R2 ui (grimoire / travel-journal look, `ui.md` "Grimoire round").
 | Menu: map tab (pins, regions, travel stamps) | `src/ui/map.js`, `src/ui/stamps.js` | R2 | wip | gallery `map`; gap: map base is a stand-in (ui.md) |
 | Menu: journal tab (chapters by episode, Element Notes, Travel Sights, errands, page trials) | `src/ui/menu.js`, `ui.md` "Journal round" | R2 | done | gallery `journal`, `notes`, `wilds` |
 | Menu: spellbook tab | `src/ui/menu.js`, `spells.book.*` | R2 | done | gallery `spells` capture (`--ui-gallery=spells`, ui.md; contact sheets in the ui hand-over) |
-| Menu: items tab (food use, key items) | `src/ui/menu.js` | R2 | wip | gallery `items`; gap: eating heals untested |
+| Menu: items tab (food use, key items) | `src/ui/menu.js` | R2 | done | `tests/test_eating.gd`: the key and the page's button eat, heal, refuse; gallery `items` |
 | Menu: wardrobe tab 「衣装」 with painted cards | `src/ui/wardrobe.js` | R2 | done | gallery `wardrobe`; `tests/test_player.gd`: swimsuits locked until majo_finished |
 | Menu: settings tab | `src/ui/panels.js` | R2 | done | gallery `settings`; `tests/test_ui.gd`: key rows, capture, slider step |
-| Shop at the inn counter (`SHOPS.city_shop`, opens after the tiles are mended) | `src/ui/shop.js`, `src/data/items.js` | R2 | wip | gallery `shop`; gap: buying with stardust untested |
+| Shop at the inn counter (`SHOPS.city_shop`, opens after the tiles are mended) | `src/ui/shop.js`, `src/data/items.js` | R2 | done | `tests/test_shop.gd`: opened at the counter, food and levels bought, price and pips move; gallery `shop` |
 | Learn ceremony (new spell / art), stamps | `src/ui/ceremony.js` | R2 | done | gallery `learn` capture (`--ui-gallery=learn`, ui.md; contact sheets in the ui hand-over) |
 | Ending: epilogue lines, credits roll with 「制作」 verbatim and 「同行者」 | `src/ui/ceremony.js`, `ui.credits.*` | R2 | wip | gallery `ending`, `credits`; `tests/test_story.gd` credits roll; gap: borrowed-work section skipped |
 | Element-status pips and reaction call-outs | `src/ui/reactions.js` | R2 | wip | gallery `reactions`; gap: no web capture to compare |
-| Episode registry drives journal chapters, map stamps, country cards (12-episode ready) | `src/data/episodes.js`, `ui.md` "Adding an episode" | R2 | wip | `tests/test_data.gd` episodes; gap: third-episode-as-data test missing |
+| Episode registry drives journal chapters, map stamps, country cards (12-episode ready) | `src/data/episodes.js`, `ui.md` "Adding an episode" | R2 | wip | `tests/test_data.gd` episodes; `tests/test_travel_notes.gd` stamps and country cards; gap: third-episode-as-data test missing |
 | Touch controls, phone layout | `src/ui/touch.js` | Android | preview | `ui/screens/touch.gd` and `tests/test_touch.gd` cover native multi-touch, the wheel, map and lifecycle. Hardware testing remains. |
 
 ## Settings
@@ -276,8 +276,8 @@ R3 spells. Names from `spells.book.*`, combos from `elements.combo.*`.
 | Spell moon, small form 「悬浮」 | `src/spells/book.js` BOOK, `forms.js` | R3 | wip | `tests/test_magic.gd`: every small and big form casts; gap: cost, damage vs BOOK only for fire small |
 | Spell moon, charged form 「缓速领域」 (tier 2) | `book.js`, `spells.md` "Spell tiers" | R3 | wip | `tests/test_magic.gd`: every small and big form casts; gap: cost, damage vs BOOK only for fire small |
 | Spell guard, small form 「防护罩」 | `src/spells/book.js` BOOK, `forms.js` | R3 | wip | `tests/test_magic.gd`: learned with every art; gap: cast, cost untested |
-| Spell shikigami, small form 「飞鸟」 | `src/spells/book.js` BOOK, `forms.js` | R3 | wip | `tests/test_magic.gd`: learned with every art; gap: cast, cost untested |
-| Spell kinkan, small form 「聚光」 | `src/spells/book.js` BOOK, `forms.js` | R3 | wip | `tests/test_magic.gd`: learned with every art; gap: cast, cost untested |
+| Spell shikigami, small form 「飞鸟」 (here 「纸鸟」) | `src/spells/book.js` BOOK, `forms.js` | R3 | done | `tests/test_tryouts.gd`: called with the key, fetch, fight; `tests/test_key_split.gd` |
+| Spell kinkan, small form 「聚光」 | `src/spells/book.js` BOOK, `forms.js` | R3 | done | `tests/test_tryouts.gd`: the pillar strikes and takes the gauge; `tests/test_key_split.gd` |
 | Casting: aim, auto-aim, hold to charge, cast from the broom (inherits 80 % velocity) | `src/spells/spells.js` | R3 | wip | gap: aim, charge and broom-inherit untested |
 | Spell wheel and the selected spell | `src/ui/wheel.js` | R3 | wip | gallery `wheel` capture; gap: selection untested |
 | Guard: honeycomb shield, perfect guard reflect (弹反), beam clash (对波, mash attack) | `spells/beams.js`, `combat/pacing.js` | R3 | done | `tests/test_combat.gd`: perfect guard reflects, 对波 mash; `tests/test_combat_spar.gd` beam clash |
@@ -529,7 +529,7 @@ R4 release.
 | feature | web source | round | status | how verified |
 |---|---|---|---|---|
 | Quality tiers (low, med, high, highfast) with counts scaled per tier | `src/core/boot.js` QUALITY, `data/quality.json` | R4 | wip | `data/quality.json` tiers; gap: counts per tier mostly unscaled |
-| Dynamic resolution / perf budget per tier | `src/render/dynres.js`, `perf.md` | R4 | wip | render scale per tier; gap: no dynamic resolution |
+| Dynamic resolution / perf budget per tier | `src/render/dynres.js`, `perf.md` | R4 | wip | render scale per tier; desktop: `systems/sky/frame_governor.gd` |
 | Export presets: Windows x86_64, macOS universal; icon | client only | R4 | todo | release checklist |
 | README (zh default, en link), credits, licences of third-party assets | `CREDITS.md`, `assets/licenses` | R4 | todo | release checklist |
 | Parity pass: every row of this file checked by a test or a capture | this file | R4 | todo | release checklist |

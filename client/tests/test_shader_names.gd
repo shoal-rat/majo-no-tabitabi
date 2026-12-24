@@ -4,6 +4,8 @@ extends RefCounted
 ## name in the shared includes may be the name of a uniform where it is used. And a limit: the Compatibility renderer (web, Android)
 ## carries 16 varyings from the vertices to the pixels. A shader with one more does not compile there, and what wears it is grey.
 
+## (the clouds hand their pixel's width on under the uniform's own name: the same number either way)
+const SAME := {"systems/weather/cloud_view.gdshader": "px", "systems/weather/cloud_keep.gdshader": "px"}
 const ROOTS := ["res://render", "res://systems", "res://ui", "res://actors", "res://core"]
 const VARYINGS := 16
 
@@ -26,15 +28,13 @@ func run(t) -> void:
 	var full := []
 	for path: String in shaders:
 		var code := _read(path)
-		var uniforms := {}
-		for m in _uniform.search_all(code):
-			var words := _word.search_all(m.get_string(1).get_slice("[", 0))
-			if words.size():
-				uniforms[words[-1].get_string()] = true
+		var uniforms := _uniforms(code)
 		var all := {}
 		var seen := {}
 		for m in _include.search_all(code):
 			_gather(m.get_string(1), seen, all)
+		for path_in: String in seen:       # (render/terrain_body.gdshaderinc: a body two shaders share has its own)
+			uniforms.merge(_files[path_in].uniforms)
 		var carried := _varying.search_all(code).size()
 		for q: String in seen:
 			carried += _files[q].varyings
@@ -42,6 +42,10 @@ func run(t) -> void:
 			full.append("%s: %d" % [path.trim_prefix("res://"), carried])
 		var open := []
 		var used := {}
+		for stage in ["vertex", "fragment", "light"]:
+			if all.has(stage):
+				used[stage] = true
+				open.append(stage)
 		for m in _call.search_all(code):
 			if all.has(m.get_string(1)) and not used.has(m.get_string(1)):
 				used[m.get_string(1)] = true
@@ -49,7 +53,7 @@ func run(t) -> void:
 		while open.size():
 			var name: String = open.pop_back()
 			for n: String in all[name][0]:
-				if uniforms.has(n):
+				if uniforms.has(n) and SAME.get(path.trim_prefix("res://"), "") != n:
 					bad.append("%s: %s in %s()" % [path.trim_prefix("res://"), n, name])
 			for c: String in all[name][1]:
 				if all.has(c) and not used.has(c):
@@ -57,6 +61,15 @@ func run(t) -> void:
 					open.append(c)
 	t.ok(bad.is_empty(), "no shared function reads a uniform by accident (%s)" % ", ".join(bad.slice(0, 6)))
 	t.ok(full.is_empty(), "no shader carries more than %d varyings (%s)" % [VARYINGS, ", ".join(full)])
+
+
+func _uniforms(code: String) -> Dictionary:
+	var out := {}
+	for m in _uniform.search_all(code):
+		var words := _word.search_all(m.get_string(1).get_slice("[", 0))
+		if words.size():
+			out[words[-1].get_string()] = true
+	return out
 
 
 func _walk(dir: String, out: Array) -> void:
@@ -89,7 +102,7 @@ func _gather(path: String, seen: Dictionary, all: Dictionary) -> void:
 
 
 func _scan(code: String) -> Dictionary:
-	var row := {"in": [], "fn": {}, "varyings": _varying.search_all(code).size()}
+	var row := {"in": [], "fn": {}, "uniforms": _uniforms(code), "varyings": _varying.search_all(code).size()}
 	for m in _include.search_all(code):
 		row.in.append(m.get_string(1))
 	for m in _head.search_all(code):

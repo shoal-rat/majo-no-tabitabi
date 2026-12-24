@@ -270,8 +270,8 @@ func _build(id: String, r: Dictionary) -> void:
 
 func _break_later(id: String, p) -> void:
 	# the part must be in the tree a frame before it breaks, so the rewind remembers where it stood
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await G.frame
+	await G.frame
 	if is_instance_valid(p) and p.alive and up.has(id):
 		p.break_apart({"by": "story"})
 

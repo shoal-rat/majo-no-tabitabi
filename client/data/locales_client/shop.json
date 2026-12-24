@@ -1,0 +1,338 @@
+{
+  "gameplay.item.apple.desc": "脆生生的，咬一口能听见响。回复 12 生命。",
+  "gameplay.item.berry.desc": "酸得人眯起眼睛。回复 8 生命与 10 魔力。",
+  "gameplay.item.carrot.desc": "田里刚拔的，缨子上还带着土。回复 10 生命。",
+  "gameplay.item.dango.desc": "松软的圆面包，掰开还冒热气。回复 40 生命。",
+  "gameplay.item.fish.desc": "还在扑腾。烤一烤会更好吃，它大概不这么想。回复 14 生命。",
+  "gameplay.item.glowshroom.desc": "夜里会发光的小菇，采下来还亮着，装进布袋像揣了一盏灯。",
+  "gameplay.item.moon_mochi.name": "月亮团子",
+  "gameplay.item.moon_mochi.desc": "盛在浅碟里，端着走会轻轻晃，像一小轮月亮。回复 60 生命与 20 魔力。",
+  "gameplay.item.moontear.desc": "凉凉的，会发光，像谁忍了很久才掉下来的一滴泪。",
+  "gameplay.item.pumpkin.desc": "圆滚滚，沉甸甸，抱着走比吃着累。回复 20 生命。",
+  "gameplay.item.rice.desc": "捏得很紧，走多远都不散。回复 18 生命。",
+  "gameplay.item.roasted_apple.desc": "皮烤皱了，里面流着蜜。小心烫。回复 24 生命。",
+  "gameplay.item.stardust.desc": "旅途中攒下的星屑，走到哪儿都当零钱花。魔法使之国的旅馆柜台收，路上的行脚商人也收。",
+  "gameplay.item.sun_tea.desc": "搁在窗台上晒出来的茶，没用过炉火。回复 10 生命与 50 魔力。",
+  "gameplay.item.sunseed.desc": "晒足了太阳的籽。说好只嗑几颗，一个下午就没了。",
+  "ui.item.dango.desc": "松软的圆面包，掰开还冒热气。回复 40 生命。",
+  "ui.item.moontear.desc": "凉凉的，会发光，像谁忍了很久才掉下来的一滴泪。",
+  "ui.item.stardust.desc": "旅途中攒下的星屑，走到哪儿都当零钱花。",
+  "gameplay.toast.full": "现在还不饿。",
+  "gameplay.upgrade.hp.desc": "缀着小宝石的护身符，贴身带着。最大生命 +20。",
+  "gameplay.wilds.toast.upgrade.hp": "迷星的光暖洋洋的，身体也结实了些（生命 {lv} 级）",
+  "gameplay.toast.noFood": "行囊翻到底，只剩面包渣了。",
+  "gameplay.tips.shop.task": "去旅馆的柜台，或者大路上那辆篷车，换点吃的、护符、水晶和扫帚穗",
+  "gameplay.tips.heal.line": "受伤了。行囊里还有吃的。",
+  "gameplay.tips.heal.task": "按 {heal} 吃点东西，回复生命",
+  "ui.controls.heal": "吃点东西（先挑刚好够的那份）",
+  "ui.hint.heal": "吃点东西",
+  "ui.settings.key.heal": "吃点东西",
+  "ui.touch.btn.heal": "点心",
+  "ui.touch.key.heal": "「点心」",
+  "ui.touch.guide.heal": "点心：吃一份，恢复生命或魔力。按钮上画的就是下一份。",
+  "client.shop.nextBite": "{key} 下一份就是它",
+  "ui.ending.stats.way": "行程 {n} 公里",
+  "ui.ending.stats.falls": "倒下过 {n} 回",
+  "client.shop.left": "今天还剩 {n} 份",
+  "client.shop.none": "今天卖完了",
+  "client.shop.free": "不收钱",
+  "client.shop.short": "还差 {n} 颗星屑。",
+  "client.shop.betterInCity": "再好的，去城里找",
+  "client.shop.next.hp": "最大生命　{from} → {to}",
+  "client.shop.next.mana": "最大魔力　{from} → {to}",
+  "client.shop.next.broom": "扫帚提速　{from}% → {to}%",
+  "client.shop.next.charm": "魔力弹增强　{from}% → {to}%",
+  "client.shop.news.name": "路上的消息",
+  "client.shop.news.desc": "他一天换一个地方，看见的比谁都多。付了钱，他就在你的地图上画几个圈。",
+  "client.shop.news.free": "税官吃过你的东西，这回不收钱",
+  "client.shop.news.today": "一天只讲一段",
+  "client.shop.news.told": "今天的讲完了",
+  "client.shop.city.hello": [
+    {
+      "who": "innkeeper",
+      "text": "住店，还是买东西？"
+    },
+    {
+      "who": "elaina",
+      "text": "先看看。"
+    },
+    {
+      "who": "innkeeper",
+      "text": "看不要钱，摸了就要。底下那几样是给魔法使的，贵，可是好用。"
+    },
+    {
+      "who": "elaina",
+      "text": "（我把手背到了身后。）"
+    }
+  ],
+  "client.shop.city.poor": "「没钱也行，柜台边上暖和，站一会儿再走。」",
+  "client.shop.city.rain": "「外头下雨？鞋在门口蹭干净。」",
+  "client.shop.city.morning": "「面包刚出炉。晚来一步，就只剩面包边了。」",
+  "client.shop.city.late": "「厨房快熄火了，要吃的趁早说。」",
+  "client.shop.city.day0": "「今天那盘菜是我亲手做的，剩下了不退钱。」",
+  "client.shop.city.day1": "「护符跟水晶别放一个口袋，会掉色。」",
+  "client.shop.city.day2": "「楼上有人把扫帚停在窗台上了。不是你吧？」",
+  "client.pedlar.name": "托比",
+  "client.pedlar.shop": "托比的篷车",
+  "client.pedlar.dir": [
+    "北",
+    "东北",
+    "东",
+    "东南",
+    "南",
+    "西南",
+    "西",
+    "西北"
+  ],
+  "client.pedlar.feed": "请它吃{item}",
+  "client.pedlar.fed": "税官又抽走了一份。",
+  "client.pedlar.came": "铃铛先到，篷车后到。",
+  "client.pedlar.marked": "地图上多了 {n} 个圈",
+  "client.pedlar.markedPlace": "地图上多了一个地方",
+  "client.pedlar.first": [
+    {
+      "who": "elaina",
+      "text": "（路边停着一辆篷车，锅和铃铛挂了一排，风一吹就叮叮当当。）"
+    },
+    {
+      "who": "tobias",
+      "text": "客人，往左边站一点。右边是税官的地盘。"
+    },
+    {
+      "who": "elaina",
+      "text": "税官？"
+    },
+    {
+      "who": "tobias",
+      "text": "那匹马。我卖什么它都要抽一份，比真的税官还准时。"
+    },
+    {
+      "who": "elaina",
+      "text": "（戴草帽的马正嚼着一根胡萝卜。它看了我一眼，嚼得更快了。）"
+    },
+    {
+      "who": "tobias",
+      "text": "我叫托比，沿着这条大路做买卖，一天换一个地方，六天走一圈。"
+    },
+    {
+      "who": "tobias",
+      "text": "明天我在{next}。有急事别在后头追，去前头等。",
+      "choices": [
+        {
+          "text": "「先看看今天卖什么。」"
+        },
+        {
+          "text": "「记住了。再见。」"
+        }
+      ]
+    }
+  ],
+  "client.pedlar.hello.day0": "来了？今天的东西都在台子上。",
+  "client.pedlar.hello.day1": "税官老远就看见你了。别多想，它看的是你的口袋。",
+  "client.pedlar.hello.day2": "又见面了。走得比我快，花得比我少，你这样的客人我最头疼。",
+  "client.pedlar.hello.rain": "快进篷子底下来。躲雨不收钱，滴湿了货才收。",
+  "client.pedlar.hello.night": "这么晚还在路上？灯给你挑亮一点，看清楚了再买。",
+  "client.pedlar.hello.clouds": "要变天了。我赌傍晚下雨，税官赌现在。",
+  "client.pedlar.opt.shop": "「今天卖什么？」",
+  "client.pedlar.opt.talk": "「聊两句。」",
+  "client.pedlar.opt.leave": "「路过而已。」",
+  "client.pedlar.chat.mill": [
+    {
+      "who": "tobias",
+      "text": "这里的磨坊主从来不付钱，他付面粉。"
+    },
+    {
+      "who": "elaina",
+      "text": "那你怎么办？"
+    },
+    {
+      "who": "tobias",
+      "text": "拿面粉去东边换面包，拿面包去林子里换柴，再拿柴回来换面粉。"
+    },
+    {
+      "who": "elaina",
+      "text": "……你赚到什么了？"
+    },
+    {
+      "who": "tobias",
+      "text": "一路上没饿着，也没冻着。"
+    }
+  ],
+  "client.pedlar.chat.eastFold": [
+    {
+      "who": "tobias",
+      "text": "这边的羊认得我的铃。一响，全跑来了。"
+    },
+    {
+      "who": "elaina",
+      "text": "来买东西？"
+    },
+    {
+      "who": "tobias",
+      "text": "来吃东西。税官为这个跟它们翻过脸。现在羊站墙里，它站墙外，谁也不越界。"
+    },
+    {
+      "who": "elaina",
+      "text": "（墙外这半边的草，确实被啃得特别整齐。）"
+    }
+  ],
+  "client.pedlar.chat.woodCart": [
+    {
+      "who": "tobias",
+      "text": "前头那辆旧车是我师傅的，轴就断在那儿。"
+    },
+    {
+      "who": "elaina",
+      "text": "没有修？"
+    },
+    {
+      "who": "tobias",
+      "text": "他下来看了一圈，说，那就卖到这儿为止吧。第二天就在山下开了家面包店。"
+    },
+    {
+      "who": "elaina",
+      "text": "所以你每六天来看它一回。"
+    },
+    {
+      "who": "tobias",
+      "text": "顺路。"
+    },
+    {
+      "who": "elaina",
+      "text": "（那辆车的车板擦得很干净。）"
+    }
+  ],
+  "client.pedlar.chat.westFold": [
+    {
+      "who": "tobias",
+      "text": "那圈石墙背风。走到这儿，我总要先睡半个钟头。"
+    },
+    {
+      "who": "elaina",
+      "text": "客人来了怎么办？"
+    },
+    {
+      "who": "tobias",
+      "text": "税官会踢车轮。踢一下是有人来，踢两下是有人要走。"
+    },
+    {
+      "who": "elaina",
+      "text": "踢三下呢？"
+    },
+    {
+      "who": "tobias",
+      "text": "它饿了。我一般都是被三下叫醒的。"
+    }
+  ],
+  "client.pedlar.chat.pass": [
+    {
+      "who": "tobias",
+      "text": "从这儿已经看得见那座城了。看得见，可不等于快到了。"
+    },
+    {
+      "who": "tobias",
+      "text": "我头一回来，对着它走了一整天，总觉得它在往后退。"
+    },
+    {
+      "who": "elaina",
+      "text": "骑扫帚的话，一会儿就到。"
+    },
+    {
+      "who": "tobias",
+      "text": "所以我车上常备着扫帚穗子。"
+    }
+  ],
+  "client.pedlar.chat.orchardCart": [
+    {
+      "who": "tobias",
+      "text": "城里人买苹果只要红的。不红的我全收，一样甜，便宜一半。"
+    },
+    {
+      "who": "elaina",
+      "text": "那你卖给我的是哪一种？"
+    },
+    {
+      "who": "tobias",
+      "text": "红的。"
+    },
+    {
+      "who": "elaina",
+      "text": "……"
+    },
+    {
+      "who": "tobias",
+      "text": "听你说话的口气，我还以为是城里人。"
+    }
+  ],
+  "client.pedlar.chat.rain": [
+    {
+      "who": "tobias",
+      "text": "下雨天生意最好。没人想买东西，可是人人都想在篷子底下站一会儿。"
+    },
+    {
+      "who": "elaina",
+      "text": "（我往里挪了挪。）"
+    },
+    {
+      "who": "tobias",
+      "text": "茶便宜一点，喝不喝？"
+    },
+    {
+      "who": "elaina",
+      "text": "……原来生意是这么好起来的。"
+    }
+  ],
+  "client.pedlar.chat.night": [
+    {
+      "who": "tobias",
+      "text": "夜里我睡车上，税官站着睡，谁也不碍着谁。"
+    },
+    {
+      "who": "elaina",
+      "text": "不怕有人来偷？"
+    },
+    {
+      "who": "tobias",
+      "text": "偷过一回。小偷牵着税官走了两里地，又给我送回来了。"
+    },
+    {
+      "who": "elaina",
+      "text": "良心发现了？"
+    },
+    {
+      "who": "tobias",
+      "text": "他说养不起。"
+    }
+  ],
+  "client.pedlar.chat.tomorrow": [
+    {
+      "who": "tobias",
+      "text": "明天我在{next}。走得动就来，走不动就在这儿等我六天。"
+    }
+  ],
+  "client.pedlar.ate": [
+    {
+      "who": "elaina",
+      "text": "（税官把{item}叼走了，看也没看我一眼。）"
+    },
+    {
+      "who": "tobias",
+      "text": "它收了你的。今天路上的消息，我就不收你钱了。"
+    },
+    {
+      "who": "elaina",
+      "text": "这算贿赂吧？"
+    },
+    {
+      "who": "tobias",
+      "text": "这叫交税。"
+    }
+  ],
+  "client.pedlar.news.stars": "往{dir}走，{place}那一带，夜里有东西在发亮，我数了数，有 {n} 处。我够不着，给你圈在地图上了。",
+  "client.pedlar.news.star": "往{dir}走，{place}那一带，夜里有个东西在发亮。我够不着，给你圈在地图上了。",
+  "client.pedlar.news.place": "往{dir}走，有个地方叫{place}。路牌倒了，没几个人认得，我给你画在地图上了。",
+  "client.pedlar.say.tomorrow": "「明天在{next}，后天在{after}。」",
+  "client.pedlar.say.rain": "「下雨天，茶便宜。」",
+  "client.pedlar.say.fed": "「税官今天心情不错，托你的福。」",
+  "client.pedlar.say.poor": "「先攒着吧。六天后我还从这儿过。」"
+}

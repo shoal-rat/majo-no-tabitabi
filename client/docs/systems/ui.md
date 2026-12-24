@@ -40,7 +40,10 @@ coach, stamina), `stage` (toasts, place banner, foe banner, letterbox, fade), `d
 The modal stack takes the input: `push_modal({node, update, relabel})` / `pop_modal(m)`. While a modal is up only
 its `update(rdt)` runs the keys, and the game hotkeys (map M, journal J, spellbook B, pause Esc/P, wheel Tab) are
 off. `enter_menu_mode()` / `leave_menu_mode()` count nested menus. While any is open, `G.mode` is "menu" and the
-tree pauses; ui keeps running (`PROCESS_MODE_ALWAYS`).
+tree pauses (`core/game.gd`); a hit-stop or slow beat it cuts into ends. The whole layer under `G.ui_root` runs on
+(`PROCESS_MODE_ALWAYS`), except combat's floating words. The veil of a story cut waits with the world and does not
+cover the page (`stage.fade`); a talk asked for under a page starts when the page is closed. `test_menu_pause` opens
+the menu in the air, on the broom, in the water and in a fight, and every page over it.
 
 ui runs on the real clock (`dt / Engine.time_scale`), so the wheel's .12 slow motion never slows menus or toasts.
 It updates after the player and camera (`process_priority` 1000), so pins and lock-on project this frame's view, as
@@ -173,7 +176,9 @@ Port of the web's toasts, place banner, foe banner, letterbox, fade, hurt vignet
   Combat limits visibility to two slips. `urgent` replaces the last refusal, refreshing matching
   feedback in place. `reading` defers longer grant and discovery messages until .68 s of quiet play.
   Read one at a time in arrival order, pausing the timer on any interruption. A new game clears all queues.
-- **Banners.** `banner(title, sub, {kind})` shows the place card, or the foe banner with `kind: "foe"`.
+- **Banners.** `banner(title, sub, opts)` shows the place card, or the foe banner with `foe: true`. A country she comes to
+  for the first time ([the passport](travel_notes.md#passport), event `country:enter`) has its card with the episode over
+  the name (`episode`) and its own stamp on a slip of parchment beside it (`country`: its row in `data/gen/episodes.json`).
 - **Screen effects.** `fade(alpha, dur, color)`, `letterbox(on)`, `hurt(k)`, `saved()`.
 
 ## API
@@ -183,7 +188,7 @@ All calls go through `G.sys("ui")` and are safe when the systems they read are a
 | call | what |
 |---|---|
 | `toast(text, {icon, color, dur, urgent, reading})` | a slip at the left (stage) |
-| `banner(title, sub, {kind})` | place card, or the foe banner with kind "foe" |
+| `banner(title, sub, {foe, epithet, country, episode, seal})` / `card_on` | place card, or the foe banner with `foe: true`; true while one is up |
 | `prompt(text)` / `prompt_action(action, verb_key, args)` | interact pill; "" hides; the action's live key label |
 | `set_tracker({title, objective, progress})` / `set_markers(list, layer)` | quest card / world pins |
 | `boss_bar({name, sub, hp, max, kind, element})` / `duel_bars(d)` / `struggle({value})` | combat bars; {} hides |
@@ -339,15 +344,19 @@ up (`stage.ban_t >= 0`, web --mv-yield). Idle timers:
 **Spell dial (`dial.gd`).** Anchored by its bottom-right corner at (right 30u, bottom 24u).
 - Medallion: 84u, the selected element's icon 40u with the web's double glow (.4 when out of mana).
 - Cooldown: a dark pie, rgba(6,8,18,.72).
-- 契 gauge ring: r 47, 3.2u brass. When the gauge is full and kinkan is known it pulses (1.1 s), the 蓄能 badge turns
-  gold, and 「G 金环已满」 bobs above it.
+- Gauge ring: r 47, 3.2u brass. When the gauge is full and kinkan is known it pulses (1.1 s), the badge turns gold, and
+  「按住 G 聚光」 bobs above the pips.
 - Pips: eight on an arc from 162° over 124°, r 66, 22u coins.
   - unknown: a faint brass dot ×.36
   - known: 1
   - selected: 1.2 with a ring and glow in its colour (.25 s)
 - Swap: from scale .75, rotation −25° over .3 s.
 - Caption: display 700 14u .1em with the mana cost (spirit icon #a9cfff), or ui.hud.locked / ui.hud.noSpell dimmed.
-- Bread chip: glass chip with the dango icon, the count and the heal keycap, left of the dial.
+- Food chip: glass chip left of the dial with the food the eat key would take now, its number and the key. Another food
+  hops in.
+- Bird chip: above it once she has the paper birds. A gold ring runs down while they are out, then a thin one while they
+  rest.
+- A shared key held down fills the ring at the reticle in the colour of its second art.
 - Slot data: `spell_slots()` is re-read every 12 frames, `vitals()` every frame.
 
 **Prompt, tracker, purse, hints (hud.gd).**
@@ -499,17 +508,20 @@ has no asset manifest yet), 笔墨 (`client.credits.toolsLines` when present, el
 Sections are 640u with 70u between them, 22u under each header; flex-column margins as the web.
 `roll_credits({at, hold, stats, title})` opens the roll alone (menu mode unless the ending is on), at = 0..1 of it.
 
-**Shop (`shop.open_shop(o)`, host layer, awaitable).** {title, items: [{id, name, desc, price, icon, owned, max}],
-currency: Callable, on_buy: Callable(id) -> bool, currency_icon}. A 940 × 570u parchment sheet (rises 8u, .985 → 1
-over .3 s; backdrop .24 s) under a night plaque (56u, ≥ 340u, brass frame rings, stars, two 18u chains) with the title
-between two stars (24u, .3em). List 430u: rows (icon 24u, name 15.5u, 「已有 n / max」 12u, price 15u with the currency
-icon 14u; poor → wine price, sold out → .45 and struck); the selected row has a brass wash, a hairline ring and a star.
-Detail: the ivory disc (92u, 52u icon, brass and cream rings), name 25u, owned line, description 15.5u/1.9, price 20u +
-the red 买下 (售罄 off), the message line. Foot: 「手头的旅费」 + purse 20u, the key hint with paper key caps, 告辞.
-↑ ↓ choose, Enter / Space / E buy, Esc leaves; hover selects, a click selects (buying by mouse = the button). A buy
-checks sold out / purse, calls on_buy; true → counts owned up if the caller did not, sfx buy + ui_select, toast
-「买下了 X。」, the 购 seal pressed (2.2× at −14° → 1× at −8° by 30 %, gone at .9 s). Too poor / refused → 「旅费不够。」
-and the purse shakes (.4 s). A second open_shop closes the first.
+**Shop (`shop.open_shop(o)`, host layer, awaitable).** {title, items: [row], currency: Callable, on_buy: Callable(id)
+-> bool, refresh: Callable -> [row], remark, news: Callable, currency_icon}. A row: {id, name, desc, price, icon,
+owned, max, level, next, gives, left, out, out_text}. What is sold and for how much is [the shops'](wilds.md#shops)
+business. A 940 × 570u parchment sheet (rises 8u, .985 → 1 over .3 s; backdrop .24 s) under a night plaque (56u, ≥
+340u, brass frame rings, stars, two 18u chains) with the title between two stars (24u, .3em). List 430u, seven rows
+without a scroll: the ware's own picture, its name, how many she has or a row of level pips, what is left of today's
+portions, the price now (too dear → wine red, sold out → .45 and struck); the selected row has a brass wash, a
+hairline ring and a star. The keeper's word stands under the list. Detail: the ivory disc (92u, 52u icon, brass and
+cream rings), name 25u, the same count or pips, what a bite of it gives, the description, what the next level gives in
+numbers, price 20u + the red 买下 (售罄 off), the message line. Foot: 「手头的旅费」 + purse 20u, the key hint with paper key
+caps, 告辞. ↑ ↓ choose, Enter / Space / E buy, Esc leaves; hover selects, a click selects (buying by mouse = the
+button). A buy checks sold out / purse, calls on_buy; true → reads the rows again (prices, levels, portions), sfx buy
++ ui_select, toast 「买下了 X。」, the next pip lights, the 购 seal pressed (2.2× at −14° → 1× at −8° by 30 %, gone at .9 s).
+Too poor → the line says how much is missing and the purse shakes (.4 s). A second open_shop closes the first.
 
 **Gallery scenes.** foes (three plates: a ward, a named elite with affixes and 破绽, a mage; combo 14 · 华丽), reactions
 (two plates, their marks, a reaction and a fusion callout held at 30 % of the pop, the discovery toasts), learn (fire,
@@ -595,12 +607,15 @@ On the base:
 - Badges: teardrop pins with a white rim and a glyph. Quests are gold, places teal, races blue, finds amber. Quest
   badges carry their name in a dark pill below. Loose finds (chests, lanterns) are small diamonds. Every badge bobs
   gently.
+- A marker with `area` (m) means "somewhere in here": a thin wash and a pencil line gone round one and a half times,
+  never smaller than its badge. With `quiet` it is weather on its way: a wash with slanted strokes and its name, no
+  badge. The byways use both.
 - Her arrow is a gold wedge with a white rim inside a pale ring.
 - Zoom .8–12: the wheel steps ×1.2, + / − step ×1.3, drag pans. Enter flies to her: 560 ms ease-out, log zoom,
   zoom ≥ 1.6.
 
-The side panel (232u) shows where she is, the 旅路 stamps (two columns) and the legend. A stamp with an anchor
-flies the map there and rings it for 1.9 s. The legend shows her arrow, the two pin colours and the veil.
+The side panel (232u) shows where she is, the 旅路 stamps (two columns; [travel_notes](travel_notes.md#passport) gives them)
+and the legend. A stamp with an anchor flies the map there and rings it for 1.9 s. The legend shows her arrow, the two pin colours and the veil.
 
 **Stamps (`menu/stamps.gd`).** An exact port of the web's `stampArt`: the same seeds give the same stamp. Each is
 drawn as SVG into an Image, printed with a speckle shader and a 1.8u wobble. A stamp she has is a tilted ink
@@ -609,16 +624,22 @@ print; one she lacks is a dashed outline with the name in ink3. Names are balanc
 **Journal, notes, wilds.** A 400u list beside the detail.
 - List: sub-tabs with counts and filter chips (all | active | done). Chapters follow `episodes.json`, active first
   and main first. Each has a seal and a strike-through when done. Objectives get 16u ring / tick marks.
+- 路边的事 (`menu/roadside.gd`): a chapter of the [byways](byways.md) and the errands under way, after the episode that
+  is under way. Its page has who asked and where, their words, what is left, what came of it. Any quest under way can
+  be followed (Enter, or the button; a pin marks its row, the page opens on it); a byway can also be set aside (X),
+  taken up again or left, which asks first.
 - Detail: a 280u ghost glyph at 7 %.
 - Notes and wilds: rows and details as on the web.
 
 **Spells.** A 440u split. A four-column grid of the 8 element orbs plus a seven-column arts row. Levels show as
 pips with the held seal (20u). Opening the page focuses the equipped element. A button or confirm equips
-another learned element through `spells.select`. Locked elements and arts are for inspection only.
+another learned element through `spells.select`. Locked elements and arts are for inspection only. The nine arts have
+their names under the icon; one she does not have says where to look and how far she is, one she has shows its keys and,
+until she has tried it, where it is wanted ([arts](arts.md)).
 
-**Items.** A 400u split with four columns of square tiles (radial ivory, 36u icons). The detail has a 96u coin.
-Eat / use calls `gameplay.use_item` when it exists. In both grids the selection stays put when the pointer
-crosses other tiles on its way to a detail action.
+**Items.** A 400u split with four columns of square tiles (radial ivory, 36u icons). The detail has a 96u coin, what a
+bite gives, and a mark on the food the eat key would take next. Eat calls `collect.use_item`. In both grids the
+selection stays put when the pointer crosses other tiles on its way to a detail action.
 
 **Wardrobe.** Four arched cards, (W − 20 − 54) / 4 wide, or / 4.35 when there are more than four. Each has its
 painted `ui_outfit_<id>.webp` and a 21u name (.16em). The worn one gets a badge; the selected one lifts 3u; a

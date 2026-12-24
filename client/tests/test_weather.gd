@@ -217,14 +217,25 @@ func run(t) -> void:
 		t.ok(same, "the land and the dome show one picture of the clouds")
 		var keep_cam: Vector3 = P.pos
 		# a pass over the whole screen, so no longer than it shows something: not at noon under clouds that hang over all the land
-		t.ok(g.sys("world").height_at(-1762.0, -1180.0) < W.LAND_TOP, "the highest summit stays under LAND_TOP")
+		var bare := 0
+		for zi in 320:
+			for xi in 320:
+				var at := Vector3(xi * 16.0 - 2552.0, 0.0, zi * 16.0 - 2552.0)
+				at.y = g.sys("world").height_at(at.x, at.z)
+				if at.y > 201.0 and not W.SUMMITS.any(func(b: AABB): return b.has_point(at)):
+					bare += 1
+		t.eq(bare, 0, "all land over the foot of the clouds lies in one of the summits' boxes")
 		f["journey_sun_offset"] = (PI * 0.5 - 0.85) * 1440.0 / TAU - float(sv.state.get("playTime", 0.0))
-		for row: Array in [[20.0, 0.2, false], [20.0, 0.8, true], [450.0, 0.2, true], [1200.0, 0.2, true]]:
+		# from under the clouds they can only stand before the summits (boxes round them); from among and above them, before all
+		for row: Array in [[20.0, 0.2, false], [20.0, 0.8, false], [450.0, 0.2, true], [1200.0, 0.2, true]]:
 			W.force({"cover": row[1], "rain": 0.0, "warmth": 0.3, "wind": 1.0})
-			P.teleport(Vector3(keep_cam.x, row[0], keep_cam.z))
+			P.teleport(Vector3(keep_cam.x, row[0], keep_cam.z), false)   # up there, not set down on the ground below
 			W.state.wet = 0.0
+			if g.sys("camera"):
+				g.sys("camera").snap()
 			await t.frames(3)
-			t.ok(W._veil_mi.visible == row[2], "the clouds stand before the land at %.0f m under cover %.1f: %s" % row)
+			t.ok(W._veil_mi.visible == row[2] and W._veil_tops[2].visible != row[2],
+				"seen from %.0f m under cover %.1f the clouds stand before %s" % [row[0], row[1], "all the land" if row[2] else "the summits alone"])
 		W.force(null)
 		P.teleport(keep_cam)
 	t.ok(W._beam_steps() >= 6, "beams on every tier (%d steps)" % W._beam_steps())

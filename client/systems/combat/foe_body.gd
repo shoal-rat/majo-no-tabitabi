@@ -506,7 +506,7 @@ static func update(e: Foe, dt: float, t: float) -> void:
 		return
 	_aura(e)
 	Regalia.animate(e)
-	var y := e.pos.y
+	var y := e.pos.y - e.sink
 	var bob := float(e.def.get("bob", 0.0))
 	if bob > 0.0:
 		y += sin(t * 2.2 + e.id) * bob

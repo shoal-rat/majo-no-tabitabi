@@ -5,6 +5,7 @@ extends RefCounted
 
 const TEST_DIR := "user://test_save/"
 const SaveSys = preload("res://systems/save/save.gd")
+const Lib2 = preload("res://systems/story/client/ep2_lib.gd")
 
 var t
 var g
@@ -129,6 +130,10 @@ func _restart_to_title() -> void:
 	var beats = g.sys("story").beats
 	var fading: bool = beats.hour("night", true) or beats.hour("morning", true)
 	t.ok(fading, "there is a story transition to interrupt")
+	var said := [false]   # and somebody may be calling out beside her
+	(func():
+		await Lib2.bark(func(): return true, "c_e2_lesson_bump")
+		said[0] = true).call()
 	await t.frames(12)
 	g.restart()
 	await t.frames(2)
@@ -139,7 +144,10 @@ func _restart_to_title() -> void:
 	sv = g.sys("save")
 	var ui = g.sys("ui")
 	t.ok(sv != null and sv.dir == TEST_DIR and sv.disabled, "a fresh save system, reading the scratch folder, writing nothing")
+	var houses: Array = g.sys("world")._static.values()
 	await t.frames(60)
+	t.ok(houses.size() > 3 and houses.all(func(n): return is_instance_valid(n) and n is Node3D and n.is_inside_tree()),
+		"the houses the start has put up round her stay (%d)" % houses.size())
 	if ui:
 		t.ok(is_zero_approx(ui.screens.stage.fade_alpha), "an old lesson cannot cover the new title")
 		var tries := 0
@@ -152,6 +160,11 @@ func _restart_to_title() -> void:
 		await t.process_frame
 	t.ok(sv.started and g.mode == "play", "continue starts the journey (mode %s)" % g.mode)
 	t.ok(sv.loaded and sv.flag("majo_trial_lake"), "from the stored save")
+	for i in 900:
+		if said[0]:
+			break
+		await t.process_frame
+	t.ok(said[0], "words called out as she left end with the journey they belong to")
 	g.params.erase("title")
 	g.params.erase("save-dir")
 

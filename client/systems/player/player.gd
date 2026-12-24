@@ -36,6 +36,8 @@ const SWIM_DEPTH := 1.05
 const GLIDE_SPEED := 9.5
 const GLIDE_SINK := 2.3
 const GLIDE_TURN := 2.1
+const BITE := 1.2             # s between two bites of the eat key
+const LightWings := preload("res://systems/player/light_wings.gd")
 const RADIUS := 0.4
 const HEIGHT := 1.6
 ## terrain rising more than 2.2 × the horizontal step is a wall (web integrate): atan(2.2)
@@ -58,6 +60,11 @@ const PLAYER_LAYER := 2
 const BROOM_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, 0.05))
 const TWIGS_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, -0.82))   # bundle -0.46 … -1.15
 const BROOM_COL_PARK := Vector3(0.0, -1000.0, 0.0)
+const LIE_T := 2.8       # s she lies there after a lost fight before she is carried back
+const SINK_T := 2.3      # s from the last breath in deep water to the same
+const DARK_T := 0.45     # the picture goes dark this long before either (ui dip)
+const LIFT := 60.0       # m over the land: how high put() looks for open ground
+const SET_T := 0.5       # s after put(): if she still falls then, what she stood on is gone
 
 # ---- public state (read by other systems) ---------------------------------------------------------------------------
 var body: CharacterBody3D
@@ -141,10 +148,14 @@ var climb_cd := 0.0
 var wall_push := 0.0
 var wind_told := false
 var sink_t := 0.0
+var _lost_t := 0.0           # s she has been falling under the land with nothing below
+var _set_t := 0.0            # s left to look after her once she has been set down (put)
+var _dark := false           # the picture is dark round being carried back
 var sink_warn := 0.0
 var dive_dip := 0.0
 var bank_t := 0.0
 var wings_lift := 0.0
+var wings_tail := 0.0          # -1 the wind in her face .. 1 a gust at her back (what the wings show of it)
 var squash := 0.0
 var squash_v := 0.0
 var step_vis := 0.0
@@ -157,6 +168,8 @@ var _tread_time := 0.0
 var bank := 0.0
 var pitch := 0.0
 var prev_speed := 0.0
+var _way := 0.0               # metres since the last note in the save's tally
+var _bite_t := 0.0            # until the next bite
 var acc_f := 0.0
 var sprint_on := false
 var auto_fwd := false
@@ -178,7 +191,7 @@ var _broom_col: SpringBoneCollisionCapsule3D   # the shaft for her cloth / hair 
 var _twigs_col: SpringBoneCollisionCapsule3D   # the twig bundle behind her, likewise
 var _seat_lift: SeatLift                      # lifts the coat's roots over the shaft while she rides
 var _seat_drape: SeatLift                     # after the springs: her cloth over the broom, not through it
-var _wings: Node3D
+var _wings: LightWings
 var _prev_pos := Vector3.ZERO
 var _cur_pos := Vector3.ZERO
 var _prev_yaw := 0.0
@@ -277,7 +290,7 @@ func _build_body() -> void:
 	_broom_holder.visible = false
 	_tilt.add_child(_broom_holder)
 	_tag_rider(_broom_holder)
-	_wings = PlayerProps.wings()
+	_wings = LightWings.new()
 	_tilt.add_child(_wings)
 
 
@@ -768,6 +781,102 @@ func teleport(p: Vector3, snap: bool = true) -> void:
 		cam.snap()
 
 
+## The one safe way to set her down where she has not walked to: a journey loaded, back from the water, a lost fight or a fall
+## out of the world, a cut of the story. The ground and the houses there come in first (up to 1.5 s when they lie far off: let
+## the picture be dark), she gets a spot with room for her, and the lens goes along. `p` is where her feet should be;
+## snap: its height is only a guess, take the surface there. A stage or a bridge of the story may come under her a moment
+## later; if nothing has after SET_T (a raft or a pillar of ice that has gone, an old save made in the air) she stands on the
+## ground below.
+func put(p: Vector3, snap: bool = false) -> void:
+	if _guarded:
+		_world.reach(p)
+		var lands = G.sys("regions")
+		if lands:
+			lands.reach(p)
+		p = _spot(p, snap)
+		snap = false
+	teleport(p, snap)
+	_set_t = SET_T
+
+
+## `p` itself if she fits there, out of the land; else a floor beside it; else the nearest ground under the open sky, on her own
+## level if there is any (the street, not the roof of the house she was in), or the nearest roof.
+func _spot(p: Vector3, snap: bool) -> Vector3:
+	var land: float = _world.height_at(p.x, p.z)
+	var at := p
+	if snap:
+		at.y = _rest_y(p.x, p.z, maxf(p.y + 2.0, land + 1.25))
+	elif not on_broom:
+		at.y = maxf(at.y, ground_y_at(p.x, p.z, p.y + 0.5))
+	if at.y < land - 0.5:
+		at.y = land + 0.02
+	if _world.fit(at, RADIUS, HEIGHT):
+		return at
+	var chest := Vector3.UP
+	for r: float in [0.3, 0.6, 1.0, 1.5, 2.1]:
+		for i in 12:
+			var q := at + Vector3(sin(TAU * i / 12.0), 0.0, cos(TAU * i / 12.0)) * r
+			if not on_broom:
+				q.y = _rest_y(q.x, q.z, at.y + 0.6)
+				if absf(q.y - at.y) > 0.6 or ground_normal.y < 0.7:
+					continue
+			if _world.fit(q, RADIUS, HEIGHT) and ray(at + chest, q + chest).is_empty():
+				return q
+	for level: float in [0.8, INF]:
+		for r: float in [0.0, 2.0, 4.0, 7.0, 11.0, 16.0, 24.0]:
+			for i in (8 if r > 0.0 else 1):
+				var q := at + Vector3(sin(TAU * i / 8.0), 0.0, cos(TAU * i / 8.0)) * r
+				q.y = _rest_y(q.x, q.z, maxf(_world.height_at(q.x, q.z), at.y) + LIFT)
+				if absf(q.y - at.y) > level or ground_normal.y < 0.7:
+					continue
+				if on_broom:
+					q.y += 2.2
+				if _world.fit(q, RADIUS, HEIGHT) if on_broom else _firm(q):
+					return q
+	return at
+
+
+## The height she comes to rest at under y_top: feet on the first surface, or afloat over a deep bed.
+func _rest_y(x: float, z: float, y_top: float) -> float:
+	var y := ground_y_at(x, z, y_top) + 0.02
+	if world_is_water(x, z):
+		var level := water_surface_at(x, z)
+		if y < level - SWIM_DEPTH:
+			ground_normal = Vector3.UP
+			return level
+	return y
+
+
+## Where a save should put her back: where she stands or swims; from the air the firm ground under her; after a lost fight,
+## while she sinks or falls out of the world the last firm ground she stood on.
+func rest_place() -> Vector3:
+	if dead or _lost_t > 0.0 or (state == "swim" and sink_t > 0.0):
+		return safe
+	if state == "swim":
+		return Vector3(pos.x, water_surface_at(pos.x, pos.z), pos.z)
+	if grounded:
+		return pos
+	var from := wind_bank + Vector3.UP * 1.5 if wind_landing and wind_bank.is_finite() else pos
+	for r: float in [0.0, 1.5, 3.0, 5.0, 8.0]:
+		for i in (8 if r > 0.0 else 1):
+			var q := from + Vector3(sin(TAU * i / 8.0), 0.0, cos(TAU * i / 8.0)) * r
+			q.y = _rest_y(q.x, q.z, from.y + 0.3)
+			if ground_normal.y > 0.7 and _firm(q):
+				return q
+	return Vector3(from.x, _rest_y(from.x, from.z, from.y), from.z)
+
+
+## Room for her, and ground round her feet: not the top of a trunk or a post she never climbed.
+func _firm(feet: Vector3) -> bool:
+	if _guarded and not _world.fit(feet, RADIUS, HEIGHT):
+		return false
+	var held := 0
+	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		if world_is_water(feet.x, feet.z) or not ray(feet + d * 0.45 + Vector3.UP * 0.6, feet + d * 0.45 + Vector3.DOWN * 0.7).is_empty():
+			held += 1
+	return held >= 3
+
+
 func set_control(on: bool) -> void:
 	control = on
 	if not on:
@@ -816,9 +925,10 @@ func mount_broom() -> bool:
 
 
 func land_on_wind(bank_target := Vector3.INF) -> void:
-	if not on_broom:
+	if on_broom:
+		broom.dismount("wind")
+	elif not gliding:
 		return
-	broom.dismount("wind")
 	set_state("glide")
 	wind_landing = true
 	wind_bank = bank_target
@@ -895,7 +1005,7 @@ func set_outfit(id: String, quiet: bool = false) -> bool:
 
 func revive(at = null) -> void:
 	if at is Vector3:
-		teleport(at)
+		put(at)
 	dead = false
 	hp = max_hp
 	mana = maxf(mana, max_mana * 0.6)
@@ -911,11 +1021,19 @@ func revive(at = null) -> void:
 
 
 func respawn() -> void:
-	var gp = G.sys("gameplay")
-	if gp and gp.has_method("respawn_player"):
-		gp.respawn_player()
 	if dead:
+		_tally("deaths", 1.0)
 		revive(safe)
+
+
+## The journey's running totals (save.state.stats): metres travelled, falls. The end card reads them.
+func _tally(key: String, n: float) -> void:
+	var sv = G.sys("save")
+	if sv == null or not sv.started:
+		return
+	if not (sv.state.get("stats") is Dictionary):
+		sv.state["stats"] = {}
+	sv.state.stats[key] = float(sv.state.stats.get(key, 0.0)) + n
 
 
 func _die(o: Dictionary = {}) -> void:
@@ -1045,6 +1163,11 @@ func _physics_process(dt: float) -> void:
 	# Resolve sound on the same contact phase as the boots, using actual
 	# travel after the physics sweep. A held key at a wall is silent.
 	var metres := Vector2(_cur_pos.x - _prev_pos.x, _cur_pos.z - _prev_pos.z).length()
+	if metres < 2.0 and G.mode == "play":   # (more in one tick is a script carrying her, not travel)
+		_way += metres
+		if _way > 20.0:
+			_tally("distance", _way)
+			_way = 0.0
 	var step := footsteps.advance(metres, dt,
 		state == "ground" and not on_slide and not holding and not dead and dodge_t <= 0.0,
 		actor is Actor and actor._move_back)
@@ -1101,7 +1224,7 @@ func _tick(dt: float) -> void:
 			if state == "glide":
 				set_state("air")
 			_integrate(dt, _zero_input())
-		if dead_t > 2.8:
+		if dead_t > LIE_T:
 			respawn()
 		_after_move(dt)
 		return
@@ -1115,11 +1238,16 @@ func _tick(dt: float) -> void:
 	if I.jump_p and not on_broom:
 		buffer = BUFFER
 	jump_held_t = jump_held_t + dt if I.jump_h else 0.0
-	var bells = G.sys("windbells") if on_broom or I.broom else null
-	if bells and on_broom:
+	var bells = G.sys("windbells") if on_broom or gliding or I.broom else null
+	if bells and (on_broom or gliding):
 		bells.catch_broom(self)
 	if I.broom:
 		toggle_broom()
+	_bite_t = maxf(0.0, _bite_t - dt)
+	if I.heal and _bite_t <= 0.0 and (state == "ground" or state == "air"):
+		var bag = G.sys("collect")
+		if bag and bag.eat():
+			_bite_t = BITE
 	match state:
 		"broom":
 			_BIN.mx = I.mx; _BIN.my = I.my; _BIN.up = I.jump_h; _BIN.down = I.down; _BIN.boost = I.sprint
@@ -1215,7 +1343,7 @@ func _step_ground_air(dt: float, I: Dictionary, pace: float) -> void:
 		if air_jumps > 0:
 			jumped = _air_jump(I)
 		elif ability("wings"):
-			_start_glide()
+			_start_glide(true)
 	if state == "air" and not jumped:
 		if not I.jump_h and vel.y > 0.0 and not jump_cut:
 			jump_cut = true
@@ -1608,10 +1736,23 @@ func _land(fall_speed: float) -> void:
 		sfx("land", clampf(fell / 15.0, 0.3, 1.0))
 		if fell > 24.0 and not was_glide:
 			take_damage(roundf((fell - 24.0) * 3.0), {"source": "fall"})
+	elif was_glide:
+		# the wings set her down: a soft knee, a ring of dust from the last beat
+		squash_v -= 0.55
+		fx("dust", pos + Vector3(0, 0.08, 0), {"power": 0.42, "scale": 0.8})
+		sfx("land", 0.3)
+		if dodge_t <= 0.0 and Vector2(vel.x, vel.z).length() < 3.0:
+			act("land_soft", {"restart": true, "next": "move"})
 
 
-func _start_glide() -> void:
+func _start_glide(asked := false) -> void:
 	if state != "air" or not stam.can():
+		return
+	# where a bell still sleeps the wind lends nothing; it says so only when she asks for the wings outright
+	var bells = G.sys("windbells")
+	if bells and bells.locked_at(pos) >= 0:
+		if asked:
+			bells.allow_mount(pos, "client.arts.wings.block")
 		return
 	set_state("glide")
 	vel.y = maxf(vel.y, -3.0)
@@ -1633,13 +1774,16 @@ func _step_glide(dt: float, I: Dictionary) -> void:
 	vel.x = Broom.damp(vel.x, sin(yaw) * fwd, 2.4, dt)
 	vel.z = Broom.damp(vel.z, cos(yaw) * fwd, 2.4, dt)
 	var lift := 0.0
+	var tail := 0.0
 	var el = G.sys("elements")
 	if not wind_landing and el and el.has_method("wind_at"):
 		var w: Vector3 = el.wind_at(pos + Vector3(0, 1, 0))
 		lift = maxf(0.0, w.y)
+		tail = w.x * sin(yaw) + w.z * cos(yaw)
 		vel.x += w.x * 0.6 * dt
 		vel.z += w.z * 0.6 * dt
 	wings_lift = Broom.damp(wings_lift, clampf(lift / 8.0, 0.0, 1.0), 3.0, dt)
+	wings_tail = Broom.damp(wings_tail, clampf(tail / 7.0, -1.0, 1.0), 4.0, dt)
 	var sink := -(GLIDE_SINK * (1.6 if I.sprint else 1.0) * (3.2 if I.down else 1.0))
 	if wind_landing and wind_bank.is_finite():
 		# Ease onto the nearest shelf in one continuous glide. Slow down before
@@ -1691,7 +1835,7 @@ func _step_swim(dt: float, I: Dictionary) -> void:
 			if sink_warn <= 0.0:
 				sink_warn = 0.45
 				fx("splash", Vector3(p.x, sea + 0.05, p.z), {"scale": 0.35, "power": 0.3})
-			if sink_t > 2.3:
+			if sink_t > SINK_T:
 				_drown()
 			return
 	else:
@@ -1737,7 +1881,7 @@ func _step_swim(dt: float, I: Dictionary) -> void:
 
 func _drown() -> void:
 	sink_t = 0.0
-	teleport(safe + Vector3(0, 0.05, 0))
+	put(safe)
 	stam.fill()
 	take_damage(8.0, {"source": "drown", "dot": true})
 	G.emit("player:drowned", {})
@@ -1752,9 +1896,24 @@ func _after_move(dt: float) -> void:
 		safe = p
 		safe_t = 0.5
 	var o: Vector3 = _arena.origin if _arena and _world == _arena else Vector3.ZERO   # (the test arena stands off the island)
-	if not is_finite(p.x + p.y + p.z) or p.y - o.y < -60.0 or absf(p.x - o.x) > OUT_OF_WORLD or absf(p.z - o.z) > OUT_OF_WORLD:
-		teleport(safe + Vector3(0, 0.05, 0))
+	_lost_t = _lost_t + dt if _under_everything(p) else 0.0
+	if _lost_t > DARK_T or not is_finite(p.x + p.y + p.z) or p.y - o.y < -60.0 \
+			or absf(p.x - o.x) > OUT_OF_WORLD or absf(p.z - o.z) > OUT_OF_WORLD:
+		_lost_t = 0.0
+		put(safe)
 		take_damage(8.0, {"source": "fall"})
+	if _set_t > 0.0:
+		_set_t -= dt
+		if state != "air" or dead:
+			_set_t = 0.0
+		elif _set_t <= 0.0:
+			put(rest_place())
+	var dark := _lost_t > 0.0 or (dead and dead_t > LIE_T - DARK_T) or (state == "swim" and sink_t > SINK_T - DARK_T)
+	if dark != _dark:
+		_dark = dark
+		var ui = G.sys("ui")
+		if ui:
+			ui.dip(dark)
 	# mana regen: daylight (a night floor) plus lit lanterns (fix2)
 	if not (on_broom and broom.boosting):
 		var env = G.sys("sky")
@@ -1764,6 +1923,12 @@ func _after_move(dt: float) -> void:
 		mana = minf(max_mana, mana + maxf(1.6, 6.0 * light) * dt)
 	# stamina refills on firm ground and on the broom
 	stam.tick(dt, state == "ground" or state == "broom")
+
+
+## Falling under the land with no floor left below her: she has slipped out of the world.
+func _under_everything(p: Vector3) -> bool:
+	return _guarded and state == "air" and vel.y < -6.0 and p.y < _world.height_at(p.x, p.z) - 3.0 \
+			and ray(p, p + Vector3.DOWN * 120.0).is_empty()
 
 
 func _surface() -> String:
@@ -1933,4 +2098,4 @@ func _process(dt: float) -> void:
 		if _seat_lift.w > 0.001:
 			_seat_lift.shaft = (actor as Actor).skeleton.global_transform.affine_inverse() * hx
 			_seat_drape.shaft = _seat_lift.shaft
-	PlayerProps.wings_update(_wings, dt, gliding and not wind_landing, bank, wings_lift)
+	_wings.update(dt, gliding and not wind_landing, self)

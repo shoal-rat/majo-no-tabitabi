@@ -1,13 +1,13 @@
 extends RefCounted
 ## kinds — the story kit's step logic (EXPANSION §3 K1): the fields every layer step may carry (set, add, clue, card,
-## season, lines, fail-forward) and nine step kinds beyond the layer's own (cast_at, carry_to, tie, rewind, choose,
+## season, lines, fail-forward) and ten step kinds beyond the layer's own (cast_at, combo, carry_to, tie, rewind, choose,
 ## lead, follow_trail, listen, deduce). layer.attach_step() calls attach() after its own kinds, so a step gets the same
 ## Callables a web step has in questdefs.gd (enter, done, check, progress, target); the runtime that drives them is the
 ## kit node (kit.gd). docs/systems/story.md "Story kit".
 
-const KINDS := ["cast_at", "carry_to", "tie", "rewind", "choose", "lead", "follow_trail", "listen", "deduce"]
+const KINDS := ["cast_at", "combo", "carry_to", "tie", "rewind", "choose", "lead", "follow_trail", "listen", "deduce"]
 ## kinds that miss and so carry the fail-forward rule (rule 3)
-const PRECISE := ["cast_at", "carry_to", "tie", "rewind", "lead", "follow_trail", "listen", "deduce"]
+const PRECISE := ["cast_at", "combo", "carry_to", "tie", "rewind", "lead", "follow_trail", "listen", "deduce"]
 
 
 static func kit():

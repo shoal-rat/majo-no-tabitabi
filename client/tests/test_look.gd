@@ -187,7 +187,10 @@ func run(t) -> void:
 		"the terrain's data texture reaches a weathered material made before it")
 	if prev_ground:
 		Look.terrain_material(prev_ground, prev_rect)
-	t.ok(FileAccess.get_file_as_string("res://render/toon.gdshader").contains("* (1.0 - 0.4 * v_foot)"), "the wall foot loses sky light")
+	# the foot shade is now one of several: eaves, balconies and the ground all take their share (wall.gdshaderinc mv_shade)
+	t.ok(FileAccess.get_file_as_string("res://render/toon.gdshader").contains("* v_wall.x / PI"), "the wall foot loses sky light")
+	var tile_m = Look.world_material({"id": 30, "type": "MeshToonMaterial", "color": "#ffffff", "vertexColors": true, "userData": {"surface": "tile"}})
+	t.ok(low or is_equal_approx(float(tile_m.get_shader_parameter("weather_k")), 1.0), "a baked roof weathers like the walls under it")
 	t.ok(FileAccess.get_file_as_string("res://render/post.gdshader").contains("pow(max(c, vec3(0.0)), vec3(tone_pow))"), "the post pass takes the AgX look power")
 	var tex_m = Look.world_material({"id": 38, "type": "MeshToonMaterial", "color": "#edd2aa", "map": 0, "userData": {}})
 	var xs = tex_m.get_shader_parameter("surf")
@@ -640,7 +643,7 @@ func run(t) -> void:
 	t.ok(not Look.toon(Color.WHITE).get_shader_parameter("season_snow"), "hand-built props keep their own")
 	# the air (round 10): the world's look shaders write the web's near-faded fog, the characters take the street canyon
 	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel", "flower_head", "flower_stem", "flower_petal", "crown", "wood", "water", "outline", "falls", "mist"]:
-		var code := FileAccess.get_file_as_string("res://render/%s.gdshader" % sn)
+		var code := FileAccess.get_file_as_string("res://render/%s" % ("terrain_body.gdshaderinc" if sn == "terrain" else sn + ".gdshader"))
 		t.ok(code.contains("FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS)"), "%s writes the air with the near fade (mv_air)" % sn)
 	# under an overcast day sky the air has no aerial share; its colour comes ready from the sky (sky.gd GREY_AIR: the slate
 	# of the deck, so far hills no longer stand blue against it)

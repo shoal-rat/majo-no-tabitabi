@@ -38,6 +38,11 @@ func run(runner) -> void:
 		if E.travellers.is_present("nera"):
 			break
 	t.ok(E.travellers.is_present("nera") and f.scene != null and f.boat != null, "boat and witness stream in together")
+	var land = g.sys("world")
+	t.ok(f.home.y > 0.0 and f.home.y < 0.6, "she stands on the shore, a step below the boards (%.2f)" % f.home.y)
+	t.ok(land.height_at(f.boat.position.x, f.boat.position.z) < -0.8 and land.height_at(f.LOST.x, f.LOST.z) < 0.0, "the boat and the lamp are afloat")
+	var middle: Vector2 = (f.HOME + f.ACROSS) * 0.5
+	t.ok(land.height_at(middle.x, middle.y) < -1.5 and land.height_at(f.ACROSS.x, f.ACROSS.y) > 0.0, "open water, and a dry bank for the lamp that answers")
 	t.eq(f.stage(), "seen", "a visit is not a promise")
 	await _talk()
 	t.eq(f.stage(), "promise", "conversation, no checklist")
@@ -73,10 +78,12 @@ func run(runner) -> void:
 	E.start(true)
 	var w = g.sys("world")
 	for i in 17:
-		var x := 124.0 + i
-		var h: float = w.height_at(x, 386)
-		t.ok(h > 0.0 and absf(h - w.height_at(x + 0.5, 386)) < 0.35, "dry shallow edge at %d" % i)
-	p.teleport(Vector3(140, 0.25, 386))
+		var x: float = f.HOME.x + i
+		var z: float = f.HOME.y - 0.7
+		var h: float = w.height_at(x, z)
+		t.ok(h > 0.0 and absf(h - w.height_at(x + 0.5, z)) < 0.35, "dry shallow edge at %d" % i)
+		t.ok(w.fit(Vector3(x, h, z)), "nothing in the way at %d" % i)
+	p.teleport(Vector3(f.LOST.x, 0.25, f.LOST.z - 2.15))
 	await t.frames(4)
 	var it = g.sys("interact").current
 	t.ok(it != null and it.prompt == g.t("client.ferry.pick"), "the actual dry footpath has a pickup")

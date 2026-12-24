@@ -38,7 +38,7 @@ class Stand:                      # the trees of a chunk
 
 var W: Node
 var _mutex := Mutex.new()
-var _tasks := {}                  # kind:key -> worker task
+var _tasks := {}                  # kind:key -> worker task (-1: joined, its plot is in _ready)
 var _ready: Array[Plot] = []
 var _stands := {}                 # key (with "~" when flooded) -> Stand of a chunk that is up
 var _spare := {}                  # the same for the last few asked about beyond

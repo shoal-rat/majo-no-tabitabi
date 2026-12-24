@@ -1,14 +1,19 @@
 extends "res://systems/world/atelier_mesh.gd"
-## Reusable metre-scale pieces. Front is +Z. The distant shell keeps
-## the silhouette, windows and under-eave shadow. Joinery is a second LOD.
+## Reusable metre-scale pieces. Front is +Z. The distant shell keeps the silhouette and the shadow; the walls' windows, bands
+## and boxes are facades.gd's (dress). Joinery, the shop front and the dormers, is a second LOD.
 const PANE := 10
 const PAVE := 11
 const TILE := 12
 const ASHLAR := 13
+const LIMEWASH := 20               # house plaster; its phase is the eave's height
 const PLASTER := [Color("f3deb0"), Color("ffe6bc"), Color("f0be8e"), Color("f4e6cd"), Color("f3cba0"), Color("eece98")]
 const ROOFS := [Color("a94236"), Color("bc593b"), Color("ce783d"), Color("536381"), Color("8e3f4c"), Color("b04532")]
 const TRIM := [Color("196775"), Color("9e3d4a"), Color("395983"), Color("23797a"), Color("7d3445"), Color("47754d")]
+const SHOP := 3.6                   # where the storeys above the shop floor begin (facades.gd)
 const BASEMENT := Color("af866c")
+const FOOTING := [Color("a39a8b"), Color("b3a184"), Color("98938f"), Color("ab9a80"), Color("9d9184"), Color("b5a890")]      # the stone a house stands on
+const DRAIN := Color("8f887e")
+const INLAY := Color("5f7d92")
 const PAVERS := Color("cdb493")
 const BLUE := Color("477493")
 const DUSK := Color("374055")
@@ -20,6 +25,10 @@ const JADE := Color("58ffed")
 # Reserve only load-bearing geometry. Each kit is built once, then its
 # contact faces use the same instance transforms as the visible pieces.
 var contact := PackedVector3Array()
+
+
+func point(p: Vector3, n: Vector3, color: Color, kind: int, v: float) -> void:
+	super(p, n, color, BRUSH if kind == BASE else kind, v)
 
 
 func build() -> ArrayMesh:
@@ -56,6 +65,11 @@ static func rise(style: int) -> float:
 	return [3.8, 3.2, 2.8, 4.6, 3.2, 3.6][style % 6]
 
 
+## The gabled ones have timber fronts, the hipped ones masonry.
+static func timbered(style: int) -> bool:
+	return hip(style) == 0.0
+
+
 func _panel(p: Vector3, r: Vector3, half: float, ht: float, col: Color, kind := BASE, seed := 0.0) -> void:
 	var q := r * half
 	face(p - q, p + q, p + q + U * ht, p - q + U * ht, col, kind, seed, seed)
@@ -67,32 +81,18 @@ func shell(style: int) -> ArrayMesh:
 	var y := rise(style)
 	var w := 5.54 - hip(style)
 	var roof: Color = ROOFS[k]
-	block(U * (h * 0.5 - 0.35), Vector3(10, h + 0.7, 9), PLASTER[k])
-	block(U * 0.37, Vector3(10.16, 0.84, 9.16), BASEMENT, Basis.IDENTITY, ASHLAR)
+	block(U * (h * 0.5 - 0.35), Vector3(10, h + 0.7, 9), PLASTER[k], Basis.IDENTITY, LIMEWASH, h)
+	block(U * 0.37, Vector3(10.16, 0.84, 9.16), FOOTING[k], Basis.IDENTITY, ASHLAR)
 	block(U * (h - 0.28), Vector3(10.97, 0.38, 9.84), DARK)
 	block(U * (h - 0.06), Vector3(11.12, 0.2, 10.08), roof)
 	for side: int in [-1, 1]:
 		var r := R * side
 		var f := F * side
 		var v := U * h
-		face(v + f * 5.05 - r * 5.56, v + f * 5.05 + r * 5.56, v + r * w + U * y, v - r * w + U * y, roof, TILE)
+		face(v + f * 5.05 - r * 5.56, v + f * 5.05 + r * 5.56, v + r * w + U * y, v - r * w + U * y, roof, TILE, h, h)
 		face(v + r * 5.56 + f * 5.05, v + r * 5.56 - f * 5.05, v + r * w + U * y,
-			v + r * w + U * y, PLASTER[k] if hip(style) == 0 else roof, BASE if hip(style) == 0 else TILE)
-		if hip(style) == 0:
-			_panel(v + r * 5.575 + U * 0.32, -f, 0.44, 1.14, DUSK)
-		for level in floori(h / 3):
-			var a := U * (1.03 + level * 3.0)
-			for i: int in [-1, 0, 1]:
-				var p := a + f * 4.51 + r * i * 3.16
-				if level == 0 and i == 0 and side > 0:
-					_panel(p - U, r, 1.04, 2.78, DARK)
-				else:
-					_panel(p, r, 0.93, 1.86, DARK)
-					_panel(p + f * 0.013 + U * 0.10, r, 0.73, 1.65, BLUE, PANE, level * 17 + side * 5 + i)
-			for i: int in [-1, 1]:
-				var p := a + r * 5.014 + f * i * 2.02
-				_panel(p, -f, 0.77, 1.8, DUSK)
-				_panel(p + r * 0.014 + U * 0.08, -f, 0.61, 1.64, BLUE, PANE, i * side + level * 11)
+			v + r * w + U * y, PLASTER[k] if hip(style) == 0 else roof, LIMEWASH if hip(style) == 0 else TILE,
+			h + y if hip(style) == 0 else h, h + y if hip(style) == 0 else h)
 	block(U * (h + y), Vector3(2 * w + 0.21, 0.2, 0.27), roof.lightened(0.18))
 	var chimney_start := mark()
 	var chimney := Vector3(2.86 if k % 2 else -2.86, h + y - 0.68, -1.67)
@@ -107,97 +107,56 @@ func joinery(style: int) -> ArrayMesh:
 	var h := height(style)
 	var y := rise(style)
 	var w := 5.54 - hip(style)
-	var col: Color = TRIM[k]
-	var trim := OAK if k % 3 != 1 else BASEMENT
 	for side: int in [-1, 1]:
 		var r := R * side
 		var f := F * side
 		for back: int in [-1, 1]:
-			var p := f * 4.44 + r * (4.94 * back)
-			block(p + U * h * 0.5, Vector3(0.27, h, 0.27), trim)
+			if timbered(style):
+				var p := f * 4.44 + r * (4.94 * back)
+				block(p + U * (h + SHOP) * 0.5, Vector3(0.27, h - SHOP, 0.27), OAK)
 			beam(U * h + f * 5.05 + r * back * 5.56, r * back * w + U * (h + y), 0.16, ROOFS[k].lightened(0.16))
-		for level in floori(h / 3):
-			var a := U * (1.03 + level * 3.0)
-			if level > 0:
-				block(a - U * 0.52 + f * 4.53, Vector3(10.24, 0.26, 0.21), trim)
-				block(a - U * 0.52 + r * 5.03, Vector3(0.21, 0.26, 9.12), trim)
-			for i: int in [-1, 1]:
-				var s := a + r * 5.06 + f * i * 2.02
-				block(s + U * 0.88, Vector3(0.09, 1.8, 0.078), CREAM)
-				block(s + U * 1.19, Vector3(0.09, 0.075, 1.43), CREAM)
-				block(s, Vector3(0.28, 0.13, 1.8), CREAM)
-			for i: int in [-1, 0, 1]:
-				var p := a + f * 4.563 + r * i * 3.16
-				if level == 0 and i == 0 and side > 0:
-					continue
-				block(p + U * 0.93, Vector3(0.088, 1.77, 0.09), CREAM)
-				block(p + U * 1.21, Vector3(1.65, 0.086, 0.09), CREAM)
-				block(p, Vector3(2.04, 0.16, 0.31), STONE)
-				if side < 0:
-					continue
-				for b: int in [-1, 1]:
-					var q := p + r * (1.19 * b) + U * 0.91
-					block(q, Vector3(0.46, 1.65, 0.12), col)
-					for t: int in [-1, 1]:
-						block(q + U * (t * 0.56) + f * 0.07, Vector3(0.48, 0.071, 0.04), SEAM)
-				if i and level == 1:
-					var box := p + F * 0.24
-					block(box, Vector3(1.94, 0.35, 0.43), trim)
-					block(box + U * 0.155, Vector3(2.0, 0.07, 0.49), GILT)
-					for t in 7:
-						var q := box + R * (t - 3) * 0.257 + U * 0.22
-						leaf(q, F * 0.38 - U * (0.21 + sin(t * 5) * 0.14), 0.25, LEAF, U)
-						bead(q + U * (0.1 + sin(t * 2) * 0.08), 0.15, 0.14, CREAM if t % 3 else RED)
 	# Hipped dormer with a projecting sash and two roof planes.
 	for side: int in [-1, 1]:
 		var q := Vector3(side * 1.97, h + y * 0.41, 3.21)
 		var dormer := mark()
-		block(q, Vector3(1.47, 1.36, 1.64), STONE)
-		_panel(q + F * 0.83 - U * 0.52, R, 0.51, 1.03, DUSK)
+		block(q, Vector3(1.47, 1.36, 1.64), PLASTER[k])
+		block(q - U * 0.56 + F * 0.85, Vector3(1.30, 0.10, 0.12), STONE)
+		_panel(q + F * 0.835 - U * 0.50, R, 0.56, 1.10, OAK)
+		_panel(q + F * 0.850 - U * 0.44, R, 0.49, 0.98, BLUE, PANE, side * 3 + k)
 		block(q + F * 0.86, Vector3(0.066, 1.05, 0.065), CREAM)
+		block(q + F * 0.86 + U * 0.14, Vector3(0.98, 0.050, 0.060), CREAM)
 		for b: int in [-1, 1]:
-			beam(q + U * 1.18, q + R * b + U * 0.48, 0.16, DARK, 2.16)
+			beam(q + U * 1.18, q + R * b + U * 0.48, 0.16, ROOFS[k].darkened(0.12), 2.16)
 		keep(dormer)
-	# Limewashed bands, corner quoins and pegged timber braces.
-	for s: int in [-1, 1]:
-		var r := R * s
-		if k % 2:
+	if not timbered(style):                  # corner stones as high as the shop front
+		for s: int in [-1, 1]:
 			for i in 6:
-				block(r * 4.81 + U * (0.26 + i * 0.53) + F * 4.493, Vector3(0.69 if i % 2 else 0.54, 0.46, 0.19), STONE)
-		else:
-			var u := F * 4.61 + U * (h - 0.6)
-			beam(u + r * 4.93, u + r * 3.74 - U * 1.07, 0.14, OAK)
-			beam(u + r * 1.59, u + r * 2.22 - U * 0.68, 0.13, OAK)
-		if k in [0, 2, 4]:
-			var sign_ := F * 4.59 + r * 3.13 + U * 1.92
-			for j in 4:
-				beam(sign_ + R * (j * 0.35 - 0.54) - U * 0.85, sign_ + R * (j * 0.35 - 0.54) + U * 0.84, 0.042, GILT, BRASS)
-			block(sign_ - U * 0.91 + F * 0.14, Vector3(2.11, 0.146, 0.43), OAK)
-	_shop(col, k)
+				block(R * s * 4.81 + U * (0.26 + i * 0.53) + F * 4.493, Vector3(0.69 if i % 2 else 0.54, 0.515, 0.19), STONE)
+	_shop(TRIM[k], k)
 	return build()
 
 
 func _shop(col: Color, k: int) -> void:
 	var door := F * 4.57
 	for i in 8:
-		block(door + Vector3((i - 3.5) * 0.202, 1.18, 0.04), Vector3(0.19, 2.35, 0.095), col)
+		block(door + Vector3((i - 3.5) * 0.202, 1.18, 0.04), Vector3(0.19, 2.35, 0.095), col.darkened(0.10 * (i % 2)))
 	for y: float in [0.29, 1.54, 2.32]:
-		block(door + U * y + F * 0.1, Vector3(1.73, 0.076, 0.09), SEAM)
-	_panel(door + U * 2.38 + F * 0.042, R, 0.71, 0.36, DUSK)
+		block(door + U * y + F * 0.1, Vector3(1.73, 0.076, 0.09), IRON if k % 2 else SEAM)
+	_panel(door + U * 2.38 + F * 0.042, R, 0.71, 0.36, BLUE, PANE, k)
 	for j in range(-2, 3):
 		var v := (U * cos(j * 0.52) + R * sin(j * 0.52))
 		beam(door + U * 2.43 + F * 0.08, door + U * 2.43 + F * 0.08 + v * 0.86, 0.039, GILT, BRASS)
 	bead(door + Vector3(0.57, 1.14, 0.21), 0.107, 0.107, GILT, BRASS)
 	for s: int in [-1, 1]:
-		block(door + R * s * 1.02 + U * 1.25, Vector3(0.25, 2.5, 0.32), CREAM)
-	arc(door + U * 2.42, 1.03, 0.23, CREAM)
+		block(door + R * s * 1.02 + U * 1.25, Vector3(0.25, 2.5, 0.32), STONE)
+	arc(door + U * 2.42, 1.03, 0.23, STONE)
 	var a := door + Vector3(-1.61, 2.56, 0)
 	beam(a, a + F * 0.82, 0.085, IRON)
 	lamp(a + F * 0.72 - U * 0.36, 1.44)
 	if k % 3 == 0:
 		var p := door + U * 3.62
 		var rail := mark()
-		block(p + F * 0.71, Vector3(4.72, 0.26, 1.66), STONE)
+		block(p + F * 0.71, Vector3(4.72, 0.26, 1.66), OAK if timbered(k) else STONE)
 		for j in 13:
 			block(p + Vector3((j - 6) * 0.37, 0.55, 1.46), Vector3(0.065, 0.99, 0.065), IRON)
 		block(p + Vector3(0, 1.03, 1.46), Vector3(4.58, 0.12, 0.14), GILT)
@@ -205,22 +164,42 @@ func _shop(col: Color, k: int) -> void:
 			beam(p + R * s * 1.9 - U * 0.72, p + R * s * 1.9 + F * 1.26, 0.17, OAK)
 			block(p + R * s * 2.25 + U * 1.03 + F * 0.72, Vector3(0.11, 0.12, 1.49), GILT)
 		keep(rail)
-	else:
+	elif k % 3 == 1:
 		canopy(door + U * 3.48, 8.37, 1.77, col)
-	var signpost := door + R * 4.61 + U * 2.78
-	beam(signpost, signpost + F * 1.53, 0.084, IRON)
-	var sig := signpost + F * 1.03 - U * 0.61
-	var board := mark()
-	block(sig, Vector3(0.19, 0.92, 0.88), col)
-	keep(board)
-	hoop(sig, 0.51, 0.06, GILT, Basis(F, PI * 0.5), 12)
-	if k % 2:
-		block(sig, Vector3(0.23, 0.49, 0.49), SEAM, Basis(R, PI * 0.25))
-		block(sig, Vector3(0.25, 0.29, 0.29), col, Basis(R, PI * 0.25))
 	else:
-		for j in 4:
-			block(sig, Vector3(0.24, 0.092, 0.72 if j % 2 else 0.58), SEAM, Basis(R, PI * j / 4))
-	bead(sig, 0.15, 0.15, GILT, BRASS)
+		pent(door + U * 3.52, 8.60, 1.42, ROOFS[k])
+
+
+## A pent roof over the shop front, tiled like the house, on four braces.
+func pent(p: Vector3, w: float, depth: float, col: Color) -> void:
+	var r := R * w * 0.5
+	var low := p + F * depth - U * 0.74
+	var roof := mark()
+	face(low - r, low + r, p + r, p - r, col, TILE, low.y, low.y)
+	face(p - r - U * 0.12, p + r - U * 0.12, low + r - U * 0.06, low - r - U * 0.06, DARK)
+	keep(roof)
+	block(low - U * 0.04, Vector3(w + 0.06, 0.13, 0.10), OAK)
+	for i in 4:
+		var x := R * w * (i / 3.0 - 0.5) * 0.94
+		beam(p + x - U * 0.10, low + x - U * 0.12, 0.11, OAK)
+		beam(p + x - U * 1.20 + F * 0.04, p + x + F * depth * 0.72 - U * 0.62, 0.10, OAK)
+
+
+## An apple or an orange: round to the eye, with a hollow at the stalk.
+func ball(p: Vector3, r: float, col: Color) -> void:
+	const N := 9
+	var at := _p.size()
+	for j in 6:
+		var a: float = [0.0, 0.55, 1.15, 1.75, 2.45, PI][j]
+		for i in 1 if j % 5 == 0 else N:
+			var n := radial(TAU * (i + 0.5 * j) / N) * sin(a) + U * cos(a)
+			point(p + n * r * (Vector3(1.0, 0.92, 1.0) if j else Vector3.ONE * 0.80), n, col.darkened(0.30 if j == 0 else 0.0), BRUSH, 0.0)
+	for i in N:
+		var k := (i + 1) % N
+		_tri.append_array(PackedInt32Array([at, at + 1 + k, at + 1 + i, at + 1 + 4 * N, at + 1 + 3 * N + i, at + 1 + 3 * N + k]))
+		for j in 3:
+			var a := at + 1 + j * N
+			_tri.append_array(PackedInt32Array([a + i, a + k, a + N + i, a + k, a + N + k, a + N + i]))
 
 
 func arc(p: Vector3, radius: float, width: float, col: Color, n := 12) -> void:
@@ -256,7 +235,7 @@ func spire(k: int) -> ArrayMesh:
 	var roof: Color = [Color("c98133"), TEAL, Color("3c5174"), Color("984245")][k]
 	var wall := STONE if k != 3 else Color("ccac91")
 	lathe(Vector3.ZERO, PackedVector2Array([Vector2(4.78, -5), Vector2(4.7, 1.18), Vector2(4.12, 1.95),
-		Vector2(4.12, 14.46), Vector2(4.79, 15.62), Vector2(4.79, 16), Vector2(0, 16)]), wall, oct, ASHLAR)
+		Vector2(4.12, 14.46), Vector2(4.79, 15.62), Vector2(4.79, 16), Vector2(0, 16)]), wall, oct, ASHLAR, Basis.IDENTITY, -1.0)
 	for y: float in [2.36, 11.81, 15.1, 16.49]:
 		var r := 4.55 if y > 15 else 4.17
 		lathe(U * y, PackedVector2Array([Vector2(r, -0.19), Vector2(r + 0.18, -0.07),
@@ -291,7 +270,7 @@ func spire(k: int) -> ArrayMesh:
 	else:
 		line.append_array(PackedVector2Array([Vector2(2.46, 1.58), Vector2(0.45, 7.38), Vector2(0, 8.1)]))
 	var bell := mark()
-	lathe(cap, line, roof, oct, TILE)
+	lathe(cap, line, roof, oct, TILE, Basis.IDENTITY, -cap.y)
 	keep(bell)
 	for i in range(0, oct, 2):
 		var v := radial(TAU * i / oct)
@@ -340,12 +319,16 @@ func stall(k: int) -> ArrayMesh:
 			keep(support)
 	block(U * 0.98, Vector3(4.03, 0.18, 1.59), STONE)
 	canopy(Vector3(0, 3.05, -0.83), 4.42, 2.23, cloth)
-	for j in 3:
+	for j in 3:                              # three trays, heaped
 		var p := R * (j - 1) * 1.21 + U * 1.12
 		block(p, Vector3(1.09, 0.16, 1.23), ROPE)
-		for i in 12:
-			var q := p + R * (i % 4 - 1.5) * 0.238 + F * (floori(i / 4.0) - 1) * 0.292
-			bead(q + U * (0.196 + sin(i * 33) * 0.031), 0.147, 0.165, [RED, LIME, GILT][(j + k) % 3])
+		var ware: Color = [Color("c9402f"), Color("8db33c"), Color("e8982b"), Color("7d3a6b"), Color("d9c24a"), Color("4f8f4a")][(j + k) % 6]
+		for i in 18:
+			var q := p + R * (i % 4 - 1.5) * 0.250 + F * (floori(i / 4.0) - 1) * 0.330
+			if i > 11:
+				q = p + R * ((i - 12) % 3 - 1.0) * 0.245 + F * (floori((i - 12) / 3.0) - 0.5) * 0.31 + U * 0.17
+			ball(q + Vector3(0.02 * sin(i * 5.1 + j), 0.175 + 0.02 * sin(i * 33.0), 0.02 * cos(i * 7.3 + k)), 0.142 + 0.012 * sin(i * 2.7),
+				ware.lerp(Color("f2d06b"), 0.22 + 0.22 * sin(i * 4.3 + j)))
 	# Slatted drop front. Its travel follows the same opening hours as the vendor.
 	for j in 10:
 		var p := Vector3(0, 2.41 - j * 0.144, 0.898)

@@ -61,7 +61,7 @@ func setup(world, mp) -> void:
 	for pool in world._pools:
 		if pool.get("landmark") == "setpiece_crag_falls":
 			crag = true
-	_ground_look(W._terrain_mat)
+	_ground_look()
 	if world._grass:
 		for sn: Dictionary in L.get("snow", []):
 			var limit := Vector4(sn.x,sn.z,sn.r,sn.line)
@@ -77,15 +77,14 @@ func _game():
 
 
 ## The terrain shader's round-20 terms: the Frostwatch's snow and each landform's rock tint.
-func _ground_look(tm: Material) -> void:
-	if not (tm is ShaderMaterial):
-		return
+func _ground_look() -> void:
+	var skin: RefCounted = W.skin
 	for sn: Dictionary in L.get("snow", []):
-		tm.set_shader_parameter("map_snow", Vector4(float(sn.x), float(sn.z), float(sn.r), float(sn.line)))
+		skin.put("map_snow", Vector4(float(sn.x), float(sn.z), float(sn.r), float(sn.line)))
 	if MP.snow:
 		var sm: Dictionary = L.snow_mask
-		tm.set_shader_parameter("map_snow_tex", ImageTexture.create_from_image(MP.snow))
-		tm.set_shader_parameter("map_snow_rect", Vector4(float(sm.x0) - float(sm.step) * 0.5, float(sm.z0) - float(sm.step) * 0.5,
+		skin.put("map_snow_tex", ImageTexture.create_from_image(MP.snow))
+		skin.put("map_snow_rect", Vector4(float(sm.x0) - float(sm.step) * 0.5, float(sm.z0) - float(sm.step) * 0.5,
 			1.0 / (float(sm.step) * MP.snow.get_width()), 1.0))
 	var tp := PackedVector4Array()
 	var tc := PackedVector3Array()
@@ -101,18 +100,18 @@ func _ground_look(tm: Material) -> void:
 		tp.append(Vector4.ZERO)
 		tc.append(Vector3.ONE)
 		ts.append(Vector4(0.0, 0.0, 0.6, 0.4))
-	tm.set_shader_parameter("map_tint", tp)
-	tm.set_shader_parameter("map_tint_col", tc)
-	tm.set_shader_parameter("map_tint_style", ts)
+	skin.put("map_tint", tp)
+	skin.put("map_tint_col", tc)
+	skin.put("map_tint_style", ts)
 	var wet := PackedVector4Array()   # r21: the rock each fall runs down
 	for f: Dictionary in L.get("falls", []):
 		if wet.size() < 6:
 			wet.append(Vector4(float(f.top[0]), float(f.top[2]), float(f.w) * 0.9 + 4.0, float(f.top[1])))
-	tm.set_shader_parameter("map_wet_n", wet.size())
+	skin.put("map_wet_n", wet.size())
 	while wet.size() < 6:
 		wet.append(Vector4.ZERO)
-	tm.set_shader_parameter("map_wet", wet)
-	tm.set_shader_parameter("map_tint_n", n)
+	skin.put("map_wet", wet)
+	skin.put("map_tint_n", n)
 	# the dry holes in the cloud deck (render/look.gdshaderinc mv_map_dry_cut)
 	var dry: Array = L.get("dry", [])
 	for k in 2:
@@ -1551,7 +1550,6 @@ func _forest(zn: Dictionary) -> void:
 # =================================================================================================================
 
 func _attach() -> void:
-	var mat: Material = W._terrain_mat
 	var body := StaticBody3D.new()
 	body.name = "landform_solid"
 	root.add_child(body)
@@ -1574,7 +1572,6 @@ func _attach() -> void:
 			var mi := MeshInstance3D.new()
 			mi.name = "rock_%d_%d_%s" % [k.x, k.y, "near" if lod == 0 else "far"]
 			mi.mesh = m
-			mi.material_override = mat
 			if lod == 0:
 				mi.visibility_range_end = NEAR
 				mi.visibility_range_end_margin = 30.0
@@ -1583,6 +1580,7 @@ func _attach() -> void:
 				mi.visibility_range_begin = NEAR
 				mi.visibility_range_begin_margin = 30.0
 			root.add_child(mi)
+			W.skin.wear(mi)
 		if not (g.faces as PackedVector3Array).is_empty():
 			var sh := ConcavePolygonShape3D.new()
 			sh.set_faces(g.faces)
@@ -1685,7 +1683,7 @@ func _attach() -> void:
 			mi.position = Vector3(float(m.x), lerpf(float(m.y0) + 3.0, float(m.y1), f), float(m.z))
 			root.add_child(mi)
 	if _wonders:
-		_wonders.attach(root, body, mat, noise, stats)
+		_wonders.attach(root, body, W._terrain_mat, noise, stats)
 	stats["near_tris"] = tris
 	stats["groups"] = _groups.size()
 	stats["instances"] = ninst

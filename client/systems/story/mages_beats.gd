@@ -258,6 +258,19 @@ func _box(sz: Vector3, mat_id: String, at: Vector3, parent: Node3D) -> MeshInsta
 	return o
 
 
+## The same as a solid: what somebody can walk up to (no wall to climb).
+func _solid(sz: Vector3, at: Vector3, parent: Node3D) -> void:
+	var body := StaticBody3D.new()
+	body.set_meta("climb", false)
+	var form := BoxShape3D.new()
+	form.size = sz
+	var cs := CollisionShape3D.new()
+	cs.shape = form
+	body.add_child(cs)
+	body.position = at
+	parent.add_child(body)
+
+
 func _billboard(tex: Texture2D, size: float, tint := Color.WHITE) -> MeshInstance3D:
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
@@ -330,8 +343,8 @@ func build() -> void:
 	var pads := _roof_pads()
 	# the two signs side by side inside the gate: fly freely / mind the roofs
 	var a: Vector3 = S.anchor("signs")
-	_post(Vector3(a.x - 0.8, a.y, a.z), 0.15, _paint_sign.bind("circle"))
-	_post(Vector3(a.x + 0.8, a.y, a.z), 0.15, _paint_sign.bind("triangle"))
+	for row: Array in [[-0.8, "circle"], [0.8, "triangle"]]:
+		_solid(Vector3(1.35, 2.3, 0.12), Vector3(0, 1.15, -0.03), _post(Vector3(a.x + row[0], a.y, a.z), 0.15, _paint_sign.bind(row[1])))
 	# shop plaques on the roofs, each beside a roof window (the roof pads the city's flyers perch on)
 	for s in roof_signs:
 		var x := float(s.x)
@@ -346,8 +359,10 @@ func build() -> void:
 		var node := _post(Vector3(px, y, z), side * PI / 2.0, _paint_plaque.bind(str(s.id)), 1.5, 1.5, 2.6)
 		plaques.append({"id": str(s.id), "x": x, "z": z, "side": side, "pos": Vector3(px, y + 1.9, z), "node": node})
 		_hatch(Vector3(x - side * 1.4, y, z + 1.6), side * PI / 2.0)
-	# one roof window over the gate street opens as she passes and a neighbour flies out of it
-	_flyer_hatch = _hatch(Vector3(FLYER_HATCH.x, roof_top.call(FLYER_HATCH.x, FLYER_HATCH.y), FLYER_HATCH.y), PI)
+	# one roof window over the gate street opens as she passes and a neighbour flies out of it (_roofs sets it on its roof:
+	# the city is built from afar, when the houses are not solid yet)
+	_flyer_hatch = _hatch(Vector3(FLYER_HATCH.x, CITY.y, FLYER_HATCH.y), PI)
+	_flyer_hatch.firm = false
 	# the cheap inn: a hatch on its roof, a ladder inside down to the front room, a trapdoor board at the ceiling
 	var r: Vector3 = S.anchor("innRoof")
 	_hatch(Vector3(r.x, r.y - 0.25, r.z), -PI / 2.0)
@@ -1090,6 +1105,13 @@ func _roofs(dt: float) -> void:
 	if _flyer_hatch == null:
 		return
 	var hp: Vector3 = _flyer_hatch.node.position
+	if not _flyer_hatch.firm:
+		var w = G.sys("world")
+		if w and not w.ground_ready(hp.x, hp.z):
+			return
+		_flyer_hatch.firm = true
+		hp.y = S.ground(hp.x, hp.z, CITY.y + 90.0)
+		_flyer_hatch.node.position = hp
 	if flyer_t < 0.0 and _flat_d(pp, hp) < 34.0:
 		flyer_t = 0.0
 		_flyer_hatch.want = 1.0

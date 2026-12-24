@@ -125,7 +125,11 @@ func run(t) -> void:
 	t.ok(not A.mist_on and not A._mist.visible, "mist hidden 3000 m out")
 	t.eq(A.draws(), 0, "no draws far away")
 
-	# warm windows follow the sky's daylight (web k = (0.72 - light) / 0.4)
+	# warm windows follow the sky's daylight (web k = (0.72 - light) / 0.4), where the house fronts do not light their own
+	A.own_panes = true
+	A.apply_view(inside, 0.0, 1.0, 0.0)
+	t.ok(not A._win.visible, "no cards over fronts with rooms of their own")
+	A.own_panes = false
 	A.apply_view(inside, 1.0, 0.0, 0.0)
 	t.ok(A.windows_k == 0.0 and not A._win.visible, "windows off in full daylight")
 	A.apply_view(inside, 0.52, 0.0, 0.0)
@@ -136,10 +140,12 @@ func run(t) -> void:
 	if sky:
 		sky.set_hour(12.0)
 		await t.frames(3)
+		A.own_panes = false        # update() has asked the house fronts in between
 		A.apply_view(inside, float(sky.weather.sunlight), float(sky.weather.night), 0.0)
 		t.ok(not A._win.visible, "noon: windows off (sunlight %.2f)" % float(sky.weather.sunlight))
 		sky.set_hour(23.0)
 		await t.frames(3)
+		A.own_panes = false
 		A.apply_view(inside, float(sky.weather.sunlight), float(sky.weather.night), 0.0)
 		t.ok(A._win.visible and A.windows_k > 0.9, "23:00: windows on (sunlight %.2f, k %.2f)" % [float(sky.weather.sunlight), A.windows_k])
 		var a_night: float = A._mist_mat.get_shader_parameter("u_alpha")

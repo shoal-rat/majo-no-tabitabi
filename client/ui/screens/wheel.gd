@@ -368,13 +368,8 @@ func open_wheel(keep := false, by_finger := false) -> void:
 	if practice_id != "":
 		return
 	# the world in slow motion underneath (web G.time.scale = min(scale, .12))
-	var tm = G.sys("time")
-	if tm and "scale" in tm:
-		prev_scale = tm.scale
-		tm.scale = minf(prev_scale, 0.12)
-	else:
-		prev_scale = Engine.time_scale
-		Engine.time_scale = minf(prev_scale, 0.12)
+	prev_scale = Engine.time_scale
+	Engine.time_scale = minf(prev_scale, 0.12)
 	G.emit("wheel:open", null)
 
 
@@ -396,11 +391,7 @@ func close_wheel(commit := false) -> void:
 			practice_id = slots[hover].id
 			_sfx("ui_select", 0.8)
 		return
-	var tm = G.sys("time")
-	if tm and "scale" in tm:
-		if tm.scale <= 0.1201:
-			tm.scale = prev_scale if prev_scale > 0.0 else 1.0
-	elif Engine.time_scale <= 0.1201:
+	if Engine.time_scale <= 0.1201:
 		Engine.time_scale = prev_scale if prev_scale > 0.0 else 1.0
 	if commit and hover >= 0:
 		var s: Dictionary = ui.model.spell_slots()[hover]

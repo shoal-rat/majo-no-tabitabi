@@ -15,6 +15,9 @@ never by a scripted key.
 | `systems/wilds/rune.gdshader` | the stone circle's rune bands |
 | `systems/wilds/shots.gd` | off-screen captures beside the web stills and the contact sheet (`--wilds-shots`) |
 | `systems/collect/collect.gd` | `G.sys("collect")`: pickups (stardust, hearts, mana orbs, food), growth levels, eating |
+| `systems/collect/shop.gd` | what stardust buys: stock, prices, the counter in the City of Magic |
+| `systems/collect/pedlar.gd`, `pedlar_cart.gd` | the travelling pedlar: his round, wares, talk and horse; his wagon as one mesh |
+| `data/shops.json`, `data/locales_client/shop.json` | what is sold where, every word of the shops |
 | `data/wilds_sites.json` | the resolved positions of the 48 stars, 5 cairns and 17 puzzles (see "Positions") |
 | `tools/wilds/export-sites.js`, `import-sites.py` | how that file is made from the running web build |
 
@@ -53,6 +56,62 @@ Puzzles (web `wilds-puzzles.js`):
 | wheel (2) | wind gusts spin the wheel | each hit adds 1.15 × max(0.7, power); spin ≥ 2.8 → the lid lifts |
 | lantern (3) | fire warms the sky lantern | it rises and drifts on the wind, settles somewhere it can be reached; caught within 2.6 m (+0.6 on the broom), never lost |
 
+## Eating
+
+{heal} eats the food that fits: with health missing the smallest one that covers the wound, else the one that gives most;
+with health whole and magic missing, the same by magic. What a bite would restore for nothing counts half against it, so
+she does not spend a moon mochi on a scratch. One bite every 1.2 s, on foot only, never in a scene. The chip beside the
+spell dial and the touch button show the very food the key would take, with its number (`collect.food`, kept fresh four
+times a second). Whole and rested, she keeps it and says so. The satchel page has a button for every food.
+
+## Shops
+
+Stardust buys food and the next level of health, magic, broom and charm. Two people sell. Both use the same rows
+(`data/shops.json`: `item` | `up` | `news`, `price`, `n` portions a day, `dish` = one of a list by day) and the same
+screen ([ui](ui.md)), which reads them live: a price moves the moment a level is bought. Upgrades cost what
+`items.json` says, food has one price list. Shelves are filled again at dawn. The day is counted from the sky's clock; for
+the one frame after a load in which the sky still shows the game before it, and when the story sets the sun back past
+this morning's dawn, the shelves stay as they are.
+
+**The counter** stands at the story's anchor `shop` in the City of Magic and opens once the broom is mended
+(`majo_repaired`). Dango in any number, one dish of five by the day, sun tea, and the four upgrades up to level 5. The
+landlady greets a first customer; after that the list opens at once. Her word under the wares follows hour, rain and purse.
+
+**The pedlar** is on the road once the errand at home is done. Toby has a wagon, a horse called 税官 and six waysides:
+the mill, the eastern fold, the woodcutters' cart, the western fold, the pass and the orchard, one a day in this order, so
+whoever listens to him knows where he is tomorrow. Nobody sees him go or come out of thin air. He stays while the wagon is
+in view (280 m), into the next day if need be. If she is at his next stop before him, as he tells his customers to be, he
+comes when she looks away; if she stands and waits within 40 m for three seconds, the screen goes dark for a moment while he draws up, and
+she is set down before the counter. He sells
+
+- something fresh (six), the dish of the place (three), a cup (two, a quarter cheaper in the rain),
+- one trinket: the first level of an upgrade she does not have yet, one a day; the higher levels stay in the city,
+- the news of the road (25): marks up to three stars near his stop on her map, or a place she has never seen.
+
+What he says changes with the place, the rain, the night and what they have talked about before. The horse takes a carrot
+or an apple out of her bag once a day, and the news is free for the rest of that day. After the first talk a small wagon on
+the map shows where he stands.
+
+The wagon, the horse's oats, the barrel, the crates and the stool are one mesh (`pedlar_cart.gd`, about 17,100 triangles, one
+surface), and what lies on the counter is what he still has. A worker cuts it, again when something is sold; the main
+thread only hands it over. The horse's eight materials are painted into the vertices of two surfaces (coat, eyes). The
+bowed canvas comes from the Central European *Planwagen*, the fold-down counter from French fairground vans, the glass
+bells along the eaves from the furin sellers of Japan, the horse's straw hat with holes for the ears from the carriage
+horses of Provence and Sicily. The horse's facets run into one another (`_soften`), but for the sharp edges of ears and
+hooves. Built within 230 m, dropped beyond 280 m, with a lamp at night and in the rain. While he
+stands there the grass under it stays short (`world.set_grass_zone`); on the plot itself (`plot` in shops.json, in the
+wagon's frame) no flowers are planted at all (`world/understory.gd`). `cast.hosts` lets the dialogue find him, as it finds
+the errands' travellers.
+
+Another system can put a ware on either counter: `collect.add_stock("pedlar", {"item": "sun_tea", "price": 14, "n": 3})`
+returns its key, `drop_stock` takes it away again. Such rows are saved.
+
+`state.shop = {day, sold: {"shop.key": n}, extra: {shop: {key: row}}, city, met, fed, treated, talked, told}`, every field
+optional; old saves start without it.
+
+Everything that is paid once (the table below, the errands, 30 at each of the seven places of the [arts](arts.md)) comes to
+about 3,300 stardust; the four upgrades cost 5,940 up to level 5. So the order in which she buys them is a choice.
+
 ## The exploration economy
 
 Stardust a full exploration pays, from the web's own tables (`tests/test_wilds.gd` adds every source up):
@@ -69,7 +128,7 @@ Stardust a full exploration pays, from the web's own tables (`tests/test_wilds.g
 | **total** | **2489** (the web's "about 2400") |
 
 Free growth levels: broom 2 (12 stars, the beacon keep's chest), charm 2 (24 stars, the lighthouse chest), mana 1
-(36 stars), hp 1 (48 stars) = 6. Stamina levels come from the craft sites. The rest is bought at the city shop.
+(36 stars), hp 1 (48 stars) = 6. Stamina levels come from the craft sites. The rest is [bought](#shops).
 
 The chests also pay food: all 12 food kinds the journey has (dango, apple, roasted apple, carrot, berry, mushroom,
 fish, grilled fish, rice, pumpkin, sun tea, moon mochi). The other `ITEMS` ids (moon tears, glowshrooms, sunseeds,
@@ -136,9 +195,12 @@ wilds:   wstate() · stars() · star_count() · star_total() · collect_star(id,
          cairn_stone(id, o) · sight_from(pos, reach, o) · grant(loot, pos, o) · markers() · journal()
          resolve_at(lm, rec) · add_marker_source(fn) · ring_journal / page_places (Callables other systems set)
 puzzles: state(id) · get_p(id) · counts() · open_chest(id, o) · debug_open(id) · markers(out)
-collect: spawn_pickup(kind, pos, n) · grant_reward(kind, pos, n, quiet) · apply_upgrade(k, n) · level(k) · use_item(id) · flush() · clear() · stats()
+collect: spawn_pickup(kind, pos, n) · grant_reward(kind, pos, n, quiet) · apply_upgrade(k, n) · level(k) · flush() · clear() · stats()
+         use_item(id) · eat() · next_food(idle) · food {id, n, icon} · icon_of(id)
+         open_shop(id) · add_stock(id, row) -> key · drop_stock(id, key) · shop · pedlar
 events:  wilds:star {id, n, of} · wilds:found {id, region} · wilds:solved {id, kind, lm} · wilds:chest {id, lm}
-         item:collected {id, kind, pos} · upgrade {id, level}
+         item:collected {id, kind, pos} · upgrade {id, level} · item:used {id}
+         shop:open {shop} · shop:bought {shop, id, price} · pedlar:fed {item}
 ```
 
 ## Tests
@@ -146,6 +208,10 @@ events:  wilds:star {id, n, of} · wilds:found {id, region} · wilds:solved {id,
 - `tests/test_wilds.gd`: the web numbers, stars on foot and from the broom, rewards and their notes, discovery,
   pins and the journal (6 regions, 45 landmarks, 48 stars, 17 chests), cairns and perches, pickups (stardust split,
   foe drops, hearts, every food), eating, level caps, the full economy (2189 + rings 300), a save round trip.
+- `tests/test_eating.gd`, `tests/test_shop.gd`, `tests/test_pedlar.gd`: which food the key takes and when it refuses; the
+  counter opened with {interact}, levels bought through the screen, prices that move, sold-out rows, another system's ware,
+  the save, shelves under a sky that is not this game's; the pedlar's round over the days, how he leaves and how he comes
+  to a witch who waits, his talk by weather and hour, the horse, the news on the map.
 - `tests/test_wilds_puzzles.gd`: all 17 puzzles solved with real casts (`spells.cast`), every chest opened through
   the interact key, the stardust and the 12 food kinds paid, a save / load that keeps them open; the side checks of
   the web acceptance run (a dry circle takes no lightning, the drifting chest slips, the sky lantern rises, the

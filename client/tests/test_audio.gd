@@ -34,12 +34,15 @@ func wait(s: float) -> void:
 
 ## Wait until cond() holds, at most `limit` real seconds. Other Godot runs may load the machine, so frames can be long
 ## and fixed waits would assume more progress than happened.
+## Gives up after `limit` seconds of the game and of the clock: neither keeps step with the other at a fixed frame rate.
 func until(cond: Callable, limit: float = 4.0) -> bool:
 	var t0 := Time.get_ticks_msec()
+	var spent := 0.0
 	while not cond.call():
-		if Time.get_ticks_msec() - t0 > limit * 1000.0:
+		if spent > limit and Time.get_ticks_msec() - t0 > limit * 1000.0:
 			return false
 		await t.frames(1)
+		spent += t.root.get_process_delta_time()
 	return true
 
 
@@ -248,10 +251,12 @@ func check_music() -> void:
 	await until(func(): return dk != null and dk.l_level > 0.99, 6.0)
 	t.ok(dk != null and dk.l_level > 0.99, "the layer swells in over ~2 s (%.2f)" % (dk.l_level if dk else -1.0))
 	var l0: float = dk.l_level if dk else 0.0
-	var t0 := Time.get_ticks_msec()
 	A.set_intensity(0.0)
-	await until(func(): return dk != null and dk.l_level < 0.95, 4.0)
-	var rate: float = (l0 - (dk.l_level if dk else l0)) / maxf(0.001, (Time.get_ticks_msec() - t0) / 1000.0)
+	var spent := 0.0   # s of the game
+	while dk != null and dk.l_level >= 0.95 and spent < 4.0:
+		await t.frames(1)
+		spent += t.root.get_process_delta_time()
+	var rate: float = (l0 - (dk.l_level if dk else l0)) / maxf(0.001, spent)
 	t.ok(dk != null and dk.l_level < 0.95 and rate < 0.2, "the layer ebbs at ≤ 1/6 per second (%.3f/s)" % rate)
 	A.set_intensity(null)
 	# Hold the incoming stem over an entire crossfade, without blocking
@@ -313,7 +318,7 @@ func _bed(name: String) -> Dictionary:
 func check_ambience() -> void:
 	await until(func(): return absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, 3.0)
 	t.ok(absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, "title: the meadow bed at 0.8 (web)")
-	var sky := fake("var night := 1.0\nvar weather := {'night': 1.0, 'eclipse': 0.0, 'rain': 0.0}\nvar time := 0.0\nfunc hour(): return 0.0")
+	var sky := fake("var night := 1.0\nvar weather := {'night': 1.0, 'eclipse': 0.0, 'rain': 0.0}\nvar time := 0.0\nvar clock_offset := 0.0\nfunc hour(): return 0.0")
 	# the weather system drives the real sky every frame; it pauses while the fake one stands in
 	var wx = g._systems.get("weather")
 	if wx != null:
@@ -325,7 +330,7 @@ func check_ambience() -> void:
 	unstub("sky", sky, sky0)
 	if wx != null:
 		wx.enabled = true
-	var pl := fake("var pos := Vector3(0, 0, 0)\nvar yaw := 0.0\nvar dead := false\nvar on_broom := true\nvar speed := 20.0\nvar velocity := Vector3(20, 0, 0)")
+	var pl := fake("var pos := Vector3(0, 0, 0)\nvar yaw := 0.0\nvar dead := false\nvar hp := 100.0\nvar max_hp := 100.0\nvar mana := 100.0\nvar max_mana := 100.0\nvar on_broom := true\nvar speed := 20.0\nvar velocity := Vector3(20, 0, 0)")
 	var pl0 := stub("player", pl)
 	await until(func(): return float(_bed("broom").get("target", 0.0)) > 0.6, 3.0)
 	var broom: float = _bed("broom").get("target", 0.0)
@@ -399,7 +404,7 @@ func check_events() -> void:
 	g.world_root.add_child(cam)
 	cam.make_current()
 	await t.frames(2)
-	var pl := fake("var pos := Vector3(1, 0, 1)\nvar yaw := 0.0\nvar dead := false\nvar on_broom := false\nvar speed := 0.0\nvar state := 'idle'")
+	var pl := fake("var pos := Vector3(1, 0, 1)\nvar yaw := 0.0\nvar dead := false\nvar hp := 100.0\nvar max_hp := 100.0\nvar mana := 100.0\nvar max_mana := 100.0\nvar on_broom := false\nvar speed := 0.0\nvar state := 'idle'")
 	var pl0 := stub("player", pl)
 	g.emit("player:step", {"surface": "stone", "speed": 5.0})
 	t.ok(A.debug()["voices"].has("step_stone"), "player:step plays the surface's step")

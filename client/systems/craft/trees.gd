@@ -286,6 +286,16 @@ func char_at(pos: Vector3) -> bool:
 	return true
 
 
+## The standing trees burnt black within r of pos get their colours back over dur seconds. Returns how many.
+func unchar(pos: Vector3, r: float, dur: float) -> int:
+	var n := 0
+	for rec: Dictionary in wrecks.values():
+		if rec.state == "char" and Vector2(rec.t.x - pos.x, rec.t.z - pos.z).length() < r:
+			restore(rec, dur)
+			n += 1
+	return n
+
+
 # ---- the world's instances ------------------------------------------------------------------------------------------
 
 func _holder(key: String) -> Node:
@@ -344,10 +354,10 @@ func _hide(t: Dictionary, on: bool) -> void:
 		var at: Transform3D = t.xf
 		W.grove.change(t.key, t.proto, int(t.i), Transform3D(Basis().scaled(Vector3.ONE * 1e-4), at.origin) if on else at)
 		return
-	if W and "botany" in W:
-		W.botany.invalidate()
 	for it in _mmis(t):
 		var mm: MultiMesh = it[0].multimesh
+		if W and "botany" in W:
+			W.botany.changed(mm)
 		var xf: Transform3D = it[2]
 		mm.set_instance_transform(it[1], Transform3D(Basis().scaled(Vector3.ONE * 1e-4), xf.origin) if on else xf)
 
@@ -358,10 +368,10 @@ func _tint_k(t: Dictionary, k: float) -> void:
 		var c := _char_k(t.col, t.cus, k)
 		W.grove.change(t.key, t.proto, int(t.i), t.xf, c[0], c[1])
 		return
-	if W and "botany" in W:
-		W.botany.invalidate()
 	for it in _mmis(t):
 		var mm: MultiMesh = it[0].multimesh
+		if W and "botany" in W:
+			W.botany.changed(mm)
 		var cu := _char_k(it[3], it[4], k)
 		if mm.use_colors:
 			mm.set_instance_color(it[1], cu[0])

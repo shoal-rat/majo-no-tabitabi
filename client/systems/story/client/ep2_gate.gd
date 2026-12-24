@@ -70,7 +70,7 @@ static func play(S, _step: Dictionary, ok: Callable) -> void:
 		var yaw := atan2(d.x, d.z) + sin(t * 3.7) * 0.6 * wob
 		if C:
 			C.air_pose(ID, pos, yaw, s < total - 0.4)
-		await G.get_tree().process_frame
+		await G.frame
 	X.off("spell:cast", on_cast)
 	if not ok.call():
 		return
@@ -84,7 +84,7 @@ static func play(S, _step: Dictionary, ok: Callable) -> void:
 			t0 += dt2
 			if C:
 				C.air_pose(ID, pos + Vector3(0, 0.4 * sin(t0 * 6.0), 0), t0 * TAU * 3.0 / 1.4, true)
-			await G.get_tree().process_frame
+			await G.frame
 		if C:
 			C.air_pose(ID, Vector3(pos.x, S.ground(pos.x, pos.z, pos.y + 1.0), pos.z), 0.0, false)
 			C.gesture(ID, "kneel")
@@ -122,4 +122,4 @@ static func _walk_off(S, ok: Callable) -> void:
 		var p := from.lerp(out, clampf(t * 1.3 / d, 0.0, 1.0))
 		p.y = S.ground(p.x, p.z, p.y + 1.5)
 		C.walk_pose(ID, p, atan2(out.x - from.x, out.z - from.z))
-		await G.get_tree().process_frame
+		await G.frame

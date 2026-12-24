@@ -25,7 +25,8 @@ numbers as web 2.1.0.
 - Travellers are out only with the broom; a new offer steps aside while the tracked main-quest step's target is
   within ERRAND_CLEAR 220 m of them (a running errand keeps its traveller). Talk = the story's dialogue
   (`gameplay.errands.dlg.<id>_offer|_wait|_<last step>|_after`), {interact} within 2.8 m, not during a race, a scene,
-  the spar or the finale. Without the needed spell she only hears the trouble.
+  the spar or the finale. Without the needed spell she only hears the trouble. A talk cut off half way (she leaves for
+  the title) settles nothing: no errand accepted, no step taken, no reward.
 - **er_hat**: the offer's line `do: errand:hatOff` (a dialogue hook) tears the hat off; it rides the wind along
   HAT.path (7.2 m/s, wobble, the elements' wind), shies from her hand within 7 m (dodge 11), a wind spell whose line
   passes within gustR 3.2 (+6 %/m, reach 48 m) carries it back toward her for 1.6 s; uncaught after 80 s it settles in
@@ -41,8 +42,10 @@ numbers as web 2.1.0.
 
 ## The lamp at the reed ferry
 
-`systems/errands/ferry.gd` places a short scene on the existing lake shore (x 124, z 386.7). Look for a
-boardwalk, a boat and a drifting orange light. Walk east along z 386 to reach the ring from the bank, aim
+`systems/errands/ferry.gd` places a short scene on the gravel shore where the east brook runs into the Mirror
+Lake (x 422, z 356.7), its other bank 32 m across. The ground there comes from the map's generator, which keeps the
+baked ground of data only and not of code: `test_ferry.gd` checks that the shore is dry and the water open. Look for a
+boardwalk, a boat and a drifting orange light. Walk east along z 356 to reach the ring from the bank, aim
 wind at the lamp from within 24 m, or use the learned [star thread](craft.md). The gust follows a 2.65 s
 curve with ripples. The thread lifts the light over 1.85 s. Nera reacts to the method, and a light answers
 from the far shore. The scene works in either encounter order and adds no required errand or payout.
@@ -98,7 +101,8 @@ Journey-cast bodies (innkeeper, mother, father, examining witch) as full Actors,
 tint rule multiplied by its colour (own copies; Look's converted materials stay shared). Threaded load within
 NPC_NEAR 140 m, let go beyond NPC_FAR 165 m, face her within 7 m (not sitting or walking). The cast asks
 `errands.npc(id)` (actor, pos, pos_of()) and `errands.name_of(id)` for ids it does not know, so dialogue frames and
-names them. Seen within 90 m → `state.errands.seen` (map pins for open offers).
+names them. Any system can bring people of its own the same way: append itself to `cast.hosts` (the [pedlar](wilds.md#shops)
+also reuses `ErrandTravellers` for his body). Seen within 90 m → `state.errands.seen` (map pins for open offers).
 
 ## State, events, providers
 
@@ -111,9 +115,11 @@ var E = G.sys("errands")
 E.state(id) · E.step_of(id) · E.is_open(id) · E.accept(id) · E.advance(id) · E.complete(id, {silent})
 E.talk(npc)               # coroutine: the dialogue for that traveller's errand
 E.markers()               # story's map provider: open offers (seen), the running errands' next targets
-E.tracker()               # quests' HUD tracker: the nearest running errand within TRACK_NEAR 700 m (always when free)
+E.tracker()               # quests' HUD tracker: the nearest running errand within TRACK_NEAR 700 m (always when free);
+                          # the stray stars have no one place: over a running quest only while a star is within 105 m
+                          # the one she follows in the journal comes first, none while she follows the main quest
 E.journal()               # {list, keeps, done, active, of}
-E.npc(id) · E.name_of(id) · E.seen(id) · E.target(id) · E.resolve_at(lm, rec) · E.refresh_blocked(target?)
+E.npc(id) · E.name_of(id) (both also know the people of the byways) · E.seen(id) · E.target(id) · E.resolve_at(lm, rec) · E.refresh_blocked(target?)
 E.hat · E.ford · E.stove · E.travellers
 ```
 

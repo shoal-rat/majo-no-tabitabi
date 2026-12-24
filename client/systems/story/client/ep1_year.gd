@@ -26,16 +26,16 @@ const Craft := preload("res://systems/story/client/clearing_craft.gd")
 const Tricks := preload("res://systems/story/client/clearing_magic.gd")
 const Hearth := preload("res://systems/fx/hearth.gd")   # the story fires (fx flame cards, smoke, embers, light)
 const STEPS := ["storm", "c_e1_clap", "c_e1_breakdown", "honest", "c_e1_hearth", "c_e1_cook", "c_e1_kettle", "c_e1_stove",
-	"c_e1_weeds", "c_e1_spring", "c_e1_summer",
-	"c_e1_autumn", "c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4", "c_e1_theory5",
-	"c_e1_theory6", "c_e1_eave", "c_e1_chase",
+	"c_e1_weeds", "c_e1_spring", "c_e1_springThaw", "c_e1_summer", "c_e1_summerIce",
+	"c_e1_autumn", "c_e1_autumnSteam", "c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4", "c_e1_theory5",
+	"c_e1_theory6", "c_e1_eave", "c_e1_winterRime", "c_e1_chase",
 	"c_e1_chaseRun", "c_e1_night", "c_e1_nightFly", "c_e1_nightSky", "practice", "duel", "invest", "c_e1_walkBack", "c_e1_packing", "c_e1_trunk", "c_e1_turn", "c_e1_glade", "c_e1_home",
 	"c_e1_pack", "c_e1_mirror", "c_e1_door", "c_e1_roadBread", "c_e1_roadCool", "c_e1_roadGarden", "c_e1_roadWater",
 	"c_e1_roadPin", "promise"]
 const WINTER := ["c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4", "c_e1_theory5",
-	"c_e1_theory6", "c_e1_eave"]
+	"c_e1_theory6", "c_e1_eave", "c_e1_winterRime"]
 const HEARTH := ["c_e1_hearth", "c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4",
-	"c_e1_theory5", "c_e1_theory6", "c_e1_eave"]
+	"c_e1_theory5", "c_e1_theory6", "c_e1_eave", "c_e1_winterRime"]
 const HOME := ["c_e1_home", "c_e1_pack", "c_e1_mirror", "c_e1_door"]
 const COOK := ["c_e1_cook", "c_e1_kettle", "c_e1_stove", "c_e1_weeds"]
 const ROAD := ["c_e1_roadBread", "c_e1_roadCool", "c_e1_roadGarden", "c_e1_roadWater", "c_e1_roadPin", "promise"]
@@ -288,7 +288,7 @@ func reset(id: String, _restore := false) -> void:
 		bowl.visible = HEARTH.has(id) or COOK.has(id)
 		_bowl_lit = 1.0 if id in ["c_e1_hearth", "c_e1_weeds", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4",
 				"c_e1_theory5", "c_e1_theory6"] \
-			else (0.35 if id == "c_e1_eave" else 0.0)
+			else (0.35 if id in ["c_e1_eave", "c_e1_winterRime"] else 0.0)
 	if kettle:
 		_end_stream()
 		var spells = G.sys("spells")
@@ -574,7 +574,7 @@ func cook_task(ok: Callable) -> bool:
 			"story.prompt.c_e1_weed", pick, 1.8))
 	B.task_card("story.ep1.task.cook")
 	while _cook.on:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			break
 		if bool(_cook.bread) or int(_cook.n) >= weed_clumps.size():
@@ -1032,7 +1032,7 @@ func rain_task(ok: Callable) -> bool:
 		if C:
 			C.gesture("fran", "cast_water")
 		while _rain.on:
-			await get_tree().process_frame
+			await G.frame
 			if not ok.call():
 				return false
 		if not ok.call():
@@ -1397,7 +1397,7 @@ func mirror_task(ok: Callable) -> bool:
 	_turn.on = true
 	B.task_card("story.ep1.task.mirror")
 	while _turn.on:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			_turn.on = false
 			return false

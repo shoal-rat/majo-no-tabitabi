@@ -51,6 +51,52 @@ func run(t) -> void:
 	t.eq(phone.resize(Vector2i.ZERO, true), Vector2i.ONE, "minimized canvas never empty")
 	_phone(t)
 	_android_size(t)
+	_desktop(t)
+
+
+## The desktop's governor against machines of a given strength: cost of a frame = fixed part + share of the pixels, shown
+## on a 60 Hz screen.
+func _drive(q, seconds: float, base: float, pixels: float) -> int:
+	var changes := 0
+	var at := 0.0
+	while at < seconds:
+		var share: float = float(q.resolution().x) * q.resolution().y / (float(q.extent.x) * q.extent.y)
+		var cost := maxf(1.0 / 60.0, base + pixels * share)
+		at += cost
+		if q.sample(cost):
+			changes += 1
+	return changes
+
+
+func _desktop(t) -> void:
+	var Governor := preload("res://systems/sky/frame_governor.gd")
+	var q = Governor.new()
+	var hd := Vector2i(1920, 1080)
+	t.eq(q.resize(hd), hd, "desktop: 1080p starts at its full size")
+	t.eq(_drive(q, 60.0, 0.004, 0.009), 0, "desktop: a fast machine is left alone")
+	_drive(q, 20.0, 0.006, 0.016)
+	t.ok(q.scale < 0.9 and q.scale > 0.6, "desktop: 22 ms at full size gives up some pixels (%.2f)" % q.scale)
+	var share: float = q.scale * q.scale
+	t.ok(0.006 + 0.016 * share < 0.0181, "desktop: ... until it keeps 60 frames")
+	t.ok(_drive(q, 240.0, 0.006, 0.016) <= 12, "desktop: tries upward ever more rarely")
+	_drive(q, 120.0, 0.004, 0.008)
+	t.eq(q.resolution(), hd, "desktop: the detail comes back with the room for it")
+	var slow = Governor.new()
+	slow.resize(hd)
+	_drive(slow, 30.0, 0.030, 0.0005)
+	t.eq(slow.resolution(), hd, "desktop: where pixels do not matter the picture stays whole")
+	t.eq(_drive(slow, 60.0, 0.030, 0.0005), 0, "desktop: ... and quiet")
+	var wide = Governor.new()
+	var retina: Vector2i = wide.resize(Vector2i(3024, 1964))
+	t.ok(retina.x * retina.y < 2750000, "desktop: a large window starts near 1080p's pixels")
+	_drive(wide, 90.0, 0.003, 0.010)
+	t.eq(wide.resolution(), Vector2i(3024, 1964), "desktop: ... and climbs to its own size on a strong machine")
+	_drive(wide, 60.0, 0.004, 0.200)
+	t.ok(is_equal_approx(wide.scale, wide.minimum), "desktop: the floor holds")
+	var rate := preload("res://systems/ui/mv_settings.gd").steady_rate
+	t.eq([60.0, 59.94, 120.0, 75.0, 144.0, 165.0, 240.0, -1.0].map(rate), [60, 60, 60, 75, 72, 83, 60, 60], "desktop: the cap is a whole part of the screen's rate")
+	wide.set_adaptive(false)
+	t.eq(wide.resolution(), Vector2i(3024, 1964), "desktop: switched off, always the full size")
 
 
 func _android_size(t) -> void:

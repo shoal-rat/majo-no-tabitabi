@@ -661,8 +661,7 @@ func _k_wheel(p: Dictionary) -> void:
 			return
 		p.spin = maxf(0.0, p.spin - dt * 0.2)
 		var wx = G.sys("weather")
-		var wind = wx.get("wind") if wx else null
-		var breeze := 0.25 * (float(wind) if wind is float or wind is int else 1.0)
+		var breeze := 0.25 * (float(wx.state.wind) if wx else 1.0)
 		p.angle += dt * (breeze + p.spin * 4.2 + (0.6 if _solved(p) else 0.0))
 		for k in p.arms.size():
 			p.arms[k].rotation.z = float(k) / 6.0 * TAU + p.angle

@@ -25,6 +25,10 @@ Nothing is written while `disabled`: headless runs, `--offscreen` captures, `--a
 the wrong type falls back to its default, fields a system added itself (`state.story` …) are kept as stored, quests
 are taken whole, nullable fields (`selectedSpell`, `player.y`) take a string / number / null. Old saves load unchanged.
 
+Fields the client adds beside the web's, all optional: `state.shop` (what was sold today, what other systems put on the
+counters, what the pedlar has said: [shops](wilds.md#shops)) and `state.arts` (where each extra art came from and which
+places have been answered: [arts](arts.md)). `state.stats.distance` and `state.stats.deaths` are counted by the player.
+
 ## API — `G.sys("save")`
 
 - `state: Dictionary` — the journey (web `G.state`). `settings: Dictionary`.
@@ -34,10 +38,13 @@ are taken whole, nullable fields (`selectedSpell`, `player.y`) take a string / n
   `add_item(id, n) -> int` (emits `inventory:changed {id, count, delta}`), `item_count(id)`.
 - `write(silent = false) -> bool` — emits `save:collect` (state) first so systems stash live values (the save system
   itself collects her place, yaw, hp, mana and outfit), then `save:done` unless silent. Autosave every 45 s of play.
-  The window closing mid-journey writes too.
+  The window closing mid-journey writes too. Her place is `player.rest_place()`: always firm ground or the water she
+  swims in, never the air. Saved while she lies there after a lost fight, she has the health she would have got up with.
+  `player.safe` = [x, y, z], the bank the water puts her back on.
 - `exists()`, `peek()` (the stored journey without loading it), `save_info() -> {play_time, player: Vector3}` (title),
   `reset()`, `load_save() -> bool`, `erase()`, `import_web(path) -> bool` (a web save: the JSON of `G.state`, or a
-  localStorage dump `{"majo_no_tabitabi_episodes_save_v1": "<json>"}`), `restore_player()`.
+  localStorage dump `{"majo_no_tabitabi_episodes_save_v1": "<json>"}`), `restore_player()` (through `player.put`: a
+  place that has become a wall, lies under the land or hangs in the air gives way to free ground near or below it).
 - Settings: `setting(k, fallback)`, `set_setting(k, v)`, `write_settings()` (emits `settings:changed`), `load_settings()`.
 
 ## Boot flow (`save.flow`)
