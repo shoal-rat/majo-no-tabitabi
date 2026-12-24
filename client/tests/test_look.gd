@@ -523,6 +523,7 @@ func run(t) -> void:
 	t.ok(not tops.Ring0 and tops[outer], "60 m up only the wide rings are drawn (%s)" % str(tops.keys().filter(func(k): return tops[k])))
 	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
 	t.ok((grass.get_child(0) as Node3D).visible, "... and near the ground all of them")
+	Look.grass_follow(grass, Vector3(-440.0, 21.0, 345.0))          # (out of reach of the fen and of the dew pond, whose waters are zones)
 	t.eq(ring.get_shader_parameter("clear_n"), 0, "in the open meadow the shader tests no zone")
 	# a wedge's box is as high as its ground, so the view leaves out what lies over, under and beside it
 	for at: Vector3 in [Vector3(-455.0, 15.0, 150.0), Vector3(-449.5, 15.0, 144.5), Vector3(900.0, 200.0, -900.0)]:
@@ -567,9 +568,9 @@ func run(t) -> void:
 	for kind in ["terrain", "grass"]:
 		var units := _samplers("res://render/%s.gdshader" % kind, {})
 		t.ok(units > 8 and units <= 13, "%s.gdshader keeps to the 13 texture units of the web's renderer (%d)" % [kind, units])
-	var pond = water.add_body(-455.0, 150.0, 40.0, 6.0, 6.0, 1.0, true)
+	var pond = water.add_body(-455.0, 330.0, 40.0, 6.0, 6.0, 1.0, true)
 	t.eq(ring.get_shader_parameter("clear_n"), 1, "a new water body near the camera clears its grass")
-	t.eq(Look.grass_clear_at(w.grass_clear_zones(), -455.0, 150.0, w.height_at(-455.0, 150.0)), 0.0, "no grass under the new pond")
+	t.eq(Look.grass_clear_at(w.grass_clear_zones(), -455.0, 330.0, w.height_at(-455.0, 330.0)), 0.0, "no grass under the new pond")
 	water.remove_body(pond)
 	t.eq(ring.get_shader_parameter("clear_n"), 0, "a removed body gives the grass back")
 

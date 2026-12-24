@@ -156,6 +156,7 @@ var _flow := Vector4.ZERO        # shader global mv_cloud_flow
 var _noise: Texture2D
 var _billow: ImageTexture3D
 var _mirror = null               # systems/water/mirror.gd: its clip height goes to the look shaders (mv_fog_clip)
+var _lands = null                # systems/regions: the air of the land she is in
 var air := Vector4()             # what mv_fog last got (key dir, fog_d): the headless renderer cannot read globals back
 var paint := Vector4()           # what mv_paint last got (strength, horizon colour)
 var air_clip := -1000000.0       # what mv_fog_clip last got
@@ -886,9 +887,14 @@ func _update(dt: float) -> void:
 	var low_away := DayKeys.at("low_away", sun_dir.y)
 	var skyline := low_sun.lerp(low_away, 0.75)
 	fog = fog.lerp(skyline * Vector3(0.80, 0.84, 0.92), eve)
+	# each land has its own air: thin over the paddies' hill, thick and blue in the fen, green under the old cedars
+	if _lands == null and G.has_sys("regions"):
+		_lands = G.sys("regions")
+	var local: Vector4 = _lands.breath if _lands else Vector4.ONE
+	fog *= Vector3(local.y, local.z, local.w)
 	# a grey or wet day keeps the round 17 air (GREY_FOG); the clear day's is thinner (LOOKS fog)
 	var look_fog := lerpf(float(look["fog"]), GREY_FOG, overcast) if float(look.get("sky", 0.0)) > 0.0 else float(look["fog"])
-	var fog_d := 0.37 / 1000.0 * (0.74 + overcast * 0.85 + _rain * 1.23) * (1.0 + (look_fog - 1.0) * (1.0 - dark))
+	var fog_d := 0.37 / 1000.0 * (0.74 + overcast * 0.85 + _rain * 1.23) * (1.0 + (look_fog - 1.0) * (1.0 - dark)) * local.x
 	RenderingServer.global_shader_parameter_set("mv_fog_col", fog)
 	env.fog_light_color = Color(fog.x, fog.y, fog.z).linear_to_srgb()   # sRGB, as the light colour above
 	# the web adds aerial perspective (x2.4 of the fog amount past 40-100 m) on top of the height fog: folded in here
@@ -930,7 +936,8 @@ func _update(dt: float) -> void:
 	# under the sky, not a white
 	var hl := hor.dot(Vector3(0.2126, 0.7152, 0.0722))
 	var pc := (hor + (hor - Vector3(hl, hl, hl)) * PAINT_SAT).max(Vector3.ZERO) * PAINT_V
-	paint = Vector4(float(look.get("paint", 0.0)) * (1.0 - overcast) * (1.0 - dark), pc.x, pc.y, pc.z)
+	# (a misty land keeps more of its own fog on a clear day, in its own colour)
+	paint = Vector4(float(look.get("paint", 0.0)) * (1.0 - overcast) * (1.0 - dark) * (1.0 - 0.9 * clampf(local.x - 1.0, 0.0, 1.0)), pc.x, pc.y, pc.z)
 	RenderingServer.global_shader_parameter_set("mv_paint", paint)
 	for k: String in GREY_CLOUD:
 		sky_mat.set_shader_parameter("cloud_" + k, cloud_col(k, sun_dir.y, under, ecl) * lerpf(1.0, WET_CLOUD, wet))

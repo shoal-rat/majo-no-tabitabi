@@ -11,6 +11,7 @@ extends "res://systems/regions/place.gd"
 const F := Forms
 const Old := preload("res://systems/regions/places/thousand_ring.gd")
 const Steam := preload("res://systems/regions/steam.gd")
+const Talus := preload("res://systems/regions/talus.gd")
 const Bark := Old.Bark
 const U_ := Vector3.UP
 const HOLD := 11.0                     # s the light stays with her
@@ -29,6 +30,7 @@ const NURSES := [[-667.0, -858.0, 0.5, 17.0, 1.0], [-722.0, -1046.0, 2.2, 14.0, 
 const TUNE := [0, 4, 7, 9, 7, 4, 2, 4, 7, 9, 12, 9, 7, 9, 12, 14, 16, 14, 12, 16, 19, 21, 24]      # semitones: a stone's note
 
 var stone: ShaderMaterial
+var boulder: ShaderMaterial
 var wood: ShaderMaterial
 var shaft: ShaderMaterial
 var mist: ShaderMaterial
@@ -44,6 +46,7 @@ var _buf := PackedFloat32Array()
 var _shine: OmniLight3D
 var _hot0
 var _run := 0.0                                # s since she took it
+var _whole := false              # it was taken at the first stone: only such a run counts for the best time
 var _told := 0.0
 var _hung := false
 var _hard := PackedVector3Array()
@@ -56,6 +59,10 @@ func make_materials() -> void:
 	stone.set_shader_parameter("lit_moss", 1.0)
 	stone.set_shader_parameter("moss", 1.25)
 	stone.set_shader_parameter("lichen", 0.20)
+	boulder = ShaderMaterial.new()
+	boulder.shader = stone.shader
+	boulder.set_shader_parameter("moss", 1.3)
+	boulder.set_shader_parameter("lichen", 0.16)
 	wood = Old.old_wood()
 	var noise: Texture2D = load("res://render/tex/noise4.png")
 	shaft = ShaderMaterial.new()
@@ -313,8 +320,67 @@ func near() -> void:
 		b.tube(line, r, 10, 1.25, 0.95)
 	surface("roots", b.arrays(), {"finish": wood, "to": 320.0})
 	solid_faces(b.faces)
+	_foot(rng)
 	surface("shafts", Old.shaft_arrays(_shafts(rng)), {"finish": shaft, "shadow": false, "to": 900.0})
 	surface("mist", _mist(rng), {"finish": mist, "shadow": false, "to": 800.0})
+
+
+## What the walls have let go of: a slope at their foot, blocks under moss that rolled a little further, here in a heap and there
+## none for thirty metres, and ferns wherever a root finds a gap.
+func _foot(rng: RandomNumberGenerator) -> void:
+	var pts := brook()
+	if pts.is_empty():
+		return
+	var way := PackedVector2Array()
+	for s in range(196, 884, 8):
+		var q := along(pts, s)
+		way.append(Vector2(q.x, q.z))
+	var T = W._mp.trails if W._mp else null
+	var talus := Talus.new(self, way, {"step": 1.0, "start": 4.0, "reach": 25.0, "stone": true, "keep": func(p: Vector2) -> float:
+		for d: Vector2 in [Vector2.ZERO, Vector2(2.4, 0), Vector2(-2.4, 0), Vector2(0, 2.4), Vector2(0, -2.4)]:
+			if T and T.cleared(p.x + d.x, p.y + d.y):         # (a path goes up there)
+				return 0.0
+		return 1.0})
+	surface("talus", talus.arrays, {"finish": "rock", "to": 420.0})
+	var hard: PackedVector3Array = talus.faces
+	var skin: PackedVector3Array = talus.arrays[Mesh.ARRAY_VERTEX] if not talus.arrays.is_empty() else PackedVector3Array()
+	var many := FastNoiseLite.new()
+	many.seed = 3
+	many.frequency = 0.021
+	var rows := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]      # the big ones, two of middle size, what broke off them
+	var ferns := PackedFloat32Array()
+	var plain := PackedVector3Array()                      # one block's faces, for her feet
+	var lump = Kit.new()
+	F.sack(lump, Vector3.ZERO, Vector3(1.0, 0.78, 0.86), Basis(), Color.WHITE, 71, 2, 3.0, 0.6)
+	for i: int in lump._tri:
+		plain.append(lump._p[i])
+	for i in talus.feet.size():
+		var toe: Vector3 = talus.feet[i][0]
+		var out := Vector3(talus.feet[i][1].x, 0, talus.feet[i][1].y)
+		var heap := smoothstep(-0.12, 0.42, many.get_noise_2d(toe.x * 1.7, toe.z * 1.7))
+		if rng.randf() < 0.05 + 0.34 * heap:
+			for e in rng.randi_range(1, 4):
+				var size := rng.randf_range(0.45, 1.45) if e == 0 else rng.randf_range(0.18, 0.55)
+				var p := toe + out * (rng.randf_range(-0.7, 0.5) if e == 0 else rng.randf_range(-0.2, 1.9)) + out.cross(U_) * rng.randf_range(-1.6, 1.6)
+				var lean := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.0, 0.34))
+				var xf := Transform3D((lean * Basis(U_, rng.randf() * TAU)).scaled(Vector3.ONE * size), on_ground(p.x, p.z, size * 0.24))
+				rows[0 if size > 1.0 else 1 + rng.randi() % 2 if size > 0.55 else 3].append_array(row_of(xf))
+				if size > 0.5:
+					hard.append_array(xf * plain)
+		if rng.randf() < 0.24 + 0.22 * heap:
+			var v := rng.randi_range(1, 4)
+			var p := skin[int(talus.feet[i][2]) + v].lerp(skin[int(talus.feet[i][2]) + v + 1], rng.randf())
+			var lean := Basis(out.cross(U_).normalized(), -0.42)
+			ferns.append_array(row_of(Transform3D((lean * Basis(U_, rng.randf() * TAU)).scaled(Vector3.ONE * rng.randf_range(0.7, 1.75)), p - U_ * 0.05)))
+	for i in 4:
+		var k = Kit.new()
+		F.sack(k, Vector3.ZERO, [Vector3(1.0, 0.78, 0.86), Vector3(0.92, 0.64, 1.05), Vector3(0.84, 0.95, 0.80), Vector3(1.0, 0.70, 0.86)][i], Basis(), Color("7b8278").lerp(Color("8d897c"), 0.5 * (i % 3)), 71 + 5 * i,
+			[6, 4, 4, 2][i] if not low else [4, 3, 3, 2][i], [3.0, 2.7, 3.5, 3.0][i], 1.2)
+		for q in k._p.size():
+			k._uvs[q] = Vector2(0.0, maxf(0.0, k._p[q].y + 0.3))
+		sow("blocks %d" % i, k.build(), rows[i], {"finish": boulder, "to": (90.0 if i == 3 else 260.0) * (0.5 if low else 1.0), "cell": 64.0 if i == 3 else 128.0, "shadow": i < 3})
+	sow("ferns", F.fern(), ferns, {"to": 70.0 if not low else 40.0, "cell": 48.0, "shadow": false})
+	solid_faces(hard)
 
 
 ## Where the sun finds a way in: over the brook, over the paths. (The old tree stands in the open.)
@@ -488,6 +554,7 @@ func take() -> void:
 	P.act("interact")
 	left = HOLD
 	_run = 0.0
+	_whole = last == 0
 	_told = 0.0
 	_trail.clear()
 	_trail_t = 0.0
@@ -518,7 +585,6 @@ func _reach(i: int) -> void:
 func _arrive() -> void:
 	var first := not bool(state().get("done", false))
 	var best := float(state().get("best", 0.0))
-	var whole := int(state().get("from", 0)) == 0
 	left = 0.0
 	last = 0
 	if _hot0:
@@ -528,7 +594,7 @@ func _arrive() -> void:
 		tree.light()
 	if first:
 		done()
-	elif whole and _run > 5.0:
+	elif _whole:
 		if best <= 0.0 or _run < best:
 			state()["best"] = snappedf(_run, 0.1)
 		say("time", {"s": "%.0f" % _run}, 6.0)

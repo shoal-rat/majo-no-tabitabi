@@ -55,15 +55,20 @@ global uniform sampler2D mv_season_map;  // r zone weight (ragged soft edge), g 
 global uniform vec4 mv_near;
 
 // True where a fragment this close to the follow camera is cut: an ordered dither (interleaved gradient noise on the
-// pixel), so it costs no blending and no extra pass. Gone under 35 % of the reach, thinning out up to the reach. Things
-// with no collider (tree crowns, foliage cards, small props, a passer-by) never fill the lens. Call from fragment()
-// with VERTEX (view space): `if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;`
-bool mv_near_cut(vec3 view_pos, vec2 frag, float reach_) {
+// pixel), so it costs no blending and no extra pass. Gone under a share of the reach, thinning out up to the reach. Things
+// with no collider (tree crowns, foliage cards, small props, a passer-by) never fill the lens.
+bool mv_near_band(vec3 view_pos, vec2 frag, float reach_, float gone) {
 	if (mv_near.x < 0.5) return false;
 	float d = length(view_pos);
 	if (d >= reach_) return false;
 	float ign = fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715))));
-	return smoothstep(reach_ * 0.35, reach_, d) <= ign;
+	return smoothstep(reach_ * gone, reach_, d) <= ign;
+}
+
+// Plants and things: a short band, for a post before the lens is better gone than a net of dots across the picture. Call from
+// fragment() with VERTEX (view space): `if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;` (people: sightline.gdshaderinc)
+bool mv_near_cut(vec3 view_pos, vec2 frag, float reach_) {
+	return mv_near_band(view_pos, frag, reach_, 0.68);
 }
 
 #define MV_FILL_LIT 0.045

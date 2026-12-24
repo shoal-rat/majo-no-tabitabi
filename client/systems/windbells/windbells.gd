@@ -194,7 +194,8 @@ func _physics_process(dt: float) -> void:
 		return
 	_cooldown = maxf(0.0, _cooldown - dt)
 	var i := locked_at(P.pos)
-	var near := region_at(P.pos, EDGE) if i < 0 and (P.on_broom or P.gliding) else -1
+	var flies: bool = P.gliding or P.on_broom and not (P.broom and P.broom.reins.is_valid())      # (a sand sledge stays on the ground)
+	var near := region_at(P.pos, EDGE) if i < 0 and flies else -1
 	if i >= 0:
 		_warning = -1
 	var w = G.sys("world")

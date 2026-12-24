@@ -55,6 +55,7 @@ func near() -> void:
 		var p := _spot_of(i)
 		_lie.append(on_ground(p.x, p.y, 0.012))
 	_sand()
+	_shingle()
 	_lines(part("board", {"to": 90.0, "shadow": false}))
 	_rocks(part("rocks", {"to": 420.0}))
 	var k = part("crab", {"to": 90.0})                         # about its own middle; it walks along its x
@@ -109,6 +110,35 @@ func _sand() -> void:
 	m.set_shader_parameter("things", things.size())
 	m.set_shader_parameter("field", Vector4(HEART.x, HEART.y - 1.0, 11.5, 0.17))
 	surface("sand", a, {"finish": m, "shadow": false, "to": 420.0})
+
+
+## Where the sand goes under the water the sea has laid down its stones: cobbles in a loose line, pebbles between them, here in
+## a heap and there hardly any.
+func _shingle() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 41
+	var rows := [PackedFloat32Array(), PackedFloat32Array()]
+	var turn_ := -1.3
+	while turn_ < 1.35:
+		var out := Vector2(sin(turn_), -cos(turn_) * 1.18)
+		var r := 5.0
+		while r < 17.0 and _top(-1621.0 + out.x * r, -1502.0 + out.y * r) > 0.16:
+			r += 0.2
+		var heap := 0.5 + 0.5 * sin(turn_ * 7.3) * sin(turn_ * 3.1 + 1.0)
+		for e in dice.randi_range(1, 2 + int(4.0 * heap)):
+			var size := dice.randf_range(0.05, 0.13) if dice.randf() < 0.72 else dice.randf_range(0.14, 0.24 + 0.22 * heap)
+			var off := r + dice.randf_range(-1.3, 0.9) * (0.5 + 0.5 * heap) - 0.8 * size
+			var x := -1621.0 + out.x * off + dice.randf_range(-0.2, 0.2)
+			var z := -1502.0 + out.y * off + dice.randf_range(-0.2, 0.2)
+			var lean := Basis(Vector3(dice.randf_range(-1, 1), 0, dice.randf_range(-1, 1)).normalized(), dice.randf_range(0.0, 0.25)) * Basis(U_, dice.randf() * TAU)
+			rows[dice.randi() % 2].append_array(row_of(Transform3D(lean.scaled(Vector3.ONE * size), Vector3(x, _top(x, z) + size * 0.22, z))))
+		turn_ += 0.026
+	for i in 2:
+		var k = Kit.new()
+		F.sack(k, Vector3.ZERO, [Vector3(1.0, 0.56, 0.78), Vector3(0.86, 0.68, 1.0)][i], Basis(), Color("3b3640").lerp(Color("514a50"), i), 31 + i, 3, 2.7, 0.8)
+		for q in k._p.size():
+			k._uvs[q] = Vector2(F.WORN, 0.0)
+		sow("shingle %d" % i, k.build(), rows[i], {"to": 120.0 if not low else 60.0, "cell": 40.0})
 
 
 ## The ground's surface as it is drawn: the higher of its two ways of reading it.

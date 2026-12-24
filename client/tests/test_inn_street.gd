@@ -120,5 +120,6 @@ func run(t) -> void:
 	sv.started = was_started
 	sv.disabled = disabled
 	g.mode = old_mode
+	p.set_control(true)       # (the talk above began outside "play": whoever set that mode gives her back)
 	p.teleport(old)
 	street._reset(null)

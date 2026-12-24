@@ -4,7 +4,7 @@ extends "res://systems/world/atelier_mesh.gd"
 ## the same skeleton, down to the origins of the flower spurs.
 const Frame := preload("res://systems/world/atelier_mesh.gd")
 const ASHLAR := 13
-const WOOD := 9
+const WOOD := 9                # (-1: with its bark on)
 const SUN := [Color("c7d976"), Color("dbe778"), Color("ffe6dd"), Color("fff392")]
 const TONE := [Color("5a944f"), Color("8cbb50"), Color("f391a1"), Color("d09549")]
 const BARK := Color("75483d")
@@ -18,7 +18,7 @@ func grow(k: int) -> Array:
 		Vector2(1.5, 0.62), Vector2(1.11, 0.62), Vector2(1.06, 0.51)]), STONE, 12, ASHLAR)
 	lathe(Vector3.ZERO, PackedVector2Array([Vector2(1.08, 0.52), Vector2(0.18, 0.55)]), BARK, 12)
 	lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.41, 0.45), Vector2(0.235, 1.31), Vector2(0.19, 2.85),
-		Vector2(0.091, 4.47)]), OAK, 8, WOOD)
+		Vector2(0.091, 4.47)]), OAK, 8, WOOD, Basis.IDENTITY, -1.0)
 	for j in 5:
 		var dir := radial(1.25 * j)
 		_wood(U * 1.21 - dir * 0.06, U * 0.54 + dir * 0.62, 0.155, 0.043, 5)
@@ -48,8 +48,8 @@ func _wood(a: Vector3, b: Vector3, base: float, tip: float, n: int) -> void:
 	for i in n:
 		var d := axis * radial(i * TAU / n)
 		var light := 0.085 * (1.0 + d.y)
-		point(a + d * base, d, BARK.lerp(OAK, light), WOOD, 0)
-		point(b + d * tip, d, OAK.lightened(light), WOOD, 0)
+		point(a + d * base, d, BARK.lerp(OAK, light), WOOD, -1.0)
+		point(b + d * tip, d, OAK.lightened(light), WOOD, -1.0)
 		var j := start + 2 * i
 		var m := start + 2 * ((i + 1) % n)
 		_tri.append_array(PackedInt32Array([j, j + 1, m + 1, j, m + 1, m]))

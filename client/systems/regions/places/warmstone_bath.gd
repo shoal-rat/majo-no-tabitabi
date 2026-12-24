@@ -42,7 +42,7 @@ func near() -> void:
 	k.rng.seed = 17
 	_level.clear()
 	for q: Array in BASINS:
-		var got: Array = F.basin(k, on_ground(q[0], q[1], -0.04), q[2], q[3], 0.42, ground)
+		var got: Array = F.basin(k, on_ground(q[0], q[1], -0.04), q[2], q[3], 0.42, ground, true)
 		_level.append(Vector2(got[0], got[2]))
 		solid_faces(got[1])
 	_run(k)

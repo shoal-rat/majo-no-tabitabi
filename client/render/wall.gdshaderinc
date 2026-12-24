@@ -27,11 +27,11 @@ vec3 mv_beam(vec3 c, int n) {
 vec3 mv_wash(vec3 c, int k) { return WASH[k & 7] * clamp(0.55 + 0.45 * mv_lum(c) / 0.42, 0.88, 1.08); }
 
 // Masonry in running bond, no two stones alike: x cover of the stone (0 in the joint), y its edge light (+ along the
-// top, - along the foot), z the stone's own number 0..1, w how far inside the stone (0 edge .. 1 heart).
-vec4 mv_bond(vec2 p, vec2 size, float joint, float uneven, float fw) {
+// top, - along the foot), z the stone's own number 0..1, w how far inside the stone (0 edge .. 1 heart). mid: its middle.
+vec4 mv_bond_at(vec2 p, vec2 size, float joint, float uneven, float fw, out vec2 mid) {
 	float row = floor(p.y / size.y);
-	float r = mv_hash1(row + 3.7);
-	p.x += size.x * (0.5 * mod(row, 2.0) + (r - 0.5) * 0.5 * uneven);
+	float r = mv_hash1(row + 3.7), shift = size.x * (0.5 * mod(row, 2.0) + (r - 0.5) * 0.5 * uneven);
+	p.x += shift;
 	float cell = floor(p.x / size.x);
 	// each pair of stones shares its joint off the middle
 	float a = (mv_hash2(vec2(cell, row)) - 0.5) * uneven * 0.5, b = (mv_hash2(vec2(cell + 1.0, row)) - 0.5) * uneven * 0.5;
@@ -43,6 +43,7 @@ vec4 mv_bond(vec2 p, vec2 size, float joint, float uneven, float fw) {
 	vec2 half_ = vec2((hi - lo) * size.x, size.y) * 0.5;
 	vec2 c = vec2((lo + hi) * 0.5 * size.x, size.y * 0.5);
 	vec2 q = vec2(x * size.x, p.y - row * size.y) - c;
+	mid = c + vec2(cell * size.x - shift, row * size.y);
 	float rad = min(size.y * 0.22, 0.06);
 	vec2 d = abs(q) - (half_ - joint * 0.5 - rad);
 	float sd = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - rad;    // < 0 inside the stone
@@ -53,6 +54,7 @@ vec4 mv_bond(vec2 p, vec2 size, float joint, float uneven, float fw) {
 	return vec4(mix(0.93, 1.0 - seam, near_k), lip * near_k,
 		mv_hash2(vec2(id, row) + 17.0), clamp(-sd / (size.y * 0.5), 0.0, 1.0));
 }
+vec4 mv_bond(vec2 p, vec2 size, float joint, float uneven, float fw) { vec2 mid; return mv_bond_at(p, size, joint, uneven, fw, mid); }
 
 // Bricks behind the plaster or in a brick front: colour, joints and burnt headers.
 vec3 mv_brick(vec2 p, vec3 body, float fw) {
@@ -179,16 +181,15 @@ vec3 mv_boards(vec3 c, vec2 p, float above, float below, float fw) {
 // edge = metres to the next wall (4 = none near).
 vec3 mv_paving(vec3 c, vec2 p, float edge, float fw) {
 	c *= max(1.0, 0.45 + 0.17 / max(mv_lum(c), 0.02));              // no step so grimy that it reads as a hole
-	// here and there a stretch was taken up and laid again in small setts
-	vec2 lot = p / vec2(2.76, 2.0) + 0.37;
-	bool setts = mv_hash2(floor(lot) * 7.0 + 3.0) < 0.11;
-	vec4 b = mv_bond(p, setts ? vec2(0.235, 0.20) : vec2(0.92, 0.50), 0.022, setts ? 0.4 : 0.9, fw), br = texture(wall_tex, p / 7.3 + 0.21);
-	float near_k = 1.0 - smoothstep(0.05, 0.20, fw), stroke = br.r - 0.5 + 0.55 * (texture(wall_tex, p / 26.0 + 0.47).r - 0.5);
-	if (setts) {
-		vec2 rim = (0.5 - abs(fract(lot) - 0.5)) * vec2(2.76, 2.0);
-		b.x *= mix(1.0, smoothstep(0.010, 0.026 + fw, min(rim.x, rim.y)), near_k);
-		c *= vec3(0.90, 0.92, 0.96);
+	// here and there some slabs were taken up and small setts laid in their stead: slab by slab, so the patch ends where they do
+	vec2 mid;
+	vec4 b = mv_bond_at(p, vec2(0.92, 0.50), 0.022, 0.9, fw, mid), br = texture(wall_tex, p / 7.3 + 0.21);
+	vec2 lot = mid / vec2(3.7, 2.7) + 0.37;
+	if (mv_hash2(floor(lot) * 7.0 + 3.0) < 0.14 && length(fract(lot) - 0.5) < 0.26 + 0.26 * b.z) {
+		b = mv_bond(p, vec2(0.235, 0.25), 0.022, 0.5, fw);
+		c *= vec3(0.93, 0.945, 0.97);
 	}
+	float near_k = 1.0 - smoothstep(0.05, 0.20, fw), stroke = br.r - 0.5 + 0.55 * (texture(wall_tex, p / 26.0 + 0.47).r - 0.5);
 	float walk = smoothstep(0.7, 3.4, edge + 1.6 * stroke);
 	c *= 1.0 + near_k * (0.26 * (b.z - 0.5) + 0.05 * b.y) + 0.26 * stroke;
 	c *= mix(vec3(0.90, 0.97, 1.11), vec3(1.09, 1.0, 0.88), clamp(br.g + 0.45 * (fract(b.z * 7.0) - 0.5) * near_k, 0.0, 1.0));
@@ -228,8 +229,9 @@ vec3 mv_tiles(vec3 c, vec2 p, float t, float damp, float id, float relief, float
 	tile = mix(tile, vec3(1.26, 1.20, 1.08), step(0.95, r));
 	tile = mix(tile, vec3(0.60, 0.62, 0.70), step(r, 0.06));
 	c *= mix(vec3(1.0), tile, own) * (1.0 + 0.36 * (b.r - 0.5)) * mix(vec3(0.93, 0.96, 1.08), vec3(1.07, 1.04, 0.89), b.g);
-	// the sun has bleached the rows under the ridge, rain and soot run down from it, the eave stays wet
-	float high = smoothstep(0.35, 1.05, t + 0.55 * (b.r - 0.5));
+	// the sun has bleached the rows under the ridge of a roof of some size (a dormer's stay as red as the tiles round it), rain
+	// and soot run down from it, the eave stays wet
+	float high = smoothstep(0.35, 1.05, t + 0.55 * (b.r - 0.5)) * smoothstep(1.3, 2.7, p.y / max(t, 0.05));
 	c = mix(c, mix(c, mv_lum(c) * vec3(1.55, 1.32, 1.06), 0.34) * 1.22, 0.75 * high * (1.0 - 0.5 * slate) * (1.0 - gilt));
 	c *= (1.0 - 0.24 * b.b) * mix(0.76, 1.0, smoothstep(0.0, 0.15, t + 0.08 * (b2.r - 0.5)));
 	// each row lies in the shade of the next one's lip and catches the light on its own
