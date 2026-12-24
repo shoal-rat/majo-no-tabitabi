@@ -1047,7 +1047,7 @@ func _mesh(parent: Node3D, mesh: Mesh, m: Material, pos := Vector3.ZERO, sc := V
 func _burst(p: Vector3, color: Color, k: float) -> void:
 	var fx = G.sys("fx")
 	if fx and fx.has_method("burst"):
-		fx.burst("summon", p, {"color": color, "scale": k})
+		fx.burst("find", p, {"color": color, "scale": k})
 
 
 func _build() -> void:
