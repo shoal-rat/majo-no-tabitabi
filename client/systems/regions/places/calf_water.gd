@@ -353,10 +353,12 @@ func _fall(b, q: Array, n: int) -> void:
 		var many := maxi(4, int(2.0 * _course(line, lerpf(y0, y1, 0.4)).y / (1.25 * thick)))
 		for i in many + many / 2:                          # side by side against the rock, and some before the gaps
 			var before := i >= many
-			var u := ((i + 0.5) / many if not before else (i - many + 0.5) / (many / 2)) * 2.0 - 1.0 + rng.randf_range(-0.6, 0.6) / many
+			if j and not before and rng.randf() < 0.14:       # here and there the rock looks through
+				continue
+			var u := ((i + 0.5) / many if not before else (i - many + 0.5) / (many / 2)) * 2.0 - 1.0 + rng.randf_range(-0.9, 0.9) / many
 			var ends := absf(u) > rng.randf_range(0.45, 0.95) or before and rng.randf() < 0.6      # it hangs, or runs on to the next ledge
 			var to := lerpf(y0, y1, rng.randf_range(0.38, 0.93)) if ends else y1 - 2.0
-			_string(b, rng, line, u, y0 + rng.randf_range(0.0, 3.0 + 4.0 * j) + (4.0 if j else 0.0), to, thick * rng.randf_range(0.75, 1.3), 0.45 * j + (0.9 * thick if before else 0.0), ends, open)
+			_string(b, rng, line, u, y0 + rng.randf_range(0.0, 3.0 + 4.0 * j) + (4.0 if j else 0.0), to, thick * lerpf(0.55, 1.65, pow(rng.randf(), 1.5)), 0.45 * j + (0.9 * thick if before else 0.0), ends, open)
 		if j == tiers - 1:
 			break
 		for i in 9 + 4 * j:                                # the curtain on the ledge: free in the air, longest in the middle
