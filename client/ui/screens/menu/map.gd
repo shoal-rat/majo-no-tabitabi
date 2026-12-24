@@ -21,17 +21,21 @@ const Relief := preload("res://ui/screens/menu/chart_relief.gdshader")
 const MapBake = preload("res://ui/screens/menu/map_bake.gd")
 const MapFog = preload("res://ui/screens/menu/map_fog.gd")
 const VEIL = preload("res://ui/screens/menu/map_veil.gdshader")
+const Names := preload("res://ui/screens/menu/chart_names.gd")
 
 const N := 512                    # base image size (px)
 const EXT := 2450.0               # world half-extent painted
 const MPP := 2.0 * EXT / N        # metres per pixel
 const LABEL_C := Color("#fff9ec")
+const LAND_C := Color("#f2e3b0")
 ## badge accents by marker kind (Marker)
 const KIND_C := {"quest": Color("#e2ac3f"), "place": Color("#3fb6be"), "race": Color("#5aa9e6"),
 	"collectible": Color("#e58d3a"), "lantern": Color("#e58d3a")}
 ## broad regions are rings or wide fields: a hand-picked spot for their name
 const SPOT := {"sunmeadow": Vector2(-300, 330), "duskwood": Vector2(40, 250), "evernight": Vector2(300, 70)}
 const DISTRICTS := ["inn", "roof", "gate", "bellkeep", "lookout"]
+## From which zoom to which a name of each tier is up; in this order they take their room.
+const SHOWN := {0: [0.0, 5.0], 1: [1.35, 99.0], Names.SITE: [1.9, 99.0], Names.LAND: [1.35, 6.0], 2: [3.7, 99.0]}
 const SIDE_W := 232.0
 const GAP := 22.0
 
@@ -325,6 +329,8 @@ static func _warm_names() -> void:
 			seen[id] = true
 			var tier := 0 if MapFog.REGIONS.has(id) else (2 if DISTRICTS.has(id) else 1)
 			_warm.append([G.t("world.place." + str(id)), tier, G.t("ui.map.explored", {"n": 0}) if tier == 0 else ""])
+		for row in Names.list():
+			_warm.append([row.name, row.tier, ""])
 	if _warm.is_empty():
 		return
 	var w: Array = _warm.pop_back()
@@ -340,7 +346,8 @@ static func ready_now() -> bool:
 # overlay pieces
 
 ## a place name: warm white serif with a soft dark shadow, centred on its point. tier 0 = a region (larger, a line
-## under it: how much of it she has explored), 1 = a place, 2 = a district of the city (shown close up)
+## under it: how much of it she has explored), 1 = a place, 2 = a district of the city (shown close up); of the open
+## country (chart_names.gd) 3 = a land (straw-coloured), 4 = a small place or a hut (a ring on the spot, the name under it)
 class Place extends Control:
 	var lab: Label
 	var sub: Label
@@ -348,6 +355,7 @@ class Place extends Control:
 	var wx := 0.0
 	var wz := 0.0
 	var id := ""
+	const RING := 7.0       # px from the top of a small place's ring to its name
 
 	func _init(text: String, t: int, subline := "") -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -355,8 +363,8 @@ class Place extends Control:
 		lab = Label.new()
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(lab)
-		var sz: float = [17.0, 14.0, 12.0][t]
-		D_.style_label(lab, "display", sz, LABEL_C, 700 if t == 0 else 600, 0.08 if t == 0 else 0.04, false, 1.15)
+		var sz: float = [17.0, 14.0, 12.0, 13.0, 12.0][t]
+		D_.style_label(lab, "display", sz, LAND_C if t == Names.LAND else LABEL_C, 700 if t == 0 else 600, 0.08 if t == 0 else 0.04, false, 1.15)
 		_shadow(lab, 6 if t == 0 else 5)
 		lab.text = text
 		var s := lab.get_minimum_size()
@@ -376,6 +384,9 @@ class Place extends Control:
 			sub.position = Vector2((w - ss.x) * 0.5, h + 0.5)
 			h += ss.y + 0.5
 		lab.position.x = (w - s.x) * 0.5
+		if t == Names.SITE:
+			lab.position.y = RING
+			h += RING
 		size = Vector2(w, h)
 
 	static func _shadow(l: Label, o: int) -> void:
@@ -386,7 +397,14 @@ class Place extends Control:
 
 	## centre the name on p (overlay space)
 	func place(p: Vector2) -> void:
-		position = (p - Vector2(size.x * 0.5, lab.size.y * 0.5)).round()
+		position = (p - Vector2(size.x * 0.5, 4.0 if tier == Names.SITE else lab.size.y * 0.5)).round()
+
+	func _draw() -> void:
+		if tier == Names.SITE:
+			var c := Vector2(size.x * 0.5, 4.0)
+			draw_circle(c, 4.2, Color(Ink.DARK, 0.55), true, -1.0, true)
+			draw_circle(c, 2.6, LABEL_C, true, -1.0, true)
+			draw_circle(c, 1.1, Ink.DARK, true, -1.0, true)
 
 
 ## A marker, one badge family: a teardrop pin (white rim, a dark-to-accent fill, a white pictogram, its point on the
@@ -995,12 +1013,11 @@ func _build() -> void:
 		var pr := MapFog.progress(id) if tier == 0 and MapBake.ok() else -1.0
 		if pr >= 0.0:
 			sub = G.t("ui.map.explored", {"n": int(floor(pr * 100.0))})
-		var pl := Place.new(name, tier, sub)
-		pl.id = id
-		pl.wx = p.x
-		pl.wz = p.y
-		ov.add_child(pl)
-		places.append(pl)
+		_name(id, name, p, tier, sub)
+	for row in Names.list():
+		if not used.has(row.name):
+			used[row.name] = true
+			_name(row.id, row.name, Vector2(row.x, row.z), row.tier)
 	# provider markers
 	for m in K.provider(ui, "map_markers"):
 		if not (m is Dictionary) or not (m.get("x") is float or m.get("x") is int) or not (m.get("z") is float or m.get("z") is int):
@@ -1034,6 +1051,15 @@ func _build() -> void:
 	_paint_stamps()
 	input_changed()
 	_dirty = true
+
+
+func _name(id: String, text: String, at: Vector2, tier: int, sub := "") -> void:
+	var pl := Place.new(text, tier, sub)
+	pl.id = id
+	pl.wx = at.x
+	pl.wz = at.y
+	ov.add_child(pl)
+	places.append(pl)
 
 
 func input_changed() -> void:
@@ -1334,6 +1360,13 @@ func _field_notes() -> void:
 
 
 func _ink_routes() -> void:
+	# the footpaths she knows, dotted; from afar they would only be dust
+	var near := smoothstep(1.15, 1.6, float(view.zoom))
+	if near > 0.0:
+		var dots := Names.dots(vw.size, to_screen(0.0, 0.0), _scale, 5.6, 1.7)
+		if not dots.is_empty():
+			_routes.draw_multiline(dots, Color(Ink.DARK, 0.5 * near), 3.1)
+			_routes.draw_multiline(dots, Color(Ink.BONE, 0.95 * near), 1.6)
 	_draw_wind()
 	for mk in marks:
 		if mk.area > 0.0:
@@ -1569,11 +1602,11 @@ func _declutter() -> void:
 				mk.tx.visible = not _hit(label) and Rect2(Vector2.ZERO,vw.size).encloses(label)
 				if mk.tx.visible:
 					_taken.append(label)
-	for tier in 3:
+	for tier: int in SHOWN:
 		for pl in places:
 			if pl.tier != tier:
 				continue
-			pl.visible = (z < 5.0) if tier == 0 else (z >= 1.35 if tier == 1 else z >= 3.7)
+			pl.visible = z >= SHOWN[tier][0] and z < SHOWN[tier][1]
 			if not pl.visible:
 				continue
 			var r := Rect2(pl.position, pl.size).grow(2.0)

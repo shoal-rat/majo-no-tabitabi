@@ -98,6 +98,13 @@ static func explored(x: float, z: float) -> bool:
 	return seen[c.y * N + c.x] == 1 or land.size() != N * N or land[c.y * N + c.x] == 0
 
 
+## Her eyes have been there: the same, but the open sea and what lies off the map do not count by themselves.
+static func seen_at(x: float, z: float) -> bool:
+	_ensure()
+	var c := cell_of(x, z)
+	return c.x >= 0 and c.y >= 0 and c.x < N and c.y < N and seen[c.y * N + c.x] == 1
+
+
 ## Open the cells within r m of (x, z). True when one opened.
 static func reveal(x: float, z: float, r: float) -> bool:
 	_ensure()
