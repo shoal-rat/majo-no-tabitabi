@@ -44,6 +44,7 @@ var _buf := PackedFloat32Array()
 var _shine: OmniLight3D
 var _hot0
 var _run := 0.0                                # s since she took it
+var _whole := false              # it was taken at the first stone: only such a run counts for the best time
 var _told := 0.0
 var _hung := false
 var _hard := PackedVector3Array()
@@ -488,6 +489,7 @@ func take() -> void:
 	P.act("interact")
 	left = HOLD
 	_run = 0.0
+	_whole = last == 0
 	_told = 0.0
 	_trail.clear()
 	_trail_t = 0.0
@@ -518,7 +520,6 @@ func _reach(i: int) -> void:
 func _arrive() -> void:
 	var first := not bool(state().get("done", false))
 	var best := float(state().get("best", 0.0))
-	var whole := int(state().get("from", 0)) == 0
 	left = 0.0
 	last = 0
 	if _hot0:
@@ -528,7 +529,7 @@ func _arrive() -> void:
 		tree.light()
 	if first:
 		done()
-	elif whole and _run > 5.0:
+	elif _whole:
 		if best <= 0.0 or _run < best:
 			state()["best"] = snappedf(_run, 0.1)
 		say("time", {"s": "%.0f" % _run}, 6.0)

@@ -194,24 +194,24 @@ func _reeds(k, c: Vector3, r: float, bed: float, n: int) -> void:
 func _rope(k) -> void:
 	var a := Vector3(BRIDGE_X, 0.06, ROPE[0])
 	var b := Vector3(BRIDGE_X, 0.06, ROPE[1])
-	k.cord(PackedVector3Array([a, a.lerp(b, 0.5) + Vector3(-1.1, 0, 0), b]), 0.030, F.ROPE_PALE, F.STRAW, 5)
+	k.cord(PackedVector3Array([a, a.lerp(b, 0.5) + Vector3(-1.1, 0, 0), b]), 0.052, F.ROPE_PALE, F.STRAW, 5)
 	var hi := PackedVector3Array()
 	for i in 9:
 		var t := i / 8.0
 		hi.append(Vector3(BRIDGE_X - 1.1 * 4.0 * t * (1.0 - t) * 0.6, 1.75 - 0.42 * 4.0 * t * (1.0 - t), lerpf(ROPE[0], ROPE[1], t)))
-	k.cord(hi, 0.022, F.ROPE_PALE, F.STRAW, 5)
+	k.cord(hi, 0.036, F.ROPE_PALE, F.STRAW, 6)
 	for i in 13:
 		var t := (i + 0.5) / 13.0
 		var p := a.lerp(b, t) + Vector3(-1.1 * 4.0 * t * (1.0 - t), 0.02, 0)
 		var r := 0.25 if i % 2 else 0.20
 		k.bead(p, r, r * 0.97, GLASS[i % 5], 0)
 		for t0 in 3:                                         # its net of cord
-			k.hoop(p, r * 1.012, 0.013, F.ROPE_PALE, Basis(Vector3(0, 0, 1), t0 * PI / 3.0), 12, F.STRAW)
+			k.hoop(p, r * 1.012, 0.018, F.ROPE_PALE, Basis(Vector3(0, 0, 1), t0 * PI / 3.0), 12, F.STRAW)
 		if i % 2:
 			var q := Vector3(BRIDGE_X - 1.1 * 4.0 * t * (1.0 - t) * 0.6, 1.75 - 0.42 * 4.0 * t * (1.0 - t), p.z)
-			k.beam(q, q - U * 0.16, 0.010, F.ROPE_PALE, F.STRAW)
+			k.beam(q, q - U * 0.16, 0.018, F.ROPE_PALE, F.STRAW)
 			k.lathe(q - U * 0.36, PackedVector2Array([Vector2(0.10, 0.0), Vector2(0.088, 0.05), Vector2(0.066, 0.15), Vector2(0.03, 0.20), Vector2(0.004, 0.21)]), F.BRASS_KNOB, 10, k.BRASS)
-			k.beam(p + U * 0.10, q - U * 0.36, 0.006, F.ROPE_PALE, F.STRAW)
+			k.beam(p + U * 0.10, q - U * 0.36, 0.013, F.ROPE_PALE, F.STRAW)
 	for s in 2:                                               # iron rings in the piers' facing
 		var e: Vector3 = [a, b][s]
 		k.hoop(e + U * 0.02, 0.12, 0.026, F.IRON, Basis(Vector3.RIGHT, PI * 0.5), 10, k.BRASS)
