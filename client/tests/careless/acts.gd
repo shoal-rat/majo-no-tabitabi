@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ##   pages  every page once, by its key        broom  on the broom, up and off it again (off it and on again in the air)
 ##   away   300 m off for a while              load   what the autosave keeps, read again as after a quit
+##   leave  the same in the middle of words    kill   the game is gone: what was written last is read
 ##   die    dead, and up again                 hours  eleven game hours pass
 ##   other  another byway is taken up          aside  the byway is set aside and taken up again
 ##   giver  back to the one who asked          chat   a word with somebody else
@@ -21,7 +22,7 @@ const MASH := ["jump", "dodge", "attack", "interact", "guard", "lock", "heal", "
 	"attack", "cast", "ultimate", "descend", "interact", "jump"]
 const BESIDE := ["mill_song", "loose_pages", "two_bakers", "crossroad_soup", "unseen_dog"]
 const ALL := ["pages", "broom", "away", "load", "die", "hours", "other", "aside", "giver", "chat", "wild", "mash", "wind", "camp"]
-const ANY_TIME := ["pages", "load", "die", "mash"]     # these need no free hands
+const ANY_TIME := ["pages", "load", "leave", "kill", "die", "mash"]     # these need no free hands
 
 
 ## The story route's hands (tests/story/route.gd) with a hook: whenever they wait a frame, something else may happen. What the
@@ -67,6 +68,13 @@ var dir := "user://test_careless/"
 var faults: Array = []
 var extra := ""            # the byway taken up beside the one she is about
 var count := {}
+var cuts: Array = []       # [[act, lines], …] for inside(): "leave" (it is written there) | "kill" (what was written last)
+var _pace := 1.0           # a route plays a long fight at three times the speed
+var _in := ""              # the conversation or scene she is in, the line, how many before it, since when, what was cut already
+var _line := ""
+var _lines := 0
+var _since := 0.0
+var _cut := {}
 
 
 func _init(hands) -> void:
@@ -107,6 +115,7 @@ func hands_free() -> bool:
 ## → false when it cannot be done just now (she is bent over something and does not get up).
 func act(a: String, where: String, id := "", at := Vector3.INF) -> bool:
 	inp.sim_release_all()
+	_pace = Engine.time_scale
 	if not (a in ANY_TIME) and not hands_free():
 		inp.sim_move(0.0, -1.0)
 		await frames(10)
@@ -135,6 +144,32 @@ func act(a: String, where: String, id := "", at := Vector3.INF) -> bool:
 	return true
 
 
+## In the middle of the words, or of a scene (call it every frame of one): the journey is left there and taken up again, once for
+## each of `cuts`, after so many lines (a scene without words: after so many seconds, and only by "kill").
+func inside(where: String) -> void:
+	var d = R.S.dialogue
+	var id := "%s %s" % [where, d.cur.id if d.active else "scene"]
+	var words = ui.scr("dialogue")
+	var line: String = str(words.cur.text) if d.active and words and words.cur != null else ""
+	if id != _in:
+		_in = id
+		_lines = 0
+		_since = R.game_time()
+	elif line != _line and line != "" and _line != "":
+		_lines += 1
+	_line = line
+	if d.active and line == "":
+		return
+	for c in cuts:
+		var name := "%s after %d %s" % [id, c[1], "lines" if d.active else "s"]
+		if _cut.has(c[0] + name) or (_lines < int(c[1]) if d.active else R.game_time() - _since < float(c[1]) or c[0] == "leave"):
+			continue
+		_cut[c[0] + name] = true
+		_in = ""
+		await act(c[0], name)
+		return
+
+
 func _fault(where: String, a: String, what: String) -> void:
 	var row := "%s, %s: %s" % [where, a, what]
 	faults.append(row)
@@ -147,8 +182,16 @@ func _sane(where: String, a: String) -> void:
 	var fine := func() -> bool:
 		if g.mode == "talk" or R.S.dialogue.active:
 			ui.input.press("Space")
-		return g.mode == "play" and not P.dead and (P.control or Lens.open()) and Engine.time_scale == 1.0 and not R.t.paused and not ui.is_open
-	if not await until(fine, 40.0):
+		return g.mode == "play" and not P.dead and (P.control or Lens.open()) and Engine.time_scale in [1.0, _pace] and not R.t.paused and not ui.is_open
+	# a scene that begins again is read to its end, however long: what counts is that it goes on
+	var words = ui.scr("dialogue")
+	var well := false
+	for k in 12:
+		var seen := "%s %s" % [R.step(), words.cur.text if words and words.cur != null else ""]
+		well = await until(fine, 40.0)
+		if well or seen == "%s %s" % [R.step(), words.cur.text if words and words.cur != null else ""]:
+			break
+	if not well:
 		_fault(where, a, "the game is not hers again after 40 s: mode %s, control %s, dead %s, time %.2f, page %s, words %s, story busy %s" % [g.mode, P.control, P.dead,
 			Engine.time_scale, ui.is_open, R.S.dialogue.cur.id if R.S.dialogue.active else "-", R.S.busy])
 		if ui.is_open:
@@ -206,6 +249,14 @@ func _mash() -> void:
 			break
 		await _key("Escape")
 		await frames(14)
+	# the thread or the back-light in her hand: put away by its own key, else no spell goes off
+	var C = g.sys("craft")
+	for k in ["thread", "rewind"]:
+		if C and (C.mode != "off" if k == "thread" else C.rewind.mode != "off"):
+			inp.sim_tap(k)
+			await frames(8)
+			if C.mode != "off" or C.rewind.mode != "off":
+				_fault("anywhere", "mash", "the %s does not go out of her hand by its key" % k)
 	await wait(1.5)
 
 
@@ -237,11 +288,20 @@ func _away() -> void:
 	await wait(3.5)
 
 
-func _load() -> void:
+func _leave() -> void:
+	await _load()
+
+
+func _kill() -> void:
+	await _load(false)
+
+
+func _load(written := true) -> void:
 	var was: Array = [sv.dir, sv.disabled]
 	sv.dir = dir
 	sv.disabled = false
-	sv.write(true)
+	if written or not sv.exists():
+		sv.write(true)
 	await sv.flow.start_journey("continue")
 	sv.disabled = was[1]
 	sv.dir = was[0]

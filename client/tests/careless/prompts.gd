@@ -181,6 +181,7 @@ func _heard() -> int:
 ## Out of whatever it was: every word read, every page closed, whatever carries her left.
 func _off(name: String) -> void:
 	var t0: float = R.game_time()
+	var words = ui.scr("dialogue")
 	while R.game_time() - t0 < 45.0:
 		var fine: bool = g.mode == "play" and P.control and not P.dead and not ui.is_open and not R.S.dialogue.active and not R.t.paused and P.state in ["ground", "air", "swim"]
 		if fine:
@@ -191,6 +192,8 @@ func _off(name: String) -> void:
 			ui.input.press("Space")
 		elif ui.is_open:
 			await A._key("Escape")
+		elif words.choosing:                     # at a fire: the last of what she may do is to get up
+			ui.input.press("Digit%d" % words.cur.choices.size())
 		elif R.game_time() - t0 > 6.0:
 			R.inp.sim_move(0.0, -1.0)
 			R.inp.sim_tap("jump")

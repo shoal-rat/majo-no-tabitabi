@@ -97,6 +97,11 @@ func _say(what: String) -> void:
 
 ## Between two frames of whatever the hands do: is she in the middle of it, and has something else come to her mind?
 func _hook() -> void:
+	if not _busy and _id != "" and g.mode == "talk" and not A.cuts.is_empty():
+		_busy = true
+		await A.inside(_id)
+		_busy = false
+		return
 	if _busy or todo.is_empty() or _id == "" or g.mode != "play" or P.dead:
 		return
 	var r = B.runs.get(_id)

@@ -36,8 +36,9 @@ func run(t_) -> void:
 		await _story(tale.split(","), acts)
 
 
-func _sweep(ids: String, passes: Array) -> void:
+func _sweep(ids: String, passes: Array, cuts := []) -> void:
 	H = Reader.new(t)
+	H.A.cuts = cuts
 	await H.begin()
 	H.mirror = g.params.has("mirror")
 	H.rush = g.params.has("rush")
@@ -85,7 +86,7 @@ func _prompts() -> void:
 	sv.disabled = kept[1]
 
 
-func _story(parts: Array, acts: Array) -> void:
+func _story(parts: Array, acts: Array, cuts := []) -> void:
 	var sv = g.sys("save")
 	var kept := [sv.dir, sv.disabled]
 	sv.dir = "user://test_careless/"
@@ -95,6 +96,7 @@ func _story(parts: Array, acts: Array) -> void:
 	g.params["god"] = true
 	var T := Teller.new(t)
 	T.todo = acts
+	T.A.cuts = cuts
 	T.trace = g.params.has("trace")
 	for part in parts:
 		var x: Array = str(part).split(":")
@@ -102,8 +104,8 @@ func _story(parts: Array, acts: Array) -> void:
 		var t0: float = T.R.game_time()
 		await T.play(x[0], x[1] if x.size() > 1 else "", x[2] if x.size() > 2 else "")
 		var bad: int = T.R.skipped.size() + T.A.faults.size() - n
-		t.ok(bad == 0, "%s with %s in the middle of every step: %d faults" % [part, acts, bad])
-		print("  careless: %s %s, %d faults, %.0f s of the game, now at %s/%s, acts %s" % [part, acts, bad, T.R.game_time() - t0, T.R.Q.tracked_id(), T.R.step(), T.A.count])
+		t.ok(bad == 0, "%s with %s in the middle of every step, %s in the middle of the words: %d faults" % [part, acts, cuts, bad])
+		print("  careless: %s %s %s, %d faults, %.0f s of the game, now at %s/%s, acts %s" % [part, acts, cuts, bad, T.R.game_time() - t0, T.R.Q.tracked_id(), T.R.step(), T.A.count])
 	g.sys("input").sim_release_all()
 	g.params.erase("god")
 	sv.erase()
