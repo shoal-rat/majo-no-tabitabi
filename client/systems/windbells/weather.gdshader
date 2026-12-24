@@ -53,10 +53,10 @@ void vertex() {
 			opacity = 0.85 * smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.34, 0.96, p));
 			kind = 1.0;
 		} else if (i < 46.0) {
-			float up = 5.0 + 34.0 * p * gust;
-			size = vec2(8.0, 6.5) * (0.7 + 0.6 * s.z);
-			pos += LEE * (0.38 * up - 4.0) + vec3(0.0, up, 0.0);
-			opacity = 0.20 * sin(p * 3.14159);
+			float up = 1.5 + 17.0 * p * gust;
+			size = vec2(8.0 + 7.0 * p, 3.6 + 4.6 * p) * (0.8 + 0.5 * s.z);
+			pos += LEE * (0.38 * up - 3.0) + vec3(0.0, up, 0.0);
+			opacity = 0.22 * sin(p * 3.14159) * (1.0 - 0.55 * p);
 			kind = 2.0;
 		} else {
 			float climb = 8.0 + 7.0 * s.z, q = fract(s.x + t * 4.9 / climb), sec = q * climb / 4.9;
@@ -101,7 +101,7 @@ void fragment() {
 			k *= mix(0.45 + 0.55 * smoothstep(0.38, 0.62, strand), 1.0, 1.0 - smoothstep(0.0, 0.3, y));
 		} else {
 			float torn = texture(look_noise, v * vec2(0.11, 0.07) + vec2(seed, -TIME * 0.05)).b;
-			k *= smoothstep(0.30, 0.66, torn + 0.25 * k);
+			k *= 0.30 + 0.70 * smoothstep(0.24, 0.80, torn + 0.2 * k);
 		}
 	}
 	ALBEDO = effect == 2 ? mix(vec3(0.42, 0.67, 0.87), vec3(0.93, 0.97, 1.0), clamp(0.6 + v.y * 0.48 - v.x * 0.18, 0.0, 1.0)) : vec3(0.84, 0.94, 1.0);
