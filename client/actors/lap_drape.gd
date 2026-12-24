@@ -177,6 +177,10 @@ const AROUND := 16                        # points round one thigh; the first an
 const DARK := Vector2(0.004, 0.094)       # the silk sheet's swatch of the skirt: u from the fold to the crest
 # m under the hip joint, off her, share of the hips in its weights, how far round it stands off (cosine from behind: none … all of it)
 const ROUND := [[0.168, 0.029, 1.0, -0.94, -0.74], [0.119, 0.058, 0.0, -0.86, -0.34]]
+# The same two on the broom and on a seat (m under the hip joint, off her): she sits on this cloth, and the branch lies under it. At
+# one point (GRIP: its number round the leg, how far it is drawn in, m) the first goes inside her left hand, which holds on behind her.
+const ASTRIDE := [[0.085, 0.045], [0.135, 0.025]]
+const GRIP := [11, 0.055]
 
 
 ## A line round both of her thighs, y m high, off m outside the lining's end: a point between the legs, then round the leg from the
@@ -218,16 +222,22 @@ static func _lining(sk: Skeleton3D, skin: Skin, a: Array, shape: Array, pleats: 
 		rings.append(p.size())
 		for i in many:
 			var at := line[i]
+			var sat := at
 			var share := 0.0
 			if ring:
 				var turn := PI * (i % (AROUND + 1)) / AROUND
-				var off := Vector2(sin(turn) / 0.130, cos(turn) / 0.0695).normalized() * float(ring[1])
+				var out_x := (1.0 if i <= AROUND else -1.0)
+				var way := Vector2(sin(turn) / 0.130, cos(turn) / 0.0695).normalized()
 				share = smoothstep(ring[3], ring[4], -cos(turn))
-				at = at.lerp(Vector3((0.130 * sin(turn) + off.x) * (1.0 if i <= AROUND else -1.0), joint.y - float(ring[0]), 0.0695 * cos(turn) + off.y), share)
+				var low: Array = ASTRIDE[rings.size() - 1].duplicate()
+				if rings.size() == 1:
+					low[1] -= GRIP[1] * exp(-pow((i % (AROUND + 1) - GRIP[0]) / 0.8, 2.0))
+				at = at.lerp(Vector3((0.130 * sin(turn) + way.x * ring[1]) * out_x, joint.y - ring[0], 0.0695 * cos(turn) + way.y * ring[1]), share)
+				sat = sat.lerp(Vector3((0.130 * sin(turn) + way.x * low[1]) * out_x, joint.y - low[0], 0.0695 * cos(turn) + way.y * low[1]), share)
 				share *= float(ring[2])
 			var own := (1.0 if i % (AROUND + 1) % AROUND else 0.5) * (1.0 - share)      # the point between the legs goes with both
 			p.append(at)
-			tuck.append(at)
+			tuck.append(sat)
 			uv.append(DARK + Vector2(0.020, 0.0))
 			b.append_array([legs[i / (AROUND + 1)], legs[1 - i / (AROUND + 1)], hips, 0])
 			w.append_array([own, 1.0 - share - own, share, 0.0])
