@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## strip — a slip of paper low on the screen for what the hands have to keep in step. signs(): long and short lights, filled
 ## as they are given; pull(): the strain on a line between two ticks; beats(): marks that travel towards a notch; order(): the
-## elements a thing has been given one after the other. Call one of them each frame; fold() puts it away and it frees itself.
+## elements a thing has been given one after the other; torn(): a sentence in pieces. Call one of them each frame; fold() puts it away and it frees itself.
 
 const INK := Color("#4a3a44")
 const PAPER := Color("#f8eed8")
@@ -25,6 +25,8 @@ var _x := 0.0
 var _y := 0.0
 var _marks := PackedFloat32Array()
 var _els: Array = []
+var _parts := PackedStringArray()
+var _have := PackedByteArray()
 var _tint := WARM
 var _box := StyleBoxFlat.new()
 var _shake := 0.0
@@ -83,6 +85,13 @@ func order(els: Array, n: int, open: int) -> void:
 	_a = open
 
 
+## parts: a sentence somebody tore up; the pieces whose `have` is 0 are still out there.
+func torn(parts: PackedStringArray, have: PackedByteArray) -> void:
+	_mode = "torn"
+	_parts = parts
+	_have = have
+
+
 func shake() -> void:
 	_shake = 1.0
 
@@ -106,7 +115,7 @@ func _paint() -> void:
 	var s := _c.size
 	var k := s.y / 720.0
 	var size := Vector2(430.0, 62.0) * k
-	var at := Vector2((s.x - size.x) * 0.5 + 9.0 * k * _shake * sin(_shake * 26.0), s.y * 0.635)
+	var at := Vector2((s.x - size.x) * 0.5 + 9.0 * k * _shake * sin(_shake * 26.0), s.y * (0.76 if _mode == "torn" else 0.635))     # that one is read in flight: below her
 	_c.modulate.a = _alpha
 	_c.draw_style_box(_box, Rect2(at, size))
 	_c.draw_line(at + Vector2(10, 7) * k, at + Vector2(size.x - 10 * k, 7 * k), Color(INK, 0.18), 1.2 * k, true)
@@ -120,6 +129,8 @@ func _paint() -> void:
 			_beats(at, size, k)
 		"order":
 			_order(at, size, k)
+		"torn":
+			_torn(at, size, k)
 
 
 func _signs(at: Vector2, size: Vector2, k: float) -> void:
@@ -189,3 +200,26 @@ func _order(at: Vector2, size: Vector2, k: float) -> void:
 		if i < _n + int(_a):
 			_c.draw_texture_rect(Art.icon(_els[i], 24.0, INK), Rect2(p - Vector2.ONE * 12.0 * k, Vector2.ONE * 24.0 * k), false, Color(1, 1, 1, 1.0 if i < _n else 0.42))
 		p.x += step
+
+
+func _torn(at: Vector2, size: Vector2, k: float) -> void:
+	var f := Fonts.face("title", 600)
+	var gap := 12.0 * k
+	var wide := 0.0
+	for s in _parts:
+		wide += f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0
+	var px := int(minf(21.0 * k, (size.x - 36.0 * k - gap * (_parts.size() - 1)) / maxf(wide, 0.1)))
+	var x := at.x + (size.x - wide * px - gap * (_parts.size() - 1)) * 0.5
+	var y := at.y + size.y * 0.5
+	for i in _parts.size():
+		var w := f.get_string_size(_parts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if _have[i]:
+			_c.draw_string(f, Vector2(x, y + px * 0.36), _parts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, INK)
+		else:
+			_c.draw_rect(Rect2(x - 2.0 * k, at.y + 11.0 * k, w + 4.0 * k, size.y - 22.0 * k), Color(INK, 0.10))
+		if i > 0:
+			var tear := PackedVector2Array()
+			for j in 8:
+				tear.append(Vector2(x - gap * 0.5 + (2.4 if j % 2 else -2.4) * k, lerpf(at.y + 7.0 * k, at.y + size.y - 7.0 * k, j / 7.0)))
+			_c.draw_polyline(tear, Color(INK, 0.35), 1.3 * k, true)
+		x += w + gap
