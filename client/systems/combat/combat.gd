@@ -133,6 +133,7 @@ func setup() -> void:
 		for e in enemies:
 			if not e.persistent:
 				e.aggro = false)
+	G.on("wheel:open", func(_e): _stopped = false)      # its slow motion takes over; the end of a hit-stop must not end that
 	G.on("element:applied", _on_element_applied)
 	G.on("spell:rustle", CombatTypes.hear)
 	G.on("save:collect", _on_save_collect)
