@@ -60,6 +60,7 @@ var _beam = null
 var _guard_h = null
 var _guard_wait := false
 var _cd := {}
+var _away := {}                 # element -> time it is hers again (stolen: hold_back)
 var _pending: Array = []
 var _toast_t := {}
 var _gauge_full_shown := false
@@ -776,22 +777,27 @@ static func _spd(d: Dictionary) -> float:
 
 
 func cooldown(id: String, form := "small") -> float:
-	return maxf(0.0, float(_cd.get(id + ":" + form, 0.0)) - time)
+	return maxf(0.0, maxf(float(_cd.get(id + ":" + form, 0.0)), float(_away.get(id, 0.0))) - time)
+
+
+## The spell can be cast again at once, if the element is in her hands.
+func ready_again(id: String, form := "small") -> void:
+	_cd.erase(id + ":" + form)
 
 
 ## An element that is out of her hands for a while (somebody took it); give_back ends it early.
 func hold_back(id: String, sec: float) -> void:
-	for form: String in ["small", "big"]:
-		_cd[id + ":" + form] = maxf(float(_cd.get(id + ":" + form, 0.0)), time + sec)
+	_away[id] = maxf(float(_away.get(id, 0.0)), time + sec)
 	if _queued == id:
 		_clear_input()
 	if _charge_id == id:
 		cancel_charge()
 
 
-func give_back(id: String, forms := ["small", "big"]) -> void:
-	for form: String in forms:
-		_cd.erase(id + ":" + form)
+func give_back(id: String) -> void:
+	_away.erase(id)
+	ready_again(id, "small")
+	ready_again(id, "big")
 
 
 func _can_act() -> bool:

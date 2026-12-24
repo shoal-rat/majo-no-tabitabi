@@ -33,6 +33,7 @@ func run(t_) -> void:
 	await _purse()
 	await _cut_spells()
 	await _beam()
+	await _stolen()
 	await _on_foot()
 	C.clear()
 	g.sys("input").sim_release_all()
@@ -154,6 +155,21 @@ func _beam() -> void:
 
 
 ## Crowfeather has her fire: a narrow dodge does not bring it back, it only readies what she still has.
+func _stolen() -> void:
+	S.select("fire")
+	S.hold_back("fire", 14.0)
+	P.mana = 10.0
+	CombatPacing.reward(C, base + Vector3(3, 0, 0), 5.0)
+	t.ok(S.cooldown("fire") > 13.0 and S.cooldown("fire", "big") > 13.0, "a stolen element stays stolen (%.1f s)" % S.cooldown("fire"))
+	S.select("wind")
+	S._cd["wind:small"] = S.time + 5.0
+	CombatPacing.reward(C, base + Vector3(3, 0, 0), 5.0)
+	t.ok(S.cooldown("wind") == 0.0, "the narrow dodge readies the element in her hand")
+	S.give_back("fire")
+	t.ok(S.cooldown("fire") == 0.0, "till it is given back")
+	P.mana = P.max_mana
+
+
 # ---- born and called in the middle of it ---------------------------------------------------------------------------------
 
 func _camp(id: String, kinds: Array) -> Dictionary:

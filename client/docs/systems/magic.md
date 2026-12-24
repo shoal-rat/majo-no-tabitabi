@@ -115,6 +115,8 @@ Events (web names):
   `guarding`, `beaming`, `aim` (below), `state()`.
 - `knows(id) -> bool`, `level(id) -> int` (0 | 1 | 2), `learn(id, level := 1, silent := false)`, `learn_all()`
   (`--allspells`), `select(id)`, `cycle(step)`, `cooldown(id, form := "small") -> float`.
+- `hold_back(id, sec)` takes an element out of her hands (Crowfeather's theft), `give_back(id)` ends that early;
+  `ready_again(id, form)` only ends the cooldown (a narrow dodge), a stolen element stays stolen.
 - `try_cast(id, form := "small", silent := false)` — her cast with all the web tryCast rules (knows, level 2 for big,
   cooldown, mana, gauge, the gesture); returns the handle or null.
 - `cast(id, form := "small", o := {}) -> Dictionary` — the raw effect, no checks; the same path for foes. `o`:
