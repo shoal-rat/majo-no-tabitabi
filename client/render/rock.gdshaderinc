@@ -44,7 +44,7 @@ MvRock mv_rock(vec2 q, float aa, float big, float built, bool close_by) {
 	float s = aa / big;
 	vec2 size = vec2(20.0, 30.0) * big;
 	vec4 b = rock_cut(0.0, q, aa, vec2(62.0, 150.0) * big, -0.12, 0.71), a = rock_cut(0.0, q, aa, size, 0.2, 0.0);
-	float ka = 0.75 - 0.5 * smoothstep(0.25, 1.0, s), kb = 0.7 - 0.5 * built;
+	float ka = 0.75 - 0.5 * smoothstep(0.25, 1.0, s), kb = 0.4 - 0.25 * built;
 	MvRock r;
 	r.tilt = ((a.rg - FACET_REST.xy) * ka + (b.rg - FACET_REST.xy) * kb) * FACET_TILT;
 	r.tone = 1.7 * (a.b - FACET_REST.z) * ka + 1.2 * kb * (b.b - FACET_REST.z);

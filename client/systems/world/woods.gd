@@ -112,7 +112,7 @@ func has(key: String, proto: String) -> bool:
 
 
 ## x, z and scale of the plan's plants of one kind in a chunk, their yaw and tint in the last two (0..1); z NAN where a
-## later work (a district, a brook, a paved road) took the ground.
+## later work (a district, a brook, a paved road, a pillar of a great wall) took the ground.
 func _rows(W, key: String, proto: String) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var span: Array = _chunks[key][proto]
@@ -123,7 +123,7 @@ func _rows(W, key: String, proto: String) -> PackedVector3Array:
 		var o := _plants_at + (int(span[0]) + i) * 8
 		var x := snappedf(x0 + _raw.decode_u16(o) * 0.005, 0.001)
 		var z := snappedf(z0 + _raw.decode_u16(o + 2) * 0.005, 0.001)
-		if W._mp and (W.districts.cleared(x, z) or W._mp.streams.submerged(x, z) or W._mp.roads.cleared(x, z)):
+		if W._mp and (W.districts.cleared(x, z) or W._mp.streams.submerged(x, z) or W._mp.roads.cleared(x, z) or W._mp.under_rock(x, z)):
 			z = NAN
 		out.append(Vector3(x, _raw.decode_u16(o + 4) * 0.001, z))
 	return out

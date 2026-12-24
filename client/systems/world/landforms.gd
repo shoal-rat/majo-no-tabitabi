@@ -14,6 +14,7 @@ extends RefCounted
 
 const Wonders := preload("res://systems/world/wonder_detail.gd")
 const Crags := preload("res://systems/world/crags.gd")
+const Skerries := preload("res://systems/world/skerries.gd")
 const WAYTREE := "waytree"
 const GROUP := 160.0
 const NEAR := 560.0
@@ -50,6 +51,30 @@ var _foam_uv := PackedVector2Array()
 var _foam_i := PackedInt32Array()
 
 
+## The pillars of the great walls, on worker threads while the rest of the world is set up. They need the ground, the paths
+## and the districts, no more; and they are done (hewn) before the first plant is read, for none grows under them.
+func hew(world, mp) -> void:
+	W = world
+	MP = mp
+	L = mp.L
+	var ways := Crags.kept(W)
+	for k in Crags.WALLS.size():
+		_crags.append(Crags.new(W, k, L.get("falls", []), ways))
+	_crag_task = WorkerThreadPool.add_group_task(func(k: int) -> void: _crags[k].build(), _crags.size())
+
+
+func hewn() -> void:
+	if _crag_task < 0:
+		return
+	WorkerThreadPool.wait_for_group_task_completion(_crag_task)
+	_crag_task = -1
+	var side := int(5120.0 / Crags.CELL)
+	MP.rock.resize(side * side / 8)
+	for c: Crags in _crags:
+		for k in c.cells:
+			MP.rock[k >> 3] |= 1 << (k & 7)
+
+
 func setup(world, mp) -> void:
 	W = world
 	MP = mp
@@ -72,9 +97,6 @@ func setup(world, mp) -> void:
 				if ring is MultiMeshInstance3D and ring.material_override is ShaderMaterial:
 					ring.material_override.set_shader_parameter("map_snow",limit)
 	_task = WorkerThreadPool.add_task(_build)
-	for k in Crags.WALLS.size():
-		_crags.append(Crags.new(W, k, L.get("falls", [])))
-	_crag_task = WorkerThreadPool.add_group_task(func(k: int) -> void: _crags[k].build(), _crags.size())
 
 
 ## The G autoload, looked up (tools/map/bake.gd builds the landforms off-line, where there is none)
@@ -127,7 +149,7 @@ func _ground_look() -> void:
 
 
 func poll() -> void:
-	if not ready_ok and _task >= 0 and WorkerThreadPool.is_task_completed(_task) and WorkerThreadPool.is_group_task_completed(_crag_task):
+	if not ready_ok and _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		settle()
 
 
@@ -145,7 +167,7 @@ func join_build() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-		WorkerThreadPool.wait_for_group_task_completion(_crag_task)
+	hewn()
 
 
 # =================================================================================================================
@@ -162,7 +184,7 @@ func _build() -> void:
 	for b: Dictionary in L.get("bridges", []):
 		_fixed[str(b.get("ta", ""))] = true
 		_fixed[str(b.get("tb", ""))] = true
-	for t: Dictionary in L.get("towers", []):
+	for t: Dictionary in L.get("towers", []) + Skerries.towers():
 		_tower(t, nz)
 	for b: Dictionary in L.get("bridges", []):
 		_bridge(b, nz)
@@ -1590,9 +1612,20 @@ func _rocks(groups: Dictionary, called: String, body: StaticBody3D) -> int:
 			var sh := ConcavePolygonShape3D.new()
 			sh.set_faces(g.faces)
 			var cs := CollisionShape3D.new()
+			cs.name = "%s_%d_%d" % [called, k.x, k.y]
 			cs.shape = sh
 			body.add_child(cs)
 	return tris
+
+
+## What of a block of trees still stands free now that the walls have pillars.
+func _outside(buf: PackedFloat32Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for o in range(0, buf.size(), 20):
+		var p := Vector3(buf[o + 3], buf[o + 7] + 1.0, buf[o + 11])
+		if not MP.under_rock(p.x, p.z):
+			out.append_array(buf.slice(o, o + 20))
+	return out
 
 
 func _attach() -> void:
@@ -1600,6 +1633,8 @@ func _attach() -> void:
 	body.name = "landform_solid"
 	root.add_child(body)
 	var tris := _rocks(_groups, "rock", body)
+	for pid in _inst:
+		_inst[pid] = _outside(_inst[pid])
 	for c: Crags in _crags:
 		stats["pillars"] = int(stats.get("pillars", 0)) + c.pillars
 		stats["pillar_tris"] = int(stats.get("pillar_tris", 0)) + _rocks(c.groups, "crag_" + str(c.wall.id).replace(" ", "_"), body)
@@ -1612,8 +1647,9 @@ func _attach() -> void:
 			_tree(_pick(rng, t[0]), t[1], t[2], rng, 0.24, Color(), t[3])
 		for b: Array in c.blocks:
 			_rock(b[0], b[1], rng)
-	_crags.clear()
 	for c in _cyls:
+		if MP.under_rock(c[0], c[3]):
+			continue
 		var sh := CylinderShape3D.new()
 		sh.radius = float(c[4])
 		sh.height = float(c[2]) - float(c[1])
@@ -1719,3 +1755,4 @@ func _attach() -> void:
 	_groups.clear()
 	_inst.clear()
 	_water.clear()
+	_crags.clear()

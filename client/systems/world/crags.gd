@@ -6,14 +6,17 @@ extends RefCounted
 ## mountain, which all dip one way. Flakes come out of the wall higher up, small ribs stand at its foot.
 ## One of these builds one wall, on a worker thread of its own (landforms.gd): no nodes and no resources here, heights in,
 ## triangles out.
+##   kept(world) -> Dictionary   the ground they leave free: every path, and what the data has given a place
 ##   build() -> void        groups: Vector2i -> {near, far: [v, n, i, colours], faces}
 ##                          trees: [[is it a red one, at, size, out], …] · blocks: [[at, size], …]
-##   colours: r 1, g 1 - weathered (an upper edge), b as landforms.gd STONE / SHELF, a the painted shade in the corners
+##                          cells: the ground under them (map_patch.gd under_rock: no plant grows there)
+##   colours: r 1, g 1 - weathered (an upper edge), b as landforms.gd: 0.5 rock, 0 bare all over, a the painted shade in the corners
 ##   (1 open air, 0 deep in a crack)
 
 ## Where walls are dressed. at, r: the circle; wide: a pillar's width (m); beds: metres from break to break; proud: how far
 ## it stands out, in widths; rise: a wall lower than this gets none; tall: the share of the wall a pillar climbs; dip: the
-## beds' fall (x, z; metres a metre); step: how much of every break is ledge on a wall that leans.
+## beds' fall (x, z; metres a metre); step: how much of every break is ledge on a wall that leans; wet: they stand in a lake
+## or a river as well; bar: a circle (x, z, r) that stays as it is.
 const WALLS := [
 	{"id": "frostwatch", "at": Vector2(64, -954), "r": 500.0, "wide": Vector2(36, 84), "beds": Vector2(48, 104), "proud": Vector2(0.17, 0.27),
 		"rise": 60.0, "tall": Vector2(0.35, 0.95), "dip": Vector2(0.16, 0.05), "step": 0.0, "top": 640.0, "seed": 11},
@@ -22,26 +25,32 @@ const WALLS := [
 	{"id": "table", "at": Vector2(1180, -590), "r": 350.0, "wide": Vector2(30, 72), "beds": Vector2(56, 130), "proud": Vector2(0.14, 0.24),
 		"rise": 60.0, "tall": Vector2(0.3, 0.98), "dip": Vector2(-0.05, 0.04), "step": 0.0, "top": 560.0, "seed": 31},
 	{"id": "cedar gorge", "at": Vector2(-790, -900), "r": 330.0, "wide": Vector2(16, 36), "beds": Vector2(14, 32), "proud": Vector2(0.14, 0.24),
-		"rise": 26.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.03, 0.09), "step": 0.35, "top": 150.0, "seed": 41},
+		"rise": 26.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.03, 0.09), "step": 0.3, "top": 150.0, "seed": 41, "wet": true},
 	{"id": "south cliffs", "at": Vector2(1660, 800), "r": 580.0, "wide": Vector2(18, 44), "beds": Vector2(16, 38), "proud": Vector2(0.15, 0.27),
-		"rise": 28.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.05, 0.05), "step": 0.35, "top": 200.0, "seed": 53},
+		"rise": 28.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.05, 0.05), "step": 0.35, "top": 200.0, "seed": 53, "bar": Vector3(1448, 545, 116)},
 	{"id": "long edge", "at": Vector2(610, -200), "r": 400.0, "wide": Vector2(13, 30), "beds": Vector2(9, 20), "proud": Vector2(0.16, 0.28),
 		"rise": 18.0, "tall": Vector2(0.55, 1.0), "dip": Vector2(0.02, 0.08), "step": 0.45, "top": 110.0, "seed": 61},
-	{"id": "mirror lake", "at": Vector2(64, 530), "r": 150.0, "wide": Vector2(18, 42), "beds": Vector2(14, 32), "proud": Vector2(0.16, 0.26),
-		"rise": 26.0, "tall": Vector2(0.45, 0.95), "dip": Vector2(-0.08, 0.03), "step": 0.4, "top": 110.0, "seed": 71},
+	{"id": "mirror lake", "at": Vector2(100, 500), "r": 230.0, "wide": Vector2(11, 27), "beds": Vector2(9, 21), "proud": Vector2(0.17, 0.28),
+		"rise": 15.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(-0.08, 0.03), "step": 0.4, "top": 110.0, "seed": 71, "wet": true},
 	{"id": "west scarp", "at": Vector2(-2330, -960), "r": 190.0, "wide": Vector2(22, 52), "beds": Vector2(20, 48), "proud": Vector2(0.16, 0.27),
 		"rise": 36.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.09, 0.04), "step": 0.35, "top": 260.0, "seed": 83},
-	{"id": "north cliffs", "at": Vector2(1880, -890), "r": 330.0, "wide": Vector2(15, 34), "beds": Vector2(12, 28), "proud": Vector2(0.15, 0.26),
-		"rise": 24.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.06, -0.04), "step": 0.3, "top": 90.0, "seed": 97},
 	{"id": "lighthouse bluffs", "at": Vector2(2236, -520), "r": 180.0, "wide": Vector2(18, 40), "beds": Vector2(16, 34), "proud": Vector2(0.15, 0.26),
 		"rise": 28.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(-0.04, 0.07), "step": 0.35, "top": 120.0, "seed": 101},
+	{"id": "north head", "at": Vector2(2338, -196), "r": 110.0, "wide": Vector2(9, 20), "beds": Vector2(7, 16), "proud": Vector2(0.18, 0.3),
+		"rise": 15.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.07, 0.04), "step": 0.4, "top": 80.0, "seed": 107},
+	{"id": "south head", "at": Vector2(-700, 662), "r": 110.0, "wide": Vector2(10, 22), "beds": Vector2(8, 17), "proud": Vector2(0.18, 0.3),
+		"rise": 16.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.05, -0.05), "step": 0.4, "top": 80.0, "seed": 109},
+	{"id": "west shore", "at": Vector2(-2400, -590), "r": 230.0, "wide": Vector2(10, 24), "beds": Vector2(8, 18), "proud": Vector2(0.17, 0.28),
+		"rise": 16.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.06, 0.06), "step": 0.35, "top": 90.0, "seed": 113},
 ]
 const GRID := 9.0        # m between the places tried
 const EYE := 9.0         # m over which the way a wall leans is read
 const GROUP := 256.0     # m a side: one mesh near, one far
 const BACK := 4.0        # m a pillar's sides reach into the wall
+const WAY := 96.0        # m a side: the cells of kept()
+const CELL := 4.0        # m: the cells of the ground under them (map_patch.gd)
 const STONE := 0.5
-const SHELF := 0.25
+const BARE := 0.0
 enum {PILLAR, FLAKE, RIB}
 
 var W
@@ -52,16 +61,60 @@ var trees: Array = []
 var blocks: Array = []
 var pillars := 0
 var ms := 0
+var cells := PackedInt32Array()
 var _axis := {}          # Vector2i(48 m) -> [Vector4(x, y, z, half width)]: the pillars that stand already
+var _ways := {}
 var _falls: Array = []
 
 
-func _init(world, which: int, falls: Array) -> void:
+func _init(world, which: int, falls: Array, ways: Dictionary) -> void:
 	W = world
 	MP = world._mp
 	wall = WALLS[which]
+	_ways = ways
 	for f: Dictionary in falls:
 		_falls.append([Vector3(f.top[0], f.top[1], f.top[2]), Vector3(f.bottom[0], f.bottom[1], f.bottom[2]), float(f.w)])
+
+
+## Vector2i(96 m) -> [Vector4(x, y, z, how far round it)]
+static func kept(world) -> Dictionary:
+	var out := {}
+	var keep := func(x: float, z: float, r: float) -> void:
+		var k := Vector2i(floori(x / WAY), floori(z / WAY))
+		if not out.has(k):
+			out[k] = []
+		out[k].append(Vector4(x, world.height_at(x, z), z, r))
+	for l: Dictionary in world._mp.trails.lines:
+		for i in l.pts.size() - 1:
+			var a: Vector2 = l.pts[i]
+			var b: Vector2 = l.pts[i + 1]
+			for k in ceili(a.distance_to(b) / 6.0):
+				var q := a.lerp(b, k * 6.0 / a.distance_to(b))
+				keep.call(q.x, q.y, 3.5)
+	for m: Dictionary in _data("res://data/gen/landmarks.json").get("LANDMARKS", []):
+		keep.call(float(m.x), float(m.z), float(m.r) + 8.0)
+	var placed := _data("res://data/gen/placements.json")
+	for kind: String in placed:
+		if placed[kind] is Array:
+			for m in placed[kind]:
+				if m is Dictionary and m.has("x") and m.has("z"):
+					keep.call(float(m.x), float(m.z), 16.0 if kind == "LOTUS" else 7.0)
+	for g: Dictionary in _data("res://data/map/regions.json").get("regions", []):
+		for m: Dictionary in g.get("spots", []):
+			keep.call(float(m.x), float(m.z), 12.0)
+		for q: Array in g.get("slot", []):
+			keep.call(q[0], q[2], 18.0)
+		for q: Array in g.get("ledge", []):
+			keep.call(q[0], q[2], 6.0)
+		for q in g.get("log", {}).values():
+			if q is Array:
+				keep.call(q[0], q[2], 16.0)
+	return out
+
+
+static func _data(path: String) -> Dictionary:
+	var v = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	return v if v is Dictionary else {}
 
 
 func build() -> void:
@@ -72,10 +125,11 @@ func build() -> void:
 	var faces: Array = []
 	var c: Vector2 = wall.at
 	var r: float = wall.r
+	var bar: Vector3 = wall.get("bar", Vector3.ZERO)
 	for j in range(-int(r / GRID), int(r / GRID) + 1):
 		for i in range(-int(r / GRID), int(r / GRID) + 1):
 			var p := c + (Vector2(i, j) + Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))) * GRID
-			if p.distance_to(c) > r:
+			if p.distance_to(c) > r or Vector2(p.x - bar.x, p.y - bar.y).length() < bar.z:
 				continue
 			var y: float = W.height_at(p.x, p.y)
 			if y < -5.0 or y > float(wall.top):
@@ -130,14 +184,29 @@ func _free(p: Vector3, h: float, close: float) -> bool:
 		if p.y > bot.y - 30.0 and p.y < top.y + 12.0:
 			var t := clampf((p.y - bot.y) / maxf(top.y - bot.y, 1.0), 0.0, 1.0)
 			var q := bot.lerp(top, t)
-			if Vector2(q.x - p.x, q.z - p.z).length() < h + 0.5 * f[2] + 9.0:
+			if Vector2(q.x - p.x, q.z - p.z).length() < h + 0.5 * f[2] + 2.0:
 				return false
 	return true
 
 
+## Would rock of this section stand in a path, or against what has its place here?
+func _in_the_way(c: Vector3, out: Vector2, half: float, proud: float) -> bool:
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			for q: Vector4 in _ways.get(Vector2i(floori(c.x / WAY) + i, floori(c.z / WAY) + j), []):
+				if absf(q.y - c.y) < 15.0:
+					var d := Vector2(q.x - c.x, q.z - c.z)
+					var b := d.dot(out)
+					if b > -6.0 - q.w and b < proud + q.w and absf(d.dot(Vector2(-out.y, out.x))) < half + q.w:
+						return true
+	return false
+
+
 ## Nothing stands on a road, a stream or a stair.
 func _open(x: float, z: float) -> bool:
-	return not MP.bare(x, z) and not W.districts.cleared(x, z)
+	if W.districts.cleared(x, z):
+		return false
+	return not (MP.roads.cleared(x, z) or MP.trails.cleared(x, z)) if wall.get("wet", false) else not MP.bare(x, z)
 
 
 ## The wall's surface up the fall line from p: a point every few metres.
@@ -197,6 +266,10 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 	var crest := path[path.size() - 1].y
 	if crest - y0 < float(wall.rise) * [1.0, 0.8, 0.5][kind]:
 		return
+	var ahead := (path[0] - _at(path, minf(y0 + 30.0, crest))) * Vector3(1, 0, 1)
+	var out := Vector2(ahead.x, ahead.z).normalized()
+	if _in_the_way(path[0], out, wide * 0.5, proud * 1.1):
+		return
 	var y1: float = y0 + (crest - y0) * lerpf(wall.tall.x, wall.tall.y, rng.randf())
 	if kind == FLAKE:
 		y1 = minf(crest - 12.0, y0 + wide * rng.randf_range(1.8, 4.2))
@@ -209,7 +282,8 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 		var half := wide * (0.5 - 0.2 * (y - y0) / (crest - y0))
 		var u := (_at(path, y + 8.0) - _at(path, y - 8.0)) * Vector3(1, 0, 1)
 		u = u.normalized() * (half + 6.0) if u.length() > 0.1 else u
-		if not _free(c, half, 0.5 if kind != FLAKE else 0.66) or W.height_at(c.x + u.x, c.z + u.z) < y + 5.0:   # (or where the mountain is a needle)
+		if not _free(c, half, 0.5 if kind != FLAKE else 0.66) or _in_the_way(c, out, half, proud) \
+				or W.height_at(c.x + u.x, c.z + u.z) < y + 5.0:   # (or where the mountain is a needle)
 			y1 = y - 6.0
 			break
 		y += 12.0
@@ -217,8 +291,6 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 		return
 	if kind == FLAKE and not (_open(p.x, p.y) and _open(_at(path, y1).x, _at(path, y1).z)):
 		return
-	var u := (_at(path, minf(y0 + 30.0, y1)) - path[0]) * Vector3(1, 0, 1)
-	var out := -Vector2(u.x, u.z).normalized()
 	if kind != FLAKE:
 		for k: float in [-0.5, 0.0, 0.5]:
 			var q: Vector2 = p + out * (proud + 3.0) + Vector2(-out.y, out.x) * wide * k
@@ -271,6 +343,11 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 		if kind == FLAKE:       # it comes out of the wall
 			d *= smoothstep(-0.25, 0.45, up) if i > 0 else 0.0
 		stand.append([c, o, d, wide * 0.5 * lerpf(1.0, 0.62 if kind != RIB else 0.5, up)])
+	# its head draws back into the wall; on a low wall some end broad and flat, with a garden on them
+	var flat: bool = float(wall.step) > 0.0 and rng.randf() < 0.4
+	if not flat:
+		stand[n][2] *= rng.randf_range(0.2, 0.55)
+		stand[n][3] *= rng.randf_range(0.45, 0.85)
 	var rings: Array = []
 	var ledges: Array = []
 	var shape := plan.duplicate()
@@ -327,13 +404,21 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 				mid[0].append(q + Vector3(o.x * by, rng.randf_range(-0.07, 0.07) * tall if k > 0 and k < pts.size() - 1 else 0.0, o.y * by))
 			rings.append(mid)
 		if last:                # its head is chiselled off: it falls away to the front or to one side
-			var fall := rng.randf_range(0.25, 1.5) if kind != RIB else rng.randf_range(0.5, 1.8)
-			_tip(pts, g, fall, rng.randf_range(-0.7, 0.7))
+			var fall := rng.randf_range(0.05, 0.4) if flat else rng.randf_range(0.6, 1.8)
+			_tip(pts, g, fall, rng.randf_range(-0.9, 0.9) * (0.2 if flat else 1.0))
+			if not flat and rng.randf() < 0.6:   # and one shoulder stands lower than the other
+				var o: Vector2 = g[1]
+				var from_here := rng.randf_range(-0.5, 0.5) * float(g[3])
+				var way := -1.0 if rng.randf() < 0.5 else 1.0
+				var drop := wide * rng.randf_range(0.2, 0.75)
+				for k in range(1, pts.size() - 1):
+					if way * (Vector2(pts[k].x - g[0].x, pts[k].z - g[0].z).dot(Vector2(-o.y, o.x)) - from_here) > 0.0:
+						pts[k].y -= drop
 			edge[0] = pts
 			rings.append(edge)
 			var c := (g[0] as Vector3) + Vector3(0, 0.3 * float(g[2]) + 1.0, 0)
 			rings.append(_ring([_at(path, minf(c.y, crest)), g[1], 0.0, float(g[3]) * 0.86], next, cracks, 99, 0.7, 0.7))
-			if fall < 0.6:
+			if flat:
 				ledges.append([pts, g[1], float(g[2])])
 		else:
 			var lip := clampf(tall * 0.03, 0.6, 1.5)     # the worn upper edge
@@ -371,13 +456,34 @@ func _pillar(p: Vector2, rng: RandomNumberGenerator, kind: int) -> void:
 			_axis[k] = []
 		_axis[k].append(Vector4(c.x, y, c.z, wide * 0.5 * lerpf(1.0, 0.62, (y - y0) / (y1 - y0))))
 		y += 10.0
+	_mark(path, y0, y1, out, wide, proud)
 	if kind != RIB:
 		_grow(ledges, rng)
-	if kind != FLAKE and rng.randf() < 0.5:
-		for i in rng.randi_range(1, 3):
-			var q: Vector2 = p + out * (proud + rng.randf_range(2.0, 14.0)) + Vector2(-out.y, out.x) * wide * rng.randf_range(-0.6, 0.6)
-			if _open(q.x, q.y) and _lie(q).length() < 1.0:
-				blocks.append([Vector3(q.x, W.height_at(q.x, q.y), q.y), rng.randf_range(1.0, 2.2) + 3.4 * pow(rng.randf(), 3.0)])
+	if kind != FLAKE and rng.randf() < 0.5:   # what has come down lies before it, the largest from the largest walls
+		var big := clampf(wide / 26.0, 0.8, 2.2)
+		for i in rng.randi_range(1, 4):
+			var q: Vector2 = p + out * (proud + rng.randf_range(2.0, 14.0) * big) + Vector2(-out.y, out.x) * wide * rng.randf_range(-0.6, 0.6)
+			var size := (rng.randf_range(0.9, 1.9) + 3.0 * pow(rng.randf(), 3.0)) * big
+			var at := Vector3(q.x, W.height_at(q.x, q.y), q.y)
+			if _open(q.x, q.y) and _lie(q).length() < 1.0 and not _in_the_way(at, out, size, size):
+				blocks.append([at, size])
+
+
+## The ground under it, as far up as anything grows.
+func _mark(path: PackedVector3Array, y0: float, y1: float, out: Vector2, wide: float, proud: float) -> void:
+	var y := y0
+	while y <= minf(y1, 190.0):
+		var up := (y - y0) / (y1 - y0)
+		var c := _at(path, y)
+		var half := wide * 0.5 * lerpf(1.0, 0.62, up)
+		var s := -half
+		while s <= half:
+			var t := -3.0
+			while t <= proud * lerpf(1.08, 0.7, up) + 0.5:
+				cells.append(int((c.z + out.x * s + out.y * t + 2560.0) / CELL) * int(5120.0 / CELL) + int((c.x - out.y * s + out.x * t + 2560.0) / CELL))
+				t += 3.0
+			s += 3.0
+		y += 5.0
 
 
 ## A break follows the dip of the beds; fall, side: a chiselled head falls to the front, and to one side.
@@ -481,9 +587,12 @@ func _skin(acc: Array, rings: Array, grp: Dictionary) -> void:
 			if a0 + b0 < 1e-2:
 				continue
 			var flat := na.dot(nb) > 0.955 * a0 * b0
-			if (na + nb).y > 0.6 * (a0 + b0) and Vector2(hi[a].x - lo[a].x, hi[a].z - lo[a].z).length() < 3.0:
-				for k in 4:
-					c[k].b = SHELF
+			if (na + nb).y > 0.6 * (a0 + b0):   # a ledge: stone along its brink, turf behind it; a narrow one is stone
+				c[0].b = BARE
+				c[1].b = BARE
+				if Vector2(hi[a].x - lo[a].x, hi[a].z - lo[a].z).length() < 3.0:
+					c[2].b = BARE
+					c[3].b = BARE
 			var o := v.size()
 			for k in 6:
 				var tri := na if k < 3 else nb
@@ -515,4 +624,4 @@ func _grow(ledges: Array, rng: RandomNumberGenerator) -> void:
 			var k := clampi(at + rng.randi_range(-1, 1), 1, pts.size() - 3)
 			var q := pts[k].lerp(pts[k + 1], rng.randf())
 			var back := rng.randf_range(0.8, maxf(1.0, minf(l[2] * 0.6, 6.0)))
-			trees.append([rng.randf() < 0.07, Vector3(q.x - out.x * back, q.y - 0.3, q.z - out.y * back), rng.randf_range(0.6, 1.4), out])
+			trees.append([rng.randf() < 0.03, Vector3(q.x - out.x * back, q.y - 0.3, q.z - out.y * back), rng.randf_range(0.6, 1.4), out])
