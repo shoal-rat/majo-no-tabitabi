@@ -61,8 +61,8 @@ func tick(dt: float, near: bool) -> int:
 	return 0
 
 
-## A beam that rolled into the river comes back to the pile: she need not dive for it. The one that slipped from her
-## thread is a try that went wrong, whatever it took along.
+## A beam that rolled into the river comes back to the pile: she need not dive for it; what broke lies there anew. The one
+## that slipped from her thread is a try that went wrong, whatever it took along.
 func _fish_out() -> void:
 	var p := place("pile")
 	var slipped := false
