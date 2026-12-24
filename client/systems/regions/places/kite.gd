@@ -172,7 +172,9 @@ func near() -> void:
 
 func wake() -> void:
 	solid_cylinder(foot, 0.10, 1.5)
-	hotspot(_caught, 3.8, "regions.kite.take", _loosen, func(): return mode == STUCK)
+	var h = hotspot(_caught, 3.8, "regions.kite.take", _loosen, func(): return mode == STUCK)
+	if h:
+		h.o.broom = true                              # it hangs in a crown: she reaches it from the saddle
 	hotspot(foot + U_ * 1.0, 2.2, "regions.kite.launch", _launch, func(): return mode == LOOSE)
 	hotspot(foot + U_ * 1.0, 2.2, "regions.kite.tug", _tug, func(): return mode == FLYING and _loop <= 0.0)
 	G.on("spell:cast", _cast)

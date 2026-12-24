@@ -35,6 +35,49 @@ void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 }
 
+// signed distance to a triangle with round corners (in wing spans, negative inside)
+float sm_tri(vec2 p, vec2 a, vec2 b, vec2 c, float round_) {
+	vec2 e0 = b - a, e1 = c - b, e2 = a - c, v0 = p - a, v1 = p - b, v2 = p - c;
+	vec2 q0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+	vec2 q1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+	vec2 q2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+	float s = sign(e0.x * e2.y - e0.y * e2.x);
+	vec2 d = min(min(vec2(dot(q0, q0), s * (v0.x * e0.y - v0.y * e0.x)), vec2(dot(q1, q1), s * (v1.x * e1.y - v1.y * e1.x))),
+		vec2(dot(q2, q2), s * (v2.x * e2.y - v2.y * e2.x)));
+	return -sqrt(d.x) * sign(d.y) - round_;
+}
+
+// A butterfly's wing: rgb and, in a, the distance to its outline. Fore wing: a long front edge to a pointed tip, the outer
+// margin drawn in; hind wing round and scalloped, on two of five kinds with a tail. Veins run out from the root into a
+// dark hem with pale dots.
+vec4 sm_butterfly(vec2 uv, float hind, float seed, vec3 c) {
+	vec2 p = hind > 0.5 ? uv * vec2(0.8, 0.6) : uv * vec2(1.0, 0.64);
+	vec2 root = hind > 0.5 ? vec2(0.0, 0.52) : vec2(0.0, 0.20);
+	float far = length(p - root), turn = atan(p.y - root.y, p.x - root.x);
+	float d;
+	if (hind > 0.5) {
+		d = sm_tri(p, vec2(0.10, 0.45), vec2(0.60, 0.43), vec2(0.35, 0.18), 0.12) + 0.010 * cos(turn * 21.0);
+		if (seed < 0.4) {
+			vec2 q = p - vec2(0.43, 0.12), e = vec2(0.09, -0.11);
+			d = min(d, length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0)) - 0.022);
+		}
+	} else {
+		d = max(sm_tri(p, vec2(0.05, 0.17), vec2(0.86, 0.54), vec2(0.60, 0.09), 0.08), 0.45 - length(p - vec2(1.25, 0.19)));
+	}
+	float hem = (seed > 0.62 ? 0.030 : 0.062) + (hind > 0.5 ? 0.0 : 0.11 * smoothstep(0.62, 0.92, p.x));
+	float border = smoothstep(-hem - 0.012, -hem + 0.006, d);
+	float vein = (0.5 - abs(fract(turn * 2.6 + 0.3) - 0.5)) / 2.6 * far;       // m from the nearest vein
+	float dots = (1.0 - smoothstep(0.010, 0.016, length(vec2((abs(fract(turn * 5.2) - 0.5)) / 5.2 * far, d + hem * 0.5)))) * step(seed, 0.62) * (hind > 0.5 ? smoothstep(0.44, 0.38, p.y) : smoothstep(0.66, 0.72, p.x));
+	c *= mix(0.62, 1.05, smoothstep(0.02, 0.42, far));
+	if (hind > 0.5) {                                                             // a ringed eye on the hind wing
+		float eye = length(p - vec2(0.50, 0.36));
+		c = mix(c, vec3(0.95, 0.42, 0.12), (1.0 - smoothstep(0.050, 0.058, eye)) * step(seed, 0.4));
+		c = mix(c, vec3(0.05, 0.10, 0.30), (1.0 - smoothstep(0.030, 0.036, eye)) * step(seed, 0.4));
+	}
+	c = mix(c, vec3(0.045, 0.030, 0.040), max(border, (1.0 - smoothstep(0.004, 0.011, vein)) * 0.55));
+	return vec4(mix(c, vec3(1.0, 0.97, 0.88), dots * border), d);
+}
+
 void fragment() {
 	vec3 c = v_col;
 	if (v_k.y > 0.5) {
@@ -42,10 +85,10 @@ void fragment() {
 		float hind = v_k.y > 2.5 ? 1.0 : 0.0;
 		vec2 uv = v_uv;
 		float d;
-		if (kind < 0.5) {        // butterfly: broad rounded fore wing, smaller hind wing
-			vec2 cc = hind > 0.5 ? vec2(0.45, 0.5) : vec2(0.5, 0.52);
-			vec2 r = hind > 0.5 ? vec2(0.55, 0.52) : vec2(0.56, 0.5);
-			d = length((uv - cc) / r);
+		if (kind < 0.5) {
+			vec4 wing = sm_butterfly(uv, hind, v_k.z, c);
+			c = wing.rgb;
+			d = wing.a + 1.0;
 		} else if (kind < 1.5) { // moth: triangular fore wing
 			d = length((uv - vec2(0.42, 0.5)) / vec2(0.6, 0.48 - 0.18 * uv.x));
 		} else if (kind < 2.5) { // dragonfly: long narrow panes
@@ -55,23 +98,16 @@ void fragment() {
 		}
 		if (d > 1.0) discard;
 		float seed = v_k.z;
-		if (kind < 0.5) {
-			float border = smoothstep(0.72, 0.8, d);
-			float spot = 1.0 - smoothstep(0.08, 0.13, length(uv - vec2(0.68, 0.62 - 0.2 * hind)));
-			float vein = (1.0 - smoothstep(0.0, 0.06, abs(fract(uv.x * 3.0 + uv.y * 0.6 + seed) - 0.5) - 0.44)) * 0.25;
-			c = mix(c, vec3(0.08, 0.06, 0.1), max(border, vein));
-			c = mix(c, vec3(1.0, 0.98, 0.92), spot * (1.0 - border) * 0.85);
-			c *= 0.86 + 0.14 * uv.x;
-		} else if (kind < 1.5) {
+		if (kind > 0.5 && kind < 1.5) {
 			float mott = 0.5 + 0.5 * sin(uv.x * 17.0 + seed * 6.0) * sin(uv.y * 13.0 + uv.x * 5.0);
 			float eye = 1.0 - smoothstep(0.06, 0.1, length(uv - vec2(0.55, 0.5)));
 			c *= 0.78 + 0.22 * mott;
 			c = mix(c, vec3(1.0), eye * 0.6);
-		} else if (kind < 2.5) {
+		} else if (kind > 1.5 && kind < 2.5) {
 			float vein = (1.0 - smoothstep(0.0, 0.06, abs(uv.y - 0.72))) + (1.0 - smoothstep(0.0, 0.08, abs(fract(uv.x * 9.0) - 0.5) - 0.42)) * 0.4;
 			c = mix(vec3(0.84, 0.94, 1.0), vec3(0.3, 0.42, 0.5), clamp(vein, 0.0, 1.0) * 0.6);
 			c *= 0.9 + 0.1 * (1.0 - smoothstep(0.6, 1.0, d));
-		} else {
+		} else if (kind > 2.5) {
 			c = vec3(0.86, 0.9, 0.95);
 		}
 	} else if (v_k.x > 2.5) {

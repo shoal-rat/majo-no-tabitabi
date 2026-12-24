@@ -20,7 +20,7 @@ const U_ := Vector3.UP
 const MIDDLE := Vector2(20.0, -1168.0)           # the glacier's back; its front is looked for from here
 const FRONT := [-164.0, -47.0]                   # degrees: from the wall in the west round to the rock in the east
 const WAY_UP := Vector2(18.0, -1250.0)           # where the footpath over the ice reaches the arch
-const FALLS := [[-63.0, 338.0, 56.0, 8.0, 33.0, 74], [118.0, 246.0, 52.0, 5.0, 19.0, 46], [-190.0, 196.0, 3.0, 5.0, 21.0, 48]]      # x, from, down to, half its width up there and at the foot, pipes
+const FALLS := [[-63.0, 338.0, 8.0, 33.0, 74], [118.0, 246.0, 5.0, 19.0, 46], [-190.0, 196.0, 5.0, 21.0, 48]]      # x, from, half its width up there and at the foot, pipes
 const SLIP := [Vector3(-303.5, 5.2, -1237.0), Vector3(-279.0, -0.5, -1243.5)]      # the cradle by the hut, the end in the water
 const HUT := Vector3(-321.0, 0.0, -1226.0)
 const HUT_YAW := 1.32
@@ -63,6 +63,7 @@ var white: ShaderMaterial                        # the frozen falls
 var glass: ShaderMaterial                        # what one looks through (render/clear_ice.gdshader) …
 var window: ShaderMaterial                       # … the same for the blocks with something in them
 var core: ShaderMaterial                         # … and the far walls of those
+var sawn: ShaderMaterial                         # the harvest by the hut
 var lights: ShaderMaterial
 var finds: Array = []             # {id, at, v, y, turn, node, body, state: "drift" | "haul" | "cradle" | "thaw" | "home", t}
 var front := PackedVector2Array() # the front's line, one point a degree
@@ -101,6 +102,9 @@ func make_materials() -> void:
 	glass = pane(0.8)
 	window = pane(1.5)
 	window.set_shader_parameter("plain", 1.0)
+	sawn = pane(0.7)                                 # winter's ice from the lagoon: milky, hardly a ray bends in it
+	sawn.set_shader_parameter("plain", 0.85)
+	sawn.set_shader_parameter("milk", 0.62)
 	lights = ShaderMaterial.new()
 	lights.shader = load("res://render/aurora.gdshader")
 	lights.set_shader_parameter("look_noise", noise)
@@ -166,6 +170,13 @@ func _wall(b, rng: RandomNumberGenerator) -> void:
 		if absf(push - last) < 1.4:
 			push += 2.4 if last < 0.8 else -2.4
 		last = push
+		var edge := 0.0                              # how far the rock's own foot stands before this line: no dark stone between the towers
+		for q in [-3.4, 0.0, 3.4]:
+			var s := 7.0
+			while s > edge and ground(at.x + out.x * s + out.y * q, at.y + out.y * s - out.x * q) < 0.6:
+				s -= 0.5
+			edge = maxf(edge, s)
+		push += edge + 1.0
 		var b1 := at - out * 8.0
 		var b2 := at - out * 13.0
 		var top := maxf(ground(b1.x, b1.y), ground(b2.x, b2.y)) + rng.randf_range(0.8, 6.0)
@@ -174,9 +185,9 @@ func _wall(b, rng: RandomNumberGenerator) -> void:
 		if _off_arch(at) < 9.5:                      # the way over the arch goes here
 			top = minf(top, 37.0)
 		_stand(b, rng, at, out, wide, push, top, 8.5, n)
-		var back := at + out * -6.8                  # (nothing shows between their feet but more ice)
-		var half_ := Vector3(wide * 0.5 + 3.4, 10.0, 5.6)
-		b.hewn(Transform3D(Basis(U_, atan2(out.x, out.y)), Vector3(back.x, 5.6, back.y)), half_, [], fposmod(n * 0.31, 1.0), 0.0, 0.6, 0.18)
+		var back := at + out * (edge - 4.8)          # (nothing shows between their feet but more ice)
+		var half_ := Vector3(wide * 0.5 + 3.4, clampf(top * 0.45 + 1.8, 6.0, 13.0), 5.6)
+		b.hewn(Transform3D(Basis(U_, atan2(out.x, out.y)), Vector3(back.x, half_.y - 4.4, back.y)), half_, [], fposmod(n * 0.31, 1.0), 0.0, 0.6, 0.18)
 		if rng.randf() < 0.50:
 			_stand(b, rng, at + Vector2(out.y, -out.x) * rng.randf_range(-0.3, 0.3) * wide, out, wide * rng.randf_range(0.45, 0.9), push + rng.randf_range(2.0, 4.4), maxf(5.0, top * rng.randf_range(0.22, 0.66)), 5.0, n + 300)
 		if rng.randf() < 0.55:
@@ -302,15 +313,28 @@ func _rock_at(x: float, y: float) -> float:
 	return z
 
 
+## The height at which the snow under the cliff ends and the rock begins.
+func _snow_line(x: float) -> float:
+	var z := -1216.0
+	while z < -1180.0 and ground(x, z + 3.0) - ground(x, z) < 5.0:
+		z += 1.5
+	return ground(x, z)
+
+
+## How far a fall has spread on its way down, 0 .. 1: a little by itself, more at each of three ledges.
+static func _spread(k: float) -> float:
+	return 0.16 * k + 0.20 * smoothstep(0.20, 0.32, k) + 0.28 * smoothstep(0.48, 0.60, k) + 0.36 * smoothstep(0.76, 0.92, k)
+
+
 ## A frozen fall: the water froze as it ran, pipe beside pipe. The middle ones reach the whole way down, the others begin
 ## wherever a thread of it left the rest, lie a little over those before them and mostly end in the air. All of them swell
-## at the same ledges.
+## at the same ledges and come out of the rock itself; where the fall meets the snow its splash has frozen into a fan.
 func _fall(b, q: Array, n: int) -> void:
 	const RINGS := 10
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 40 + n
-	var high: float = q[1] - q[2]
-	var count: int = q[5]
+	var count: int = q[4]
+	var middle: float = q[0] + sin(4.4 + n * 2.1) * 0.55 * q[2]
 	for i in count:
 		var trunk := i < 6
 		var from := 0.0 if trunk else 0.86 * pow((i - 5.0) / (count - 6.0), 0.9)          # 0 at the top, 1 at the foot
@@ -318,20 +342,40 @@ func _fall(b, q: Array, n: int) -> void:
 		var down := 1.02 if trunk else from + lerpf(0.52, 0.13, pow(absf(u), 1.4)) * rng.randf_range(0.7, 1.3)
 		var hangs := down < 0.99
 		down = minf(down, 1.02)
-		var thick := lerpf(q[3], q[4], from) * rng.randf_range(0.17, 0.27) * (1.15 if trunk else 1.0)
+		var thick := lerpf(q[2], q[3], from) * rng.randf_range(0.17, 0.27) * (1.15 if trunk else 1.0)
+		var end_x: float = middle + u * q[3]             # (its foot goes under the snow, at its front edge too)
+		var snow := _snow_line(end_x)
+		var high: float = q[1] - minf(snow, ground(end_x, _rock_at(end_x, snow) - 1.6 * thick)) + 1.5
 		var path := PackedVector3Array()
 		var radii := PackedFloat32Array()
 		for r in RINGS:
 			var t := float(r) / (RINGS - 1)
 			var k := lerpf(from, down, t * t * 0.25 + t * 0.75)
-			var x: float = q[0] + sin(k * 4.4 + n * 2.1) * 0.55 * q[3] + u * lerpf(q[3], q[4], pow(k, 1.2)) + 0.12 * thick * sin(k * 31.0 + i)
+			var x: float = q[0] + sin(k * 4.4 + n * 2.1) * 0.55 * q[2] + u * lerpf(q[2], q[3], _spread(k)) + 0.12 * thick * sin(k * 31.0 + i)
 			var y: float = q[1] - high * k
-			path.append(Vector3(x, y, _rock_at(x, y) - thick * (0.10 + 0.30 * float(i % 5) / 4.0)))
+			path.append(Vector3(x, y, _rock_at(x, y) - thick * (0.10 + 0.30 * float(i % 5) / 4.0) + (thick * 1.9 if r == 0 else 0.0)))
 			var end := (1.0 - 0.94 * smoothstep(0.62, 1.0, t)) if hangs else lerpf(1.0, 1.25, t)
 			radii.append(thick * (0.35 if r == 0 else 1.0) * end * (1.0 + 0.17 * sin(k * high * 0.21 + n)))
-		for r in range(1, RINGS - 1):                    # (over the rock's hollows, not into them)
+		for r in range(2, RINGS - 1):                    # (over the rock's hollows, not into them)
 			path[r].z = minf(path[r].z, (path[r - 1].z + path[r + 1].z) * 0.5)
 		b.pipe(path, radii, Vector3(0, 0, -1), fposmod(0.17 + 0.29 * n + 0.071 * i, 1.0))
+	for i in 17:
+		var u := (i + rng.randf_range(0.2, 0.8)) / 17.0 * 2.0 - 1.0
+		var x: float = middle + u * q[3]
+		var snow := _snow_line(x)
+		var from_ := Vector3(x, snow + rng.randf_range(4.0, 13.0) * (1.2 - 0.7 * absf(u)), 0.0)
+		from_.z = _rock_at(from_.x, from_.y)
+		var on := Vector2(u * 0.9 + rng.randf_range(-0.2, 0.2), -1.0).normalized()
+		var long: float = rng.randf_range(9.0, 19.0) * (0.45 + float(q[3]) / 45.0)
+		var thick := rng.randf_range(1.5, 3.2)
+		var path := PackedVector3Array([from_ + Vector3(0, 0, thick)])
+		var radii := PackedFloat32Array([thick * 0.5])
+		var foot := Vector2(x, _rock_at(x, snow + 0.5))
+		for r in 5:
+			var p := foot + on * long * (r / 4.0)
+			path.append(Vector3(p.x, ground(p.x, p.y) + thick * (0.15 if r else 0.5), p.y))
+			radii.append(thick * lerpf(1.15, 0.22, pow(r / 4.0, 1.3)))
+		b.pipe(path, radii, Vector3(0, 0.75, -0.66), fposmod(0.43 + 0.29 * n + 0.113 * i, 1.0))
 
 
 ## A berg: what stands out of the water, hewn, its crown under snow; below it, a hand's breadth further in, the foot that
@@ -646,7 +690,7 @@ func _hut() -> void:
 				var c := pile + b * Vector3((i - (3 - l) * 0.5) * 0.86, 0.26 + 0.53 * l, (j - 0.5) * 0.66)
 				blocks.block(Transform3D(b * Basis(U_, rng.randf_range(-0.05, 0.05)), c), Vector3(0.41, 0.26, 0.31), _brick(), rng.randf(), 22.0, 0.0, 16, 8)
 	solid_box(Transform3D(b, pile + U_ * 0.8), Vector3(3.4, 1.6, 1.4))
-	surface("harvest", blocks.arrays(), {"finish": pane(0.7), "to": 160.0})
+	surface("harvest", blocks.arrays(), {"finish": sawn, "to": 160.0})
 	for i in 60:                                      # loose straw over it
 		var p := pile + b * Vector3(k.jitter(-1.4, 1.4), 0, k.jitter(-0.6, 0.6))
 		p.y = pile.y + 0.55 + 1.08 * (1.0 - absf((b.inverse() * (p - pile)).x) / 1.9) + k.jitter(-0.04, 0.06)

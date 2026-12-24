@@ -98,7 +98,8 @@ or loot. `test_watersheds` exercises both shifts, rain and altitude.
   max(0.35, tier)).
 - Shapes: the sculpted songbird (lathe body, round head, two-part beak, eyes, a 7-feather tail fan, arm panel +
   5 secondaries + 5 primaries per wing; low tier 8 rings, 3 primaries, 5 tail feathers), the insect body with four
-  wing quads (butterfly / moth / dragonfly / bee wing shapes and patterns cut in the fragment shader), the frog, the
+  wing quads (butterfly / moth / dragonfly / bee wing shapes and patterns cut in the fragment shader; a butterfly has a
+  pointed fore wing, a scalloped hind wing, veins, a dark hem, two of five kinds a tail and an eye), the frog, the
   fish decal, the lantern-jelly (lathe bell, core, six tentacle ribbons), the leaper.
 
 ## Instance counts per tier

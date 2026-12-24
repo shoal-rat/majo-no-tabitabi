@@ -11,6 +11,7 @@ const U := Vector3.UP
 const TIMBER := Color("754335")
 const PALE := Color("f6dcad")
 const GOLD := Color("ffb340")
+const LAKE_SPRAY := Vector3(30, 0.2, 476)     # before the cliff over the lake, against whose foot the sealed wind drives the water
 const CLOTH := Color("da4132")
 const JADE := Color("177973")
 const SNOW := Color("effafe")
@@ -288,7 +289,7 @@ func _coast() -> void:
 	_place(strand, ISLAND, 197.0)
 	_lantern(_ground(ISLAND))
 	veil = _weather(2, 19, ISLAND, Vector3(264, 120, 245))
-	spindrift = _weather(1, 395, Vector3(30, 0.2, 476), Vector3(110, 117, 98))
+	spindrift = _weather(1, 240, LAKE_SPRAY, Vector3(110, 117, 98))
 
 
 ## An arch with a cut-back waterline and three bedding planes. The opening
@@ -399,8 +400,8 @@ func _read_sign() -> void:
 func _weather(mode: int, n: int, p: Vector3, size: Vector3) -> MeshInstance3D:
 	var g := M.new()
 	# Preserve the cover of the fog and the whiteout. Only thin the fine spray
-	# and flakes. The first 132 and 38 sheets respectively carry the larger curls.
-	var sheets := 132 if mode == 1 else 38
+	# and flakes. The first 46 and 38 sheets respectively are the fans, the veils and the larger curls.
+	var sheets := 46 if mode == 1 else 38
 	var count := n if mode == 2 else sheets + roundi((n - sheets) * density)
 	for i in count:
 		var b := Vector3(sin(12.54 * i), cos(7.43 * i), sin(1.74 * i))
@@ -411,6 +412,7 @@ func _weather(mode: int, n: int, p: Vector3, size: Vector3) -> MeshInstance3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://systems/windbells/weather.gdshader")
 	mat.set_shader_parameter("effect", mode)
+	mat.set_shader_parameter("look_noise", preload("res://render/tex/noise4.png"))
 	node.material_override = mat
 	return node
 
@@ -427,6 +429,7 @@ func restore(sea: bool, south: bool) -> void:
 	_flag_height()
 	veil.visible = not sea
 	veil.material_override.set_shader_parameter("opening", clearing)
+	spindrift.material_override.set_shader_parameter("strength", 1.0 - clearing)
 	whiteout.visible = false
 	spindrift.visible = false
 	snow = 0.0
@@ -459,6 +462,7 @@ func reveal(dt: float, p: Vector3) -> void:
 		clearing = minf(1, clearing + dt / 3.6)
 		veil.material_override.set_shader_parameter("opening", clearing)
 		veil.visible = clearing < 1.0
+		spindrift.material_override.set_shader_parameter("strength", 1.0 - clearing)
 	if mill_open and p.distance_squared_to(shepherd) < 550.0 * 550.0:
 		mill_power = move_toward(mill_power, 1.0, 0.39 * dt)
 		for j in mill_blades.size():
@@ -470,7 +474,7 @@ func tick(dt: float, p: Vector3, region: int) -> void:
 	if not W:
 		return
 	_set_lake(W.flooded)
-	spindrift.visible = p.distance_squared_to(spindrift.position) < 585.0 * 585.0
+	spindrift.visible = clearing < 1.0 and p.distance_squared_to(LAKE_SPRAY) < 585.0 * 585.0      # (gone with the wind that threw it)
 	reveal(dt, p)
 	if mill_open and lowered > 0.0:
 		lowered = move_toward(lowered, 0.0, dt * 0.39)

@@ -54,10 +54,10 @@
   {"name":"arch","hour":14.65,"weather":{"cover":0.21,"rain":0},"wtime":11.2,"cam":[-785,23,655],"look":[-857,21,635],"abs":true,"fov":46},
   {"name":"tree","hour":10.5,"weather":{"cover":0.21,"rain":0},"wtime":11.2,"cam":[1668,10,-276],"look":[1640,14,-318],"abs":true,"fov":43,"rel":true},
   {"name":"gate","cam":[-2159,35,-423],"look":[-2160,48,-526],"hour":15.7,"abs":true,"wtime":11.2},
-  {"name":"city_market","hour":14.59,"story":["mages","residents","residents"],"cam":[-2150,31.7,-505],"look":[-2172,33,-532],"abs":true,"wtime":11.2},
+  {"name":"city_market","hour":14.59,"story":["mages","residents","residents"],"cam":[-2154.5,31.7,-514],"look":[-2174,34.5,-540],"abs":true,"wtime":11.2},
   {"name":"city_roofs","hour":16,"story":["mages","residents","residents"],"cam":[-2205.56,67.4,-524.66],"look":[-2160,60,-678],"abs":true,"wtime":11.2},
   {"name":"bell_square","hour":13,"story":["mages","residents","residents"],"cam":[-2160,47.7,-612],"look":[-2160,71,-678],"abs":true,"wtime":11.2},
-  {"name":"city_night","hour":22.5,"story":["mages","residents","residents"],"cam":[-2150,31.7,-505],"look":[-2172,33,-532],"abs":true,"wtime":11.2},
+  {"name":"city_night","hour":22.5,"story":["mages","residents","residents"],"cam":[-2154.5,31.7,-514],"look":[-2174,34.5,-540],"abs":true,"wtime":11.2},
   {"name":"street","cam":[-2162,31.62,-551],"look":[-2155,33,-533],"hour":18.6,"abs":true,"wtime":11.2},
   {"name":"crown_street","hour":14.59,"story":["flowers","tour","tour"],"weather":"story","cam":[-1250,51.7,420],"look":[-1258,55,470],"abs":true,"wtime":11.2},
   {"name":"trial_lake","wtime":11.2,"hour":10,"story":["mages","residents","residents"],"lake":true,"cam":[1935,0.92,-30],"look":[1818,23,-77],"abs":true}

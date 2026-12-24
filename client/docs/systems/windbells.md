@@ -17,7 +17,7 @@ The mount check and both sides of the movement tick enforce the boundary. The re
 | Place | Trail start (x, z) | Bell (x, z) | What to follow |
 | --- | --- | --- | --- |
 | East Post Hill | 1130, −164 | 858, −4 | Collect the letter under the red flag. Walk past the hillside stamp at 1000, −64, then deliver it at the bell. |
-| Sea cliff | 210, 522 | 36, 552 | Spray blows back up the rock face. Follow the bent pennants along the lee stairs. The sea mist parts over a landable island at −120, 866. |
+| Sea cliff | 210, 522 | 36, 552 | Spray breaks at the cliff's foot over the Mirror Lake and climbs the rock until the bell has rung. Follow the bent pennants along the lee stairs. The sea mist parts over a landable island at −120, 866. |
 | Frostwatch | 214, −530 | 366, −658 | Find the next banded pole by its chime, with boot prints on the lee side. The nearest segment updates the bearing after a detour. |
 | West pass | −842, −538 | −848, −754 | A clear line through the canopy frames the bell. The railed stairs run about 268 m in plan, the narrow crest about 217 m. The cord reaches ground level. |
 | South pasture | 1660, 422 | 1474, 532 | The shepherd takes in the flag and points at the track. From the summit the two mills start at different times. |
