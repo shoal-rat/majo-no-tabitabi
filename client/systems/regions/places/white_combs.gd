@@ -38,6 +38,7 @@ var _strands: ShaderMaterial
 var _canvas: ShaderMaterial
 var _wood: Material
 var _sheet: MeshInstance3D
+var _wet := PackedByteArray()     # wet_cells(), found out once
 var _plait := 0.0                 # what the strands show, 0..1
 var _woven := 0                   # gaps gone through
 var _gap := -1                    # the last one, and which way she went
@@ -205,6 +206,8 @@ func _far_strands() -> void:
 
 # ---- up close --------------------------------------------------------------------------------------------------------
 func near() -> void:
+	if _wet.is_empty():
+		_wet = wet_cells()
 	var faces := PackedVector3Array()
 	var solid_acc := _acc()
 	for i in _fins.size():
@@ -418,7 +421,7 @@ func _rain_water() -> void:
 	var ws = G.sys("water")
 	if ws == null or not ws.has_method("add_sheet"):
 		return
-	_sheet = ws.add_sheet(X0, Z0, LEVEL, CELL, NX, wet_cells())
+	_sheet = ws.add_sheet(X0, Z0, LEVEL, CELL, NX, _wet)
 	if _sheet:
 		_sheet.visibility_range_end = 1500.0
 

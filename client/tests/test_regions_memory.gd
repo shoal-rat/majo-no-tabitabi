@@ -35,6 +35,7 @@ func run(t_) -> void:
 	_dusk()
 	_organ()
 	_sleeper()
+	_rain()
 	sky.set_hour(hour)
 	g.mode = mode
 	sv.state = kept
@@ -266,6 +267,12 @@ func _sleeper() -> void:
 	for k in 30 * 4:
 		p._live(i, w, 1.0 / 30.0, Vector3(p.LILY.x + 2.5, p.level + 1.0, p.LILY.y))
 	t.eq(str(w.mode), "with", "but comes along when she stands by its flower")
+
+
+func _rain() -> void:
+	var p = _come("white_combs")
+	var wet = p.get("_wet")
+	t.ok(wet is PackedByteArray and wet.size() == p.wet_cells().size(), "where the rain will stand is known before it rains")
 
 
 ## The tower falls, goes under and rocks itself quiet in one movement.
