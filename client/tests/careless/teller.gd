@@ -1,6 +1,7 @@
 extends RefCounted
-## teller — the three chapters by their routes (tests/story/route_ep*.gd) with the careless acts in the middle of every step
-## (tests/test_careless.gd `--story=<quest>[:<from>[:<to>]]`). A step that cannot be finished is a fault and is skipped.
+## teller — the three chapters by their routes (tests/story/route_ep*.gd) with the careless acts in the middle of every step, and
+## of every scene that waits for her hands (tests/test_careless.gd `--story=<quest>[:<from>[:<to>]]`). A step that cannot be
+## finished is a fault and is skipped.
 
 const Acts := preload("res://tests/careless/acts.gd")
 const ROUNDS := 3
@@ -45,6 +46,9 @@ var _rounds := 0
 var _next := 0.0
 var _busy := false
 var _t0 := 0.0
+var _scene := ""            # the step whose scene waits for her, what she has not done in it yet, and when she does the next
+var _left: Array = []
+var _then := 0.0
 
 
 func _init(tt) -> void:
@@ -64,6 +68,7 @@ func play(quest: String, from := "", to := "") -> void:
 	await R.t.frames(20)
 	await load(ROUTES[quest]).new().play(R)
 	_key = ""
+	_scene = ""
 
 
 func _hook() -> void:
@@ -76,6 +81,25 @@ func _hook() -> void:
 		if await A.inside("%s/%s" % [R.quest(), R.step()]):
 			R.tries.clear()               # a scene of eight talks may be left sixteen times
 		_busy = false
+	elif g.mode == "play" and P.control and not R.S.dialogue.active and not todo.is_empty():
+		await _within()
+
+
+## In a scene that waits for her hands (toast over a fire, a tray of cups, the tables to listen at): everything out of `todo` once.
+func _within() -> void:
+	var key := "%s/%s" % [R.quest(), R.step()]
+	if key != _scene:
+		_scene = key
+		_left = todo.duplicate()
+		_then = R.game_time() + 1.0
+	if _left.is_empty() or R.game_time() < _then:
+		return
+	_busy = true
+	if trace:
+		print("    %s in its scene: %s" % [key, _left[0]])
+	await A.act(_left.pop_front(), key + " (in its scene)")
+	_then = R.game_time() + 1.0
+	_busy = false
 
 
 ## At the start of every step, and again when something of it is done (at most ROUNDS times a step): beside its place she does
