@@ -316,6 +316,28 @@ vec3 tr_pebbles(vec2 xz, float px) {
 	float st = 1.0 - smoothstep(0.28, 0.46, v.x);
 	return mix(vec3(0.86), mix(vec3(0.72, 0.72, 0.74), mix(vec3(0.95, 0.95, 0.97), vec3(1.15, 1.12, 1.08), v.z), st), k);
 }
+// Snow close by: thin plates the wind has packed and laid over each other, longer with it than across, each with a lit lip and
+// blue shade at its foot, glazed patches between the powder; trod: where feet have packed it into prints.
+vec3 tr_snow(vec3 c, vec2 xz, float lain, float trod, float px, float mip, out vec3 bend) {
+	const vec2 go = vec2(0.8645, 0.5026);
+	vec2 q = vec2(dot(xz, go), dot(xz, vec2(-go.y, go.x)));
+	float near_ = lain * (1.0 - smoothstep(0.045, 0.16, px));
+	vec4 a = textureLod(look_noise, q / vec2(11.0, 3.6) + 0.13, mip + log2(256.0 / 3.6));
+	vec4 b = tr_noise(look_noise, xz, 14.0, 0.57, mip), d = tr_noise(look_noise, xz, 1.3, 0.21, mip);
+	float s = 6.0 * (0.66 * a.r + 0.26 * a.g + 0.08 * d.r), f = fract(s), aa = clamp(5.0 * px, 0.015, 0.3);
+	float come = smoothstep(0.34, 0.58, 0.6 * b.r + 0.4 * b.b) * (1.0 - 0.8 * trod);
+	float foot = smoothstep(0.52, 0.95 - aa, f) * (1.0 - smoothstep(1.0 - aa, 1.0, f));
+	float lip = 1.0 - smoothstep(0.03, 0.24 + aa, f);
+	c *= mix(vec3(1.0), vec3(0.70, 0.815, 0.965), 0.85 * foot * come * near_);
+	c *= mix(vec3(1.0), vec3(1.17, 1.13, 1.08), lip * come * near_);
+	c *= mix(vec3(1.0), vec3(0.88, 0.94, 1.0), smoothstep(0.52, 0.57, 0.55 * b.g + 0.45 * a.b) * 0.8 * near_);
+	c *= 1.0 + 0.10 * (d.b - 0.5) * near_;
+	// prints, a foot long, their far rim lit
+	float print = smoothstep(0.55, 0.60, d.g) * trod * near_, rim = smoothstep(0.50, 0.545, d.g) * trod * near_ - print;
+	c *= mix(vec3(1.0), vec3(0.66, 0.77, 0.93), print) * (1.0 + 0.12 * rim);
+	bend = vec3(go.x, 0.0, go.y) * 0.22 * (foot - lip) * come * near_;
+	return c;
+}
 // web terrain/paddyLayout.js plotGLSL: the farm weight round the hometown and its plot grid
 float paddy_farm(vec2 p, float h, float slope, float road, float river, vec4 village, vec2 shrine) {
 	float d = distance(p, village.xy);
@@ -525,6 +547,7 @@ void fragment() {
 	vec3 c = vec3(0.0), dirt = vec3(0.0), ridge_n = vec3(0.0), beds = vec3(0.0), sand_n = vec3(0.0), cold_n = vec3(0.0);
 	vec3 paddy_sky = vec3(0.0);      // what the flooded beds mirror
 	vec4 dn_acc = vec4(0.5, 0.5, 1.0, 0.0), land_t = vec4(0.0);
+	float cold_lain = 0.0, trod = 0.0;      // the cold shore's snow, and the way through it
 	float swell = 0.7, wood = 0.0, bald = 0.0, flecks = 0.0, stand = 0.5, path = 0.0, worn = 0.0, farm_k = 0.0, bank = 0.0, plaza_m = 0.0;
 	if (!bare_rock) {
 		vec4 land_a = tr_land(lu, 1.0, home), land_b = tr_land(lu, 2.0, home);
@@ -544,7 +567,10 @@ void fragment() {
 			bald = max(bald, dune);
 		}
 		if (cold > 0.0) {
-			cold_c = mv_cold(look_noise, v_wp, lay, ice, px, stroke, cold_n);
+			cold_c = mv_cold(look_noise, v_wp, lay, ice, px, stroke, cold_n, cold_lain);
+			if (close_by && px < 0.095 && cold_lain < 0.9)      // (what the wind has laid bare: black sand with the sea's stones in it)
+				cold_c = mix(tr_shingle(tr_shingle(cold_c, xz + 2.9, 9.0, 0.45, 1.0 - smoothstep(0.03, 0.095, px), px, mip, vec4(0.0)), xz, 2.6, 0.34, 1.0 - smoothstep(0.03, 0.095, px), px, mip, vec4(0.0)), cold_c, cold_lain);
+			cold_lain *= cold;
 			bald = max(bald, cold);
 		}
 		// (whatever slopes on the clay lies bare)
@@ -691,7 +717,8 @@ void fragment() {
 		}
 		c = mix(c, sand_c, dune);
 		c = mix(c, cold_c, cold);
-		path *= 1.0 - max(0.90 * dune, 0.75 * cold) * (1.0 - pave);      // (feet leave only a trace in it)
+		trod = path * cold_lain * (1.0 - pave);
+		path *= 1.0 - max(0.90 * dune, cold * mix(0.75, 0.94, cold_lain)) * (1.0 - pave);      // (feet leave only a trace in it)
 		vec3 stone = mix(STONE_B, STONE_A, 0.5 + (n3 - 0.5) * 0.6);
 		float moss = 0.0;
 		bool stone_plaza = plaza > 0.002 && set_kind != 1.0 && set_kind != 3.0 && set_kind != 4.0;
@@ -1206,6 +1233,14 @@ void fragment() {
 				float gh = tr_h21(floor(xz / 0.06) + floor(vd0.xz * 9.0) * 17.0);
 				glint = step(0.9975, gh) * snow_cov * (1.0 - path) * mv_light.y * (1.0 - smoothstep(10.0, 26.0, dist));
 			}
+		}
+	}
+	if (close_by && px < 0.16) {
+		float lain = max(max(map_snow_k, cold_lain), snow_cov) * smoothstep(0.5, 0.75, v_wn.y);
+		if (lain > 0.03) {
+			vec3 plates;
+			c = tr_snow(c, xz, lain, max(trod, path * snow_cov), px, mip, plates);
+			ridge_n += plates;
 		}
 	}
 	// showers (systems/weather, mv_weather.y): the ground darkens as it soaks, and puddles gather in flat hollows and

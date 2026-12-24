@@ -33,6 +33,9 @@ void vertex() {
 	u = normalize(mat3(MODEL_MATRIX) * u);
 	float lumps = clamp(r / 11.0, 0.5, 2.8);
 	v_wp = at + u * vec3(1.0, 0.9, 1.0) * there * (r + growth(c + u * r, 0.5) * lumps);
+	// (its foot runs out over the water; without that a round billow stands in the sea like a post)
+	float low = 1.0 - smoothstep(-6.0, 26.0, v_wp.y);
+	v_wp.xz += normalize(v_wp.xz - middle.xz + vec2(1e-3, 0.0)) * 30.0 * low * low * there;
 	vec3 key = mv_fog.xyz, p = c + u * r;
 	float free = 1.0, open = 1.0, close = 1e9, head = 0.0;
 	vec3 hub = middle;
@@ -81,7 +84,8 @@ void fragment() {
 	// its foot stands in the haze it sheds over the sea
 	float foot = 1.0 - smoothstep(-2.0, 22.0, v_wp.y + 0.8 * growth(v_wp * vec3(1.0, 0.4, 1.0) + 60.0, lod));
 	ALBEDO = mv_surface_out(mix(c, air, mix(0.18, 0.62, smoothstep(160.0, 520.0, far)) * foot + 0.25 * grey * (1.0 - foot)));
-	ALPHA = smoothstep(0.05, 0.38 + 0.20 * near, dot(normalize(u + 0.7 * near * n), -dir));
+	// (and is gone in rags before it touches it)
+	ALPHA = smoothstep(0.05, 0.38 + 0.20 * near, dot(normalize(u + 0.7 * near * n), -dir)) * smoothstep(-0.5, 6.5, v_wp.y + 0.7 * growth(v_wp * vec3(1.0, 0.5, 1.0) + 31.0, lod));
 	ALPHA_SCISSOR_THRESHOLD = 0.18;
 	ALPHA_ANTIALIASING_EDGE = 0.55;
 }
