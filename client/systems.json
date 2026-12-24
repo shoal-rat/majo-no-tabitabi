@@ -34,5 +34,6 @@
   { "name": "regions", "script": "res://systems/regions/regions.gd" },
   { "name": "byways", "script": "res://systems/byways/byways.gd" },
   { "name": "campfire", "script": "res://systems/campfire/campfire.gd" },
+  { "name": "knots", "script": "res://systems/knots/knots.gd" },
   { "name": "debug", "script": "res://systems/debug/debug.gd" }
 ]
