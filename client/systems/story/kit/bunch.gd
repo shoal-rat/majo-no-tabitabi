@@ -5,8 +5,8 @@ extends RefCounted
 
 ## In the upper chest's frame (+x the bearer's left, +y up, +z the front): stems at the belt, blossoms at the left shoulder,
 ## clear of the face.
-const AT := Vector3(0.05, -0.10, 0.19)
-const LEAN := Vector3(0.25, 0.0, -0.87)
+const AT := Vector3(0.05, -0.115, 0.19)
+const LEAN := Vector3(0.25, 0.0, -1.0)
 ## the cloth (flowers_beats._make_bouquet): a cone of this half height, from the knot's radius to the rim's
 const HALF := 0.17
 const KNOT := 0.06

@@ -1801,8 +1801,16 @@ func _hand_off_eyes(sk: Skeleton3D, arm: int, fore: int, hand: int, bones: Packe
 		var q := tip if tip.y > joint.y else joint
 		var before := smoothstep(-0.02, 0.05, q.z) * (1.0 - smoothstep(0.26, 0.36, q.z))
 		need = maxf(need, (q.y - fingers_top) * (1.0 - smoothstep(0.09, 0.15, absf(q.x))) * before)
-	if need > 0.0:
-		_two_bone(sk, arm, fore, hand, _gpos(sk, hand) - head.basis.y * need)
+	if need <= 0.0:
+		return
+	# The wrist comes nearer the shoulder: the elbow goes down and out, not up before the face, and the hand keeps its turn.
+	var pose := sk.get_bone_global_pose(hand)
+	var to := pose.origin - head.basis.y * need
+	_two_bone(sk, arm, fore, hand, to)
+	var side := signf(_gpos(sk, arm).x - head.origin.x)
+	arm_toward(sk, arm, fore, hand, to, Vector3(0.45 * side, -1.0, 0.1), smoothstep(0.0, 0.05, need))
+	pose.origin = _gpos(sk, hand)
+	sk.set_bone_global_pose(hand, pose)
 
 
 # ---- IK (web rig.js twoBoneTo / legTwoBone), skeleton space --------------------------------------------------------

@@ -19,6 +19,7 @@ const GREY_TINT := ["grey", "field", "rain"]
 const BOUQUET_STEPS := ["crown", "stopped", "contraband"]
 const FlowerSea = preload("res://systems/look/flower_sea.gd")
 const Bunch = preload("res://systems/story/kit/bunch.gd")
+const Lens = preload("res://systems/camera/conversation.gd")
 const SEA_HEADS := "flowerSea:heads"
 const SEA_STEMS := "flowerSea:stems"
 const BLACK := Color(0, 0, 0)
@@ -891,7 +892,7 @@ func _half_year(restore: bool) -> void:
 		cam.snap()
 	var ui = G.sys("ui")
 	if ui:
-		ui.banner(G.t("story.ui.halfYear"), "")
+		ui.banner(G.t("story.ui.halfYear"), "", {"now": true})
 	await _wait(1.4)
 	if ses != S.session:
 		return
@@ -1269,6 +1270,7 @@ func _build_stall() -> void:
 	for px in [-1.12, 1.12]:
 		for pz in [-0.42, 0.42]:
 			_mesh(_stall, _box, plank, Vector3(px, 1.12, pz), Vector3(0.05, 2.25, 0.05))
+			Lens.keep_off(_stall, Vector3(px, 1.28, pz))
 	_mesh(_stall, _box, cloth, Vector3(0, 2.3, 0.08), Vector3(2.5, 0.04, 1.2)).rotation.x = -0.18
 	for i in 5:
 		_mesh(_stall, _box, cloth2 if i % 2 else cloth, Vector3(-1.0 + i * 0.5, 2.31, 0.08), Vector3(0.5, 0.045, 1.21)).rotation.x = -0.18

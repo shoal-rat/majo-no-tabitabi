@@ -4,6 +4,14 @@ extends RefCounted
 const UP := Vector3.UP
 const FACE_R := 0.46
 
+## A post, a pole, a jar on a table: too thin for the rays, or without a solid. The lens keeps it off the faces it films.
+static func keep_off(parent: Node3D, at: Vector3) -> void:
+	var mark := Node3D.new()
+	mark.position = at
+	mark.add_to_group(&"dialogue_foreground")
+	parent.add_child(mark)
+
+
 ## A hat or a listener passing between the camera and the speaker can
 ## cover the entire face even when both world rays are clear.
 static func masks_face(eye: Vector3, face: Vector3, other: Vector3) -> bool:
