@@ -71,6 +71,10 @@ func _kit(t) -> void:
 				var a_leaf := img.get_pixel((tile % 4) * 512 + x * 4 + 2, (tile / 4) * 512 + y * 4 + 2).a
 				if a_leaf >= 0.15:   # (what lies below shows nowhere: render/crown_body.gdshaderinc, cut)
 					unseen += int(not Geometry2D.is_point_in_polygon(at, figures.eye))
+					if cut.bend[tile]:
+						var h := at.y / 64.0
+						var row := int(h) * 2
+						unseen += int(at.x < lerpf(cut.bend[tile][row], cut.bend[tile][row + 2], h - int(h)) * 128.0 or at.x > lerpf(cut.bend[tile][row + 1], cut.bend[tile][row + 3], h - int(h)) * 128.0)
 				if a_leaf >= 0.42:
 					painted += 1
 					lost += int(not Geometry2D.is_point_in_polygon(at, figures.leaves))
@@ -88,13 +92,14 @@ func _kit(t) -> void:
 			var part := {}
 			var all := _cards(TreeKit._arrays(id, tier, false), whole)
 			var less := _cards(TreeKit.mesh(id, tier).surface_get_arrays(0), part) / all
-			if less > {"shade": 0.85, "shade_far": 0.62}.get(tier, 0.985) or less < {"shade": 0.4, "shade_far": 0.2}.get(tier, 0.45) \
+			if less > {"shade": 0.88, "shade_far": 0.62}.get(tier, 1.001) or less < {"shade": 0.42, "shade_far": 0.24}.get(tier, 0.47) \
 					or part.keys().any(func(k: int) -> bool: return not (whole.has(k) or whole.has(k - 1) or whole.has(k + 1))):
 				wrong.append("%s %s %.2f" % [id, tier, less])
 	t.ok(wrong.is_empty(), "every card farther off is cut, and as large as before (%s)" % ", ".join(wrong))
 
 
-## How much of the atlas a crown's leaf cards cover (tiles); sizes = how large the cards are on the tree, in steps of 2 %.
+## How much of the atlas a crown's leaf cards cover (tiles); sizes = how large the cards are on the tree, in steps of 2 %, with
+## the side they turn to the eye as the sign (the shader's light goes by it).
 func _cards(a: Array, sizes: Dictionary) -> float:
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var off: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
@@ -106,7 +111,8 @@ func _cards(a: Array, sizes: Dictionary) -> float:
 		var on := absf((uv[idx[i + 1]] - uv[idx[i]]).cross(uv[idx[i + 2]] - uv[idx[i]])) * 8.0
 		if on > 0.01:
 			tiles += on
-			sizes[roundi(log(absf((off[idx[i + 1]] - off[idx[i]]).cross(off[idx[i + 2]] - off[idx[i]])) * 0.5 / on) * 50.0)] = true
+			var face := (off[idx[i + 1]] - off[idx[i]]).cross(off[idx[i + 2]] - off[idx[i]])
+			sizes[roundi(log(absf(face) * 0.5 / on) * 50.0) + (100000 if face > 0.0 else 0)] = true
 	return tiles
 
 

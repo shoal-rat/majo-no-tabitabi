@@ -155,38 +155,65 @@ static func _outside_in(a: Array, species: String) -> void:
 
 ## The cards with a few corners round the painted clump instead of a whole square tile (data/flora/card_cut.json): `eye` and
 ## `leaves` hold all of it, `solid` is as large as the leaves are and needs no picture. A card is four corners in a row over
-## one tile, and everything runs evenly across it.
+## one tile. A bough's corners go in pairs, along the bough: over a whole tile, or half of one up to its bend and half beyond.
+## Within a card everything runs evenly.
 static func _cut_cards(a: Array, figure: String) -> void:
 	if _cut.is_empty():
 		_cut = JSON.parse_string(FileAccess.get_file_as_string(CUT))
 	var cuts: Array = _cut[figure]
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	var from := PackedInt32Array()                  # each new corner: the card's first old one, and how far along its two edges
+	var from := PackedInt32Array()                  # each new corner: the card's first old one, which one its second edge
+	var edge := PackedInt32Array()                  # leads to, and how far along the two edges it stands
 	var along := PackedVector2Array()
-	var kept := {}                                  # an old corner outside the cards -> its new number
+	var kept := {}                                  # an old corner outside the cards, or one at a bend -> its new number
 	var out := PackedInt32Array()
 	var i := 0
 	while i < idx.size():
 		var c := idx[i]
-		var first := from.size()
 		if uv[c].x > -0.5 and i + 3 < idx.size() and idx[i + 3] == c:
+			var pairs := idx[i + 1] != c + 1
+			var third := 2 if pairs else 3
 			var e1 := uv[c + 1] - uv[c]
-			var e3 := uv[c + 3] - uv[c]
-			var tile := Vector2i(((uv[c] + uv[c + 2]) * 2.0).floor())
+			var e2 := uv[c + third] - uv[c]
+			var tile := Vector2i(((uv[c] + uv[c + 5 - third]) * 2.0).floor())
 			var cut: Array = cuts[tile.y * 4 + tile.x]
+			var half := e2.length_squared() < 0.04
+			if half:
+				cut = []
+				var wide: Array = _cut.bend[tile.y * 4 + tile.x]
+				for y: float in [uv[c].y * 4.0 - tile.y, uv[c + third].y * 4.0 - tile.y]:
+					var row := roundi(y * 2.0) * 2
+					cut.append_array([wide[row], y, wide[row + 1], y] if cut.is_empty() else [wide[row + 1], y, wide[row], y])
+			var ring := PackedVector2Array()        # the corners in turn, by how far they stand along the two edges
 			for j in range(0, cut.size(), 2):
 				var d := (Vector2(tile) + Vector2(cut[j], cut[j + 1])) * 0.25 - uv[c]
-				from.append(c)
-				along.append(Vector2(d.dot(e1) / e1.length_squared(), d.dot(e3) / e3.length_squared()))
-				if j >= 4:
-					out.append_array([first, first + j / 2 - 1, first + j / 2])
+				ring.append(Vector2(d.dot(e1) / e1.length_squared(), d.dot(e2) / e2.length_squared()))
+			var first := PackedInt32Array()
+			for t in ring:
+				var at := Vector2(c + (third if t.y > 0.5 else 0), snappedf(t.x, 1e-3))   # (the halves of a bough share the corners at its bend)
+				if not half or not kept.has(at):
+					if half:
+						kept[at] = from.size()
+					first.append(from.size())
+					from.append(c)
+					edge.append(third)
+					along.append(t)
+				else:
+					first.append(kept[at])
+			if Geometry2D.is_polygon_clockwise(ring) == Geometry2D.is_polygon_clockwise(PackedVector2Array([Vector2.ZERO, Vector2.DOWN, Vector2.ONE] if pairs else [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE])):
+				for j in range(2, first.size()):
+					out.append_array([first[0], first[j - 1], first[j]])
+			else:                                   # a card that shows its tile the other way round still turns its face to the eye
+				for j in range(2, first.size()):
+					out.append_array([first[0], first[j], first[j - 1]])
 			i += 6
 		else:
 			for j in 3:
 				if not kept.has(idx[i + j]):
 					kept[idx[i + j]] = from.size()
 					from.append(idx[i + j])
+					edge.append(0)
 					along.append(Vector2.ZERO)
 				out.append(kept[idx[i + j]])
 			i += 3
@@ -197,9 +224,10 @@ static func _cut_cards(a: Array, figure: String) -> void:
 		new.resize(from.size() * n)
 		for k in from.size():
 			var c := from[k] * n
+			var e := edge[k] * n
 			var t := along[k]
 			for j in n:
-				new[k * n + j] = old[c + j] if t == Vector2.ZERO else old[c + j] + (old[c + n + j] - old[c + j]) * t.x + (old[c + 3 * n + j] - old[c + j]) * t.y
+				new[k * n + j] = old[c + j] if e == 0 else old[c + j] + (old[c + n + j] - old[c + j]) * t.x + (old[c + e + j] - old[c + j]) * t.y
 		a[slot[0]] = new
 	a[Mesh.ARRAY_INDEX] = out
 

@@ -7,6 +7,8 @@ pixel of a card that stands in front costs as much as a leaf. For each of the 16
           others a fifth corner costs more than its clear pixels). For the crowns themselves, but for the close ones: in winter a
           broad-leaved card shows bare twigs instead, and a few of their tips are lost (on the birch's narrow strands it would
           be a quarter of them: that tile's figure holds the twigs too)
+  bend    the same for a bough that is bent in the middle of its card: how wide it is at the card's foot, bend and tip
+          (left, right, three times). None for the other tiles
   leaves  round everything opaque, on every mip level a shadow map reads: for the shades near by, which show their leaves
   solid   the same figure drawn in to the area that the leaves cover: for the shades farther off, which are thrown without a
           look at the picture and let the same light through
@@ -128,12 +130,37 @@ def cut_off(poly, a, b):
     return [p for i, p in enumerate(out) if np.abs(p - out[i - 1]).max() > 1e-4]
 
 
-def eye(levels, t):
-    """The smallest figure of so many corners round all that is seen: the tile, cut along some of the hull's longest sides."""
+def shown(levels, t):
+    """The samples of a tile where the eye may see something on any level."""
     seen = np.zeros((SAMPLES, SAMPLES), bool)
     for tile in (t, TWIGS) if t == BIRCH else (t,):
         for k, alpha in enumerate(levels):
             seen |= smooth(alpha, tile) >= (FAINT if k < 5 else 0.25)   # (the smallest level spreads thin over the whole tile)
+    return seen
+
+
+def bend(seen):
+    """The narrowest strip round all that is seen, with corners at the top, the middle and the bottom of the tile."""
+    y = np.nonzero(seen.any(axis=1))[0]
+    sides = []
+    for left in (True, False):
+        # how far in the side may stand at the height of each row's two edges, 0 = the tile's own side
+        room = np.array([np.nonzero(r if left else r[::-1])[0][0] for r in seen[y]]) / SAMPLES
+        at, room = np.concatenate([y, y + 1]) / SAMPLES, np.concatenate([room, room])
+        up, down = at < 0.5, at > 0.5
+        best = None
+        for mid in np.arange(INSET, room[np.abs(at - 0.5) < 0.004].min(), 0.002):
+            foot = min(((room[up] - mid * at[up] * 2) / (1 - at[up] * 2)).min(), 0.5)
+            tip = min(((room[down] - mid * (2 - at[down] * 2)) / (at[down] * 2 - 1)).min(), 0.5)
+            if min(foot, tip) >= INSET and (best is None or foot + 2 * mid + tip > sum(best) + best[1]):
+                best = (foot, mid, tip)
+        best = best or (INSET, INSET, INSET)
+        sides.append([v if left else 1.0 - v for v in best])
+    return [v for row in zip(*sides) for v in row]
+
+
+def eye(seen, corners):
+    """The smallest figure of so many corners round all that is seen: the tile, cut along some of the hull's longest sides."""
     points = []
     for y in range(SAMPLES):
         x = np.nonzero(seen[y])[0]
@@ -143,7 +170,6 @@ def eye(levels, t):
     sides = sorted(((h[i], h[(i + 1) % len(h)]) for i in range(len(h))), key=lambda s: -np.linalg.norm(s[1] - s[0]))[:13]
     a, b = INSET, 1.0 - INSET
     whole = [np.array(p) for p in ((a, a), (b, a), (b, b), (a, b))]
-    corners = 5 if t in BOUGHS else 4
     best = whole
     for k in range(1, corners + 2):
         for some in itertools.combinations(sides, k):
@@ -162,7 +188,9 @@ def main():
         levels.append(strip[y:y + n, :n])
         y += n
         n //= 2
-    seen = [eye(levels, t) for t in range(16)]
+    see = [shown(levels, t) for t in range(16)]
+    seen = [eye(see[t], 5 if t in BOUGHS else 4) for t in range(16)]
+    bent = [bend(see[t]) if t in BOUGHS else [] for t in range(16)]
     leaves = [fewer(hull(rim(levels[:LEVELS], t % 4, t // 4))) for t in range(16)]
     solid = [drawn_in(h, levels[1], t % 4, t // 4) for t, h in enumerate(leaves)]
     with open(os.path.join(ROOT, "data/flora/card_cut.json"), "w") as f:
@@ -170,9 +198,11 @@ def main():
         for name, tiles in (("eye", seen), ("leaves", leaves), ("solid", solid)):
             rows = [json.dumps([round(float(v), 4) for p in h for v in p]) for h in tiles]
             f.write(',\n"%s": [\n\t%s\n]' % (name, ",\n\t".join(rows)))
+        f.write(',\n"bend": %s' % json.dumps([[round(float(v), 4) for v in row] for row in bent]))
         f.write("}\n")
     for name, tiles in (("eye", seen), ("leaves", leaves), ("solid", solid)):
         print("%s: corners %s, %.2f of the tiles' area" % (name, [len(h) for h in tiles], sum(area(h) for h in tiles) / 16.0))
+    print("bend:", [(t, "%.2f" % ((b[1] - b[0] + 2 * (b[3] - b[2]) + b[5] - b[4]) / 4)) for t, b in enumerate(bent) if b])
 
 
 if __name__ == "__main__":
