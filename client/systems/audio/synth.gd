@@ -16,7 +16,8 @@ const KINDS: Array[String] = ["tick", "snow", "sand", "hum", "wind", "rumble", "
 	"frog_low", "frog_mid", "frog_high", "frog_burp", "frog_choir",
 	"jar_song_1", "jar_song_2", "jar_song_3", "jar_song_4",
 	"sea_organ_1", "sea_organ_2", "sea_organ_3", "sea_organ_4", "sea_organ_5",
-	"sea_organ_song_1", "sea_organ_song_2", "sea_organ_song_3", "sea_organ_song_4", "slab_ring", "bone_whistle"]
+	"sea_organ_song_1", "sea_organ_song_2", "sea_organ_song_3", "sea_organ_song_4", "slab_ring", "bone_whistle",
+	"kite_cry", "goose_low", "goose_high"]
 
 ## Local feedback. Keep the onset audible underneath a positional spell
 ## even at the far end of its range. The audio worker renders each once.
@@ -68,6 +69,9 @@ const PLACES := {
 	"sea_organ_song_4": {"vol": 0.66, "cd": 2.0, "range": 420.0, "poly": 1},
 	"slab_ring": {"vol": 0.46, "cd": 0.03, "range": 70.0, "poly": 8},
 	"bone_whistle": {"vol": 0.40, "cd": 1.0, "range": 160.0, "poly": 1},
+	"kite_cry": {"vol": 0.34, "cd": 3.0, "range": 220.0, "poly": 1, "pitch": 0.05},
+	"goose_low": {"vol": 0.42, "cd": 0.14, "range": 190.0, "poly": 3, "pitch": 0.05},
+	"goose_high": {"vol": 0.36, "cd": 0.14, "range": 190.0, "poly": 3, "pitch": 0.05},
 }
 const TAU := PI * 2.0
 
@@ -128,6 +132,46 @@ static func _canopy(sr: int, rng: Mulberry32) -> PackedFloat32Array:
 		brush += (click - brush) * (1650.0 / sr)
 		var env := smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.15, 0.48, t))
 		out[i] = env * (body * 0.95 + (air - body) * (0.25 + 1.45 * brush) + (n - air) * brush * 0.25)
+	return out
+
+
+## The call of a bird of prey far up: a thin whistle that leaps to its note, trembles and slides away.
+static func _kite_cry(sr: int, rng: Mulberry32) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 1.15))
+	var ph := 0.0
+	for i in out.size():
+		var t := float(i) / sr
+		var f := lerpf(1750.0, 2540.0, smoothstep(0.0, 0.07, t)) - 900.0 * smoothstep(0.18, 1.1, t) + 70.0 * sin(TAU * 13.0 * t) * smoothstep(0.12, 0.3, t)
+		ph += TAU * f / sr
+		var env := smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.35, 0.98, t))
+		var back: float = 0.16 * out[i - int(sr * 0.13)] if t > 0.13 else 0.0
+		out[i] = (env * (sin(ph) + 0.16 * sin(2.0 * ph) + 0.10 * (rng.next() - 0.5)) + back) * (1.0 - smoothstep(1.06, 1.14, t))
+	return out
+
+
+## One honk of a flying goose: the voice breaks upwards in the middle, rich and nasal like a small horn. The open land gives
+## a little of it back, dull and late.
+static func _goose(sr: int, rng: Mulberry32, low: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 0.58))
+	var late := int(sr * 0.19)
+	var dull := 0.0
+	var ph := 0.0
+	for i in out.size():
+		var t := float(i) / sr
+		var f := low * (0.92 + 0.42 * smoothstep(0.045, 0.085, t) - 0.30 * smoothstep(0.13, 0.28, t)) * (1.0 + 0.012 * sin(TAU * 31.0 * t))
+		ph += TAU * f / sr
+		var v := 0.0
+		for h in range(1, 13):
+			var at := f * h
+			var nose := 0.25 + exp(-pow((at - 1050.0) / 420.0, 2.0)) * 1.0 + 0.55 * exp(-pow((at - 2350.0) / 600.0, 2.0))
+			v += sin(ph * h + h * 0.7) * nose / pow(h, 0.72)
+		var env := smoothstep(0.0, 0.016, t) * (1.0 - smoothstep(0.17, 0.29, t)) * (0.72 + 0.28 * smoothstep(0.05, 0.09, t))
+		out[i] = env * (v + 0.35 * (rng.next() - 0.5))
+		if i >= late:
+			dull += (out[i - late] - dull) * 0.16 * 48000.0 / sr
+			out[i] += 0.30 * dull * (1.0 - smoothstep(0.42, 0.56, t))
 	return out
 
 
@@ -305,6 +349,10 @@ static func _kind(k: String, sr: int, rng: Mulberry32) -> Array:
 		return [_slab(sr, rng)]
 	if k == "bone_whistle":
 		return [_whistle(sr, rng)]
+	if k == "kite_cry":
+		return [_kite_cry(sr, rng)]
+	if k.begins_with("goose_"):
+		return [_goose(sr, rng, 318.0 if k == "goose_low" else 408.0)]
 	if k == "sleet":
 		var tap := PackedFloat32Array()
 		tap.resize(int(0.092 * sr))

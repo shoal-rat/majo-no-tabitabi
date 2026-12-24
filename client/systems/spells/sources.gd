@@ -316,6 +316,14 @@ func _store() -> void:
 
 # ---- the try-outs ------------------------------------------------------------------------------------------------------------
 
+## A first try that wants still air (systems/winds): the feathers of the light wings.
+func wants_calm(p: Vector3) -> bool:
+	for s in spots:
+		if s.key == "feathers":
+			return s.about(p)
+	return false
+
+
 func spot_done(key: String) -> bool:
 	return state().spots.get(key, false) == true
 

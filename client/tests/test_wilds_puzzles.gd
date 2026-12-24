@@ -1,5 +1,6 @@
 extends RefCounted
-## The 17 landmark puzzles (systems/wilds/puzzles.gd; web tools/acceptance/journey-activities.mjs part 1): each one
+## The web's 17 landmark puzzles (systems/wilds/puzzles.gd; web tools/acceptance/journey-activities.mjs part 1; the six
+## chains of this client have a test of their own, test_chains.gd): each one
 ## solved by a real spell cast (spells.cast, the path her casts take) and the element system's own reactions, never a
 ## scripted key; every chest then opened through the interact key, its loot paid, and the states saved. The web
 ## test's side checks too: a dry stone circle takes no lightning, the drifting chest slips away from her hand, the sky
@@ -41,9 +42,10 @@ func run(t_) -> void:
 	S.clear()
 	C.clear()
 	PZ = Wl.puzzles
-	t.eq(PZ.list.size(), 17, "17 puzzles")
+	var webs: Array = PZ.list.filter(func(q): return q.kind != "chain")
+	t.eq(webs.size(), 17, "17 puzzles")
 	var kinds := {}
-	for p in PZ.list:
+	for p in webs:
 		kinds[p.kind] = int(kinds.get(p.kind, 0)) + 1
 	t.eq(kinds, {"beacon": 2, "bramble": 3, "rubble": 3, "drift": 2, "ember": 1, "circle": 1, "wheel": 2, "lantern": 3},
 		"the web's kinds: 2 beacon, 3 bramble, 3 rubble, 2 drift, 1 ember, 1 circle, 2 wheel, 3 lantern")
@@ -54,14 +56,14 @@ func run(t_) -> void:
 	t.ok(hint_ok, "every kind has its hint and solved words (gameplay.wilds.hint.*)")
 	var dust0: int = sv.item_count("stardust")
 	var want_items := {}
-	for p in PZ.list:
+	for p in webs:
 		var li = p.def.loot.get("items", {})
 		for id in li:
 			want_items[id] = int(want_items.get(id, 0)) + int(li[id])
 	var have0 := {}
 	for id in want_items:
 		have0[id] = sv.item_count(id)
-	for p in PZ.list:
+	for p in webs:
 		var ok: bool = await call("_" + p.kind, p)
 		if ok and p.kind != "lantern":
 			await _open(p)
@@ -72,7 +74,7 @@ func run(t_) -> void:
 	t.eq(PZ.counts().open, 17, "all 17 chests opened")
 	t.ok(S.knows("sun"), "the second of the two fires brought her the sun magic")
 	var want := 0
-	for p in PZ.list:
+	for p in webs:
 		want += int(p.def.loot.get("dust", 0))
 	t.ok(sv.item_count("stardust") - dust0 >= want, "the chests paid their stardust (%d ≥ %d)" % [sv.item_count("stardust") - dust0, want])
 	var items_ok := true
@@ -87,7 +89,10 @@ func run(t_) -> void:
 	t.ok(float(side.get("rose", 0.0)) > 3.0, "the warmed sky lantern rises on the wind (%.1f m)" % float(side.get("rose", 0.0)))
 	t.ok(bool(side.get("burning", false)), "the thicket burns before it falls")
 	t.ok(bool(side.get("beacon_lit", false)), "the beacon flame shows")
-	# opened chests stay open; the markers forget them
+	# opened chests stay open; the markers forget them (the boxes at the cords, not played here, are still to be had)
+	for d: Dictionary in Wl.puzzle_defs():
+		if d.kind == "chain":
+			Wl.wstate().seen.erase(d.id)
 	var mk: Array = Wl.markers()
 	t.ok(not mk.any(func(m): return m.icon == "chest"), "opened chests leave the map")
 	# saved: write, wipe, load: all 17 open again, the frozen pools and spun wheels restored
@@ -110,7 +115,8 @@ func run(t_) -> void:
 	Wl.start(true)
 	t.eq(PZ.counts().open, 17, "all 17 chests stay open after a load")
 	var ch_ok := true
-	for p in PZ.list:
+	webs = PZ.list.filter(func(q): return q.kind != "chain")
+	for p in webs:
 		if p.get("chest") != null and p.chest.hinge.rotation.x > -0.5:
 			ch_ok = false
 	t.ok(ch_ok, "every opened lid stays up after a load")
