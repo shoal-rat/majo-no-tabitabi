@@ -8,6 +8,7 @@ extends RefCounted
 ##     start    m from the line where the search begins (a brook's water has no wall in it); reach: where it ends
 ##     closed   the line comes back to where it began
 ##     keep     func(p: Vector2) -> float: 0 where nothing may lie (a stair's foot), 1 where it may
+##     stone    walls of stone: turf lies on the upper edge in patches, not as one green band (clay grows none)
 ##   t.arrays, t.faces     for surface() and solid_faces()
 ##   t.feet                every step where it lies in full: [its toe on the flat, the way out of the wall (x, z), the first of
 ##                         the eight points of arrays[ARRAY_VERTEX] that go up the wall there]
@@ -32,6 +33,7 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 	var start := float(o.get("start", 0.8))
 	var closed: bool = o.get("closed", false)
 	var keep: Callable = o.get("keep", Callable())
+	var stone: bool = o.get("stone", false)
 	_survey(way, reach)
 	var line := _rounded(way, step, closed)
 	var m := line.size()
@@ -39,7 +41,7 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 	wear.seed = int(o.get("seed", 17))
 	wear.frequency = 0.16
 	var at := PackedVector3Array()
-	var bare := PackedVector3Array()                # what turns a point's normal out of the wall: stone, no moss
+	var bare := PackedVector3Array()                # the way out of the wall, 0..1: how much a point of the upper edge is stone, not turf
 	var tri := PackedInt32Array()
 	for s: float in o.get("sides", [-1.0, 1.0]):
 		var out := PackedVector2Array()
@@ -104,14 +106,16 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 					var l := v - 2
 					u = far_[l][j] - 0.10 + rill + maxf(0.0, HEIGHTS[l] - top) * 1.1
 					y = base[j] + HEIGHTS[l] + 0.04
+					if stone:
+						y -= clampf(HEIGHTS[l] - top, 0.0, 1.0) * (0.3 + 0.7 * wear.get_noise_2d(t * 0.9, 210.0))
 				var q := line[j] + out[j] * u
 				if v > 0 and (v < 2 or HEIGHTS[v - 2] <= top):       # (its upper edge goes into the wall)
 					y = maxf(y, _over(q) + 0.05)
 				if there[j] < 1.0:                         # where the wall ends it sinks into the ground
 					y = lerpf(crag(q) - 0.5, y, there[j])
 				at.append(Vector3(q.x, y, q.y))
-				var lip: bool = v > 1 and HEIGHTS[v - 2] > top      # (turf lies on its upper edge here and there, not as one green band)
-				bare.append(Vector3(-out[j].x, 0, -out[j].y) * 0.9 * (1.0 - smoothstep(0.1, 0.34, wear.get_noise_2d(t * 3.0, 150.0))) if lip else Vector3.ZERO)
+				var lip: bool = stone and v > 1 and HEIGHTS[mini(v - 1, HEIGHTS.size() - 1)] > top
+				bare.append(Vector3(-out[j].x, 0, -out[j].y) * (1.0 - smoothstep(0.05, 0.25, wear.get_noise_2d(t * 1.6, 150.0))) if lip else Vector3.ZERO)
 				if i == 0 or v == 0 or part[j] != part[_i(i - 1, m, closed)] or (there[j] <= 0.0 and there[_i(i - 1, m, closed)] <= 0.0):
 					continue
 				var a := first + (i - 1) * wide + v - 1
@@ -132,9 +136,9 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 			faces.append(at[tri[i + e]])
 	for i in nor.size():
 		nor[i] = (nor[i].normalized() + bare[i]).normalized() if nor[i].length_squared() > 0.0 else U
-	var ground_says := PackedColorArray()            # (blue 1: it is ground, render/terrain.gdshader)
-	ground_says.resize(at.size())
-	ground_says.fill(Color.WHITE)
+	var ground_says := PackedColorArray()            # (blue 1: it is ground and grows moss by its tiles' own planes, less: by these normals)
+	for b in bare:
+		ground_says.append(Color(1.0, 1.0, 1.0 - 0.45 * b.length()))
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = at
 	arrays[Mesh.ARRAY_NORMAL] = nor

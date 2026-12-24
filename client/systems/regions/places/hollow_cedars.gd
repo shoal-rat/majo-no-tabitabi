@@ -336,7 +336,7 @@ func _foot(rng: RandomNumberGenerator) -> void:
 		var q := along(pts, s)
 		way.append(Vector2(q.x, q.z))
 	var T = W._mp.trails if W._mp else null
-	var talus := Talus.new(self, way, {"step": 1.0, "start": 4.0, "reach": 25.0, "keep": func(p: Vector2) -> float:
+	var talus := Talus.new(self, way, {"step": 1.0, "start": 4.0, "reach": 25.0, "stone": true, "keep": func(p: Vector2) -> float:
 		for d: Vector2 in [Vector2.ZERO, Vector2(2.4, 0), Vector2(-2.4, 0), Vector2(0, 2.4), Vector2(0, -2.4)]:
 			if T and T.cleared(p.x + d.x, p.y + d.y):         # (a path goes up there)
 				return 0.0

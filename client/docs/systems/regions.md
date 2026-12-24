@@ -126,7 +126,7 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `part(name, {from, to, finish, shadow})` | a kit (`systems/world/wonder_mesh.gd`): one mesh, one draw, filled in world coordinates |
 | `surface(name, arrays, {…})`, `sow(name, mesh, rows, {to, cell})` | ready-made arrays; many copies of a small mesh in cells |
 | `Forms` (`forms.gd`) | hut, steps, bench, parasol, path_lamp, signpost, punt, stepping stones, and the colours they share |
-| `Talus` (`talus.gd`) | what has fallen from a wall: a slope along its foot that covers the tents where a cliff drops a whole step of the 2 m height grid; it takes a line before the wall, follows the foot by itself, sinks into the ground where the wall leaps back or forth (none hangs across a bend), and says where the foot runs (`feet`) for blocks and ferns |
+| `Talus` (`talus.gd`) | what has fallen from a wall: a slope along its foot that covers the tents where a cliff drops a whole step of the 2 m height grid; it takes a line before the wall, follows the foot by itself, sinks into the ground where the wall leaps back or forth (none hangs across a bend), and says where the foot runs (`feet`) for blocks and ferns. `stone`: its upper edge lies uneven and grows turf in patches; clay (the Slot, the Blue Spring) keeps one line and grows none |
 | `solid…`, `solid_faces` | collision of the near part, asked for in `near()` (set in one a frame) or `wake()`; not in `far()`, which nobody touches |
 | `pool(x, z, r, level)` | still water at its own height |
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
