@@ -475,11 +475,13 @@ func _build_gorge(n: Node3D) -> void:
 	lbody.add_child(lcs)
 	lbody.position = Vector3(lo.x, lb, lo.z)
 	bodies.add_child(lbody)
-	# steps cut up the spur's road side
+	# steps cut up the spur's road side: ledges that stick out of its flank, left and right in turn
+	var out := Vector3(-GU.x, 0, -GU.y)
 	for i in 4:
-		var sp2 := Vector3(lo.x, lb, lo.z) + Vector3(GU.x, 0, GU.y) * -1.0 * (6.6 + i * 0.9) + Vector3(0, 2.0 + 1.7 * (3 - i) + 0.85, 0)
-		sp2.y = minf(sp2.y, lo.y - 0.2)
-		X.box(Vector3(1.6, 0.5, 0.9), "rock_c", sp2, n)
+		var up := minf(7.95 - 1.7 * i, lo.y - lb - 0.2)
+		var at := Vector3(lo.x, lb + up, lo.z) + out * (lerpf(6.2, 4.3, up / (lo.y - lb)) - 0.4) + out.cross(Vector3.UP) * (0.45 if i % 2 else -0.45)
+		X.box(Vector3(1.6, 0.5, 2.0), "rock_c", at, n).rotation.y = atan2(out.x, out.z)
+		X.solid_box(Vector3(1.6, 0.5, 2.0), at, bodies, atan2(out.x, out.z))
 	for k in 4:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (sts[k] as SurfaceTool).commit()
