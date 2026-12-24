@@ -204,13 +204,13 @@ function timber(sp, puffs, R) {
       pts.push([...add(bez(a, c1, c2, end, u), [Math.cos(wob + u * 5) * e, Math.sin(wob * 2 + u * 6) * e * 0.6, Math.sin(wob + u * 5) * e]), r0 * mix(1, 0.13, Math.pow(u, 0.8)) * (i ? 1 : 1.35)]);
     }
     tube(near, pts, t.limbSides ?? 6, { ao: shade });
-    for (const u of [0.50, 0.70, 0.90]) sprigs.push([bez(a, c1, c2, end, u), q, norm([-out[2], 0, out[0]])]);
+    for (const u of [0.60, 0.77, 0.93]) sprigs.push([bez(a, c1, c2, end, u), q, norm([-out[2], 0, out[0]])]);
     for (const side of L > 0.9 ? [-1, 1] : []) {   // the fork
       const u = 0.42 + 0.2 * R(), from = bez(a, c1, c2, end, u), across = norm([-out[2], 0, out[0]]), rad = r0 * mix(1, 0.13, Math.pow(u, 0.8)) * 0.66;
       const to = add(q.c, had(q.r, add(mul(across, side * 0.44), [0, 0.02 + 0.22 * R(), 0]))), mid = add(lerp(from, to, 0.5), [0, -0.06 * L, 0]);
       tube(near, [[...from, rad], [...lerp(from, mid, 0.55), rad * 0.86], [...mid, rad * 0.62], [...to, rad * 0.14]], 4, { ao: shade });
     }
-    if (drawn++ < (t.liteLimbs ?? 5)) tube(lite, [[...a, r0], [...bez(a, c1, c2, end, 0.42), r0 * 0.64], [...bez(a, c1, c2, end, 0.78), r0 * 0.3]], 3, { ao: shade });
+    if (drawn++ < (t.liteLimbs ?? 5)) tube(lite, [[...a, r0], [...bez(a, c1, c2, end, 0.45), r0 * 0.56], [...bez(a, c1, c2, end, 0.92), r0 * 0.16]], 3, { ao: shade });
   }
   // the engine's front face is clockwise seen from outside
   for (const M of [near, lite]) for (let i = 0; i < M.i.length; i += 3) {

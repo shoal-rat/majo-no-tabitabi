@@ -156,6 +156,15 @@ void vertex() {
 		float mean_ir = (crown_ir.x + crown_ir.y + crown_ir.z) / 3.0;
 		v_sun = vec3(exp(-out_d * mean_ir * shut), (out_d + 0.55) * sc * mv_light.y, clamp(1.35 - length(rel) * 0.55, 0.35, 1.0));
 		v_data = vec3(CUSTOM0.xy, number);
+		if (!ortho && v_solid < 2) {
+			// what one sees through the crown lies in its dusk: from below, the far side's leaves behind the limbs, while the near
+			// ones before them stay in the light. Without it the wood ends in front of one flat green
+			vec3 v = normalize(transpose(M) * (CAMERA_POSITION_WORLD - wp)) * crown_ir;
+			float a = dot(v, v), b = dot(rel, v), h = b * b - a * C;
+			float dusk = h <= 0.0 ? 0.0 : smoothstep(0.35, 1.25, (-b + sqrt(h)) / a * max(crown_ir.x, max(crown_ir.y, crown_ir.z)));
+			v_data.x *= 1.0 - 0.70 * dusk;
+			v_sun.x *= 1.0 - 0.55 * dusk;
+		}
 
 		wp += botanical_sway(org, at.y, sc);
 		vec3 tint = number < leafy ? vec3(0.235, 0.420, 0.090) : COLOR.rgb;

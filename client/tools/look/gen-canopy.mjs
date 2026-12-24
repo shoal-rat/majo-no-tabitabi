@@ -216,18 +216,25 @@ function sprays(seed, o) {
   const T = new Tile(), R = rng(seed);
   for (let l = 0; l < 3; l++) {
     for (let i = 0; i < o.n; i++) {
-      let a = Math.PI / 2 + ((i + R()) / o.n - 0.5) * o.fan, x = 0.5 + Math.cos(a) * 0.05, y = 0.16 + 0.10 * R() + l * 0.02;
-      const L = o.reach * (0.62 + 0.42 * R()), steps = o.steps;
-      for (let j = 0; j < steps; j++) {
+      // each strand from its own place on the arched twig above, leaning out and swaying its own way: from one point they
+      // would spread like the ribs of an umbrella
+      let x = 0.5 + ((i + R()) / o.n - 0.5) * 0.60, y = 0.09 + 0.62 * (x - 0.5) * (x - 0.5) + 0.09 * R() + l * 0.015;
+      let a = Math.PI / 2 - (x - 0.5) * 1.1 + (R() - 0.5) * 0.36;
+      const L = o.reach * (0.34 + 0.70 * R()), steps = Math.max(4, Math.round(L / 0.047)), tone = 0.50 + 0.16 * l + 0.12 * R();
+      for (let j = 0; j <= steps; j++) {
         const nx = x + Math.cos(a) * L / steps, ny = y + Math.sin(a) * L / steps;
-        if (j > 1) T.twig(x, y, nx, ny, 0.0034 * (1 - j / steps) + 0.0014, 0.0014, 0.46);
-        x = nx; y = ny; a += (Math.PI / 2 - a) * 0.13 + (R() - 0.5) * 0.16;
-        for (const side of j > 0 ? [-1, 1] : []) {
-          if (R() < 0.12) continue;
-          const la = a + side * (0.75 + 0.5 * R()), len = o.len * (0.8 + 0.4 * R());
-          T.leaf(x, y, la, len, len * o.wid, o.kind, mix(0.52, 0.72, R()) + l * 0.15 - 0.1 * y, R(), { bend: side * 0.08 });
+        T.twig(x, y, nx, ny, 0.0022, 0.0018, tone * 0.8);
+        x = nx; y = ny; a += (Math.PI / 2 - a) * 0.15 + (0.5 - x) * (Math.abs(x - 0.5) > 0.36 ? -0.8 : 0) + (R() - 0.5) * 0.34;
+        for (const side of R() < 0.45 ? [-1, 1] : [j & 1 ? 1 : -1]) {
+          const la = a + side * (0.30 + 0.85 * R()), len = o.len * (0.74 + 0.5 * R());
+          if (x + Math.cos(la) * len > 0.035 && x + Math.cos(la) * len < 0.965 && y + Math.sin(la) * len < 0.965)
+            T.leaf(x, y, la, len, len * o.wid, o.kind, tone * (0.88 + 0.24 * R()) * mix(1.06, 0.9, y), R(), { bend: side * 0.08 });
         }
       }
+    }
+    for (let i = 0; i < 12; i++) {   // leaves of the twig itself, over the strands' ties
+      const x = 0.5 + (R() - 0.5) * 0.62, y = 0.10 + 0.62 * (x - 0.5) * (x - 0.5) + 0.06 * R(), la = Math.PI / 2 - (x - 0.5) * 2.4 + (R() - 0.5) * 2.0, len = o.len * (0.8 + 0.4 * R());
+      T.leaf(x, y, la, len, len * o.wid, o.kind, 0.58 + 0.14 * l + 0.1 * R(), R(), {});
     }
   }
   return T;
@@ -344,7 +351,7 @@ const TILES = [
   () => clump(23, { ...oval, n: 118, r: 0.415, ragged: 0.28, len: 0.146, jit: 2.0 }),
   () => clump(37, { ...oval, kind: 'round', wid: 0.42, len: 0.126, n: 140, r: 0.375, ragged: 0.28, veins: true, jit: 2.0 }),
   () => clump(41, { ...oval, kind: 'pointed', wid: 0.25, len: 0.17, n: 150, ragged: 0.20 }),
-  () => sprays(53, { n: 10, fan: 2.35, reach: 0.60, steps: 10, len: 0.070, wid: 0.37, kind: 'toothed' }),
+  () => sprays(53, { n: 6, reach: 0.72, len: 0.076, wid: 0.44, kind: 'toothed' }),
   () => twigs(59),
   () => clump(61, { ...oval, lobed: true, len: 0.175, n: 112, r: 0.40, ragged: 0.18 }),
   () => clump(67, { ...oval, fan: true, len: 0.142, n: 128, r: 0.365, ragged: 0.30, jit: 2.0 }),

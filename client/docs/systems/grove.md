@@ -21,7 +21,9 @@ seeded scripts.
 
 ## A crown
 
-A crown is a set of *puffs* (ellipsoids) carried by limbs that really run into them. Leaf cards cover the outside of
+A crown is a set of *puffs* (ellipsoids) carried by limbs that really run into them. The bole runs on, thinning, past the
+crown's middle; small sprays sit on the outer half of every limb and a dim collar of leaves round the bole where it goes
+in (`dress()`), so from below no wood ends bare before the leaves behind it. Leaf cards cover the outside of
 each puff and turn toward the eye, so no card is ever seen edge on. Conifers have *boughs* instead: a card that turns
 about its own axis only, which keeps the tiers of a spruce when it is seen from above. Willow strands turn about the
 vertical.

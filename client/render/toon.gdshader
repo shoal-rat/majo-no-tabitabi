@@ -90,8 +90,10 @@ vec4 field_colour(vec2 p) {
 	vec3 col;
 	if (kind < 0.5) {
 		float row = 0.5 + 0.5 * cos(TAU * v / 1.6);
-		vec3 lav = mix(vec3(0.36, 0.26, 0.62), vec3(0.46, 0.34, 0.72), n1);
-		col = mix(vec3(0.24, 0.30, 0.20), lav, smoothstep(0.25, 0.7, row + 0.15 * (n2 - 0.5)));
+		// a row is a file of round cushions, dark between them and frayed with spikes, never a band
+		float bush = fl_n(vec2(u * 1.5, floor(v / 1.6 + 0.5) * 7.0) + seed * 9.0), spike = fl_n(p * 8.0);
+		vec3 lav = mix(vec3(0.34, 0.26, 0.56), vec3(0.50, 0.38, 0.74), 0.45 * n1 + 0.55 * row) * (0.70 + 0.36 * bush + 0.30 * spike);
+		col = mix(vec3(0.22, 0.29, 0.17), lav, smoothstep(0.34, 0.66, row + 0.42 * (bush - 0.5) + 0.40 * (spike - 0.5)));
 	} else if (kind < 1.5) {
 		float comb = 0.5 + 0.5 * cos(TAU * v / 1.25 + n2);
 		col = mix(vec3(0.66, 0.48, 0.17), vec3(0.80, 0.62, 0.26), 0.55 * n1 + 0.25 * comb);

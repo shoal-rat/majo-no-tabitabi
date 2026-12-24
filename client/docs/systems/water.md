@@ -74,8 +74,8 @@ The surface runs on its own clock (`w_time`, wrapped at 3600 s). `--water-clock=
 - **Glitter only where the sun stands.** A point sparkles when the slope a facet would need to mirror the sun is one the
   sea has (`w_glints`): dashes a pixel or two high that flare and go, a star now and then, a cool sheen between them.
   Near the eye, a face that mirrors the disc itself flashes. By night the Moon draws its own path in the same way.
-- **The sky's clouds** come to the open sea along a calmer ray, spread upward over three taps. With each wave's true ray
-  the sea cut the clouds into grain.
+- **The sky's clouds** come to the open sea along a calmer ray, spread upward over three taps, with a third of the open
+  sky's light in them. With each wave's true ray the sea cut the clouds into grain; whole, they stood on it as white posts.
 - **The eclipse** lies in a calmer copy of the surface: the dark Moon and its golden ring.
 
 ## Shore
