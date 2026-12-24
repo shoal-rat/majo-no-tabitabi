@@ -36,6 +36,7 @@ func run(t_) -> void:
 	_organ()
 	_sleeper()
 	_rain()
+	_tower()
 	sky.set_hour(hour)
 	g.mode = mode
 	sv.state = kept
@@ -276,5 +277,24 @@ func _rain() -> void:
 
 
 ## The tower falls, goes under and rocks itself quiet in one movement.
+func _tower() -> void:
+	var p = _come("calf_water")
+	var l: Dictionary = p._loose[0]
+	l.t = 0.0
+	l.said = 0
+	var turn := 0.0
+	var step := 0.0
+	var was: Transform3D = l.node.transform
+	for i in 60 * 14:
+		p._fall_on(l, 1.0 / 60.0)
+		var now: Transform3D = l.node.transform
+		if i > 95:
+			turn = maxf(turn, was.basis.get_rotation_quaternion().angle_to(now.basis.get_rotation_quaternion()))
+			step = maxf(step, was.origin.distance_to(now.origin))
+		was = now
+	t.ok(turn < 0.05 and step < 0.12, "it never jumps (%.3f rad and %.2f m at most from one frame to the next)" % [turn, step])
+	p.begin()
+
+
 ## The long cloths over the downs are seen from far off, so they have their colours before she is near.
 ## She walked off with the stone in her hand: the next time the prompt asks her to play, not to push.

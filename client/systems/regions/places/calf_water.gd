@@ -1232,10 +1232,10 @@ func _fall_on(l: Dictionary, dt: float) -> void:
 		var P = G.sys("player")
 		if fx and P:
 			fx.shake(clampf(1.0 - P.pos.distance_to(foot) / 260.0, 0.0, 1.0) * 0.5, 0.9)
-	if l.said == 2:
-		var q := s - 2.4
-		# it goes under, comes up again and rocks itself quiet; then it is one more berg and melts
-		sink = -2.6 * exp(-0.7 * q) * cos(q * 1.9) + 2.4 + minf(q * 0.03, 1.8)
+	var q := s - 2.92                                              # since it lies
+	if q > 0.0:
+		# it comes up again and rocks itself quiet; then it is one more berg and melts
+		sink = 2.4 * (1.0 - exp(-0.7 * q) * cos(q * 1.9)) + minf(q * 0.03, 1.8)
 		lean = 1.48 + 0.16 * exp(-0.5 * q) * sin(q * 1.7)
 	var drift := out * clampf(s - 3.0, 0.0, 40.0) * 0.35
 	node.transform = Transform3D(Basis(U_, yaw) * Basis(Vector3.RIGHT, lean), foot + drift + U_ * sink)
