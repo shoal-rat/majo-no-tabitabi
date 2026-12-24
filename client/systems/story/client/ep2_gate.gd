@@ -117,9 +117,16 @@ static func _walk_off(S, ok: Callable) -> void:
 	var out: Vector3 = S.anchor("gate") + Vector3(1.5, 0, 9.0)
 	var d := from.distance_to(out)
 	var t := 0.0
+	var n = C.get_npc(ID)
+	if n:
+		n.pose = "walk"
+		C.set_pose(ID, "walk")
 	while ok.call() and t * 1.3 < d:
 		t += G.get_process_delta_time()
 		var p := from.lerp(out, clampf(t * 1.3 / d, 0.0, 1.0))
 		p.y = S.ground(p.x, p.z, p.y + 1.5)
 		C.walk_pose(ID, p, atan2(out.x - from.x, out.z - from.z))
 		await G.frame
+	if n and str(n.pose) == "walk":
+		n.pose = null
+		C.set_pose(ID, null)

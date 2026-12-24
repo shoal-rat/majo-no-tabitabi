@@ -110,7 +110,11 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
   worker reads may be built on first use (make it in `plots.setup`). The trees by squares (`stand(key, wet)`) serve
   felling, birds and the wind in the crowns; those of a chunk that is not up are read when asked for, and the last
   twelve are kept.
-- **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one primitive compound and an optional city mesh per chunk.
+- **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread: one primitive compound per chunk, and in
+  the towns the true surfaces beside it. The bodies go up over several frames (`_raise`, `RAISE_US` = 1.5 ms each):
+  the shapes first, then the town's mesh in pieces of about 1,500 triangles (`shell_pieces`; parts that hang together
+  stay in one piece, so no seam catches her feet). The city's largest chunk has 60,000 triangles: 77 ms in one frame
+  before. Its ground counts as ready (`ground_ready`) when all of it stands.
 - Physics follows her as well as the camera: terrain heightfields and collider chunks stream within 192 m of the
   camera, of the player's feet, and of the last `settle(pos)` for `PIN_MS` = 5 s (the camera stays where it was
   until the teleport after the settle). The chunks within 8 m of the last firm ground she stood on (`player.safe`) stay

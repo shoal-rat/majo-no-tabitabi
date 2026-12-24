@@ -52,7 +52,7 @@ func begin(p: Vector3, v: Vector3) -> bool:
 	var yaw: float = D.course(v) + D.rng.randf_range(-0.25, 0.25)
 	_c = p + Vector3(sin(yaw), 0, cos(yaw)) * 420.0
 	var foot: float = D.floor_at(_c.x, _c.z)
-	if D.S.still(_c.x, _c.z, 0.0) or foot > p.y + 10.0:
+	if D.S.still(_c.x, _c.z, 0.0) or foot > p.y + 10.0 or D.shut(p, _c.x, _c.z):
 		return false
 	_c.y = maxf(p.y + 34.0, foot + 78.0)
 	var E = G.sys("elements")
@@ -70,6 +70,7 @@ func begin(p: Vector3, v: Vector3) -> bool:
 	_node = Node3D.new()
 	_wall = ShaderMaterial.new()
 	_wall.shader = SHAFT
+	_wall.render_priority = 1              # it veils the trees behind it too, which are drawn as glass
 	_wall.set_shader_parameter("noise4", load("res://render/tex/noise4.png"))
 	var deep: float = _c.y - minf(foot, D.floor_at(_c.x + 80, _c.z)) + 40.0
 	var wall := MeshInstance3D.new()
@@ -180,11 +181,17 @@ func tick(dt: float, p: Vector3) -> bool:
 		leave()
 		return true
 	if _t > LASTS or (_was_in and off > R + 70.0):
+		D.S.met("storm")
+		part()
+	return false
+
+
+## It rains itself out, and its light goes up into the rest of the sky.
+func part() -> void:
+	if _end < 0.0:
 		_end = 0.0
 		_clear()
-		D.S.met("storm")
 		D.sfx("thunder", {"pos": _c, "vol": 0.5, "pitch": 0.7})
-	return false
 
 
 ## The feelers grow down for WARN seconds to where she is about to be; then it comes down the same way.

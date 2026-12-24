@@ -135,6 +135,10 @@ func targets() -> Array:
 	return [_n.global_position] if _n and not _ghost else []
 
 
+func along() -> Array:
+	return [_n.global_position] if _n and d.get("behind", false) else []
+
+
 func area() -> Dictionary:
 	return {"p": _n.global_position, "r": 16.0} if _ghost and _n else {}
 
