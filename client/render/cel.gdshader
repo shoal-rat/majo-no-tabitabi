@@ -295,7 +295,7 @@ void fragment() {
 			iris_light *= 1.0 - shut;
 		}
 	} else if (face_part == 6) {
-		c.rgb = face_mouth(c.rgb);
+		c.rgb = face_mouth(c.rgb, abs(v_obj.x));
 	} else if (kind == 4 && head_rigid && cel_q.w < 0.3) {
 		// a head that brings its own painted eyes (the rogues on the road): the shade of the upper lid
 		c.rgb *= mix(vec3(1.0), cel_q.w > 0.16 ? vec3(0.40, 0.35, 0.58) : vec3(0.70, 0.67, 0.83), 1.0 - smoothstep(0.1, 0.5, UV.y));
@@ -350,7 +350,7 @@ void fragment() {
 		v_det = (st.r - 0.5) + (COLOR.r - 0.5) * 0.6;
 		float band;
 		if (cel_q.w <= 0.0) st.g *= 1.0 - 0.5 * smoothstep(0.28, 0.58, cel_lum(c.rgb));   // on pale hair a line reads twice as strong
-		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), outer, band);
+		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), outer, brim_y, band);
 		v_lift.a = band;
 	} else if (kind == 3 && cel_q.w > 0.0) {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);

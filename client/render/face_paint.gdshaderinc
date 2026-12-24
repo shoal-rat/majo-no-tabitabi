@@ -162,9 +162,11 @@ vec3 face_white(vec3 p) {
 }
 
 // Inside the mouth: wine red in the depth, a rose tongue, ivory teeth (a little over their paint: they stand in the lips' shade).
-// paint: the model's own colours, dark red .. rose, white
-vec3 face_mouth(vec3 paint) {
-	float enamel = smoothstep(0.32, 0.83, min(paint.r, min(paint.g, paint.b)));
+// paint: the model's own colours, dark red .. rose, white; aside: from the middle (m): the row of teeth ends in shade before
+// the corner of the lips
+vec3 face_mouth(vec3 paint, float aside) {
+	float enamel = smoothstep(0.32, 0.83, min(paint.r, min(paint.g, paint.b))) * (1.0 - smoothstep(0.0076, 0.0084, aside));
+	paint = mix(vec3(0.30, 0.05, 0.08), paint, max(1.0 - smoothstep(0.0076, 0.0084, aside), step(paint.g, 0.5)));
 	vec3 soft = vec3(0.072, 0.039, 0.054) + paint.r * (vec3(0.328, 0.110, 0.176) + paint.r * vec3(0.619, 0.219, 0.240));
 	return mix(soft, vec3(1.80, 1.74, 1.67), enamel);
 }
@@ -285,6 +287,10 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4
 	// the turned-in rim of the lids carries on the white in its shade
 	vec2 lid = face_lids((p.x - 0.0145) / 0.039);
 	float inside = smoothstep(-0.00042, -0.00012, min(lid.x - p.y, p.y - lid.y)) * step(0.0145, p.x) * step(p.x, 0.0535);
+	// a thin line under the eye: without it the white is a hole cut into the skin
+	float along = (p.x - 0.0145) / 0.039;
+	float under = 1.0 - smoothstep(0.00045, 0.00095 + 0.5 * fwidth(p.y), abs(lid.y - 0.00035 - p.y));
+	c *= mix(vec3(1.0), vec3(0.55, 0.36, 0.37), 0.72 * under * smoothstep(0.04, 0.34, along) * (1.0 - smoothstep(0.78, 0.98, along)));
 	ink *= 1.0 - inside;
 	vec3 inked = p.y < 1.36 ? base * vec3(0.18, 0.122, 0.14) : base * vec3(0.10, 0.055, 0.085);
 	vec3 rim = mix(vec3(0.60, 0.50, 0.62), vec3(0.86, 0.76, 0.76), smoothstep(0.001, 0.013, lid.x - p.y));
