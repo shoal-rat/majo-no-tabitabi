@@ -106,11 +106,18 @@ func down(x: float, z: float) -> Vector3:
 
 
 func floor_at(x: float, z: float) -> float:
-	if w_at(x, z) < 0.12:
+	var deep := w_at(x, z)
+	if deep < 0.12:
 		return -INF
 	if hole > 0.0 and Vector2(x, z).distance_squared_to(hub) < (hole + 1.0) * (hole + 1.0):
 		return cap
-	return floorf(t_at(x, z) / S) * S
+	return floorf(t_at(x, z) / S) * S - _dive(deep)
+
+
+## At the hill's foot the cut runs out (w goes to 0) and the ground comes up to the paddies: there banks and water bow down
+## under the turf, or their last pieces would lie on the meadow like boards.
+static func _dive(deep: float) -> float:
+	return 0.95 * (1.0 - smoothstep(0.10, 0.44, deep))
 
 
 ## Where the ray from the hub at an angle comes down to height y, going outward from r0 (or -1).
@@ -198,7 +205,7 @@ func _cell(X: PackedFloat32Array, Z: PackedFloat32Array, K: PackedInt32Array, wa
 	if k0 == k1:
 		var o := _v.size()
 		for c in 4:
-			_put(Vector3(X[c], k0 * S, Z[c]), Vector3.UP, WATER, 0.0, k0, 0.0)
+			_put(Vector3(X[c], k0 * S - _dive(w[K[c]]), Z[c]), Vector3.UP, WATER, 0.0, k0, 0.0)
 		_i.append_array(PackedInt32Array([o, o + 1, o + 2, o, o + 2, o + 3]))
 		return
 	for level in range(k0, k1 + 1):
@@ -210,8 +217,10 @@ func _cell(X: PackedFloat32Array, Z: PackedFloat32Array, K: PackedInt32Array, wa
 			var e := (c + 1) & 3
 			var ta := t[K[c]]
 			var tb := t[K[e]]
+			var wa := w[K[c]]
+			var wb := w[K[e]]
 			if ta >= from and ta < to:
-				_put(Vector3(X[c], from, Z[c]), Vector3.UP, WATER, 0.0, level, 0.0)
+				_put(Vector3(X[c], from - _dive(wa), Z[c]), Vector3.UP, WATER, 0.0, level, 0.0)
 			var f0 := (from - ta) / (tb - ta) if ta != tb else -1.0
 			var f1 := (to - ta) / (tb - ta) if ta != tb else -1.0
 			if f1 < f0:
@@ -219,9 +228,9 @@ func _cell(X: PackedFloat32Array, Z: PackedFloat32Array, K: PackedInt32Array, wa
 				f0 = f1
 				f1 = s
 			if f0 > 0.0 and f0 < 1.0:
-				_put(Vector3(lerpf(X[c], X[e], f0), from, lerpf(Z[c], Z[e], f0)), Vector3.UP, WATER, 0.0, level, 0.0)
+				_put(Vector3(lerpf(X[c], X[e], f0), from - _dive(lerpf(wa, wb, f0)), lerpf(Z[c], Z[e], f0)), Vector3.UP, WATER, 0.0, level, 0.0)
 			if f1 > 0.0 and f1 < 1.0:
-				_put(Vector3(lerpf(X[c], X[e], f1), from, lerpf(Z[c], Z[e], f1)), Vector3.UP, WATER, 0.0, level, 0.0)
+				_put(Vector3(lerpf(X[c], X[e], f1), from - _dive(lerpf(wa, wb, f1)), lerpf(Z[c], Z[e], f1)), Vector3.UP, WATER, 0.0, level, 0.0)
 		for q in range(2, _v.size() - o):
 			_i.append_array(PackedInt32Array([o, o + q - 1, o + q]))
 		if walls and level > k0:
@@ -240,7 +249,7 @@ func _wall(X: PackedFloat32Array, Z: PackedFloat32Array, K: PackedInt32Array, le
 		if (ta >= 0.0) == (tb >= 0.0):
 			continue
 		var f := ta / (ta - tb)
-		p.append(Vector3(lerpf(X[c], X[e], f), y, lerpf(Z[c], Z[e], f)))
+		p.append(Vector3(lerpf(X[c], X[e], f), y - _dive(lerpf(w[K[c]], w[K[e]], f)), lerpf(Z[c], Z[e], f)))
 		var d := Vector3(-lerpf(gx[K[c]], gx[K[e]], f), 0.0, -lerpf(gz[K[c]], gz[K[e]], f))
 		n.append(d.normalized() if d.length_squared() > 1e-9 else Vector3.BACK)
 	for q in range(0, p.size() - 1, 2):
