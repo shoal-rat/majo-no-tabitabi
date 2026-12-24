@@ -11,6 +11,7 @@ const CORN := [Color("1c2a86"), Color("3558d6"), Color("86a4fa")]
 const CORN_HEART := Color("5a2a9c")
 const SUN := [Color("d07c12"), Color("f8b81f"), Color("ffe05c")]
 const CUP := [Color("c98a14"), Color("fbd02f"), Color("fff08a")]
+const DAISY := [Color("d9d2bc"), Color("fbf7ea"), Color("ffffff")]
 const STEM := Color("5c8a3a")
 const STALK := Color("7ea04a")
 const BLADE := Color("4f8a3c")
@@ -337,3 +338,53 @@ func _cut_stems(top: float, long: float, n: int) -> void:
 		var low := d * 2.1 + U * (top - long * (0.72 + 0.28 * sin(i * 2.7)))
 		cord(PackedVector3Array([d + U * (top + 0.012), d * 1.35 + U * (top - long * 0.35), low]), 0.0030 + 0.0008 * (i % 3), [STEM, STALK, Color("4b6f36")][i % 3], BASE, 5)
 		bead(low, 0.0032, 0.0012, Color("c6d59a"))
+
+
+# ---- woven rounds ------------------------------------------------------------------------------------------------------
+
+## A round of flowers on its twisted stems, lying in the plane of x and z, r m from the middle to the stems: heads one letter
+## a head (P, C, M, B, or D for an ox-eye daisy). grey: the same thing after a season in the withered sea.
+static func ring(heads: String, r: float, head_r: float, grey := false) -> ArrayMesh:
+	return _once("ring %s %s %s %s" % [heads, r, head_r, grey], func(): return new()._ring(heads, r, head_r, grey))
+
+
+func _ring(heads := "PCB", r := 0.095, head_r := 0.034, grey := false) -> ArrayMesh:
+	for k in 3:                                                                     # three stems wound round each other
+		var path := PackedVector3Array()
+		for i in 41:
+			var a := TAU * i / 40.0
+			var b := a * 7.0 + TAU * k / 3.0
+			path.append(radial(a) * (r + 0.0062 * cos(b) + 0.003 * sin(a * 3.0 + k)) + U * (0.0062 * sin(b) + 0.003 * sin(a * 2.0)))
+		cord(path, 0.0042 - 0.0006 * k, [STEM, STALK, Color("4b6f36")][k], BASE, 4)
+	var n := heads.length()
+	for i in n * 2:                                                                 # a leaf on either side of every head
+		var a := TAU * (i + 0.5) / (n * 2)
+		var out := radial(a)
+		var along := Vector3(out.z, 0, -out.x)
+		var s := 1.0 if i % 2 else -1.0
+		var d := (along * 0.75 + out * 0.65 * s + U * (0.30 + 0.25 * sin(i * 2.1))).normalized()
+		frond(out * r + U * 0.003, d * head_r * (1.25 + 0.25 * sin(i * 3.7)), head_r * 0.30, BLADE if i % 2 else STALK, 0.12, U)
+	for i in n:
+		var a := TAU * i / n + 0.05 * sin(i * 4.3)
+		var out := radial(a)
+		var axis := (U * 0.85 + out * (0.60 + 0.25 * sin(i * 2.6)) + Vector3(out.z, 0, -out.x) * 0.25 * sin(i * 5.1)).normalized()
+		var c := out * (r + 0.004 * sin(i * 1.9)) + U * head_r * 0.42
+		var size := head_r * (1.0 + 0.12 * sin(i * 3.1))
+		match heads[i]:
+			"P":
+				poppy(c, axis, size * 1.10, i + 0.4, 0.85 + 0.2 * sin(i * 1.3))
+			"C":
+				cornflower(c, axis, size, i + 0.4)
+			"M":
+				marigold(c, axis, size, i + 0.4)
+			"B":
+				buttercup(c, axis, size * 0.92, i + 0.4)
+			"D":
+				marigold(c, axis, size * 1.04, i + 0.4, DAISY)
+	shade(0, func(p: Vector3): return smoothstep(-0.012, 0.012, p.y) * 0.5 + 0.5 * smoothstep(-0.02, 0.012, Vector2(p.x, p.z).length() - r + 0.01 + p.y))
+	if grey:                                                                        # the colour gone, the petals shrunk
+		for i in _p.size():
+			var c := _colors[i]
+			var v := lerpf(c.r * 0.35 + c.g * 0.45 + c.b * 0.20, 0.30, 0.45)
+			_colors[i] = Color(v * 1.03, v, v * 0.93)
+	return build()
