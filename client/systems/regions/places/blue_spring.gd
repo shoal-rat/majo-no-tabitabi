@@ -480,15 +480,18 @@ func wake() -> void:
 
 
 # ---- the letter ------------------------------------------------------------------------------------------------------
+## The boat is the save's own record: wherever she is, and whenever the journey is written down, it is where it is. (This runs
+## at every approach, not only when a journey begins.)
 func begin() -> void:
 	var st := state()
-	boat = {"on": false, "s": 0.0, "q": 0.0, "held": 0, "home": false}
-	if st.get("boat") is Dictionary:
-		boat.merge(st.boat, true)
-		boat.held = int(boat.held)
+	if not (st.get("boat") is Dictionary):
+		st["boat"] = {}
+	boat = st.boat
+	boat.merge({"on": false, "s": 0.0, "q": 0.0, "held": 0, "home": false})
+	boat.held = int(boat.held)
 	_vs = 0.0
 	_vq = 0.0
-	_free = 0.0
+	_free = 3.5                                              # set free beside a snag and saved there: it gets clear of it
 	hand()
 	_place_boat(0.0)
 	for n in _lit:
@@ -534,17 +537,12 @@ func launch() -> void:
 			least = d
 			best = float(i)
 	var w := way(best)
-	boat = {"on": true, "s": best, "q": (LAUNCH - at_course(best, 0.0)).dot(Vector2(-w.y, w.x)), "held": 0, "home": false}
+	boat.merge({"on": true, "s": best, "q": (LAUNCH - at_course(best, 0.0)).dot(Vector2(-w.y, w.x)), "held": 0, "home": false}, true)
 	_vs = 0.0
 	_vq = 0.0
 	_free = 3.0
 	_told = false
-	_keep()
 	_place_boat(0.0)
-
-
-func _keep() -> void:
-	state()["boat"] = {"on": boat.on, "s": snappedf(boat.s, 0.1), "q": snappedf(boat.q, 0.1), "held": boat.held, "home": boat.home}
 
 
 func _look() -> void:
@@ -578,7 +576,6 @@ func push(dir: Vector2, strength: float) -> void:
 	if boat.held != 0:
 		boat.held = 0
 		_free = 3.5
-		_keep()
 	var c2 := at_course(boat.s, boat.q)
 	var ws = G.sys("water")
 	if ws:
@@ -635,7 +632,6 @@ func _caught(by: int) -> void:
 	boat.held = by
 	_vs = 0.0
 	_vq = 0.0
-	_keep()
 	if not _told:
 		_told = true
 		say("held")
@@ -680,7 +676,6 @@ func _arrived() -> void:
 	boat.home = true
 	var st := state()
 	st["sent"] = int(st.get("sent", 0)) + 1
-	_keep()
 	var p := Vector3(BRIDGE_X, 1.4, at_course(_end, boat.q).y)
 	for i in 5:
 		sound("bell_small", p + Vector3(0, 0, i - 2.0), 0.5, [1.0, 1.25, 1.5, 1.875, 2.0][i], 0.16 * i)

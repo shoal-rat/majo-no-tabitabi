@@ -43,6 +43,9 @@ var skim := false
 const Immersion := preload("res://systems/physics/immersion.gd")
 var camps_enabled := true
 var wildlife_enabled := true    # web wildlifeEnabled: the world's animals (wildlife.gd)
+var hush := false               # her steps make no sound (campfire brew "soft")
+var fed_beasts := false         # wild beasts let her be (campfire brew "feed")
+var veiled := false             # nobody sees her while she stands still (knot "heron")
 var force_armed := false
 var time := 0.0
 var frame := 0
@@ -133,6 +136,7 @@ func setup() -> void:
 		for e in enemies:
 			if not e.persistent:
 				e.aggro = false)
+	G.on("wheel:open", func(_e): _stopped = false)      # its slow motion takes over; the end of a hit-stop must not end that
 	G.on("element:applied", _on_element_applied)
 	G.on("spell:rustle", CombatTypes.hear)
 	G.on("save:collect", _on_save_collect)
@@ -567,11 +571,10 @@ func spawn_pickup(kind: String, pos: Vector3, n: int) -> void:
 	G.emit("combat:drop", {"kind": kind, "pos": pos, "n": n})
 
 
+## How light it is out of doors: 1 by day, 0 at night, nearly 0 under the eclipse.
 func _env_light() -> float:
 	var sk = G.sys("sky")
-	if sk and "light" in sk:
-		return float(sk.light)
-	return 1.0
+	return float(sk.weather.get("sunlight", 1.0)) if sk else 1.0
 
 
 # ---- story entry points (docs/systems/combat.md "Story") ---------------------------------------------------------------

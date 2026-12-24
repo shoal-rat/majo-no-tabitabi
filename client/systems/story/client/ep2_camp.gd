@@ -3,12 +3,13 @@ extends RefCounted
 ##   c_e2_campFire    three dry branches into the old fire ring with the star thread, then a small fire on them (a big
 ##                    one sets the grass alight: put it out with water); ledger ep2_fire, ep2_grass
 ##   c_e2_campSupper  bread toasted on a stick (how close she holds it decides golden, burnt or raw: ep2_toast), the
-##                    spare hat, the volume she packed (chapter one's ep1_volume), the stars
+##                    spare hat, the book she packed (chapter one's ep1_volume), the stars
 ##   c_e2_campNote    the travel journal's first page (three openings: ep2_note, journal note c_e2_note_<a|b|c>), dawn
 ## Fail forward: hints after 3 misses, wider after 5; any result goes on.
 
 const X = preload("res://systems/story/client/ep2_lib.gd")
 
+const BOOKS := ["nicole", "herbs", "theory", "stars", "diary"]   # what she may have packed (c_e1_pack)
 const RING_R := 1.45       # a branch inside the stones
 const LIGHT_R := 2.2       # a fire landing this close lights the stack
 const EDGE := Vector2(1.0, 1.9)   # toasting: closer than .x is too hot, beyond .y not hot enough
@@ -267,8 +268,8 @@ static func _supper(S, ok: Callable) -> void:
 	await X.say("c_e2_campSupper_hat")
 	if not ok.call():
 		return
-	var vol := clampi(int(X.ep1("volume", 1)), 1, 5)
-	await X.say("c_e2_campSupper_vol%d" % vol)
+	var book = X.ep1("volume")          # the word of her choice at home (c_e1_pack); an old save may have a number
+	await X.say("c_e2_campSupper_" + (book if book is String and book in BOOKS else "vol%d" % clampi(int(book) if book is int or book is float else 1, 1, 5)))
 	if not ok.call():
 		return
 	# the stars: the view tips up to the sky

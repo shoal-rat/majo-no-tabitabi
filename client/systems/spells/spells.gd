@@ -34,6 +34,12 @@ var fusions
 var arts
 var sources                          # sources.gd: where the five extra arts come from
 var time := 0.0
+## what the knots on her broom have changed (systems/knots): the next gust costs nothing; the element of a bolt she sent
+## back lies on her next lent_n charms; the charms' pause times charm_k
+var free_gust := false
+var lent := ""
+var lent_n := 0
+var charm_k := 1.0
 var time_bubbles: Array = []
 var timers: Array = []
 ## where she aims: {point, dir, target (a foe / reactor under the crosshair or locked), body} — mirrored to player.aim
@@ -60,6 +66,7 @@ var _beam = null
 var _guard_h = null
 var _guard_wait := false
 var _cd := {}
+var _away := {}                 # element -> time it is hers again (stolen: hold_back)
 var _pending: Array = []
 var _toast_t := {}
 var _gauge_full_shown := false
@@ -434,11 +441,7 @@ func _break_gesture(event) -> void:
 		arts.stop_guard()
 		_guard_h = null
 	for q in _pending:
-		if q.cost > 0.0:
-			p.add_mana(q.cost)
-		_cd.erase(q.id + ":" + q.form)
-		if q.id == "kinkan":
-			gauge = 1.0
+		_refund(q)
 	_pending.clear()
 	_stop_beam()
 	_stop_charge()
@@ -453,6 +456,18 @@ func _break_gesture(event) -> void:
 		if interrupted:
 			p.face_aim_t = 0.0
 			p.face_yaw = null
+
+
+## A gesture that was cut before anything left her hand costs nothing.
+func _refund(q: Dictionary) -> void:
+	var p = G.sys("player")
+	if p and q.cost > 0.0:
+		p.add_mana(q.cost)
+	elif q.id == "wind":             # it was the free one (systems/knots)
+		free_gust = true
+	_cd.erase(q.id + ":" + q.form)
+	if q.id == "kinkan":
+		gauge = 1.0
 
 
 func _on_died(_e) -> void:
@@ -770,22 +785,27 @@ static func _spd(d: Dictionary) -> float:
 
 
 func cooldown(id: String, form := "small") -> float:
-	return maxf(0.0, float(_cd.get(id + ":" + form, 0.0)) - time)
+	return maxf(0.0, maxf(float(_cd.get(id + ":" + form, 0.0)), float(_away.get(id, 0.0))) - time)
+
+
+## The spell can be cast again at once, if the element is in her hands.
+func ready_again(id: String, form := "small") -> void:
+	_cd.erase(id + ":" + form)
 
 
 ## An element that is out of her hands for a while (somebody took it); give_back ends it early.
 func hold_back(id: String, sec: float) -> void:
-	for form: String in ["small", "big"]:
-		_cd[id + ":" + form] = maxf(float(_cd.get(id + ":" + form, 0.0)), time + sec)
+	_away[id] = maxf(float(_away.get(id, 0.0)), time + sec)
 	if _queued == id:
 		_clear_input()
 	if _charge_id == id:
 		cancel_charge()
 
 
-func give_back(id: String, forms := ["small", "big"]) -> void:
-	for form: String in forms:
-		_cd.erase(id + ":" + form)
+func give_back(id: String) -> void:
+	_away.erase(id)
+	ready_again(id, "small")
+	ready_again(id, "big")
 
 
 func _can_act() -> bool:
@@ -845,13 +865,16 @@ func try_cast(id: String, form := "small", silent := false):
 		if not silent:
 			toast("cranesOut")
 		return null
-	if float(f.cost) > 0.0 and not P.spend_mana(float(f.cost)):
+	var cost := 0.0 if id == "wind" and free_gust else float(f.cost)
+	if cost > 0.0 and not P.spend_mana(cost):
 		if not silent:
 			toast("noMana")
 		return null
+	if id == "wind":
+		free_gust = false
 	if id == "kinkan":
 		gauge = 0.0
-	_cd[id + ":" + form] = time + float(f.cd)
+	_cd[id + ":" + form] = time + float(f.cd) * (charm_k if id == "charm" else 1.0)
 	var plan := _plan(id, form, def, f) if f.has("anim") else {"delay": 0.0}
 	if plan.get("anim", "") != "":
 		var ao := {"face_aim": true}
@@ -860,9 +883,9 @@ func try_cast(id: String, form := "small", silent := false):
 		P.play_action(plan.anim, ao)
 	if float(plan.delay) > 0.02:
 		_cue("windup", id, form)
-		_pending.append({"t": float(plan.delay), "id": id, "form": form, "cost": float(f.cost)})
+		_pending.append({"t": float(plan.delay), "id": id, "form": form, "cost": cost})
 		return {"pending": true, "spell": id, "form": form, "alive": true}
-	return _fire(id, form, float(f.cost))
+	return _fire(id, form, cost)
 
 
 func _fire(id: String, form: String, cost: float) -> Dictionary:
@@ -1317,12 +1340,13 @@ func _physics_process(dt: float) -> void:
 		_pending.remove_at(i)
 		if not P.dead and G.mode == "play":
 			_fire(q.id, q.form, q.cost)
+		else:                            # a talk or a scene has opened during the gesture
+			_refund(q)
 	if not _can_act():
 		_clear_input()
 		if charging:
 			_stop_charge()
-		if _beam != null and (P.dead or G.mode != "play"):
-			_stop_beam()
+		_stop_beam()
 		if _guard_h != null and (P.dead or not inp.held("guard")):
 			arts.stop_guard()
 			_guard_h = null
@@ -1344,6 +1368,9 @@ func _physics_process(dt: float) -> void:
 		_clear_input()
 		if charging:
 			_stop_charge()
+		if _beam != null:
+			_stop_beam()
+			P.play_action("cast_end")
 		if _guard_h != null:
 			arts.stop_guard()
 			_guard_h = null
@@ -1388,7 +1415,7 @@ func _physics_process(dt: float) -> void:
 		_charm_t -= dt
 		if _charm_t <= 0.00001 and cooldown("charm") <= 0.0:
 			_tap = false
-			_charm_t = CHARM_RATE
+			_charm_t = CHARM_RATE * charm_k
 			_request("charm")
 	if casting:
 		if arts.holds_for("player"):

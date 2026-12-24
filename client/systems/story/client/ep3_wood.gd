@@ -205,9 +205,7 @@ func reset(k: String, restore: bool) -> void:
 	if day1:
 		_build1()
 	if g1:
-		g1.visible = day1
-		for b in [curtain_body, boughs_body]:
-			X.props.set_solid(b, day1)
+		X.props.stand(g1, day1)
 	if day1 and k in ["c_e3_moss"] and not X.done("e3_moss"):
 		_spawn_lintel()
 	elif not (k == "c_e3_moss"):
@@ -551,7 +549,7 @@ func reset2(k: String, _restore: bool) -> void:
 	if day2:
 		_build2()
 	if g2:
-		g2.visible = day2
+		X.props.stand(g2, day2)
 	for w in walls:
 		w.burnt = false
 		w.wait = 0.0

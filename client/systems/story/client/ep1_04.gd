@@ -44,7 +44,6 @@ static func _breakfast(B, id: String, ok: Callable) -> void:
 	if not ok.call():
 		return
 	var protest: bool = r.get("choice") != null and int(r.choice) == 1
-	B.ladd("ep1_protests" if protest else "ep1_endured")
 	if id == "c_e1_day9" and seated and not protest:
 		meal.plate.start(B.P().actor, "slide")
 	if protest and row[2]:
@@ -53,7 +52,11 @@ static func _breakfast(B, id: String, ok: Callable) -> void:
 		await B.say(id + "e")
 	if ok.call():
 		await B.say(id + "End")
-	if seated and ok.call():
+	if not ok.call():
+		return
+	# counted once she has got up: a breakfast that was left in the middle is eaten again
+	B.ladd("ep1_protests" if protest else "ep1_endured")
+	if seated:
 		B.P().stage_seat()
 
 

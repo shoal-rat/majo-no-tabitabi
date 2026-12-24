@@ -51,6 +51,8 @@ func tick(dt: float) -> void:
 			r.l.remove()
 			_held.erase(r.l)
 			_lights.erase(r)
+		else:
+			r.l.energy = 1.6 * x       # it grows with the night
 	for i in want:
 		if not _lights.any(func(r): return r.i == i):
 			var l = light(_nodes[i].get_node("Lantern").global_position, Color("#ffb45e"), 1.6 * x, 8.0)

@@ -115,6 +115,8 @@ Events (web names):
   `guarding`, `beaming`, `aim` (below), `state()`.
 - `knows(id) -> bool`, `level(id) -> int` (0 | 1 | 2), `learn(id, level := 1, silent := false)`, `learn_all()`
   (`--allspells`), `select(id)`, `cycle(step)`, `cooldown(id, form := "small") -> float`.
+- `hold_back(id, sec)` takes an element out of her hands (Crowfeather's theft), `give_back(id)` ends that early;
+  `ready_again(id, form)` only ends the cooldown (a narrow dodge), a stolen element stays stolen.
 - `try_cast(id, form := "small", silent := false)` — her cast with all the web tryCast rules (knows, level 2 for big,
   cooldown, mana, gauge, the gesture); returns the handle or null.
 - `cast(id, form := "small", o := {}) -> Dictionary` — the raw effect, no checks; the same path for foes. `o`:
@@ -123,6 +125,8 @@ Events (web names):
   target | point, speed = 13, size = .45, radius, color, team = enemy, owner | caster, damage = 10, power = 1, life = 4,
   turn, gravity, pierce, shape, impact, expire, splash = 1.2, burst, ground, trail, emitter, spell, form, data}`.
   Returns the `Proj` or null. It flies, homes, clashes and is guarded / reflected like any spell.
+- `free_gust` (a wind spell for which her next cast pays nothing), `lent`, `lent_n` (the element her next charms carry) and
+  `charm_k` (the pause between two of them, times this): set by [her knots](knots.md), used up by the cast.
 - `clash(a, b)` two projectiles; `clash_shot(proj, shot)` one of hers against a combat shot (combat calls it, or
   projectiles finds the pair itself in `combat.shots`); `guard_check(proj, a, b) -> bool`.
 - `beam_start(c) -> {alive, stop: Callable}` — 天照: `combat.beam_start(cfg)` when combat has it (cfg `"mana": false`:
@@ -239,7 +243,7 @@ and live water entry. The player now uses the elemental stride multiplier in her
 
 ## Casting response
 
-An ordinary charm uses a 205 ms source clip window with a short fade. It can chain at the original rate of three per second. A held element follows actual charge progress. Strong gestures use a larger shoulder wind-up and wrist recoil after the release mark. An unguarded hit or a dodge interrupts the pose, beam, channel and any pending release. Only a spell still waiting for its release frame returns its reserved mana, cooldown and any committed gauge. Projectiles already launched continue. A press during a dodge can carry into recovery and still respects the gameplay cooldown. Damage over time and guarded hits leave the gesture alone.
+An ordinary charm uses a 205 ms source clip window with a short fade. It can chain at the original rate of three per second. A held element follows actual charge progress. Strong gestures use a larger shoulder wind-up and wrist recoil after the release mark. An unguarded hit or a dodge interrupts the pose, beam, channel and any pending release. A spell still waiting for its release frame, cut like this or by a talk or a scene, returns its reserved mana, cooldown and any committed gauge. The held beam ends with whatever takes her hands: a wall, the thread, the light turned back. Projectiles already launched continue. A press during a dodge can carry into recovery and still respects the gameplay cooldown. Damage over time and guarded hits leave the gesture alone.
 
 A press and release within one physics tick can fire a charm or quick spell. A charm tap or
 an elemental release within 120 ms of recovery can wait once. It spends mana and starts the

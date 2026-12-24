@@ -71,6 +71,7 @@ var _cast_t := -1e9
 var _breath := 0                # counts up when words are cut off (say() looks whether it still may)
 var _late := false             # the hours are passing that the story's afternoon is away
 var _mood := ""                # the music a node has asked for, while it plays
+var _asleep := 0               # frames of a journey until it goes on here (start() comes before it is on)
 
 
 func setup() -> void:
@@ -145,13 +146,27 @@ func start(_loaded = null) -> void:
 	if W and "day_runs" in W:
 		W.day_runs = false
 	_run_day(st.list.values().any(func(r): return str(r.get("s")) == "active"))
-	for id in st.list:
-		var r: Dictionary = st.list[id]
+	# flow.gd starts every system before the journey is on. Only then has the sky the saved hour (weather.gd, a frame
+	# later at most), and only then is anybody about
+	_asleep = 0 if has_journey() else 2
+	if _asleep == 0:
+		_go_on()
+	dirty()
+
+
+## Everybody takes their place, then what is under way goes on where it stood.
+func _go_on() -> void:
+	var list: Dictionary = bstate().list
+	for id in list:
+		var r: Dictionary = list[id]
 		if str(r.get("s")) == "active":
 			if quests.has(id) and quests[id].nodes.has(str(r.get("n", ""))):
-				_put_run(id, r).enter(str(r.n), true)
+				_put_run(id, r).node = str(r.n)      # people ask how far their story is before it is set up again
 			else:
 				r["s"] = "lapsed"   # its data is gone: the offer may come again
+	people.settle()
+	for r in _live:
+		r.enter(r.node, true)
 	dirty()
 
 
@@ -621,7 +636,8 @@ func _clear_away(things: Array) -> void:
 
 ## Game hours pass while she waits: the dark screen, the sun's place, the byways' clock. The clouds stay as they were.
 ## `meanwhile` is done in the dark; she stands (or hovers) and nothing gets at her until it is light again.
-func rest(hours: float, meanwhile := Callable()) -> void:
+## `seen`: instead of the dark the hours go by before her eyes; awaited, called with what sets the sky's clock (0 .. 1).
+func rest(hours: float, meanwhile := Callable(), seen := Callable()) -> void:
 	var sv = G.sys("save")
 	if sv == null or hours <= 0.0:
 		return
@@ -631,12 +647,16 @@ func rest(hours: float, meanwhile := Callable()) -> void:
 	var still := dark and G.mode == "play"
 	if still:
 		G.mode = "cutscene"
-	if dark:
+	var from := float(sv.flags().get("journey_sun_offset", 0.0))
+	if seen.is_valid():
+		dark = false
+		await seen.call(func(k: float): _set_offset(from + hours * 60.0 * k))
+	elif dark:
 		await ui.fade(1.0, 0.7)
 	if meanwhile.is_valid():
 		meanwhile.call()
 	marks.wake()
-	_set_offset(float(sv.flags().get("journey_sun_offset", 0.0)) + hours * 60.0)
+	_set_offset(from + hours * 60.0)
 	bstate().slept = float(bstate().slept) + hours * 60.0
 	people.reset_spots()
 	_offer_t = 0.0
@@ -746,6 +766,11 @@ func _process(dt: float) -> void:
 		Lens.off()
 	if people == null or not has_journey():
 		return
+	if _asleep > 0:
+		_asleep -= 1
+		if _asleep > 0:
+			return
+		_go_on()
 	time += dt
 	if mode != "play" and mode != "talk" and mode != "cutscene":
 		return

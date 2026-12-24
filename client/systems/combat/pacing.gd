@@ -227,8 +227,8 @@ static func reward(C, from: Vector3, mana: float) -> void:
 	var S = G.sys("spells")
 	if P == null or P.dead or C.spar.active:
 		return
-	if S and S.get("selected") != null and S.has_method("give_back"):
-		S.give_back(str(S.selected), ["small"])
+	if S and S.get("selected") != null and S.has_method("ready_again"):
+		S.ready_again(str(S.selected), "small")
 	if not P.has_method("add_mana") or P.mana >= P.max_mana - 0.5:
 		return
 	P.add_mana(mana)

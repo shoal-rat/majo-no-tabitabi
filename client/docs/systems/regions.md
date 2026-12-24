@@ -119,7 +119,7 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
     var R = G.sys("regions")
     R.at(x, z)       the region whose ground it is, "" outside        R.share(id)   how much she stands in it, 0..1, eased
     R.place(id)      its script                                       R.state(id)   what is saved for it: {seen, done, …}
-    events: region:arrive {id, first} · region:done {id}
+    events: region:arrive {id, first} · region:done {id, pay}
 
 | in a place script | use |
 |---|---|
@@ -132,7 +132,10 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `pool(x, z, r, level)` | still water at its own height |
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
 | `guests(kind, spots, from, to)` | small life that belongs here: cranes, dragonflies, frogs, glowmoths, gulls … by the clock |
-| `state()`, `done()` | the save's row; done() tells the quest and reward layer once |
+| `state()`, `done()` | the save's row; done() is the end of the place's own task, once: it pays her (`regions.gd PAY`: 40 for a shaped land, 20 for a site with a name, 6 for a small thing beside a path; `pay` in the row for another sum) and sends `region:done {id, pay}` |
+| `numbers(key)` | a list of indices in that row (found, fitted, gone out), as ints also after a load |
+| `today()`, `clock()` | the number of the game day, the shops' own count, and the seconds so far: waited hours are in both |
+| `begin()` | runs at every approach and after a load, so it reads what `state()` says and resets nothing she has in hand |
 
 Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 22 straw thatch (`render/thatch.gdshaderinc`), 30 dry
 stone (`render/drystone.gdshaderinc`), 31 a painted board under a roof, with a little light of its own. Sawn wood is 9
@@ -143,7 +146,8 @@ long way of each and no two are of one piece; a surface made with `face` gets th
 `far()` and `near()` run on a worker thread while tests and captures wait for it on the main thread. So they must not `load()`
 anything and must not ask a mesh for its arrays (`get_mesh_arrays` of a SphereMesh, `surface_get_arrays`): both wait for the main
 thread, and the two stand still for good. Load in `make_materials()`; `orb()` and `band()` make small round shapes,
-`normal_at(x, z)` tells how the ground leans and `lying(n, yaw)` lays a thing down on it.
+`tube(r, high, sides)` a round wall, `sheet(frame, size)` one square with its UV, `mist_sheets(mid, wide, ups, few)` the layers
+`render/fen_mist.gdshader` lies on; `normal_at(x, z)` tells how the ground leans and `lying(n, yaw)` lays a thing down on it.
 
 `data/regions.json` is written by hand: for each region `air`, `ways` (lines the woods keep open) and `trees`
 ([x, z, species, height]) that belong to its places; `tools/map/gen-woods.mjs` reads the last two. `air` is `fog`, how many times
@@ -288,7 +292,7 @@ drawing that can be walked in one stroke, every line once, from two of its stars
 go again line by line; after two of them the stars to begin at wear a ring. A figure that is whole goes back up into the sky and
 stays there, and a third of the lamps in the tree below take fire; after the third the tree above wears leaves of light every
 night. The hut on stilts keeps the night log that tells of it, a spyglass that names the figure still missing, and a bench on
-which one may wait for the dusk (it moves the clock, not the days played). It is walked, not flown: from the broom no star
+which one may wait for the dusk (byways `rest_until()`: the hours pass for everything). It is walked, not flown: from the broom no star
 answers.
 
 ### Smaller places
@@ -330,9 +334,10 @@ vertex alpha says how much sand lies there, thinning out in grains.
 
 ### Waysides
 
-Six kinds of small things beside the paths and roads, four of each: rows with a `script` and `k` (0 to 3, which of the four).
+Small things beside the paths and roads: six kinds, four of each, and eight fires. Rows with a `script` and `k` (which of its kind).
 They extend `wayside.gd`, greet nobody and stand on no chart. The first time she comes close one line says what she sees
-(`regions.<kind>.meet`); each can be done once and keeps its state, the fourth of a kind has a line for all four (`all`).
+(`regions.<kind>.meet`; the eight fires have one each, `meet.1` to `meet.7`); each can be done once and keeps its state, the
+fourth of a kind has a line for all four (`all`).
 
 | kind | what it is | what one does | learned from |
 |---|---|---|---|
@@ -342,6 +347,7 @@ They extend `wayside.gd`, greet nobody and stand on no chart. The first time she
 | old_sky | a round water in a ring of stones that is a day behind | by day it shows the stars, by night a blue sky (`render/old_sky.gdshader`); a hand in the water brings up one star | the dew ponds of Sussex, the mirror basins of Kyoto |
 | hum_stone | a holed stone | a gust through the hole makes it sing one of four lines of a tune (`systems/audio/stone_song.gd`), its carved notes light up in turn; when all four are awake each sings all of it. The holes frame the crater, the table mountain, the western sea and the lake | Mên-an-Tol, the Blowing Stone |
 | milestone | an old stone with a face | one question a day, answered truthfully: the nearest place she has not seen, where the next post's paths lead, or its own story. Each has a word for one of the others | the ichirizuka of the Tōkaidō, dōsojin |
+| fireside | a shelter under turf, open to a fire with a kettle, a rack of split wood, a striped pennant 5.6 m up | sits down at it ([campfire](campfire.md)); reads what is scratched into the lid; picks glowshrooms after dark at the even ones, sunflower seeds by day at the odd ones, two a day. Eight of them; on her map once she has been near | the laavu of the Finnish hiking paths |
 
 A new one is a row and nothing else, unless it is a new kind. The site has to be even ground (0.9 m in 2 m at most). Keys of a
 row beside `site`, `script` and `k`: `yaw`, `trees`, `ways`, `open` (no trunk within so many metres), `glades` (`[x, z, r]`, the same elsewhere), `clear` (a floor:
@@ -352,6 +358,14 @@ Stones that stand in the open wear `render/field_stone.gdshader` (`stone()` in `
 above the ground they are): three painted tones, cracks that end, lichens in soft lobes, rain marks, moss where water stays.
 Vertex alpha says how rough it is: 1 weathered, 0 worn smooth by hands or feet. The door's pane reads the finished opaque
 picture; crowns (alpha to coverage) are not in it yet and stand black there, so the pane paints those itself.
+
+### Cords beside the way
+
+Six rows `chain_*` stand at six landmarks and hold the things of the [chains](wilds.md#chains). Their scripts extend `chain.gd`, which
+extends `wayside.gd`: the cord with its knots, what the hand reads there, the step that is lost. Keys beside `site`, `script`
+and `yaw` (that of the landmark, so that both have one plan): `cord` (`[x, z, yaw]` in that plan), `bare` (`[[x, z, r, stop], …]`
+in that plan: no flower stands within r, and her fire does not run off through the meadow within stop), and `top` and `water`,
+two heights that nothing else knows. A script overrides `begun()`, `settle_in()`, `lost(i)` and `finale()`, and calls `hear(on, at)`.
 
 ### Tors and rocking stones
 

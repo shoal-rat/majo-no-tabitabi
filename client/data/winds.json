@@ -22,13 +22,13 @@
   {"id": "vale_head", "p": [-300, 620], "r": 26, "h": 160, "birds": "gull", "n": 10, "drift": "petal"},
   {"id": "crag", "p": [-700, -330], "r": 28, "h": 180, "birds": "crow", "n": 10, "drift": "seed"},
   {"id": "cliff", "p": [-1100, 520], "r": 28, "h": 170, "birds": "gull", "n": 12, "drift": "petal"},
-  {"id": "pass", "p": [-1235, -286], "r": 28, "h": 180, "birds": "eagle", "n": 8, "drift": "seed"},
+  {"id": "pass", "p": [-1295, -301], "r": 28, "h": 180, "birds": "eagle", "n": 8, "drift": "seed"},
   {"id": "flower", "p": [-1330, 255], "r": 32, "h": 180, "birds": "crane", "n": 10, "drift": "petal"},
   {"id": "moor_west", "p": [-1500, -470], "r": 28, "h": 180, "birds": "crow", "n": 10, "drift": "heather"},
   {"id": "bath", "p": [-1440, -1022], "r": 22, "h": 150, "birds": "crow", "n": 9, "drift": "leaf", "own": true},
   {"id": "crown", "p": [-1680, -1060], "r": 34, "h": 200, "birds": "eagle", "n": 9, "drift": "ash", "own": true},
   {"id": "bee", "p": [-1700, -180], "r": 26, "h": 170, "birds": "eagle", "n": 8, "drift": "petal"},
-  {"id": "beacon", "p": [-2070, -900], "r": 28, "h": 200, "birds": "gull", "n": 11, "drift": "seed"},
+  {"id": "beacon", "p": [-2115, -870], "r": 28, "h": 200, "birds": "gull", "n": 11, "drift": "seed"},
   {"id": "roofs", "p": [-2160, -560], "r": 32, "h": 130, "birds": "crow", "n": 12, "drift": "leaf", "base": 62},
   {"id": "mills", "p": [2205, -436], "r": 11, "h": 48, "birds": "swallow", "n": 7, "drift": "chaff", "own": true, "mark": "mill_song"}
  ]

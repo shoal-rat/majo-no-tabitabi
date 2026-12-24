@@ -1,15 +1,16 @@
-# Wilds: stray stars, landmarks, lookouts, the 17 puzzles; collect: pickups, growth levels, food
+# Wilds: stray stars, landmarks, lookouts, puzzles; collect: pickups, growth levels, food
 
 Round 3 port of the open country's exploration layer (web `src/gameplay/wilds.js`, `wilds-puzzles.js`, `pickups.js`,
 the `applyUpgrade` / `useItem` half of `gameplay.js`; data `src/data/wilds.js`, `src/data/items.js`; words
 `gameplay.wilds.*`; web `docs/api/gameplay.md`; acceptance `tools/acceptance/journey-activities.mjs` part 1).
-Same rules, numbers and words as the web 2.1.0. Every puzzle is answered by the element system's own reactions,
-never by a scripted key.
+Same rules, numbers and words as the web 2.1.0; the six [chains](#chains) are this client's own. Every puzzle is answered by
+the element system's own reactions, never by a scripted key.
 
 | Script | What |
 |---|---|
 | `systems/wilds/wilds.gd` | `G.sys("wilds")`: stray stars, far glints, star rewards, landmark discovery, cairns, perches, map markers, the Travel Sights journal |
-| `systems/wilds/puzzles.gd` | the 17 landmark puzzles (8 kinds), their chests and loot; created by wilds as `wilds.puzzles` |
+| `systems/wilds/puzzles.gd` | the 17 landmark puzzles (8 kinds) and the boxes of the chains, their chests and loot; created by wilds as `wilds.puzzles` |
+| `systems/wilds/chain_rules.gd`, `systems/regions/chain.gd`, `systems/regions/places/chain_*.gd` | [chains](#chains): the rule, what all six share, the six |
 | `systems/wilds/props.gd` | static drawing helpers: glow materials, gem / heart meshes, sculpted LOD props, the chest, flames, colliders |
 | `systems/wilds/glint.gdshader` | the far star glint: a pixel-sized cross billboard, faded in by distance |
 | `systems/wilds/rune.gdshader` | the stone circle's rune bands |
@@ -36,7 +37,7 @@ not saved, as on the web: they are physical and happen again.
 | star drawing | gem (3 layers) spinning within 220 m; far glint 12–21 px, fades in 14–40 m, out 420–900 m | same; one MultiMesh for gems, one for glints |
 | star rewards | every 6 (`STAR_STEP`): 8 rows, 380 stardust, broom / charm / mana / hp levels at 12 / 24 / 36 / 48, a line of 「漏星魔女的手记」 | same |
 | discovery | first visit (inside landmark radius + 18 m, \|dy\| < 140, checked every 0.3 s): toast or banner (large landmarks, not during a boss), map pin, +5 stardust (`FIND_DUST`) | banked at the moment of discovery, including at flight speed |
-| cairns | 5, 「添一块石头」 (interact 2.8 m), +10 stardust (`CAIRN_DUST`), marks the stars within 700 m (`CAIRN_REACH`) 1.4 s later | same |
+| cairns | 5, 「添一块石头」 (interact 2.8 m), +10 stardust (`CAIRN_DUST`), marks the stars within 700 m (`CAIRN_REACH`), the word of it 1.4 s later | same |
 | perches | 4 high points (`PERCHES`: tower, lighthouse, keep 950 m; aqueduct 700 m) mark the stars in reach | same, checked every 0.5 s |
 | Travel Sights | 6 regions (coast moor heart crags vale west): places found, stars, chests per region | same, `journal()` feeds the ui's menu |
 | chests | interact 2.7 m, a hint until solved, 「打开匣子」 after; props drawn within 260 m | same |
@@ -55,6 +56,32 @@ Puzzles (web `wilds-puzzles.js`):
 | circle (1) | water the 13 stones, then one thunder strike | dry stones are immune to thunder; all 13 charged inside 1.5 s → the chest rises 1.4 m |
 | wheel (2) | wind gusts spin the wheel | each hit adds 1.15 × max(0.7, power); spin ≥ 2.8 → the lid lifts |
 | lantern (3) | fire warms the sky lantern | it rises and drifts on the wind, settles somewhere it can be reached; caught within 2.6 m (+0.6 on the broom), never lost |
+
+## Chains
+
+A cord hangs between two posts beside the way, one knot in it for each thing that has to happen here, one after the other. A
+knot begins to glow when its thing holds, with a bell a little higher each time. What comes at the wrong time, or too late,
+lets the last one go dark again and no other. A look at the cord says in one line what the next knot is about. When all of
+them glow a box comes up out of the ground (90 stardust and one thing for the [kettle](campfire.md); the first three she
+opens hold a [knot](knots.md) too), and what she has set going there goes on for good.
+
+| place | steps | another way | what stays |
+|---|---|---|---|
+| 西野石棚 `chain_dolmen` | the stone bowl in the mouth steams, in the steam stand three signs; thunder on the three ringed stones in that order (3, 1, 2) | rain and a wet morning make the bowl steam by themselves | the rings glow, and the signs come back with every rain |
+| 西原农庄 `chain_vanes` | three boards of sailcloth, turned by eighths, until one breath goes horn, board, board, board, wheel | her gust, the draught of her boosting broom, or the squall that comes every 13 s | the pump runs, the trough is full |
+| 远西石堆 `chain_fires` | three baskets of fire in a wind that never stops: each needs 8 s in the lee until its coals are white | a pillar of earth to windward, a plank, or she stands there herself | three fires by night |
+| 西岸石堆 `chain_slates` | three slates wet at once under the moon; she throws herself from one to the next and into the glass float on the cairn | the night after rain, or a moon of her own, by day too | the glass shines, and on clear nights the way of the light |
+| 海边栈桥 `chain_bell` | the star thread pulls the drowned bell up as far as the water; ice under it; pull again; ring it | anything that floats will bear it; any knock will ring it | the bell hangs and rings when the wind gets up, the lighthouse has answered |
+| 芦苇池 `chain_frogs` | warm water, fog; a frog calls from one of five stones and jumps on when she has found him, three times | rain brings him out as well; his throat lights up when he calls and throws rings that can be seen in the fog | he sings with all the others every evening |
+
+The rule (`Chain.hear(on, at)`, `Chain.tick(dt)`) and the two calculations (`stream`: where a breath of wind goes between boards;
+`in_lee`: whether something stands to windward) are in `chain_rules.gd`, without a world. A row of `data/wilds_extra.json` has the
+steps, the box and the pay; the row of the same id in `data/regions.json` has the place, which builds the things and calls
+`hear()`. `puzzles.gd` keeps the state (`state.wilds.puzzles`) and the box. Loose steps are in no save.
+
+Learned from: *quipu* and the knotted strings children were given for errands; the cup marks of Kilmartin Glen, which show
+when they are wet; Frisian *tjasker* pumps; the three fires on the dunes of Jutland; the slate fences of Penrhyn; the bell of
+Rungholt; the ponds of Ōmi.
 
 ## Eating
 
@@ -109,8 +136,9 @@ returns its key, `drop_stock` takes it away again. Such rows are saved.
 `state.shop = {day, sold: {"shop.key": n}, extra: {shop: {key: row}}, city, met, fed, treated, talked, told}`, every field
 optional; old saves start without it.
 
-Everything that is paid once (the table below, the errands, 30 at each of the seven places of the [arts](arts.md)) comes to
-about 3,300 stardust; the four upgrades cost 5,940 up to level 5. So the order in which she buys them is a choice.
+Everything that is paid once (the table below, the errands, the regions' own tasks, 30 at each of the seven places of the
+[arts](arts.md)) comes to about 4,940 stardust; the four upgrades cost 5,940 up to level 5. So the order in which she buys
+them is a choice.
 
 ## The exploration economy
 
@@ -123,16 +151,21 @@ Stardust a full exploration pays, from the web's own tables (`tests/test_wilds.g
 | 45 landmarks found × 5 | 225 |
 | 5 cairns × 10 | 50 |
 | 17 puzzle chests | 1390 |
-| **wilds** | **2189** |
+| **wilds, as on the web** | **2189** |
 | ring courses at gold (gd-trials) | 300 |
-| **total** | **2489** (the web's "about 2400") |
+| six [chains](#chains) × 90 | 540 |
+| **total** | **3029** (the web's "about 2400", and the chains) |
+
+[Regions](regions.md) pay for their own tasks beside that, once each: 40 for a shaped land's, 20 for a site's with a name, 6
+for a small thing beside a path (`regions.gd PAY`), about 1,090 in all (`tests/test_regions.gd` adds them up).
 
 Free growth levels: broom 2 (12 stars, the beacon keep's chest), charm 2 (24 stars, the lighthouse chest), mana 1
 (36 stars), hp 1 (48 stars) = 6. Stamina levels come from the craft sites. The rest is [bought](#shops).
 
 The chests also pay food: all 12 food kinds the journey has (dango, apple, roasted apple, carrot, berry, mushroom,
-fish, grilled fish, rice, pumpkin, sun tea, moon mochi). The other `ITEMS` ids (moon tears, glowshrooms, sunseeds,
-fireflies, kite, fox kits) belong to the Moonveil engine leftovers the web never creates in the journey.
+fish, grilled fish, rice, pumpkin, sun tea, moon mochi). Glowshrooms and sunseeds grow beside the wayside fires
+([campfire](campfire.md)). The other `ITEMS` ids (moon tears, fireflies, kite, fox kits) belong to the Moonveil engine
+leftovers the web never creates in the journey.
 
 ## How it works
 
@@ -206,13 +239,14 @@ events:  wilds:star {id, n, of} · wilds:found {id, region} · wilds:solved {id,
 ## Tests
 
 - `tests/test_wilds.gd`: the web numbers, stars on foot and from the broom, rewards and their notes, discovery,
-  pins and the journal (6 regions, 45 landmarks, 48 stars, 17 chests), cairns and perches, pickups (stardust split,
-  foe drops, hearts, every food), eating, level caps, the full economy (2189 + rings 300), a save round trip.
+  pins and the journal (6 regions, 45 landmarks, 48 stars, 23 chests), cairns and perches, pickups (stardust split,
+  foe drops, hearts, every food), eating, level caps, the full economy (2189 + rings 300 + chains 540), a save round trip.
 - `tests/test_eating.gd`, `tests/test_shop.gd`, `tests/test_pedlar.gd`: which food the key takes and when it refuses; the
   counter opened with {interact}, levels bought through the screen, prices that move, sold-out rows, another system's ware,
   the save, shelves under a sky that is not this game's; the pedlar's round over the days, how he leaves and how he comes
   to a witch who waits, his talk by weather and hour, the horse, the news on the map.
-- `tests/test_wilds_puzzles.gd`: all 17 puzzles solved with real casts (`spells.cast`), every chest opened through
+- `tests/test_chains.gd`: the rule, the rows, and each of the six done with a wrong step on the way.
+- `tests/test_wilds_puzzles.gd`: the 17 puzzles of the web solved with real casts (`spells.cast`), every chest opened through
   the interact key, the stardust and the 12 food kinds paid, a save / load that keeps them open; the side checks of
   the web acceptance run (a dry circle takes no lightning, the drifting chest slips, the sky lantern rises, the
   thicket burns, the beacon flame shows).

@@ -53,12 +53,17 @@ const EDGE := 2800.0
 const EDGE_BAND := 100.0
 const OUT_OF_WORLD := 3000.0
 const WORLD_MASK := 1
+const LowWalls := preload("res://systems/world/low_walls.gd")
+const HOP := 0.17             # s: so long before a low wall she takes off, and is over it at its height
+const HOP_LEAN := 0.15        # s of walking against one before she hops from standing
 const RIDER_LAYER := 1 << 14  # visual layer 15, separate from the body’s physics layer
 const PLAYER_LAYER := 2
 ## The broom shaft's spring collider: along the holder's +Z like the shaft mesh (PlayerProps.broom); parked far below
 ## her (in the springs' space) while she walks, so it never touches her cloth.
 const BROOM_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, 0.05))
 const TWIGS_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, -0.82))   # bundle -0.46 … -1.15
+const MANA_NIGHT := 1.6         # mana that comes back in a second without the sun ..
+const MANA_DAY := 6.0           # .. and under it, when it stands high: the broom flies on these, whatever she drank or tied
 const BROOM_COL_PARK := Vector3(0.0, -1000.0, 0.0)
 const LIE_T := 2.8       # s she lies there after a lost fight before she is carried back
 const SINK_T := 2.3      # s from the last breath in deep water to the same
@@ -140,6 +145,9 @@ var safe := Vector3.ZERO
 var safe_t := 0.0
 var swim_t := 0.0
 var wade := false
+var mana_night := MANA_NIGHT  # the same on her feet, where a brew or a knot may change it
+var mana_day := MANA_DAY
+var sure_foot := false        # mud, frost and shallow water do not slow her
 var dead_t := 0.0
 var slide_t := 0.0
 var slide_on := false
@@ -184,6 +192,9 @@ var _arena: Node3D
 var _guarded := false        # _world streams its colliders (ground_ready): the loading guard is on
 var _hold_t := 0.0           # game seconds the loading guard has held her
 var _rq := PhysicsRayQueryParameters3D.new()
+var _low_q := PhysicsRayQueryParameters3D.new()
+var _lean := 0.0              # s she has been walking against a low wall
+var _hop := false             # this jump is a hop: its height does not hang on the key
 var _kc := KinematicCollision3D.new()
 var _visual: Node3D          # top_level: yaw
 var _tilt: Node3D            # bank / pitch / squash
@@ -222,7 +233,8 @@ func setup() -> void:
 	_build_body()
 	broom = Broom.new(self)
 	wardrobe = Wardrobe.new(self)
-	_rq.collision_mask = WORLD_MASK
+	_rq.collision_mask = WORLD_MASK | LowWalls.LAYER
+	_low_q.collision_mask = LowWalls.LAYER
 	_rq.exclude = [body.get_rid()]
 	var sp: Vector3 = _spawn()
 	teleport(sp)
@@ -258,7 +270,7 @@ func _build_body() -> void:
 	body = CharacterBody3D.new()
 	body.name = "player"
 	body.collision_layer = PLAYER_LAYER
-	body.collision_mask = WORLD_MASK
+	body.collision_mask = WORLD_MASK | LowWalls.LAYER
 	body.floor_max_angle = CLIFF
 	body.floor_snap_length = 0.62
 	body.floor_stop_on_slope = true
@@ -302,6 +314,15 @@ static func _tag_rider(root: Node3D) -> void:
 	for mesh: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
 		if mesh.layers == 1:
 			mesh.layers = RIDER_LAYER
+
+
+## The broom as it is drawn; what somebody hangs on it is to be tagged afterwards (systems/knots/charms.gd).
+func broom_node() -> Node3D:
+	return _broom_holder
+
+
+func tag_rider(root: Node3D) -> void:
+	_tag_rider(root)
 
 
 ## The actor (rig) that draws her; the wardrobe calls this when an outfit's model is in.
@@ -544,7 +565,6 @@ func resume_hover(y: float, heading: float) -> bool:
 	set_state("broom")
 	broom.mount(false,true)
 	act("sit_broom",{"fade":0.0})
-	air_jumps = 1
 	var lens = G.sys("camera")
 	if lens:
 		lens.set_behind(heading)
@@ -599,6 +619,16 @@ func recalc_stats() -> void:
 	hp = minf(max_hp, hp if hp > 0.0 else hpf * max_hp)
 	mana = minf(max_mana, mana)
 	stam.recalc(upgrade("stamina"))
+
+
+## What a brew (campfire) or a knot on her broom (knots) has changed: asked when either changes.
+func recalc_gifts() -> void:
+	var F = G.sys("campfire")
+	var K = G.sys("knots")
+	var long: bool = K != null and K.on("long_night")
+	mana_night = 4.0 if long or F != null and F.has("night") else MANA_NIGHT
+	mana_day = 4.5 if long else MANA_DAY
+	sure_foot = F != null and F.has("road")
 
 
 ## Deal damage. opts { element, from (Vector3), knock (float m/s or Vector3), source, dot }. Returns damage taken.
@@ -922,7 +952,6 @@ func mount_broom() -> bool:
 		act("broom_mount", {"restart": true})
 	else:
 		act("sit_broom", {"fade": 0.18})
-	air_jumps = 1
 	return true
 
 
@@ -936,7 +965,6 @@ func land_on_wind(bank_target := Vector3.INF) -> void:
 	wind_bank = bank_target
 	if wind_bank.is_finite():
 		vel = Vector3.ZERO
-	fall_max_vy = 0.0
 	vel = vel.limit_length(6.0)
 	vel.y = 0.0 if wind_bank.is_finite() else -2.0
 	fx("feathers", pos + Vector3.UP, {"scale": 1.1, "color": Color("ffe9a8")})
@@ -958,8 +986,6 @@ func dismount_broom(reason: String = "manual") -> bool:
 	else:
 		set_state("air")
 		act("broom_dismount" if reason == "manual" else "fall", {"fade": 0.08, "restart": true})
-		air_jumps = 1
-		air_dodge = true
 	return true
 
 
@@ -1073,6 +1099,7 @@ func set_state(s: String) -> void:
 		if on_broom:
 			_ride_contact(yaw, 0.0)
 		_broom_guard.disabled = not on_broom
+		_feet(not on_broom)
 	var gl := s == "glide"
 	if gl != gliding:
 		gliding = gl
@@ -1085,6 +1112,40 @@ func set_state(s: String) -> void:
 		dive_dip = 0.0
 	if s != "climb":
 		climb.kind = ""
+	if s != "air" and s != "ground":       # caught in the air: neither the fall nor the dodge before it goes on
+		fall_max_vy = 0.0
+		dodge_t = 0.0
+	if s != "air" and s != "glide":        # something holds her up: the second jump and the air dodge are hers again
+		air_jumps = 1
+		air_dodge = true
+
+
+## Field walls and fences are there for her feet only. Coming down from the broom into one she stands on it.
+func _feet(on: bool) -> void:
+	var mask := WORLD_MASK | (LowWalls.LAYER if on else 0)
+	body.collision_mask = mask
+	_rq.collision_mask = mask
+	if on:
+		var top := ground_y_at(pos.x, pos.z, pos.y + 1.2)
+		if top > pos.y + STEP and top < pos.y + 1.2:
+			body.global_position.y = top
+
+
+## Running at a field wall or a fence she hops over it in stride; leaning against one, after a moment.
+func _low_ahead(dt: float, I: Dictionary) -> bool:
+	if state != "ground" or I.wish < 0.5 or guarding or dodge_t > 0.0 or not control:
+		_lean = 0.0
+		return false
+	var from := pos + Vector3.UP * (STEP + 0.12)
+	var run := maxf(0.0, vel.x * I.wx + vel.z * I.wz)
+	_low_q.from = from
+	_low_q.to = from + Vector3(I.wx, 0.0, I.wz) * (RADIUS + 0.1 + HOP * run)
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(_low_q)
+	if hit.is_empty() or -(hit.normal.x * I.wx + hit.normal.z * I.wz) < 0.55:
+		_lean = 0.0
+		return false
+	_lean += dt
+	return run > 2.0 or _lean > HOP_LEAN
 
 
 func _splash(power: float) -> void:
@@ -1272,9 +1333,6 @@ func _tick(dt: float) -> void:
 					_splash(0.6)
 				else:
 					set_state("ground")
-					air_jumps = 1
-					air_dodge = true
-					fall_max_vy = 0.0
 					squash_v -= 0.46
 					# The approach has already moved this tick. Consume the
 					# current input without doing a second physics integration.
@@ -1322,7 +1380,8 @@ func _zero_input() -> Dictionary:
 func _stride_factor() -> float:
 	var elements = G.sys("elements")
 	if elements != null and elements.has_method("speed_mul"):
-		return elements.speed_mul(elements.player_r)
+		var k: float = elements.speed_mul(elements.player_r)
+		return 1.0 if sure_foot and k > 0.0 else k
 	return 1.0
 
 
@@ -1340,14 +1399,17 @@ func _step_ground_air(dt: float, I: Dictionary, pace: float) -> void:
 		_integrate(dt, I)
 		_water_entry()
 		return
-	var jumped := _try_jump()
+	var hop := buffer <= 0.0 and _low_ahead(dt, I)
+	if hop:
+		buffer = BUFFER
+	var jumped := _try_jump(hop)
 	if not jumped and state == "air" and I.jump_p and coyote <= 0.0:
 		if air_jumps > 0:
 			jumped = _air_jump(I)
 		elif ability("wings"):
 			_start_glide(true)
 	if state == "air" and not jumped:
-		if not I.jump_h and vel.y > 0.0 and not jump_cut:
+		if not I.jump_h and vel.y > 0.0 and not jump_cut and not _hop:
 			jump_cut = true
 		# hold jump while falling -> unfold the wings
 		if I.jump_h and ability("wings") and vel.y < -1.0 and jump_held_t > 0.22 and air_t > 0.25:
@@ -1373,7 +1435,6 @@ func _water_entry() -> void:
 			body.global_position.y = sea
 			vel = Vector3(vel.x * 0.5, 0, vel.z * 0.5)
 			set_state("swim")
-			fall_max_vy = 0.0
 			dive_dip = clampf(v / 12.0, 0.0, 1.6)   # a fall into deep water goes under for a moment (never hurts)
 			_splash(clampf(v / 8.0, 0.4, 2.0))
 			if v > 9.0:
@@ -1392,7 +1453,7 @@ func _step_ground(dt: float, I: Dictionary, pace: float = 1.0) -> void:
 	var max_v := SPRINT if sprint or (air and I.sprint and not winded) else WALK   # a running jump keeps its pace
 	if winded:
 		max_v *= 0.8
-	if wade:
+	if wade and not sure_foot:
 		max_v *= 0.68
 	if guarding:
 		max_v *= 0.45
@@ -1650,12 +1711,13 @@ func _step_weight(height: float) -> void:
 	_step_span = lerpf(0.17, 0.081, smoothstep(1.0, SPRINT, speed))
 
 
-func _try_jump() -> bool:
+func _try_jump(hop := false) -> bool:
 	if buffer <= 0.0:
 		return false
 	if state == "ground" or coyote > 0.0:
 		buffer = 0.0
 		coyote = 0.0
+		_hop = hop
 		set_state("air")
 		vel.y = JUMP
 		jump_cut = false
@@ -1665,7 +1727,8 @@ func _try_jump() -> bool:
 		squash_v += 1.2
 		if Vector2(vel.x, vel.z).length() > 6.0:
 			fx("dust", pos + Vector3(0, 0.1, 0), {"power": 0.4, "scale": 0.6})
-		G.emit("player:jump", {"air": false})
+		if not hop:
+			G.emit("player:jump", {"air": false})
 		sfx("jump")
 		return true
 	return false
@@ -1721,8 +1784,6 @@ func _land(fall_speed: float) -> void:
 	var was_glide := state == "glide"
 	set_state("ground")
 	vel.y = 0.0
-	air_jumps = 1
-	air_dodge = true
 	jump_cut = false
 	var fell := maxf(fall_speed, fall_max_vy)
 	fall_max_vy = 0.0
@@ -1933,7 +1994,8 @@ func _after_move(dt: float) -> void:
 		var light := 1.0
 		if env and "weather" in env:
 			light = clampf(float(env.weather.get("sunlight", 1.0)) * (1.0 - float(env.weather.get("night", 0.0))), 0.0, 1.0)
-		mana = minf(max_mana, mana + maxf(1.6, 6.0 * light) * dt)
+		# (what a brew or a knot gives is for her feet: in the air the roads stay as long as they are)
+		mana = minf(max_mana, mana + (maxf(MANA_NIGHT, MANA_DAY * light) if on_broom else maxf(mana_night, mana_day * light)) * dt)
 	# stamina refills on firm ground and on the broom
 	stam.tick(dt, state == "ground" or state == "broom")
 

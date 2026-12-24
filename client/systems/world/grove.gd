@@ -4,8 +4,11 @@ extends RefCounted
 ## little, gathers the cells in view into one MultiMesh per species and tier. A tree far off, behind the camera or
 ## closer than its next tier therefore costs nothing, however dense the wood. See docs/systems/grove.md.
 ##
-## Tiers by distance: near + wood (fine crown, forked limbs, roots), mid + trunk, far, speck; shade = the far body in
-## the sun's shadow maps only. render/crown.gdshader blends each tier into the next, so the lists may overlap.
+## Tiers by distance: near + wood (fine crown, forked limbs, roots), mid + trunk, far, speck. render/crown_body.gdshaderinc
+## blends each into the next, so the lists may overlap. far_out is the far body past the end of the sun's shadow maps, lit at
+## its corners (render/crown_out.gdshader). In the shadow maps every tree is the far body: shade where its shadow falls near
+## the camera and shows the leaves, shade_far beyond, where solid figures of the same size throw it
+## (render/crown_shade*.gdshader).
 
 const TreeKit := preload("res://systems/world/tree_kit.gd")
 const CELL := 64.0
@@ -13,13 +16,15 @@ const STRIDE := 20         # floats per tree: transform 12, leaf tint 4, land ti
 const STEP := 2.0          # m the camera moves before the lists are gathered again
 const TURN := 0.0025       # squared change of a view plane's normal (about 3 deg)
 const SHADE_H := 16.0      # m: how tall a tree is taken to be when its shadow reaches into the view
-const TIERS := ["near", "wood", "mid", "trunk", "far", "speck", "shade"]
-enum {NEAR, WOOD, MID, TRUNK, FAR, SPECK, SHADE}
+const LEAFY := 45.0        # m from the camera: a shadow that falls nearer shows its leaves
+const TIERS := ["near", "wood", "mid", "trunk", "far", "speck", "far_out", "shade", "shade_far"]
+enum {NEAR, WOOD, MID, TRUNK, FAR, SPECK, FAR_OUT, SHADE, SHADE_FAR}
 
 class Tier:
 	var view: MultiMeshInstance3D
 	var mm: MultiMesh
 	var beds: Array[Bed] = []
+	var whole := 0                   # how many of `beds` are drawn with all their trees (they come first)
 	var ones: Array[Vector2i] = []   # single trees: which of `beds`, which row
 	var n := 0
 	var sig := 0
@@ -27,17 +32,19 @@ class Tier:
 
 	func start() -> void:
 		beds.clear()
+		whole = 0
 		ones.clear()
 		n = 0
 		sig = 17
 
-	func add(bed: Bed) -> void:
+	func add(bed: Bed) -> void:   # all of them before the first single tree
 		beds.append(bed)
+		whole = beds.size()
 		n += bed.n
 		sig = (sig * 31 + bed.uid) & 0xffffffffffff
 
 	func add_one(bed: Bed, i: int) -> void:
-		if beds.is_empty() or beds[-1] != bed:
+		if beds.size() == whole or beds[-1] != bed:
 			beds.append(bed)
 		ones.append(Vector2i(beds.size() - 1, i))
 		n += 1
@@ -52,10 +59,10 @@ class Tier:
 			return false
 		var buf := PackedFloat32Array()
 		var box := beds[0].box
-		for bed in beds:
-			box = box.merge(bed.box)
-			if ones.is_empty():
-				buf.append_array(bed.data)
+		for i in beds.size():
+			box = box.merge(beds[i].box)
+			if i < whole:
+				buf.append_array(beds[i].data)
 		for one in ones:
 			buf.append_array(beds[one.x].data.slice(one.y * STRIDE, (one.y + 1) * STRIDE))
 		if mm.instance_count < n or mm.instance_count > n * 4 + 64:
@@ -92,6 +99,8 @@ class Bed:                # the trees of one kind in one cell
 class Cell:
 	var box: AABB
 	var tall := SHADE_H   # m: how far up its shadows start
+	var d := 0.0          # m from the camera to its box, at the last gathering
+	var leafy := false    # and whether some of its shadows fell near enough to show their leaves
 	var beds: Array[Bed] = []
 
 
@@ -104,7 +113,7 @@ var _root: Node3D
 var _look: Script
 var _tier := 0
 var _quality := "high"
-var _ranges := {"tree": 900.0, "plant": 300.0, "shade": 170.0}
+var _ranges := {"tree": 900.0, "plant": 300.0, "shade": 170.0, "lit": INF}   # lit: m, where the sun's shadow maps end
 var _tiles := {}
 var _kinds := {}
 var _uid := 0
@@ -153,6 +162,7 @@ static func _pad(species: String) -> float:
 ## The block's trees sorted into cells, on any thread: Vector2i -> Bed, for hang().
 static func pack(proto: String, buf: PackedFloat32Array, ids := PackedInt32Array()) -> Dictionary:
 	var species := TreeKit.species_of(proto)
+	TreeKit.prepare(species)
 	var pad := _pad(species)
 	var height := float(TreeKit.row(species).height)
 	var site := proto.begins_with("im_siteTree_")
@@ -309,14 +319,16 @@ func _kind(proto: String, far: float) -> Kind:
 		var name: String = TIERS[i]
 		var t := Tier.new()
 		k.tiers.append(t)
-		if not TreeKit.has_tier(species, "far" if i == SHADE else name) or (k.reach <= 0.0 and i <= WOOD) or (i == SHADE and not k.tree):
+		if not TreeKit.has_tier(species, name) or (k.reach <= 0.0 and i <= WOOD) or (i >= SHADE and not k.tree):
 			continue
 		var m: ShaderMaterial
 		if i == WOOD or i == TRUNK:
 			m = TreeKit.wood(species, _look, i == WOOD)
 			m.set_shader_parameter("reach", k.reach)
+		elif i >= SHADE:
+			m = TreeKit.shade(species, i == SHADE_FAR, season[0])
 		else:
-			m = TreeKit.crown(species, [1, 0, 0, 0, 2, 3, 2][i], _look, season[0], season[1], _quality)
+			m = TreeKit.crown(species, [1, 0, 0, 0, 2, 3, 2][i], _look, season[0], season[1], _quality, i == FAR_OUT)
 			m.set_shader_parameter("reach", k.reach)
 			m.set_shader_parameter("thin", k.thin)
 			m.set_shader_parameter("few", k.few)
@@ -325,13 +337,13 @@ func _kind(proto: String, far: float) -> Kind:
 		t.mm.transform_format = MultiMesh.TRANSFORM_3D
 		t.mm.use_colors = true
 		t.mm.use_custom_data = true
-		t.mm.mesh = TreeKit.mesh(species, "far" if i == SHADE else name)
+		t.mm.mesh = TreeKit.mesh(species, name)
 		t.view = MultiMeshInstance3D.new()
 		t.view.name = "Grove_%s_%s" % [id.replace("@", "_"), name]
 		t.view.multimesh = t.mm
 		t.view.material_override = m
 		t.view.visible = false
-		t.view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i == SHADE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		t.view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i >= SHADE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# the close bodies stay out of the water's mirror; the common ones fill in there (their shaders know the pass)
 		t.view.layers = 1 << 17 if i <= WOOD else preload("res://systems/world/room_portal.gd").GARDEN
 		_root.add_child(t.view)
@@ -369,7 +381,11 @@ func follow(p: Vector3, planes := Projection.IDENTITY, sun := Vector3.UP) -> voi
 	var side_r := planes.y
 	var low := planes.w
 	var reach_shade: float = _ranges.shade
-	var fall := Vector3(-sun.x, 0.0, -sun.z) / maxf(sun.y, 0.16) * SHADE_H
+	var fall := Vector3(-sun.x, 0.0, -sun.z) / maxf(sun.y, 0.16)   # how far a shadow reaches for each metre of height
+	var seen_cells: Array[Cell] = []
+	var seen_keys := PackedInt64Array()   # distance or height towards the sun above the cell's place in the list
+	var shade_cells: Array[Cell] = []
+	var shade_keys := PackedInt64Array()
 	for tile: Tile in _tiles.values():
 		var td := p.distance_to(p.clamp(tile.box.position, tile.box.end))
 		var tile_in := open or not (_out(tile.box, side_l, 5.0) or _out(tile.box, side_r, 5.0) or _out(tile.box, low, 5.0))
@@ -382,28 +398,48 @@ func follow(p: Vector3, planes := Projection.IDENTITY, sun := Vector3.UP) -> voi
 			var slack := STEP + 0.055 * minf(d + CELL, 400.0)
 			var seen := tile_in and (open or not (_out(box, side_l, slack) or _out(box, side_r, slack) or _out(box, low, slack)))
 			var shades := reach_shade > 0.0 and d < reach_shade
-			if shades and not seen and not open:
-				var swept := box.merge(AABB(box.position + fall * (cell.tall / SHADE_H), box.size))
-				shades = not (_out(swept, side_l, slack) or _out(swept, side_r, slack) or _out(swept, low, slack))
-			if not seen and not shades:
+			if shades:
+				var swept := box.merge(AABB(box.position + fall * cell.tall, box.size))
+				shades = seen or open or not (_out(swept, side_l, slack) or _out(swept, side_r, slack) or _out(swept, low, slack))
+				cell.leafy = p.distance_to(p.clamp(swept.position, swept.end)) < LEAFY
+			if seen:
+				cell.d = d
+				seen_keys.append(int(d / 24.0) << 32 | seen_cells.size())
+				seen_cells.append(cell)
+			if shades:
+				shade_keys.append(int(4096.0 - box.get_center().dot(sun) / 8.0) << 32 | shade_cells.size())
+				shade_cells.append(cell)
+	seen_keys.sort()
+	shade_keys.sort()
+	var lit: float = _ranges.lit + STEP
+	for key in shade_keys:
+		if not shade_cells[key & 0xffffffff].leafy:
+			for bed in shade_cells[key & 0xffffffff].beds:
+				if bed.kind.tree:
+					bed.kind.tiers[SHADE_FAR].add(bed)
+	for key in shade_keys:
+		if shade_cells[key & 0xffffffff].leafy:
+			for bed in shade_cells[key & 0xffffffff].beds:
+				if bed.kind.tree:
+					_shades(bed, p, fall)
+	for key in seen_keys:
+		var cell := seen_cells[key & 0xffffffff]
+		var d := cell.d
+		for bed in cell.beds:
+			var k := bed.kind
+			if d > k.end:
 				continue
-			for bed in cell.beds:
-				var k := bed.kind
-				if shades and k.tree:
-					k.tiers[SHADE].add(bed)
-				if not seen or d > k.end:
-					continue
-				var size := clampf(bed.top, 0.75, 2.2)
-				if d < k.reach + STEP:
-					_close(k, bed, p)
-				if d < k.thin.y * size:
-					k.tiers[MID].add(bed)
-					if k.tree:
-						k.tiers[TRUNK].add(bed)
-				elif d < k.few.y * size or not k.tree:
-					k.tiers[FAR].add(bed)
-				else:
-					k.tiers[SPECK].add(bed)
+			var size := clampf(bed.top, 0.75, 2.2)
+			if d < k.reach + STEP:
+				_close(k, bed, p)
+			if d < k.thin.y * size:
+				k.tiers[MID].add(bed)
+				if k.tree:
+					k.tiers[TRUNK].add(bed)
+			elif d < k.few.y * size or not k.tree:
+				k.tiers[FAR_OUT if d > lit else FAR].add(bed)
+			else:
+				k.tiers[SPECK].add(bed)
 	stats.us = Time.get_ticks_usec() - t0
 	stats.sent = 0
 	for k: Kind in _kinds.values():
@@ -413,6 +449,24 @@ func follow(p: Vector3, planes := Projection.IDENTITY, sun := Vector3.UP) -> voi
 	_force = false
 	stats.us_all = Time.get_ticks_usec() - t0
 	stats.gathers += 1
+
+
+## The trees of a bed whose shadows may fall near the camera (the ground between the foot and the tip's shadow, as wide
+## as the crown) and the others.
+func _shades(bed: Bed, p: Vector3, fall: Vector3) -> void:
+	var data := bed.data
+	var r := TreeKit.row(bed.kind.species)
+	var tall := float(r.height)
+	var wide := LEAFY + maxf(float(r.R[0]), float(r.R[2])) * bed.top + STEP
+	var way := Vector2(fall.x, fall.z)
+	var steep := maxf(way.length_squared(), 1e-6)
+	var near := bed.kind.tiers[SHADE]
+	var off := bed.kind.tiers[SHADE_FAR]
+	for i in bed.n:
+		var a := i * STRIDE
+		var to := Vector2(p.x - data[a + 3], p.z - data[a + 11])
+		var along := way * clampf(to.dot(way) / steep, 0.0, tall * data[a + 5])
+		(near if to.distance_squared_to(along) < wide * wide else off).add_one(bed, i)
 
 
 func _close(k: Kind, bed: Bed, p: Vector3) -> void:

@@ -25,6 +25,7 @@
   "combat.turned": "穿不过去",
   "combat.cracked": "裂了",
   "combat.stolen": "你的{el}被抢走了",
+  "combat.thief.let_go": "扒手回头看了一眼，丢下东西跑了。数了数，一样没少。",
   "combat.answer.wall": "烧穿了",
   "combat.answer.wall_wind": "吹散了",
   "combat.answer.wall_guard": "撞散了",
@@ -94,7 +95,6 @@
   "combat.goal.do.free": "撬锁",
   "combat.goal.do.cub": "撬锁",
   "combat.goal.do.steal": "搬走箱子",
-  "combat.goal.do.tea": "喝口热茶",
   "combat.goal.won.burn": "烧干净了",
   "combat.goal.won.free": "都跑了",
   "combat.goal.won.steal": "拿回来了",
@@ -109,9 +109,5 @@
   "combat.goal.map.quiet": "营火 · 有热茶",
   "combat.goal.slip": "手一抖",
   "combat.goal.wave": "又来了",
-  "combat.goal.crushed": "砸中了",
-  "combat.goal.tea.0": "热茶下肚，手脚都暖了。",
-  "combat.goal.tea.1": "茶有点糊味，不过是热的。",
-  "combat.goal.tea.2": "不知是谁在壶边留了两块方糖。",
-  "combat.goal.tea.empty": "壶是空的，水还没烧开。"
+  "combat.goal.crushed": "砸中了"
 }

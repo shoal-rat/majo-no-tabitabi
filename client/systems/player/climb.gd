@@ -135,7 +135,6 @@ static func start_climb(P, w: Dictionary, how: String) -> bool:
 	P.vel = Vector3.ZERO
 	P.yaw = atan2(-w.nx, -w.nz)
 	P.set_state("climb")
-	P.air_jumps = 1; P.air_dodge = true; P.fall_max_vy = 0.0
 	P.sfx("land", 0.35, 1.4)
 	G.emit("player:climb", {"on": true, "kind": w.kind, "how": how})
 	return true

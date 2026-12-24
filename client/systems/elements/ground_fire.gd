@@ -160,6 +160,9 @@ func _light(ix: int, iz: int, s: float, now: float, source := 0, catch := C.FIRE
 	var z := (iz + 0.5) * CELL
 	if E.weather.is_raining_at(x, z) or _under_snow(x,z):
 		return null
+	var W = _world()
+	if W and W.has_method("bare_at") and W.bare_at(x, z):
+		return null
 	var c: Dictionary = _pool.pop_back() if not _pool.is_empty() else {}
 	c.k = k
 	c.ix = ix

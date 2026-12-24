@@ -213,37 +213,7 @@ func far() -> void:
 
 ## Four sheets over the bog, their rims thinning out.
 func _mist() -> Array:
-	var p := PackedVector3Array()
-	var n := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var uv2 := PackedVector2Array()
-	var tri := PackedInt32Array()
-	var sheets := 2 if low else 4
-	for q in sheets:
-		var first := p.size()
-		var y: float = level + [0.35, 0.80, 1.30, 1.85][q if not low else q * 2]
-		for r in 7:
-			var k := r / 6.0
-			for s in 48:
-				var a := TAU * s / 48.0
-				var wide := k * (1.0 + 0.05 * sin(a * 3.0 + q) + 0.04 * sin(a * 7.0 - q * 2.0))
-				p.append(Vector3(-348.0 + cos(a) * 205.0 * wide, y, 62.0 + sin(a) * 140.0 * wide))
-				n.append(U_)
-				uv.append(Vector2(1.0 - smoothstep(0.55, 1.0, k), 0.0))
-				uv2.append(Vector2(q / 3.0 if not low else q * 0.66, 0.0))
-				if r:
-					var e := (s + 1) % 48
-					var lo := first + (r - 1) * 48
-					var hi := first + r * 48
-					tri.append_array(PackedInt32Array([lo + s, hi + s, hi + e, lo + s, hi + e, lo + e]))
-	var out := []
-	out.resize(Mesh.ARRAY_MAX)
-	out[Mesh.ARRAY_VERTEX] = p
-	out[Mesh.ARRAY_NORMAL] = n
-	out[Mesh.ARRAY_TEX_UV] = uv
-	out[Mesh.ARRAY_TEX_UV2] = uv2
-	out[Mesh.ARRAY_INDEX] = tri
-	return out
+	return mist_sheets(Vector3(-348, level, 62), Vector2(205, 140), [0.35, 0.80, 1.30, 1.85], low)
 
 
 ## Once the landmark stands in the world: the water, the flames and their light.
@@ -966,7 +936,9 @@ func _live(i: int, w: Dictionary, dt: float, her: Vector3) -> float:
 				_open = minf(1.0, _open + dt * 0.35)
 				_bloom()
 				w.at = Vector3(LILY.x, level + 0.42 + 0.9 * smoothstep(0.6, 1.0, _open), LILY.y)
-				if _open >= 1.0:
+				var P = G.sys("player")
+				if _open >= 1.0 and not (P and P.on_broom) and (far_ < 6.0 or not bool(w.get("lost", false))):
+					w["lost"] = false
 					_join(i, w)
 				return lerpf(0.22, 1.0, _open)
 			return 0.17 + 0.05 * sin(float(w.t) * 1.1)
@@ -1044,8 +1016,9 @@ func _follow(i: int, w: Dictionary, dt: float, her: Vector3, P) -> void:
 		if float(w.near) > 2.2:
 			w.near = 0.0
 			_home(i)
-			if i == SLEEPY:                                  # it stays awake, by its flower
+			if i == SLEEPY:                                  # it stays awake, by its flower, till she comes there on foot
 				_open = 0.5
+				w["lost"] = true
 			say("lost")
 		return
 	w.near = 0.0
