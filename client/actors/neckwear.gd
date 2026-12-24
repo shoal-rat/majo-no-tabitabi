@@ -25,6 +25,7 @@ const STRIP := [
 	[Vector3(-0.112, 1.158, 0.121), Vector3(-0.128, 1.112, 0.133), Vector3(-0.140, 1.060, 0.134), Vector3(-0.150, 0.992, 0.134)],
 	[Vector3(-0.140, 1.150, 0.088), Vector3(-0.156, 1.104, 0.102), Vector3(-0.166, 1.052, 0.110), Vector3(-0.174, 0.984, 0.110)],
 	[Vector3(-0.146, 1.146, 0.030), Vector3(-0.160, 1.100, 0.034), Vector3(-0.168, 1.048, 0.038), Vector3(-0.176, 0.980, 0.040)]]
+const BACK := 5                            # the step in the middle of her back
 const TUCKED := Vector2(0.74, 0.82)        # from here on the end is tucked in between arm and side, and hangs on the trunk alone
 const FOLD := 0.0105                       # m
 ## a tier of the jabot from its gathers down to its hem: height, half width, how far forward; the lower tier first
@@ -42,6 +43,7 @@ const KNOT := [[1.3105, 0.0090, 0.0350, 0.3], [1.2895, 0.0105, 0.0600, 0.8], [1.
 ## the yoke from its little frill down over the chest: height, half width, how far it reaches forward and back
 const YOKE := [[1.3215, 0.0520, 0.0420, 0.0620], [1.3125, 0.0465, 0.0370, 0.0570], [1.2990, 0.0600, 0.0500, 0.0680], [1.2790, 0.0890, 0.0690, 0.0840],
 	[1.2480, 0.1300, 0.0800, 0.0850], [1.2050, 0.1480, 0.1010, 0.0900]]
+const BAND := [[1.3195, 0.0478, 0.0482, 0.0482], [1.3125, 0.0432, 0.0436, 0.0436], [1.2980, 0.0500, 0.0500, 0.0500]]      # its inside, the same way
 const OVER_SHOULDER := [1.3235, 1.3160, 1.3150, 1.3100, 1.2965, 1.2880]     # its heights at the sides, where it goes over the shoulders
 ## half a man's collar from its front edge round to the nape: degrees at the neck, then degrees, height and reach of the lower edge
 const LEAF := [[8.0, 24.0, 1.2240, 0.0900], [13.0, 31.0, 1.2310, 0.0930], [20.0, 41.0, 1.2400, 0.0955], [31.0, 53.0, 1.2480, 0.0970],
@@ -93,6 +95,7 @@ static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 	var cuffs := PackedInt32Array()
 	for panel: Array in Islands.panels(a):
 		if absf(p[panel[0]].x) > 0.3:
+			_look_out(a, panel)
 			cuffs.append_array(PackedInt32Array(panel))
 	var s := Grid.Sheet.plain(YOKE.size(), 101 if fine else 25, binds[0])
 	var tone := PackedColorArray()
@@ -117,9 +120,47 @@ static func yoke(a: Array, skin: Skin, fine: bool) -> Array:
 	if s.n[s.cols * 3 + s.cols / 2].z < 0.0:
 		s.turn = true
 		s.dress()
-	var whole := Grid.surface([s], a, cuffs)
+	# a plain band inside the frill: past the chin one looks at the back of its pleats
+	var band := Grid.Sheet.plain(BAND.size(), 25, binds[0], not s.turn)
+	for r in band.rows:
+		for j in band.cols:
+			var turn := TAU * (float(j) / (band.cols - 1) - 0.5)
+			var i := r * band.cols + j
+			band.p[i] = Vector3(sin(turn) * float(BAND[r][1]), BAND[r][0], cos(turn) * float(BAND[r][2] if cos(turn) > 0.0 else BAND[r][3]) - 0.010)
+			band.uv[i] = Vector2(4.0 * j / (band.cols - 1), 0.5)
+			_trunk(band, i, band.p[i].y, binds, 1.0)
+			tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), 0.5))
+	band.dress()
+	var whole := Grid.surface([s, band], a, cuffs)
 	whole[Mesh.ARRAY_COLOR] = tone
 	return whole
+
+
+## The model's cuffs look into the sleeve: turn a panel round an arm so that it looks out.
+static func _look_out(a: Array, panel: Array) -> void:
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var mid := Vector3.ZERO
+	for i: int in panel:
+		mid += p[i] / panel.size()
+	var out := 0.0
+	var own := {}
+	for i: int in panel:
+		var d := p[i] - mid
+		out += n[i].y * d.y + n[i].z * d.z
+		own[i] = true
+	if out >= 0.0:
+		return
+	for i: int in panel:
+		n[i] = -n[i]
+	var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for j in range(0, index.size(), 3):
+		if own.has(index[j]):
+			var k := index[j + 1]
+			index[j + 1] = index[j + 2]
+			index[j + 2] = k
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_INDEX] = index
 
 
 ## The examiner's blouse with two tiers of pleated linen down the front.
@@ -377,7 +418,7 @@ static func arrays(skin: Skin, fine: bool, side: float) -> Array:
 			s.p[r * s.cols + j] = _through([lines], -1, 3.0 * r / (s.rows - 1))
 			s.uv[r * s.cols + j] = Vector2(4.0 * along, float(r) / (s.rows - 1))
 	s.dress()
-	if s.n[s.cols * (s.rows / 2) + s.cols / 2].z > 0.0:         # the back must look back
+	if s.n[s.cols * (s.rows / 2) + roundi(BACK * (s.cols - 1) / last)].z > 0.0:         # the back must look back
 		s.turn = true
 		s.dress()
 	for r in s.rows:
