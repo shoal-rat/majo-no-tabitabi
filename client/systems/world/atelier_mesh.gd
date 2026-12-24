@@ -106,7 +106,7 @@ func block(p: Vector3, size: Vector3, col: Color, frame := Basis.IDENTITY, kind 
 ## Every point of a board from `first` on says where it lies on it: UV.y metres along, alpha half metres across (0.5 its
 ## middle). Each board begins at another spot of the wood.
 func grain(first: int, middle: Vector3, along: Vector3) -> void:
-	var own := 1.0 + fposmod(middle.dot(Vector3(7.31, 3.17, 5.13)), 40.0)
+	var own := 40.0 + fposmod(middle.dot(Vector3(7.31, 3.17, 5.13)), 40.0)      # (below 0 is bark: a beam may be 80 m long)
 	for i in range(first, _p.size()):
 		var at := _p[i] - middle
 		var across := along.cross(_n[i])
