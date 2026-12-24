@@ -9,7 +9,7 @@ const ORDER := [3, 1, 2]
 const BOWL := Vector2(0.02, -2.25)
 const STAY := 55.0                       # s the signs can be read
 const VEIL := Vector2(2.4, 1.75)         # m
-const VEIL_UP := 0.85                    # m: above the leaves that stand round the bowl
+const VEIL_UP := 1.15                    # m: above the leaves that stand round the bowl
 
 var _signs: ShaderMaterial
 var _bands: Array = []                   # a glow for the rings of each stone
