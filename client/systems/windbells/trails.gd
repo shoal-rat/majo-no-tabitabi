@@ -410,8 +410,9 @@ func _weather(mode: int, n: int, p: Vector3, size: Vector3) -> MeshInstance3D:
 	node.custom_aabb = AABB(-size, 2.0 * size)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://systems/windbells/weather.gdshader")
-	mat.set_shader_parameter("effect", mode)
+	mat.shader = preload("res://systems/windbells/fog_bank.gdshader") if mode == 2 else preload("res://systems/windbells/weather.gdshader")
+	if mode < 2:
+		mat.set_shader_parameter("effect", mode)
 	mat.set_shader_parameter("look_noise", preload("res://render/tex/noise4.png"))
 	node.material_override = mat
 	return node

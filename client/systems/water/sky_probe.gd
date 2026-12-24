@@ -4,7 +4,8 @@ extends Node
 ## camera's position, looking along its heading tilted up PITCH degrees through a FOV degree lens (aspect 2). That covers
 ## every reflected ray the view can show, from under the horizon to the zenith. render/water.gdshader samples it through
 ## view_proj (sky_tex / sky_vp) and keeps the analytic dome outside it; the terrain's rice beds read the same picture.
-## Refreshed every REFRESH s, after 6 m or a TURN degree turn: one sky pass at SIZE.
+## Refreshed every REFRESH s, after 6 m or a TURN degree turn, and at once when the light or the weather jumps (a night slept
+## through): one sky pass at SIZE.
 
 const SIZE := Vector2i(384, 192)
 const PITCH := 40.0
@@ -27,6 +28,8 @@ var _cloud_params: Array[StringName] = []
 var _age := 99.0
 var _pos := Vector3(1e9, 0.0, 0.0)
 var _fwd := Vector3.ZERO
+var _sun := Vector3.ZERO        # the light and the weather it was last drawn in
+var _grey := 0.0
 
 
 func setup(sky, host: Viewport) -> void:
@@ -112,8 +115,13 @@ func _pre_draw() -> void:
 	if h.length_squared() < 1e-6:
 		h = Vector3(-ct.basis.x.z, 0.0, ct.basis.x.x)   # looking straight down or up: keep the camera's own heading
 	h = h.normalized()
-	if on and _age < REFRESH and ct.origin.distance_squared_to(_pos) < 36.0 and h.dot(_fwd) > cos(deg_to_rad(TURN)):
+	var sun: Vector3 = _sky.sun_dir if _sky else Vector3.UP
+	var grey := float(_sky.info.get("overcast", 0.0)) if _sky else 0.0
+	if on and _age < REFRESH and ct.origin.distance_squared_to(_pos) < 36.0 and h.dot(_fwd) > cos(deg_to_rad(TURN)) \
+			and sun.dot(_sun) > 0.9998 and absf(grey - _grey) < 0.05:
 		return
+	_sun = sun
+	_grey = grey
 	_age = 0.0
 	_pos = ct.origin
 	_fwd = h

@@ -2,7 +2,6 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform int effect = 0;
 uniform float strength = 1.0;
-uniform float opening = 0.0;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 global uniform vec4 mv_sky;          // x night 0..1
 varying vec2 tile;
@@ -39,7 +38,7 @@ void vertex() {
 			size = vec2(34.0, 23.0);
 			opacity = 0.245 * strength;
 		}
-	} else if (effect == 1) {
+	} else {
 		// The sealed wind drives the lake against the foot of the cliff: fans of spray along the waterline, up in a breath and
 		// slowly down again, thin veils it blows on up the rock, beads that fall back.
 		float x = -44.0 + 112.0 * (i < 16.0 ? (i + 0.7 * s.y) / 16.0 : s.y);
@@ -67,17 +66,6 @@ void vertex() {
 		}
 		opacity *= strength;
 		seed = s.y * 7.0 + floor(s.x + t * (0.15 + 0.07 * s.z)) * 0.37;
-	} else {
-		// Staggered banks move apart sideways and settle down to the sea.
-		float k = smoothstep(0.0, 1.0, opening);
-		float flank = s.y > 0.5 ? 1.0 : -1.0;
-		vec2 shore = normalize(CAMERA_POSITION_WORLD.xz - pos.xz + vec2(0.0001, 0.0));
-		vec2 across = vec2(-shore.y, shore.x);
-		pos.xz += across * ((s.y - 0.5) * 174.0 + flank * 137.0 * k + sin(i + t * 0.19) * 6.0);
-		pos.xz += shore * (12.0 + s.x * 32.0);
-		pos.y += (10.0 + 21.0 * s.z) * (1.0 - k);
-		size = vec2(76.0 + s.x * 26.0, 34.0 + 12.0 * s.y - 25.0 * k);
-		opacity = 0.76 * (1.0 - k) * smoothstep(46.0, 139.0, distance(CAMERA_POSITION_WORLD, MODEL_MATRIX[3].xyz));
 	}
 	VERTEX = (VIEW_MATRIX * vec4(pos, 1.0)).xyz + vec3(tile * size, 0.0);
 	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
@@ -85,10 +73,6 @@ void vertex() {
 
 void fragment() {
 	vec2 v = tile;
-	if (effect == 2) {
-		float flow = v.x * 9.0 + TIME * 0.19 + UV.x;
-		v.y += sin(flow) * 0.12 + cos(flow * 2.17 + v.y * 3.0) * 0.047;
-	}
 	float r = dot(v, v);
 	float k = 1.0 - smoothstep(0.03, 1.0, r);
 	if (effect == 1 && kind > 0.5) {
@@ -104,7 +88,7 @@ void fragment() {
 			k *= 0.30 + 0.70 * smoothstep(0.24, 0.80, torn + 0.2 * k);
 		}
 	}
-	ALBEDO = effect == 2 ? mix(vec3(0.42, 0.67, 0.87), vec3(0.93, 0.97, 1.0), clamp(0.6 + v.y * 0.48 - v.x * 0.18, 0.0, 1.0)) : vec3(0.84, 0.94, 1.0);
+	ALBEDO = vec3(0.84, 0.94, 1.0);
 	ALBEDO *= mix(vec3(1.0), vec3(0.24, 0.31, 0.46), mv_sky.x);      // (by night it has the Moon's light, not the day's)
 	ALPHA = opacity * k * k;
 }

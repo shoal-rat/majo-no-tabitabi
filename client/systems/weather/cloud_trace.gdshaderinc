@@ -22,6 +22,12 @@ float cloud_fine(float t) {
 #endif
 }
 
+// how far a bag hangs down from a cloud's foot 0..1: some three hundred metres from one to the next
+float cloud_bag(vec2 xz) {
+	vec3 uv = cloud_billow_uv(vec3(xz.x, 0.0, xz.y)) * 0.42;
+	return smoothstep(0.34, 0.86, textureLod(cloud_billow, vec3(uv.x, 0.31, uv.z), 0.0).r);
+}
+
 // How point p of the surface is lit: x the light on it 0..1, over 1 where it shines through a thin edge, y how much of the
 // sky it sees 0..1. The great heads throw soft-edged shade on one another; the lobes only turn toward the light or from it.
 vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, float px, vec3 key, float thin) {
@@ -60,12 +66,14 @@ vec2 cloud_tone(vec3 p, vec3 dir, float t, float lod, float px, vec3 key, float 
 	float sun = smoothstep(-0.20, 1.16, face) * free * mix(crease, 1.0, crest) * mix(0.72, 1.0, open);
 	float sky = open * (0.62 + 0.38 * n.y) * mix(crease, 1.0, crest);
 	if (side < 0.95) {
-		// the foot sees the bright skyline only: paler toward the cloud's edge, in soft ripples; a low sun glows in under the
-		// edge that is turned to it
+		// the foot sees the bright skyline only: paler toward the cloud's edge, where it is thin, dark in its heart; broad bags
+		// hang from it, each with a flank to the light, and on them soft ripples; a low sun glows in under the edge turned to it
 		vec3 way = normalize(vec3(key.x, 0.0, key.z)) * (150.0 * s);
 		float lead = cloud_heads(p + way).y - cloud_heads(p - way).y;
-		sky = mix(clamp(0.95 * open + 0.55 * (crest - 0.62), 0.0, 1.0), sky, side);
-		sun += (1.0 - side) * 0.36 * smoothstep(0.18, 0.85, lead * (0.55 + 0.8 * crest)) * (1.0 - smoothstep(0.10, 0.35, key.y));
+		float bag = cloud_bag(p.xz), flank = bag - cloud_bag(p.xz + 0.5 * way.xz);
+		float rim = exp(-max(top, 0.0) / (75.0 * s)), low = 1.10 * open * (1.12 - 0.62 * bag) + 0.75 * flank + 0.30 * (crest - 0.62);
+		sky = mix(clamp(mix(low, 1.15, 0.65 * rim), 0.0, 1.0), sky, side);
+		sun += (1.0 - side) * (0.36 * smoothstep(0.18, 0.85, lead * (0.55 + 0.8 * crest)) * (1.0 - smoothstep(0.10, 0.35, key.y)) + 0.10 * rim + 0.12 * max(flank, 0.0));
 	}
 #ifndef CLOUD_BANKS
 	if (under > 0.01) {
