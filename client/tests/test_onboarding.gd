@@ -3,11 +3,12 @@ extends RefCounted
 ## only). The web's beats are queued; a system's own beat shows only when its moment comes, one card at a time, with the
 ## task line filled; a dialogue takes the card away and it comes back later; doing it ticks it off (flag tip_<id>, event
 ## onboarding:tip done) and the next waits the gap; an `after` beat waits for the one before; a beat already done before
-## it is asked never shows ("known"); {interact} dismisses a card (skip); hints = false turns them all off. Leaves the
+## it is asked never shows ("known"); {interact} dismisses a card (skip); a card cut short comes back for the rest of its
+## time; hints = false turns them all off. Leaves the
 ## save state at its defaults and her where she stood (test_player follows and expects no flags).
 
 const TEST_DIR := "user://test_onboarding/"
-const OURS := ["probe", "probe_after", "probe_known", "probe_off", "probe_page"]
+const OURS := ["probe", "probe_after", "probe_known", "probe_off", "probe_page", "probe_rest"]
 
 var t
 var g
@@ -159,6 +160,19 @@ func run(tt) -> void:
 		O.s.gap_t = 0.0
 		t.ok(await _until(func(): return O.state.cur == "probe_page", 3.0), "and it comes once the lesson is over")
 		O._close("skip")
+
+	# cut short by one scene after another, a card does not come back for ever: it asks for the rest of its time
+	O.add({"id": "probe_rest", "ctx": func(_s): return true, "max": 8.0, "key": "gameplay.tips.sprint"})
+	O.s.gap_t = 0.0
+	await _until(func(): return O.state.cur == "probe_rest" and O.s.cur_t > 5.0, 12.0)
+	g.mode = "talk"
+	await t.frames(3)
+	g.mode = "play"
+	O.s.gap_t = 0.0
+	await _until(func(): return O.state.cur == "probe_rest", 3.0)
+	t.ok(O.state.cur == "probe_rest" and O.s.cur_t >= 3.9 and O.s.cur_t < 5.0, "it comes back for its last seconds (%s)" % O.s.cur_t)
+	await _until(func(): return sv.flag("tip_probe_rest"), 5.0)
+	t.ok(sv.flag("tip_probe_rest"), "and is done with")
 
 	var hints = sv.settings.get("hints", true)
 	sv.settings["hints"] = false

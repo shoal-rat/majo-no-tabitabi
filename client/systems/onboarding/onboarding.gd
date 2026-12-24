@@ -12,11 +12,12 @@ extends Node
 ##       max, after?: [ids], shown_only?, calm?, key? (locale prefix, default "gameplay.tips.<id>"), flag?})
 ##   .state → {cur, t, gap, done}
 ## s = {play_t, walk_t, broom_t, broom_total, road_t, respawned, look_acc, cur, at}. Beats whose systems are absent
-## (elements, combat, wilds) simply never come up.
+## (elements, combat, wilds) simply never come up. A card that a scene has cut short comes back for the rest of its time.
 ##
 ## A journal from before the land grew gets a page about it, once (addenda.gd).
 
 const GAP := 20.0   # seconds between two cards (tests: --tipGap=n)
+const AGAIN := 4.0  # a card that comes back stays at least this long
 const Addenda := preload("res://systems/onboarding/addenda.gd")
 
 const FLIGHT_LESSONS := ["broom_call", "broom_climb", "boost", "empty", "dive", "land", "rings"]
@@ -31,6 +32,7 @@ const START := {"has_flown": false, "play_t": 0.0, "walk_t": 0.0, "broom_t": 0.0
 	"look_acc": 0.0, "gap_t": 8.0, "cur": null, "cur_t": 0.0, "skip": null, "scan_t": 0.0, "at": 0.0}
 var s := START.duplicate()
 var evs: Dictionary = {}
+var seen: Dictionary = {}     # id → s a card has been up already
 var addenda: Addenda
 
 
@@ -61,6 +63,7 @@ func _start(event) -> void:
 	_danger_t = 0.0
 	_compact = false
 	evs.clear()
+	seen.clear()
 
 
 ## Count drags before the camera consumes them, in the same units as the
@@ -388,6 +391,7 @@ func _process(dt: float) -> void:
 			var ui = G.sys("ui")
 			if ui:
 				ui.coach({}, &"onboarding")
+			seen[cur.id] = s.cur_t
 			s.cur = null
 			s.gap_t = 0.6 if _danger_t > 0.0 else 4.0   # ask again after the interruption
 			return
@@ -413,7 +417,8 @@ func _process(dt: float) -> void:
 			continue
 		_compact = _danger_t > 0.0
 		s.cur = n
-		s.cur_t = 0.0
+		# interrupted, it asks for the rest of its time only: scene after scene must not bring the same card for ever
+		s.cur_t = maxf(0.0, minf(float(seen.get(n.id, 0.0)), float(n.max) - AGAIN))
 		s.at = alt()
 		var k: String = str(n.get("key", "gameplay.tips." + str(n.id)))
 		var ui = G.sys("ui")
