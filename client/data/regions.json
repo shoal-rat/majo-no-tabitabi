@@ -59,7 +59,7 @@
   "milestone_4": {"site": [-898, -244], "script": "milestone", "k": 3, "r": 8, "near": 100, "yaw": 0.05, "trails": [[[-897.5, -233.5], [-896.9, -238.1], [-897.9, -242.6]]], "open": 6},
   "logan_1": {"site": [1429, 104], "script": "logan", "k": 0, "r": 32, "near": 150, "named": true, "yaw": 2.06, "open": 52},
   "logan_2": {"site": [-968, 568], "script": "logan", "k": 1, "r": 32, "near": 150, "named": true, "yaw": 2.7, "open": 52},
-  "logan_3": {"site": [-1222, -700], "script": "logan", "k": 2, "r": 32, "near": 150, "named": true, "yaw": -0.4, "open": 52},
+  "logan_3": {"site": [-1249, -694], "script": "logan", "k": 2, "r": 32, "near": 150, "named": true, "yaw": 1.2, "open": 52},
   "logan_4": {"site": [1266, -1050], "script": "logan", "k": 3, "r": 32, "near": 150, "named": true, "yaw": 1.17, "open": 52},
   "logan_5": {"site": [-302, -358], "script": "logan", "k": 4, "r": 32, "near": 150, "named": true, "yaw": -0.33, "open": 52},
   "long_edge": {"site": [633, -458], "r": 46, "near": 190, "named": true, "open": 10, "trees": [[645.5, -470.5, "pine3", 7.5], [650, -446, "pine1", 8.5], [641, -486, "pine2", 6.0]], "ways": [[[633, -458], [560, -462]]], "trails": [[[672, -466], [660, -463], [648, -460], [638.5, -458.3]]], "clear": [[633.5, -457.5, 5.2, 1], [637.5, -460.5, 2.6, 1]], "glades": [[558, -450, 34], [499, -436, 46], [431, -418, 54], [377, -381, 58]]}

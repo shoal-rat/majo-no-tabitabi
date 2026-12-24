@@ -17,6 +17,7 @@ func run(t) -> void:
 		five.append(R.place("logan_%d" % (i + 1)))
 	t.ok(not five.has(null), "five of them")
 	if not five.has(null):
+		_apart(t, g, R)
 		await _stand(t, g, R, five)
 		_count(t, R, five)
 		_wake(t, R, five)
@@ -25,6 +26,21 @@ func run(t) -> void:
 		p.state().clear()
 		p.begin()
 	R.set_process(true)
+
+
+## Nothing of the regions is built on a page trial: a tor stood on the earth's, its ring of stones and its marker in the rock.
+func _apart(t, g, R) -> void:
+	for d: Dictionary in g.data("wilds").PAGE_SITES:
+		var near := INF
+		var who := ""
+		for id: String in R.places:
+			var row: Dictionary = R.places[id].row
+			if row.has("site"):
+				var l := Vector2(row.site[0], row.site[1]).distance_to(Vector2(d.x, d.z))
+				if l < near:
+					near = l
+					who = id
+		t.ok(near > 20.0, "%s has its ground to itself (%s, %.0f m)" % [d.id, who, near])
 
 
 func _live(p, seconds: float) -> void:
