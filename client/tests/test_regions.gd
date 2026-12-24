@@ -222,6 +222,7 @@ func _floor(W, x: float, z: float, from: float) -> float:
 func _rain(t, g, R) -> void:
 	var p = R.places.rain_bridge
 	var W = g.sys("world")
+	W.set_process(false)   # she stands elsewhere: the banks may not be put away again while the rays go down
 	R.settle(Vector3(p.X, p.DECK, 416.0))
 	W.settle(Vector3(p.X, p.DECK, 416.0))
 	for i in 3:
@@ -239,6 +240,7 @@ func _rain(t, g, R) -> void:
 		last = y
 	t.ok(worst < 0.12, "the walk is even (%.2f m)" % worst)
 	t.ok(step < 1.0, "and meets both banks (largest step in 1 m: %.2f m)" % step)
+	W.set_process(true)
 	for i in p.PIERS.size():
 		var low := 1e9
 		for x in [-2.6, 0.0, 2.6]:
