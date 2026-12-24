@@ -62,6 +62,8 @@ static func _fit_panel(root: Node, label: String) -> void:
 		elif cloak:
 			morphs = src.surface_get_blend_shape_arrays(s)
 			_swing(a, 8 if label != "elaina_hemWelt" else 0, morphs)
+			if label == "elaina_turnback":
+				_line(root.find_child("elaina_overcoat", true, false) as MeshInstance3D, a, morphs)
 		elif label == "traveller_sleeves":
 			if s % 4 == 0:
 				inner = _sleeve_cut(a)
@@ -91,6 +93,26 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out = Grid.few(out, [[0, 2, 3, 4, 6, 7], [1], [5]])      # the turned-back hems keep a surface each, for the cords along them
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
+
+
+## The cloak's lining lies straight under each point of its cloth. Set 3 mm further up, it came out through the cloth in teeth wherever
+## the tail folded over in the wind.
+static func _line(coat: MeshInstance3D, a: Array, morphs: Array[Array]) -> void:
+	if not coat or not coat.mesh is ArrayMesh or coat.mesh.get_surface_count() != 1:
+		return
+	var cloth := [coat.mesh.surface_get_arrays(0)] + (coat.mesh as ArrayMesh).surface_get_blend_shape_arrays(0)
+	var own := [a] + morphs
+	var under := _chart(a, 8)
+	var over := _chart(cloth[0], 8)
+	if under.is_empty() or over.is_empty() or under[0].size() != over[0].size() or own.size() != cloth.size():
+		return
+	for m in own.size():
+		var v: PackedVector3Array = own[m][Mesh.ARRAY_VERTEX]
+		for r in under.size():
+			for j in under[r].size():
+				var i: int = over[r][j]
+				v[under[r][j]] = cloth[m][Mesh.ARRAY_VERTEX][i] - (cloth[m][Mesh.ARRAY_NORMAL][i] as Vector3).normalized() * (0.0030 if r == 0 else 0.0042)
+		own[m][Mesh.ARRAY_VERTEX] = v
 
 
 ## How far a point of the jacket goes in to lie under the satchel, which hangs over it at her right hip. The cloak below it,
