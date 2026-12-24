@@ -23,7 +23,7 @@ const WALLS := [
 	{"id": "frostwatch", "at": Vector2(64, -954), "r": 500.0, "wide": Vector2(36, 84), "beds": Vector2(48, 104), "proud": Vector2(0.17, 0.27),
 		"rise": 60.0, "tall": Vector2(0.35, 0.95), "dip": Vector2(0.16, 0.05), "step": 0.0, "top": 640.0, "seed": 11, "ways": 40.0},
 	{"id": "tarn rim", "at": Vector2(92, -608), "r": 62.0, "wide": Vector2(5, 12), "beds": Vector2(4, 9), "proud": Vector2(0.2, 0.34),
-		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17, "litter": 900},
+		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17, "litter": 5200},
 	{"id": "chalk coast", "at": Vector2(-980, 600), "r": 230.0, "wide": Vector2(20, 46), "beds": Vector2(18, 44), "proud": Vector2(0.16, 0.28),
 		"rise": 28.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.07, -0.03), "step": 0.3, "top": 200.0, "seed": 23},
 	{"id": "table", "at": Vector2(1180, -590), "r": 350.0, "wide": Vector2(30, 72), "beds": Vector2(56, 130), "proud": Vector2(0.14, 0.24),
@@ -244,7 +244,7 @@ func build() -> void:
 		if sin(q.x * 0.13 + 2.0 * sin(q.y * 0.07)) * sin(q.y * 0.11 + 1.7) < rng.randf_range(-0.7, 0.5):
 			continue
 		var at := Vector3(q.x, W.height_at(q.x, q.y), q.y)
-		var size := 0.12 + 1.15 * pow(rng.randf(), 3.5)
+		var size := 0.09 + 1.2 * pow(rng.randf(), 5.0)
 		if _open(q.x, q.y) and _lie(q).length() < 1.0 and not _in_the_way(at, Vector2.RIGHT, 0.0, 0.0):
 			blocks.append([at, size])
 	for b: Array in blocks:
@@ -255,7 +255,7 @@ func build() -> void:
 ## A block that lies on the ground: five to seven uneven sides, a belly, a worn shoulder, a head that is not level. Its foot is
 ## in the ground; one a walker could stumble over is solid.
 func _stone(at: Vector3, size: float, rng: RandomNumberGenerator) -> void:
-	var m := rng.randi_range(5, 7) if size > 1.2 else 5
+	var m := rng.randi_range(5, 7) if size > 1.2 else (5 if size > 0.35 else 4)
 	var turn := rng.randf() * TAU
 	var long := rng.randf_range(1.0, 1.5)
 	var plan := PackedVector2Array()
@@ -266,7 +266,7 @@ func _stone(at: Vector3, size: float, rng: RandomNumberGenerator) -> void:
 	var high := size * rng.randf_range(0.6, 1.05)
 	var off := Vector2.from_angle(rng.randf() * TAU) * size * rng.randf_range(0.0, 0.25)
 	var rings: Array = []
-	for level: Array in [[-0.55, 0.95, 0.5], [0.18, 1.0, 0.95], [0.78, 0.72, 1.0], [0.92, 0.0, 1.0]]:
+	for level: Array in [[-0.55, 0.95, 0.5], [0.18, 1.0, 0.95], [0.78, 0.72, 1.0], [0.92, 0.0, 1.0]] if size > 0.35 else [[-0.4, 1.0, 0.7], [0.6, 0.7, 1.0], [0.75, 0.0, 1.0]]:
 		var pts := PackedVector3Array()
 		var tone := PackedFloat32Array()
 		for k in m:

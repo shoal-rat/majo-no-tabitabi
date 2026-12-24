@@ -470,7 +470,7 @@ void fragment() {
 		brush = mix(n4, 0.42, calm) + 1.8 * stroke * smoothstep(10.0, 60.0, dist);
 		// (near by the rim is frayed by tufts and stones and has an edge)
 		float frill = close_by && rim * det_k > 0.03 ? det_k * dot(tr_noise(look_noise, xz, 2.7, 0.13, mip) - 0.5, vec4(0.3, 1.0, 0.9, 0.8)) : 0.0;
-		rock = mix(smoothstep(0.36 + 0.11 * det_k, 0.64 - 0.11 * det_k, rock + rim * (0.25 * stroke * (1.0 - 0.65 * smoothstep(0.12, 0.45, px)) + 1.5 * (g2 - 0.5) + 1.1 * frill)), rock, max(outcrop, shelf));
+		rock = mix(smoothstep(0.36 + 0.11 * det_k, 0.64 - 0.11 * det_k, rock + rim * (0.25 * stroke * (1.0 - 0.65 * smoothstep(0.12, 0.45, px)) + 1.5 * (mix(g2, g1, 0.7 * smoothstep(0.15, 0.6, px)) - 0.5) + 1.1 * frill)), rock, max(outcrop, shelf));
 	} else {
 		rock = 1.0;
 	}
@@ -803,6 +803,7 @@ void fragment() {
 		float cut = 0.0;
 		vec2 cone = xz - vec2(-1665.0, -1290.0);
 		float cone_d = length(cone);
+		basalt = cone_d < 560.0 ? 1.0 - on_ground : 0.0;      // (its dykes, and what has broken off them)
 		if (cone_d < 560.0 && on_ground > 0.5) {
 			float ca = atan(cone.y, cone.x), k = smoothstep(130.0, 205.0, cone_d) * (1.0 - smoothstep(420.0, 560.0, cone_d)) * smoothstep(0.1, 0.22, slope);
 			float ph = 15.0 * ca + 1.7 * sin(cone_d / 90.0) + 2.1 * sin(2.0 * ca + 0.7);
