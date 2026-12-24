@@ -27,6 +27,7 @@ func run(t_) -> void:
 	_cairn()
 	_sea()
 	_bare()
+	_sheep()
 	g.mode = mode
 	P.teleport(home)
 
@@ -153,6 +154,12 @@ func _bare() -> void:
 
 
 ## The wool is laid out for every new flock (a second journey bakes them again).
+func _sheep() -> void:
+	Sheep.bake()
+	Sheep.bake()
+	t.eq(Sheep._curls.size(), 58, "a sheep has as many curls the second time as the first")
+
+
 ## Rain on its way has no badge on the map, only its name.
 ## The world stands still under the menu's paper. A new size of the window empties that frame: it is drawn once more.
 ## Spray torn off a lake falls back onto the lake, however high it lies.
