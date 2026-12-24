@@ -81,11 +81,11 @@ static func _page(v: Control, all: Array, go: Callable) -> void:
 			continue
 		var r := K.row(v)
 		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.pad = Vector4(4, 8, 4, 8)
+		r.pad = Vector4(4, 5, 4, 5)
 		K.row_title(r, all[i].title)
 		K.row_chip(r, all[i].short)
 		r.picked.connect(func(): go.call(i))
-	K.gap(v, 12)
+	K.gap(v, 8)
 	K.para(v, G.t("addenda.keep"), "body", 14.0, T.WINE, 500, 0.03, 1.5)
 
 
