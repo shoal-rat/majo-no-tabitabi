@@ -75,6 +75,7 @@ varying vec3 v_wp;
 varying vec3 v_wn;
 varying vec3 v_n;       // the ground's own normal, for light() (view space)
 varying float v_lawn;   // r18: how much of the fragment is open lawn, for its shade in light()
+varying float v_pool;   // how much of it is a wood's floor: where the sun gets through, the eye used to the dark sees it bright
 varying vec4 v_rock;    // for light(): how much of it is bare rock, how open to the sky (its joints, feet and undersides), how
                         // deep in a crack (w), and (z) how much of it a cliff in the ground's own tiles,
 varying float v_round;                      // bare clay and sand: no planes, no grid (0..1)
@@ -379,6 +380,12 @@ void vertex() {
 	float bank = mv_lake_bank(v_wp.xz, UV2);
 	VERTEX.y += bank;
 	v_wp.y += bank;
+	// the water's mirror (systems/water/mirror.gd) looks up through the bed: a shelf before the far bank would stand in front
+	// of the bank's whole picture, so in there the drowned ground lies flat in the plane, its back to the lens
+	if ((CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) == 0u && PROJECTION_MATRIX[3][3] < 0.5 && v_wp.y < mv_fog_clip) {
+		VERTEX.y += mv_fog_clip - v_wp.y;
+		v_wp.y = mv_fog_clip;
+	}
 	v_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_col = COLOR;
 }
@@ -1108,6 +1115,7 @@ void fragment() {
 		* smoothstep(-1.5, 0.0, h) * (1.0 - bare) * (1.0 - map_snow_k) * (1.0 - bald);
 	c *= mix(1.0, 0.55 + 0.45 * dn_acc.b, 0.5 * LAWN_DETAIL * det_dry * grassy);
 	v_lawn = grassy;
+	v_pool = wood;
 	// (turf on a ledge has turf's shade; clay is one stuff, whether it lies as soil or stands as a wall, and the fire
 	// mountain's cinder and black soil take the sky's light in its shade as its stone does)
 	float stony = mix(rock * (1.0 - 0.7 * moss_k) * (1.0 - 0.55 * basalt), 0.7, max(clay, ash * (1.0 - rock) * (1.0 - 0.6 * wood)));
@@ -1139,7 +1147,7 @@ void fragment() {
 			// flowers. They lie on the grass's tussocks and swells, as light and as dark as the field.
 			vec4 heads = tr_noise(look_noise, xz, 3.4, 0.0, mip);
 			float clumps = 0.55 * n3 + 0.45 * n4;
-			float share = drift.x * mix(0.16, 0.86, smoothstep(0.28, 0.68, clumps + 0.35 * (lie.a - 0.67)));
+			float share = drift.x * mix(0.12, 0.68, smoothstep(0.30, 0.74, clumps + 0.35 * (lie.a - 0.67)));
 			float wash = smoothstep(0.08, 0.35, px), aa = 0.03 + 0.12 * smoothstep(0.03, 0.2, px);
 			float thin = 0.72 - 0.46 * share, k = 0.9 * smoothstep(thin - aa, thin + aa, 0.45 * heads.b + 0.3 * heads.a + 0.25 * heads.g);
 			clumps = 0.38 * n3 + 0.32 * n4 + 0.3 * heads.r;
@@ -1148,8 +1156,10 @@ void fragment() {
 			aa = 0.05 + 0.24 * hazy;
 			k = mix(k, mix(0.55, 0.3, hazy) * smoothstep(thin - aa, thin + aa, clumps) * smoothstep(0.0, mix(0.12, 0.8, hazy), drift.x), wash);
 			vec3 petal = mix(fa.rgb, tr_land(lu, 7.0, 0.0).rgb, mix(step(heads.r, drift.y), drift.y, max(wash, 0.4)));
-			petal *= petal;
-			petal = mix(vec3(mv_lum(petal)), petal, mix(1.0, 0.85, wash));
+			// (and as they merge with the light between them the deep blues and reds pale)
+			float merged = max(wash, smoothstep(12.0, 55.0, dist));
+			petal = mv_petal(petal);
+			petal = mix(vec3(max(mv_lum(petal), 0.22 * merged)), petal, mix(0.96, 0.62, merged));
 			k *= mix(flecks * 0.5, 1.0, smoothstep(10.0, 45.0, dist)) * (1.0 - 0.5 * smoothstep(400.0, 1500.0, dist)) * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.4 * mv_lum(petal));
 			c = mv_petals(c, petal * tus_k * mix(vec3(0.66, 0.72, 0.9), vec3(1.12, 1.06, 1.0), smoothstep(0.2, 0.8, 0.6 * swell + 0.4 * heads.g)), k);
 		}
@@ -1282,7 +1292,7 @@ void light() {
 		float soft = clamp((ndl + 0.4) / 1.4, 0.0, 1.0);
 		float inc = clamp(ndl, 0.0, 1.0);
 		float planes = 0.27 + 0.32 * smoothstep(0.16, 0.35, inc) + 0.41 * smoothstep(0.57, 0.79, inc);
-		DIFFUSE_LIGHT += LIGHT_COLOR * (lit * mix(0.17 + 0.83 * inc, planes, 0.62) + (1.0 - lit) * soft * 0.075 * sh) / PI;
+		DIFFUSE_LIGHT += LIGHT_COLOR * mix(vec3(1.0), vec3(2.3, 2.2, 1.5), v_pool * lit) * (lit * mix(0.17 + 0.83 * inc, planes, 0.62) + (1.0 - lit) * soft * 0.075 * sh) / PI;
 		// the rim toward the sun (the web's terrain look rim 0.3, 35 % white; r17: 0.12, 15 %, the web's paled the ground):
 		// ground seen at a grazing angle brightens toward the light
 		float ndv = clamp(dot(N, V), 0.0, 1.0);

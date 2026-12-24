@@ -205,7 +205,7 @@ func _baked(t, w, p) -> void:
 			await _visit(t, w, p, Vector3(2055, 36, -35), 2)
 			_stack(t, 2055, -35, 7.7, 8, 37.525)
 		for key in w._city_shells:
-			if not tested.has(key):
+			if not tested.has(key) and FileAccess.file_exists(_contacts(w._col_path(key))):     # (the country's shells have no strips)
 				tested[key] = true
 				checked += _check_strips(w._col_path(key), missed)
 	print("[contacts] old strip probes: ", checked, " misses: ", missed.size(), " ", missed.slice(0, 6))
@@ -246,10 +246,14 @@ func _stack(t, x: float, z: float, width: float, depth: float, height: float) ->
 var _rocks: Array[Vector3] = []
 
 
+static func _contacts(path: String) -> String:
+	return path.replace("/colliders/", "/contacts/").get_basename() + ".bin"
+
+
 func _check_strips(path: String, missed: Array) -> int:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var rows: Array = data.plats
-	var file := FileAccess.open(path.replace("/colliders/", "/contacts/").get_basename() + ".bin", FileAccess.READ)
+	var file := FileAccess.open(_contacts(path), FileAccess.READ)
 	var n := file.get_32()
 	var strips := 0
 	# Signed complement indices replace cylinders, independently of

@@ -122,7 +122,7 @@ void vertex() {
 
 void fragment() {
 	if (leaf_uv.x >= -0.5 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
-	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
+	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y) || mv_drowned(wp.y, CAMERA_VISIBLE_LAYERS)) discard;
 	NORMAL = normalize(volume_n);
 	ALBEDO = pigment;
 	if (leaf_uv.x < -0.5 && length(VERTEX) < 43.0) {
