@@ -842,6 +842,17 @@ void fragment() {
 		float hewn = (1.0 - on_ground) * (1.0 - outcrop);
 		MvRock fr = mv_rock(at, aa, big, hewn, close_by);
 		fr.joint *= smoothstep(0.36, 0.5, 0.7 * zA.g + 0.3 * zA.r) * (1.0 - max(talus, 0.9 * cinder * (1.0 - basalt)));   // (they open here and close there: never a net)
+		// (basalt stands in columns, a pace wide: each a shade of its own and turned a little, a joint between, cracked across)
+		float post = 0.0;
+		if (basalt * (1.0 - on_ground) > 0.5 && !top && aa < 0.4) {
+			vec2 at_post = vec2(q.x / 1.55 + 0.16 * sin(q.y * 0.31 + 0.2 * q.x), 0.0);
+			float pi = floor(at_post.x), pf = at_post.x - pi - 0.5, ps = 1.0 - smoothstep(0.12, 0.4, aa), pw = aa / 1.55;
+			at_post.y = q.y / 2.9 + 7.0 * tr_h21(vec2(pi, 5.1));
+			float seam = smoothstep(0.455 - pw, 0.485, abs(pf)), across = smoothstep(0.475 - 0.5 * pw, 0.492, abs(fract(at_post.y) - 0.5)) * step(0.35, tr_h21(vec2(pi, floor(at_post.y))));
+			fr.tilt.x += 1.1 * pf * ps;
+			fr.tone += ps * (1.5 * (tr_h21(vec2(pi, 3.7)) - 0.5) + 1.3 * smoothstep(0.30, 0.43, abs(pf)) * (1.0 - seam));
+			post = ps * max(seam, 0.7 * across);
+		}
 		if (clay > 0.0) {   // (clay breaks into no blocks)
 			fr.tilt *= 1.0 - 0.65 * clay; fr.tone *= 1.0 - 0.75 * clay; fr.joint *= 1.0 - 0.9 * clay; fr.rim *= 1.0 - 0.8 * clay;
 		}
@@ -932,6 +943,7 @@ void fragment() {
 		// (where foot, stain and lee meet it stays stone, no black hole; the dark stone of the lakes and gorges, too)
 		rc *= max(1.0, max(0.55 * plain, 0.10) / max(mv_lum(rc), 1e-3));
 		rc = mix(rc, mv_lum(rc) * vec3(0.42, 0.38, 0.46), 0.9 * basalt);   // (the last lava: the one stone that is all but black)
+		rc *= 1.0 - 0.5 * post;
 		// grass and moss on the ledges and on what lies flat, little above the tree line
 		float high = smoothstep(175.0, 235.0, v_wp.y + (zA.r - 0.5) * 50.0);
 		float green = max(led * smoothstep(0.38, 0.54, zA.a - 0.17 + 0.12 * sty.w), smoothstep(0.55, 0.7, lay.y + 0.35 * fr.tilt.y + 0.45 * (zA.g - 0.42) + 0.4 * (zA.a - 0.67) + 0.5 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));

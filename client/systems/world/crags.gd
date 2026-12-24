@@ -108,7 +108,17 @@ static func kept(world) -> Dictionary:
 			for m in placed[kind]:
 				if m is Dictionary and m.has("x") and m.has("z"):
 					keep.call(float(m.x), float(m.z), 16.0 if kind == "LOTUS" else 7.0)
-	for c: Dictionary in _data("res://data/gen/wilds.json").get("RINGS", []):   # (the line a ring course is flown along)
+	var wilds := _data("res://data/gen/wilds.json")
+	for m: Dictionary in wilds.get("PAGE_SITES", []):      # (a page's arena with all that stands in it)
+		keep.call(float(m.x), float(m.z), float(m.get("arena", 20.0)) + 4.0)
+	for m: Dictionary in wilds.get("PEAK_STARS", []):
+		keep.call(float(m.x), float(m.z), 7.0)
+	var strays := _data("res://data/wilds_sites.json")
+	for m: Dictionary in strays.get("stars", []) + strays.get("cairns", []) + strays.get("puzzles", []):
+		for at: Array in [m.get("p", []), m.get("pos", []), m.get("chest", [])]:
+			if at.size() == 3:
+				keep.call(at[0], at[2], 7.0)
+	for c: Dictionary in wilds.get("RINGS", []):   # (the line a ring course is flown along)
 		for i in c.rings.size() - 1:
 			var a := Vector3(c.rings[i][0], c.rings[i][2], c.rings[i][1])
 			var b := Vector3(c.rings[i + 1][0], c.rings[i + 1][2], c.rings[i + 1][1])

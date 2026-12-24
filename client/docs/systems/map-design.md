@@ -303,7 +303,7 @@ A wall of the height grid is one plane from its foot to its crest: two metres a 
 of rock read as an unfinished block. When the world loads, `systems/world/crags.gd` lays a second and a third size of form
 against thirteen of them (`WALLS`: the Frostwatch and the rim of its tarn, the chalk coast, the table, the cedar gorge, the
 spring's head, the long edge, the mirror lake, the west scarp, the lighthouse bluffs, two heads and the west shore; the
-painted downs have none, they are clay and rain rounds clay off), and `systems/world/skerries.gd` puts hewn stacks where the grid had cones in the sea. Neither writes any data:
+painted downs have none, they are clay and rain rounds clay off), and `systems/world/skerries.gd` puts hewn stacks where the grid had cones in the sea, and the black needles of the Ink Cove. Neither writes any data:
 heights in, triangles out, one worker thread a wall. (What stands in the sea and the fire mountain's rim are changed in the
 grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_rim()`, called by `map_patch.gd`.) A wall lower than 18 m is dressed in a smaller measure.
 
@@ -317,7 +317,7 @@ grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_
 | Dykes | the walls that run out from Shiprock (New Mexico) | fifteen fins of dark basalt that run out from the middle of the fire mountain (`systems/world/dykes.gd`), 3 to 7 m thick and up to 21 m high, broken into blocks, breached where a way or a place lies |
 | The fire mountain's flanks | the rain gullies of the Koko Crater (Oahu), the lava tongues of the Teide (Tenerife) | fifteen gullies run straight down between ribs, on some ribs a long dark tongue of the last lava; trees hold in the gullies and on the gentle ground below, not on the ribs |
 | The fire mountain's rim | the broken rim of the Rano Kau (Rapa Nui) | the eastern horn has fallen in to a long low shoulder with a few teeth, a notch stands open beside the summit: no two horns alike |
-| Blocks | any foot of any cliff | heaps of two to five along the feet with gaps between them; along the paths under the Frostwatch stones from a fist to a table on both sides |
+| Blocks | any foot of any cliff | heaps of two to five along the feet with gaps between them; along the paths under the Frostwatch stones from a fist to a table on both sides; round its tarn heaps of scree, the large stones in the middle |
 | Sea stacks | the Duncansby Stacks and the Old Man of Hoy (Caithness, Orkney) | square-shouldered towers in level beds, a wave-cut foot, turf on the broad heads |
 
 - **They leave free what the island is played on** (`Crags.kept`): 3.5 m either side of every trail's line, the regions' own
@@ -334,6 +334,7 @@ grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_
 - **They wear the ground's own material** ([look.md](look.md) §Rock). The vertex colour says how: r 1, g 1 less what is
   weathered, b 0.5 for hewn rock, 0 for a broken piece that is stone on its upper side too (a ledge's brink), 1 for ground
   (the scree); between two of them the paint tears its own rim; a is the shade in corners and cracks.
-- **Two meshes a group of 256 m**, near and far; the far one leaves out cracks, worn edges and ribs.
+- **Two meshes a group of 256 m**, near and far; the far one leaves out cracks, worn edges, ribs and every stone under two
+  metres. In all 1250 pillars, 3800 blocks and 195 k triangles near, cut in a second on the worker threads.
 
 `tests/test_landforms.gd` (`_walls`) sends a ray down on every trail and every kept place, and looks for trunks under rock.
