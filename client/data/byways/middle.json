@@ -493,7 +493,8 @@
 			"leave": {
 				"reward": { "dust": 50, "items": { "crossroad_bowl": 2 } },
 				"effects": [{ "world": { "id": "crossroad_fire", "v": "leave" } }, { "say": { "dlg": "crossroad_soup_next", "npc": "bw_hanne" } }],
-				"unlock": []
+				"unlock": [],
+				"rest": 0.5
 			},
 			"stay": { "reward": { "dust": 50, "items": { "crossroad_bowl": 2 } }, "effects": [{ "world": { "id": "crossroad_fire", "v": "stay" } }], "unlock": [] }
 		}
