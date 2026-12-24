@@ -13,6 +13,7 @@ const FACING := Color("8e7399")
 const CORD := Color("a98b92")
 const EDGE := 0.0020                                    # m, half the cord's thickness
 const AIR := 0.004                                      # m, the waistcoat's strap over the shirt
+const LIES := 0.0008                                    # m, and its edge round the arm: with the arms down it stood a finger over the sleeve
 
 
 ## The waistcoat's arrays (seven rows of 49 threads, already shaped) with armholes and vertex colours; `a` itself when it is no such
@@ -127,8 +128,9 @@ static func _follow(s: Grid.Sheet, shirt: Array, binds: PackedInt32Array) -> voi
 		if top < 0 or sum <= 0.0:
 			continue
 		var over := (p - q[top]).dot(facing[top])
-		if over < AIR:
-			s.p[i] = p + facing[top] * ((AIR - over) * hold)
+		var edge := 1.0 - smoothstep(0.0, 0.75, _off(p))
+		var want := lerpf(AIR, LIES, edge)
+		s.p[i] = p + facing[top] * ((want - over) * hold * (1.0 if over < want else edge))
 		for bind in mix:
 			mix[bind] *= hold / sum
 		for c in 4:

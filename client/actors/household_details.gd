@@ -3,6 +3,12 @@ extends "res://actors/needlework.gd"
 ## linen ascot for the father, rolled hems on the women's shawls, the innkeeper's key. Nothing spans a seated lap or a sleeve.
 const BARK := Color("4f3230")
 const RUSSET := Color("854453")
+const Grid := preload("res://actors/cloth_grid.gd")
+## the father's scarf from inside his collar down into the vest: height, half width, how far forward, how deep its folds are
+const SCARF := [[1.2790, 0.0120, 0.0265, 0.0], [1.2850, 0.0165, 0.0500, 0.0002], [1.2815, 0.0195, 0.0640, 0.0010], [1.2740, 0.0220, 0.0790, 0.0020],
+	[1.2650, 0.0255, 0.0905, 0.0028], [1.2540, 0.0320, 0.0980, 0.0036], [1.2400, 0.0410, 0.1055, 0.0046], [1.2200, 0.0495, 0.1130, 0.0054],
+	[1.1950, 0.0525, 0.1165, 0.0056], [1.1680, 0.0480, 0.1165, 0.0050], [1.1420, 0.0400, 0.1120, 0.0040], [1.1180, 0.0320, 0.1040, 0.0030],
+	[1.0980, 0.0250, 0.0960, 0.0018], [1.0820, 0.0200, 0.0890, 0.0008]]
 const F := Vector3.BACK
 const U := Vector3.UP
 const R := Vector3.RIGHT
@@ -53,34 +59,39 @@ func _waistcoat() -> void:
 	_ascot()
 
 
-## The linen square tied round his neck: a crossed knot between the points of the collar and soft folds that spread below it and go
-## into the vest.
+## The linen square tied round his neck: it comes out of the split of the collar, one side laid over the other, and spreads in soft
+## folds that go into the vest.
 func _ascot() -> void:
 	if not _fabric("father_blouse", 0):
 		return
-	# height, half width, how far it stands off the middle, how deep the folds are
-	const FALL := [[1.275, 0.020, 0.074, 0.0010], [1.266, 0.017, 0.088, 0.0016], [1.254, 0.018, 0.095, 0.0022], [1.241, 0.027, 0.104, 0.0040],
-		[1.221, 0.036, 0.113, 0.0052], [1.194, 0.039, 0.118, 0.0056], [1.167, 0.035, 0.117, 0.0050], [1.143, 0.027, 0.111, 0.0040], [1.122, 0.018, 0.100, 0.0024]]
-	const N := 17
+	var s := Grid.Sheet.plain(21, 25, 0)
+	var tone := PackedColorArray()
+	for r in s.rows:
+		var v := float(r) / (s.rows - 1)
+		var k := mini(int(v * (SCARF.size() - 1)), SCARF.size() - 2)
+		var cut := []
+		for d in 4:
+			cut.append(cubic_interpolate(SCARF[k][d], SCARF[k + 1][d], SCARF[maxi(k - 1, 0)][d], SCARF[mini(k + 2, SCARF.size() - 1)][d], v * (SCARF.size() - 1) - k))
+		var loose := smoothstep(0.25, 0.60, v)
+		var edge := 0.62 - 1.25 * smoothstep(0.12, 1.0, v)          # of the upper side, aslant
+		for j in s.cols:
+			var u := 2.0 * j / (s.cols - 1) - 1.0
+			var fold := cos(PI * (2.5 * u + 0.55 * sin(2.2 * u + 1.2 * v) - 1.5 * v + 0.3))
+			var line := exp(-pow((u - edge + 0.09) / 0.07, 2.0)) * smoothstep(0.10, 0.22, v)
+			s.p[r * s.cols + j] = Vector3(cut[1] * u * (1.0 + 0.03 * fold * loose), cut[0] - 0.005 * u * u * smoothstep(0.1, 0.3, v),
+				cut[2] - 0.40 * cut[1] * u * u + cut[3] * fold + 0.0018 * smoothstep(edge - 0.05, edge + 0.05, u) * smoothstep(0.1, 0.25, v))
+			tone.append(LINEN[0].lerp(LINEN[1], clampf(0.85 * maxf(-fold, 0.0) * (0.35 + 0.65 * loose) + 0.55 * line + smoothstep(0.75, 1.0, absf(u)) * 0.25
+				+ 0.6 * smoothstep(0.16, 0.0, v), 0.0, 1.0)))
+	s.dress()
+	var out := signf(s.n[s.cols * 9 + s.cols / 2].z)
 	var start := _pos.size()
-	for i in FALL.size():
-		var cut: Array = FALL[i]
-		for j in N:
-			var u := 2.0 * j / (N - 1) - 1.0
-			var fold := cos(PI * (3.0 * u + 0.35 * sin(2.4 * u) - 0.5 * float(i) / FALL.size()))
-			var p := Vector3(cut[1] * u, float(cut[0]) - 0.006 * u * u, float(cut[2]) - 0.42 * float(cut[1]) * u * u + float(cut[3]) * fold)
-			_stitch(_anchor(p), p, F + R * (u * 0.8 + 0.9 * sin(PI * 3.0 * u) * float(cut[3]) / 0.0056), LINEN[0].lerp(LINEN[1], 0.75 * maxf(-fold, 0.0) + 0.25 * absf(u)))
-		if i:
-			_zip(start + (i - 1) * N, N)
-	# the turn that holds it, slightly askew
-	start = _pos.size()
-	for i in 4:
-		for j in 9:
-			var u := j / 4.0 - 1.0
-			var p := Vector3(0.0190 * u, 1.2715 - 0.0055 * i - 0.003 * u, 0.0960 + 0.0040 * sin(PI * i / 3.0) - 0.008 * u * u)
-			_stitch(_anchor(p), p, F + R * u + U * (0.6 - 0.4 * i), LINEN[0].lerp(LINEN[1], 0.7 if i in [0, 3] else 0.1))
-		if i:
-			_zip(start + (i - 1) * 9, 9)
+	var held := 0
+	for i in s.p.size():
+		if i % s.cols % 4 == 0:
+			held = _anchor(s.p[i])
+		_stitch(held, s.p[i], s.n[i] * out, tone[i])
+	for r in s.rows - 1:
+		_zip(start + r * s.cols, s.cols)
 
 
 func _anchor(p: Vector3) -> int:

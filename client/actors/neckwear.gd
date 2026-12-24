@@ -65,10 +65,12 @@ const LAP := [[0.0, -0.0060, 0.9], [0.0, -0.0008, 0.35], [0.03, 0.0012, 0.0], [0
 const WAISTCOAT := Color("e1cbbc")
 const FLAPS := Vector2i(343, 613)        # the model's own flat collar, by vertex: the folded one replaces it
 ## half of a stand collar from the split round to the nape: degrees below and above, how little it curls out there; its rows:
-## share of the height, depth of the colour (the last two go down inside)
+## share of the height, depth of the colour (the last three go down inside, to the neck)
 const SPLIT := [[7.0, 5.0, 0.0], [10.0, 8.0, 0.4], [16.0, 14.0, 0.8], [28.0, 27.0, 1.0], [45.0, 45.0, 1.0], [65.0, 65.0, 1.0], [90.0, 90.0, 1.0],
 	[115.0, 115.0, 1.0], [145.0, 145.0, 1.0], [180.0, 180.0, 1.0]]
-const RISE := [[0.0, 0.75], [0.35, 0.2], [0.7, 0.0], [0.93, 0.0], [1.0, 0.0], [0.93, 0.4], [0.6, 0.9]]
+const RISE := [[0.0, 0.75], [0.35, 0.2], [0.7, 0.0], [0.93, 0.0], [1.0, 0.0], [0.93, 0.4], [0.6, 0.9], [0.18, 1.0]]
+const NECK := Vector2(0.0325, 0.0435)      # m, the neck at a man's collar, at the throat and at the nape …
+const THROAT := Vector2(0.0270, 0.0455)    # … and inside a stand collar, which ends in the skin
 const VALLEY := Color("b39a94")
 const CREASE := Color(0.60, 0.50, 0.56)    # of a coloured ribbon (linear)
 const SHOULDER := Vector2(0.102, 1.229)    # the upper arm's joint, on both sides
@@ -199,14 +201,15 @@ static func points(a: Array, skin: Skin) -> Array:
 	if binds.size() < 5:
 		return a
 	var tone := PackedColorArray()
-	var whole := Grid.surface(_leaves(binds, LEAF, Vector3(0.058, 0.060, 0.066), Vector3(1.255, 1.284, 0.007), tone), a)
+	var whole := Grid.surface(_leaves(binds, LEAF, Vector3(0.058, 0.060, 0.066), Vector3(1.255, 1.284, 0.007), tone, NECK), a)
 	whole[Mesh.ARRAY_COLOR] = tone
 	return whole
 
 
 ## Both halves of a folded collar: `ring` how far the neck reaches aside, forward and back, `rise` its foot, its crease in front and
-## how much higher that lies at the side.
-static func _leaves(binds: PackedInt32Array, leaf: Array, ring: Vector3, rise: Vector3, tone: PackedColorArray) -> Array:
+## how much higher that lies at the side. With `close` its inside goes over to the neck instead of down to the foot, and the leaves
+## stand off the shirt's front a little.
+static func _leaves(binds: PackedInt32Array, leaf: Array, ring: Vector3, rise: Vector3, tone: PackedColorArray, close := Vector2.ZERO) -> Array:
 	var sheets := []
 	for side: float in [1.0, -1.0]:
 		var s := Grid.Sheet.plain(3 + FALL.size(), leaf.size(), binds[0], side < 0.0)
@@ -219,20 +222,29 @@ static func _leaves(binds: PackedInt32Array, leaf: Array, ring: Vector3, rise: V
 				var neck := Vector3(sin(top) * ring.x * side, 0.0, z * (ring.y if z > 0.0 else ring.z) - 0.008)
 				var i := r * s.cols + j
 				var deep := 0.8 - 0.35 * r
-				if r < 3:
+				if r == 0 and close:
+					s.p[i] = _at_neck(top, side, crease - 0.004, close)
+				elif r < 3:
 					s.p[i] = neck * float([1.06, 0.955, 0.985][r]) + Vector3.UP * float([rise.x, crease - 0.005, crease][r])
 				else:
 					var t: float = FALL[r - 3][0]
 					var reach: float = leaf[j][3]
 					var out := Vector3(sin(0.5 * (top + end)) * side, 0.55, cos(0.5 * (top + end))) / 1.14
 					var edge := Vector3(sin(end) * reach * side, leaf[j][2], cos(end) * reach)
-					s.p[i] = (neck * 1.02 + Vector3.UP * crease).lerp(edge, t) + out * (0.0075 * sin(PI * pow(t, 0.75)) - (0.0026 if r == s.rows - 1 else 0.0))
+					var full := lerpf(0.0125, 0.0075, smoothstep(0.6, 1.05, top)) if close else 0.0075
+					s.p[i] = (neck * 1.02 + Vector3.UP * crease).lerp(edge, t) + out * (full * sin(PI * pow(t, 0.75)) - (0.0026 if r == s.rows - 1 else 0.0))
 					deep = FALL[r - 3][1]
 				s.uv[i] = Vector2(float(j) / (s.cols - 1), float(r) / (s.rows - 1))
 				tone.append(Color.WHITE.lerp(VALLEY.srgb_to_linear(), maxf(deep, 0.0)))
 		s.dress()
 		sheets.append(s)
 	return sheets
+
+
+## Where a collar's inside meets the skin: the neck is slimmer at the throat than at the nape.
+static func _at_neck(turn: float, side: float, y: float, reach: Vector2) -> Vector3:
+	var r := lerpf(reach.x, reach.y, smoothstep(0.4, 1.95, turn))
+	return Vector3(sin(turn) * r * side, y, cos(turn) * r - 0.008)
 
 
 ## Saya's blouse with the shirt's collar turned over, a soft cravat, and the two fronts of a waistcoat that close below it.
@@ -365,7 +377,8 @@ static func stand(a: Array, skin: Skin) -> Array:
 				var turn := deg_to_rad(lerpf(SPLIT[j][0], SPLIT[j][1], v) + 9.0 * v * v * free)
 				var z := cos(turn)
 				var out := 0.007 * free * v * v - (0.0022 if r > 4 else 0.0) - 0.004 * v + 0.004 * v * v
-				s.p[r * s.cols + j] = Vector3(sin(turn) * (0.052 + out) * side, lerpf(1.281, 1.325 - 0.010 * z, v), z * ((0.050 if z > 0.0 else 0.060) + out) - 0.008)
+				s.p[r * s.cols + j] = Vector3(sin(turn) * (0.052 + out) * side, lerpf(1.281, 1.325 - 0.010 * z, v), z * ((0.050 if z > 0.0 else 0.060) + out) - 0.008) \
+					if r < s.rows - 1 else _at_neck(turn, side, 1.289, THROAT)
 				s.uv[r * s.cols + j] = Vector2(turn / TAU, v)
 				tone.append(_inked(Color.WHITE.lerp(VALLEY.srgb_to_linear(), minf(float(RISE[r][1]) + (0.35 if j == 0 else 0.0), 1.0)), 0.0 if j < 3 else 1.0))
 		s.dress()

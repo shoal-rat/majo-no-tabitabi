@@ -213,8 +213,8 @@ static func _skirt(cut: Array, p: Vector3, piece: String) -> Vector4:
 		# her jacket's tails hang over the skirt
 		out += smoothstep(1.0, 0.87, p.y) * (0.016 + 0.014 * smoothstep(0.35, 1.05, absf(th)))
 	elif piece in ["fran_skirt", "exam_skirt"]:
-		# behind her it hangs closer to her legs: its hem came out through the long coat's in a stride
-		out -= SKIRT_IN * smoothstep(1.7, 2.5, absf(th)) * smoothstep(0.85, 0.30, p.y)
+		# behind her it hangs closer to her legs: its hem came out through the long coat's in a stride, the examiner's already beside her
+		out -= SKIRT_IN * (smoothstep(1.7, 2.5, absf(th)) if piece == "fran_skirt" else smoothstep(1.2, 2.0, absf(th))) * smoothstep(0.85, 0.30, p.y)
 	elif piece.ends_with("_sash") and p.y < 0.85:
 		out += APRON_OFF * smoothstep(0.85, 0.60, p.y)      # over a knee the skirt's folds came through it
 	return Vector4(p.x + sin(th) * out, p.y + 0.22 * deep * k * crest * smoothstep(low + 0.25, low, p.y), p.z + cos(th) * out,
