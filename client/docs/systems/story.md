@@ -671,7 +671,7 @@ not from the broom unless `broom`. The HUD prompt reads `"<key>  <verb>"`. Runs 
 `pos_of(id)`, `name_of(id)` (roadside travellers via `errands`), `stage(force)`, `air_pose(id, pos, yaw, airborne)`,
 `stand_point(id, anchor)`, `gesture(id, state)`, `accessories()`, `homes(step)`; static `set_accessory(actor,
 joint, on)` / `accessory_scale(actor, joint)`; round 4: `walk_pose(id, pos, yaw)` (moved by a beat, faces where it
-walks), `set_pose(id, pose)` (a full-body loop: sit, sit_ground, carry, kneel …), `respawn(id)`, `saya_hat()`,
+walks; the legs go with it only while the row's `pose` is `walk`: `set_pose(id, "walk")` for the way, null at its end), `set_pose(id, pose)` (a full-body loop: sit, sit_ground, carry, kneel …), `respawn(id)`, `saya_hat()`,
 `end_talk()`, static `set_colour(actor, material_regex, hex)` (per-actor material copies). The roster is the web's
 `journey-cast` (CAST_ASSETS, CAST_TINT multiply, CAST_HAIR / CAST_SET set outright, CAST_FLYERS on brooms) plus
 `data/story/cast.json`: episode one's family, Fran and the examiner; episode two's Saya, the guards, the clerk, the

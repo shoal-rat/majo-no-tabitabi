@@ -26,7 +26,7 @@ var hide_t := 0.0
 var _hot = null                 # the hide hotspot
 var _hiding := false
 var _huh := false
-var _walkers := {}              # id -> {from, to, t, dur, yaw}
+var _walkers := {}              # id -> {from, to, t, dur, yaw, stride}
 
 # the wand
 var w4_state := ""              # "" | "wait" | "gust" | "senior" | "done"
@@ -51,7 +51,8 @@ func reset(k: String, restore: bool) -> void:
 	_huh = false          # the farmer's notice is per play of the scene (a second play in one session starts clean)
 	hide_t = 0.0
 	q_t = 0.0
-	_walkers.clear()
+	for id in _walkers.keys():
+		_halt(id)
 	q_state = ""
 	w4_state = ""
 	var town: bool = k != "" and (k in GATE or X.like(k) in ["tour", "inn", "dawnGate", "crown", "stopped"])
@@ -139,9 +140,24 @@ func _build4() -> void:
 
 # ---- people moved by hand (the queue) -------------------------------------------------------------------------------
 
-func _go(id: String, from: Vector3, to: Vector3, speed := Q_WALK) -> void:
+func _go(id: String, from: Vector3, to: Vector3, speed := Q_WALK, stride := true) -> void:
 	var d := Vector3(to.x - from.x, 0, to.z - from.z)
-	_walkers[id] = {"from": from, "to": to, "t": 0.0, "dur": maxf(0.2, d.length() / speed), "yaw": atan2(d.x, d.z)}
+	_walkers[id] = {"from": from, "to": to, "t": 0.0, "dur": maxf(0.2, d.length() / speed), "yaw": atan2(d.x, d.z), "stride": stride}
+
+
+## The legs go with it (cast.walk_pose only moves somebody), or stand still again.
+func _stride(id: String, on: bool) -> void:
+	var C = G.sys("cast")
+	var n = C.get_npc(id) if C else null
+	if n == null or (str(n.pose) == "walk") == on:
+		return
+	n.pose = "walk" if on else null
+	C.set_pose(id, n.pose)
+
+
+func _halt(id: String) -> void:
+	_walkers.erase(id)
+	_stride(id, false)
 
 
 func _walk(dt: float) -> void:
@@ -156,9 +172,11 @@ func _walk(dt: float) -> void:
 		var k: float = minf(1.0, w.t / w.dur)
 		var p: Vector3 = (w.from as Vector3).lerp(w.to, k)
 		p.y = X.S.ground(p.x, p.z, p.y + 1.5)
+		if w.stride:
+			_stride(id, true)
 		C.walk_pose(id, p, w.yaw)
 		if k >= 1.0:
-			_walkers.erase(id)
+			_halt(id)
 			C.set_pose(id, null)
 
 
@@ -222,9 +240,10 @@ func _drift(P, dt: float) -> void:
 		var step: Vector3 = d.normalized() * minf(d.length() - 1.1, DRIFT * (1.8 if X.flat(P.pos, her_spot) > 2.5 else 1.0) * dt)
 		f_pos += step
 		f_pos.y = X.S.ground(f_pos.x, f_pos.z, f_pos.y + 1.5)
+		_stride("e3Farmer", true)
 		C.walk_pose("e3Farmer", f_pos, atan2(d.x, d.z))
-	elif C and not _walkers.has("e3Farmer"):
-		C.set_pose("e3Farmer", null)
+	elif not _walkers.has("e3Farmer"):
+		_stride("e3Farmer", false)
 	var followed: bool = X.flat(f_pos, f_home) > 3.0
 	if (q_t > (8.0 if _huh else 9.0) or followed) and not X.S.busy:
 		if str(X.led("queue", "")) == "":
@@ -234,6 +253,7 @@ func _drift(P, dt: float) -> void:
 
 func _pull() -> void:
 	q_state = "pull"
+	_stride("e3Farmer", false)
 	_hide_hot(false)
 	if _hiding:
 		_hiding = false
@@ -286,7 +306,7 @@ func _wand(P, dt: float) -> void:
 
 func _senior() -> void:
 	w4_state = "senior"
-	_walkers.erase("seniorGuard")
+	_halt("seniorGuard")
 	var C = G.sys("cast")
 	if C:
 		C.stage(true)
@@ -301,6 +321,7 @@ func _senior() -> void:
 func _gust_at_guard() -> void:
 	if w4_state != "wait" or X.S.busy:
 		return
+	w4_state = "gust"
 	X.set_led("wand", "cast")
 	var C = G.sys("cast")
 	var yg: Vector3 = X.npc_pos("youngGuard")
@@ -308,7 +329,7 @@ func _gust_at_guard() -> void:
 	X.fx("hit_wind", yg + Vector3(0, 1.2, 0))
 	if C and P:
 		var back := Vector3(yg.x - P.pos.x, 0, yg.z - P.pos.z).normalized() * 0.7
-		_go("youngGuard", yg, yg + back, 2.0)
+		_go("youngGuard", yg, yg + back, 2.0, false)
 		C.gesture("youngGuard", "surprised")
 	await X.wait(0.5)
 	if X.key == "c_e3_wand":
@@ -321,7 +342,6 @@ func hook_hide(_a, _ctx) -> void:
 
 
 # ---- what she casts -----------------------------------------------------------------------------------------------------
-	w4_state = "gust"
 
 func on_element(el: String, pos: Vector3, r: float, e) -> void:
 	if X.key == "c_e3_wand" and el == "wind" and X.flat(pos, X.npc_pos("youngGuard")) < 2.5 + r:
@@ -543,6 +563,8 @@ func hook_buy(_a, _ctx) -> void:
 func _ice_at(pos: Vector3, r: float) -> void:
 	if X.led("ice", false) or _iced or not (X.key in TOWN_DAY and X.key != "contraband"):
 		return
+	if X.key == "c_e3_stall" and not bool(X.vars().get("e3_stallTalked", false)):
+		return     # the child has not asked for anything yet
 	var sill: Vector3 = X.anchor("c_e3_sill")
 	sill.y = X.height(sill.x, sill.z) + 1.2
 	var d: float = X.flat(pos, sill)
@@ -563,8 +585,6 @@ func _ice_at(pos: Vector3, r: float) -> void:
 		_iced = false
 		if X.key == "c_e3_stall":
 			X.finish("e3_stall")
-	if X.key == "c_e3_stall" and not bool(X.vars().get("e3_stallTalked", false)):
-		return     # the child has not asked for anything yet
 	elif d < 7.0:
 		v["e3_miss_ice"] = miss + 1
 		if miss + 1 == 3:
