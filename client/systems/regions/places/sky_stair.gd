@@ -104,6 +104,10 @@ func _fields() -> void:
 	paddy.set_shader_parameter("fields", ImageTexture.create_from_image(img))
 
 
+func wet(x: float, z: float) -> bool:
+	return T != null and is_finite(T.floor_at(x, z))
+
+
 ## The crop at a place (render/paddy.gdshader does the same per pixel).
 func crop_at(x: float, z: float) -> int:
 	var level := floori(T.t_at(x, z) / T.S)

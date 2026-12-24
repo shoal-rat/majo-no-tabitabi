@@ -19,9 +19,14 @@ const GAP := 8.0
 const COLS := 5
 const TOP := 128.0
 const TEXT_X := PAD + COLS * (CELL + GAP) + 16.0
+const THUMB := 1.24             # the page on a touchscreen, and what its buttons measure there
+const THUMB_BTN := Vector2(104, 46)
 
+static var up                   # the page that is open
 var _ui
 var _k
+var _big := 1.0
+var _h := H
 var _node: Control
 var _sheet: Control
 var _handle: Control
@@ -41,19 +46,33 @@ var _done := false
 
 static func open(ui, k) -> void:
 	var p = new()
+	up = p
 	p._build(ui, k)
 	await p.closed
+	up = null
+
+
+## Away with the page.
+static func shut() -> void:
+	if up and is_instance_valid(up._node):
+		up._close()
 
 
 func _build(ui, k) -> void:
 	_ui = ui
 	_k = k
+	var foot_h := 34.0
+	if ui.touch != null:
+		_big = THUMB
+		foot_h = THUMB_BTN.y
+		_h = H + foot_h - 34.0
 	_node = CER._full(ui.layers.host, true)
 	_sheet = Control.new()
+	_sheet.scale = Vector2.ONE * _big
 	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_node.add_child(_sheet)
-	_sheet.size = Vector2(W, H)
-	MvBox.make(_sheet, "paper", Rect2(0, 0, W, H))
+	_sheet.size = Vector2(W, _h)
+	MvBox.make(_sheet, "paper", Rect2(0, 0, W, _h))
 	_handle = U.drawer(_sheet, Rect2(PAD, 18, W - PAD * 2.0, 100), _draw_handle)
 	for i in k.ids.size():
 		var c := Control.new()
@@ -67,7 +86,7 @@ func _build(ui, k) -> void:
 		c.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _turn(i))
 		_cells.append(d)
 	var tw := W - TEXT_X - PAD
-	_name = U.label(_sheet, "", "display", 20, T.INK, 700, 0.06, false, 1.3)
+	_name = U.label(_sheet, "", "body", 21, T.INK, 400, 0.06, false, 1.3)
 	_name.position = Vector2(TEXT_X, TOP - 4)
 	_name.size = Vector2(tw, 28)
 	_does = U.label(_sheet, "", "body", 14, T.INK2, 400, 0.02, false, 1.5)
@@ -81,8 +100,8 @@ func _build(ui, k) -> void:
 	var foot := HBoxContainer.new()
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	foot.add_theme_constant_override("separation", 14)
-	foot.position = Vector2(PAD, H - 50.0)
-	foot.size = Vector2(W - PAD * 2.0, 34)
+	foot.position = Vector2(PAD, _h - foot_h - 16.0)
+	foot.size = Vector2(W - PAD * 2.0, foot_h)
 	_sheet.add_child(foot)
 	_say = U.label(foot, "", "body", 13, T.INK2, 400, 0.03, false, 1.3)
 	_say.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -109,6 +128,8 @@ func _build(ui, k) -> void:
 func _button(foot: Control, key: String, call: Callable):
 	var b = U.button(foot, G.t(key), "", false, key.ends_with("tie"), 14)
 	b.custom_minimum_size = b.size
+	if _ui.touch != null:
+		U.thumb(b, THUMB_BTN)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.picked.connect(call)
 	b.hovered.connect(func(): b.set_sel(true))
@@ -232,7 +253,7 @@ func _update(dt: float) -> void:
 	var k := clampf(_t / 0.24, 0.0, 1.0)
 	k = 1.0 - pow(1.0 - k, 3.0)
 	_sheet.modulate.a = k
-	_sheet.position = Vector2((_node.size.x - W) * 0.5, _node.size.y - H - 26.0 + 14.0 * (1.0 - k)).round()
+	_sheet.position = Vector2((_node.size.x - W * _big) * 0.5, _node.size.y - _h * _big - 26.0 + 14.0 * (1.0 - k)).round()
 	if _pull > 0.0:
 		_pull = maxf(0.0, _pull - dt * 4.0)
 		_handle.queue_redraw()

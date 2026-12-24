@@ -20,6 +20,7 @@ const DESPAWN_R := 150.0
 const READY_R := 176.0         # a band is made ready from here on, one thing a frame: its bodies and what its camp is about
 const NEAR_R := 48.0           # one whose time comes with her about waits until she is this far off, or looks elsewhere
 const ELBOW := 0.3             # m of air round a foe that is set down
+const FIRE_CALM := 55.0        # m round a fire beside the road (systems/campfire) that no roadside foe keeps
 const RANDOM_AFFIX := ["frenzy", "warded", "bulwark", "blink", "leech", "volatile"]
 const INV_SYS := ["inventory", "gameplay"]
 const FLAG_SYS := ["story", "save"]
@@ -46,6 +47,7 @@ var _forced := false
 var _no_foes: Array = []
 var _anchors: Array = []       # Vector2 of every JOURNEY_ANCHORS row
 var _road: Array = []
+var _fires: Array = []         # Vector2 of every fire beside the road
 var _zones: Array = []
 var _shore_row: Dictionary = {}
 var _city := Vector2(-2160, -520)
@@ -65,6 +67,10 @@ func _init(c) -> void:
 	_road = jm.get("ROAD_ACROSS", [])
 	for a in jm.get("JOURNEY_ANCHORS", {}).values():
 		_anchors.append(Vector2(float(a.x), float(a.z)))
+	var lands: Dictionary = G.data("regions", {})
+	for id in lands:
+		if lands[id] is Dictionary and lands[id].get("script") == "fireside":
+			_fires.append(Vector2(float(lands[id].site[0]), float(lands[id].site[1])))
 	var city = jm.get("CITY")
 	if city is Dictionary:
 		_city = Vector2(float(city.x), float(city.z))
@@ -492,6 +498,11 @@ func build_shore() -> Array:
 	return out
 
 
+## Whoever sleeps at a fire beside the road does not wake up among wolves.
+func _off_fires(s: Dictionary) -> bool:
+	return not _fires.any(func(f: Vector2): return f.distance_to(Vector2(float(s.x), float(s.z))) < FIRE_CALM)
+
+
 func _spot_kind(s: Dictionary) -> String:
 	return s.night if C._env_light() < 0.35 else s.day
 
@@ -787,7 +798,7 @@ func update(dt: float) -> void:
 			out += 1
 	# sprinkle + shore
 	if sprinkles == null:
-		sprinkles = build_sprinkles()
+		sprinkles = build_sprinkles().filter(_off_fires)
 		shore = build_shore()
 	var small := 0
 	for sp: Dictionary in sprinkles:

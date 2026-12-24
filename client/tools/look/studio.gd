@@ -5,7 +5,8 @@ extends "res://tools/audit/sweep/probe.gd"
 ## An order: {"reload": [shader / shaderinc paths], "kit": true (tree meshes and leaf atlas from disk),
 ##   "rows": <setups file> , "views": ["name", …] or [row, …], "prefix": "a_", "post": {post uniform: value},
 ##   "parade": {"at": [x, z], "species": ["oak", …] (default: all), "gap": 11, "row": 5, "back": 20, "hour": 10}  the kit's trees in rows,
-##   "globals": {global shader uniform: value}, "expr": "GDScript expression, inputs G and R", "fast": true (short waits), "quit": true}
+##   "globals": {global shader uniform: value}, "expr": "GDScript expression, inputs G and R", "fast": true (short waits), "quit": true,
+##   "who": [u, v] (of the last view, 0..1 from the top left): what the ray there passes through, nearest first, by node and shader}
 ## Rows are those of tools/audit/sweep/probe.gd (cam, look, rel, hour, weather, fov, her, npc …); frames go to
 ## .tmp/sweep/img/<prefix><name>.png. It leaves by itself after 3 idle minutes.
 
@@ -89,11 +90,46 @@ func _do(R, o: Dictionary) -> String:
 		RenderingServer.force_draw(false, 0.0)
 		RenderingServer.force_draw(false, 0.0)
 		R.get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.tmp/sweep/img/%s%s.png" % [pre, row.name]))
+		if row.has("mirror"):      # what the water's mirror holds
+			var M = G.sys("water").mirror
+			M.vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://.tmp/sweep/img/%s%s_mirror.png" % [pre, row.name]))
+			said.append("mirror %s level %.2f near %.2f far %.0f fov %.1f eye %s look %s crop %s" % [M.vp.size, M.level, M.cam.near, M.cam.far, M.cam.size, M.cam.global_position, -M.cam.global_basis.z, M.crop])
 		var vr: RID = R.sky.view.get_viewport_rid()
 		said.append("%s%s prims %d + %d" % [pre, row.name,
 			RenderingServer.viewport_get_render_info(vr, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
 			RenderingServer.viewport_get_render_info(vr, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+	if o.has("who"):
+		said.append(_who(R, Vector2(o.who[0], o.who[1])))
 	return "\n".join(said)
+
+
+## Everything whose box the ray through that point of the picture crosses.
+func _who(R, uv: Vector2) -> String:
+	var cam: Camera3D = R.get_viewport().get_camera_3d()
+	var at: Vector2 = uv * R.get_viewport().get_visible_rect().size
+	var from := cam.project_ray_origin(at)
+	var dir := cam.project_ray_normal(at)
+	var hits := []
+	var stack: Array = [R.get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if not (n is GeometryInstance3D) or not (n as GeometryInstance3D).is_visible_in_tree():
+			continue
+		var g := n as GeometryInstance3D
+		var box: AABB = g.global_transform * (g.custom_aabb if g.custom_aabb.size != Vector3.ZERO else g.get_aabb())
+		var hit = box.intersects_ray(from, dir)
+		if hit == null:
+			continue
+		var m: Material = g.material_override
+		if m == null and g is MeshInstance3D and g.mesh and g.mesh.get_surface_count():
+			m = (g as MeshInstance3D).get_active_material(0)
+		elif m == null and g is MultiMeshInstance3D and g.multimesh and g.multimesh.mesh and g.multimesh.mesh.get_surface_count():
+			m = g.multimesh.mesh.surface_get_material(0)
+		var what: String = m.shader.resource_path.get_file() if m is ShaderMaterial and m.shader else m.get_class() if m else "-"
+		hits.append([from.distance_to(hit), "%7.0f m  %-24s %s  box %s" % [from.distance_to(hit), what, str(g.get_path()).right(80), box]])
+	hits.sort_custom(func(a, b): return a[0] < b[0])
+	return "\n".join(hits.slice(0, 40).map(func(h): return h[1]))
 
 
 ## Triangles the current view submits, by who draws them: the `top` largest groups. Whole MultiMeshes count when their
@@ -244,15 +280,17 @@ func _view(R, row: Dictionary, fast: bool) -> void:
 	var here := JSON.stringify([row.get("cam"), row.get("look"), row.get("rel"), row.get("her"), row.get("npc"), row.get("people")])
 	_wx = row.get("weather", null)
 	_hold_water(float(row.wtime) if row.has("wtime") else -1.0)
+	var wx := {"cover": float(_wx.cover), "rain": float(_wx.rain)} if _wx is Dictionary else {"cover": 0.3, "rain": 0.0}
 	if here == _at:   # the same stand: only the light may have changed
-		await _tick(R, h, 4 if fast else 12)
+		R.weather(wx)
+		await _tick(R, h, 24)   # (the sky in the water follows within a third of a second)
 		return
 	_cur = {}
 	if _line:
 		_line.queue_free()
 		_line = null
 	_clean(R)
-	R.weather({"cover": float(_wx.cover), "rain": float(_wx.rain)} if _wx is Dictionary else {"cover": 0.3, "rain": 0.0})
+	R.weather(wx)
 	var cam := Vector3.ZERO
 	var look := Vector3.ZERO
 	if row.has("story"):

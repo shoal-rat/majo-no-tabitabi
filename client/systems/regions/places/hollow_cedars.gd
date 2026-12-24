@@ -178,7 +178,7 @@ func far() -> void:
 			for s in 2:
 				var a := i * 1.3 + s * 2.6
 				var h: Vector3 = half * [0.52, 0.40][s]
-				F.sack(k, Vector3(p.x + cos(a) * half.x * 1.05, 0.55 - h.y, p.z + sin(a) * half.z * 1.05), h * Vector3(1.1, 1.0, 1.0), Basis(U_, a), Color("747c72"), 260 + i * 2 + s, 6 if not low else 4, 3.2, 1.0)
+				hard.append_array(F.sack(k, Vector3(p.x + cos(a) * half.x * 1.05, 0.55 - h.y, p.z + sin(a) * half.z * 1.05), h * Vector3(1.1, 1.0, 1.0), Basis(U_, a), Color("747c72"), 260 + i * 2 + s, 6 if not low else 4, 3.2, 1.0))
 		for q in range(from, k._p.size()):
 			k._uvs[q] = Vector2(i, maxf(0.0, (k._p[q] as Vector3).y - foot + (0.12 if wet else 0.0)))
 	var b := Bark.new()

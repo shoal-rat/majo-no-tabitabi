@@ -15,6 +15,14 @@ int crown_winter(int kind, int solid, float number, float bare) {
 	return solid == 1 || kind == 3 || fract(number * 13.7) > 0.5 ? 1 : 2;
 }
 
+// The sun falls into a wood through wells: columns along its rays, a stride or three across, where no clump of leaves
+// throws a shade. Every tree keeps the same ones free, so they reach the ground as pools of light and touch the leaves on
+// their way. The large clumps of a tall tree keep off them by their own breadth.
+bool sun_well(vec3 wp, float size, sampler2D noise) {
+	vec2 at = wp.xz - mv_fog.xz * (wp.y / max(mv_fog.y, 0.2));
+	return textureLod(noise, at / 41.0, 0.0).g + 0.45 * (textureLod(noise, at / 190.0, 0.0).r - 0.5) > 0.655 - 0.066 * min(size, 2.0);
+}
+
 // keep: how much of the card is grown. top: the crown's upper edge (model). at: the card's foot in the model, side: across a
 // bough (both for the light's form).
 vec3 crown_corner(vec3 vertex, vec3 axis, vec2 corner, vec4 root, float number, int solid, float keep, float top, int kind,
