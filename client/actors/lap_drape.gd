@@ -26,7 +26,9 @@ const LIMBS := [0.078, 0.078, 0.060, 0.060, 0.100]
 const SNUG := 0.022
 const WAYS := 48                          # round her
 const STRIDE := 0.012                     # m along the cloth
-const LONG := 36                          # steps
+const LONG := 38                          # steps
+const SPAN := 0.43                        # m of her pleated skirt from the belt to the ruffle's edge
+const GATHERED := 0.73                    # on a seat the pleats are pushed together: the skirt ends at her knees, not in the air before them
 var weight := 0.0
 var press := 0.0       # the wind carries her (wind_step.gd): nothing hangs, all of it lies closed round her legs
 var trail := Vector3.ZERO   # … and its hem lags behind them that far (m, her frame)
@@ -238,7 +240,7 @@ func _ride(a: Array, shape: Array, hip: Vector3, count: int) -> void:
 			var u := (w + 1) % WAYS
 			var f := at - int(at)
 			# in front it slides forward over her knees as she sits down
-			var s := minf(along / 0.32, 1.02) * minf(lerpf(_reach[w], _reach[u], f), 0.32 * (1.0 + 0.28 * smoothstep(0.55, 0.95, p.z / Vector2(p.x, p.z).length()))) / STRIDE
+			var s := minf(along / SPAN, 1.02) * minf(lerpf(_reach[w], _reach[u], f), SPAN) / STRIDE
 			var k := mini(int(s), LONG - 1)
 			var here := _ways[w][k].lerp(_ways[w][k + 1], s - k)
 			var next := _ways[u][k].lerp(_ways[u][k + 1], s - k)
@@ -274,7 +276,12 @@ func _floor_fold(sk: Skeleton3D) -> void:
 		# her right knee stands five centimetres higher than the left: the cloth lies a hand's breadth of skin and air over both
 		tuck.y += front*(0.132-0.017*side if _festival else 0.097-0.036*side) + 0.013*back
 		tuck.x += d.x*0.024*front
-		sk.set_bone_pose(_bones[j],Transform3D(drape,tuck))
+		sk.set_bone_pose(_bones[j],Transform3D(drape,tuck) * _gathered())
+
+
+## The pleats of a seated skirt, shortened from the hips down.
+func _gathered() -> Transform3D:
+	return Transform3D.IDENTITY if _festival else Transform3D(Basis.from_scale(Vector3(1.0, GATHERED, 1.0)), Vector3(0.0, 0.07 * (1.0 - GATHERED), 0.0))
 
 
 ## An open coat over this skirt.
@@ -440,7 +447,7 @@ func _drape(sk: Skeleton3D) -> void:
 		var mask_l := smoothstep(-0.49, 0.14, d.x - l.x)
 		var mask_r := smoothstep(-0.49, 0.14, r.x - d.x)
 		var reach := maxf(left * side * mask_l, right * side * mask_r)
-		var angle := clampf(reach - (0.475 if not _festival else 0.40), 0.0, 1.6)
+		var angle := clampf((reach - 0.50) * 0.88 if not _festival else reach - 0.40, 0.0, 1.6)
 		angle *= smoothstep(0.025, 0.68, absf(d.y))
 		# Lift as the knee arrives, trail it briefly on the way down.
 		angle = maxf(angle, lerpf(_fold[j],angle,follow))
@@ -464,7 +471,7 @@ func _drape(sk: Skeleton3D) -> void:
 			# At the front edge the pleats can hang past the board.
 			pinch.z.y = -0.34 * smoothstep(0.02, 0.5, d.y) * flatten
 			var belt := Vector3(0, 0.036, 0.153)
-			draped = Transform3D(pinch, belt - pinch * belt) * draped
+			draped = Transform3D(pinch, belt - pinch * belt) * draped * _gathered()
 		if weight > 0.96 and not _festival:
 			draped = _stream(j, smoothstep(0.96, 1.0, weight)) * draped
 		sk.set_bone_pose(_bones[j], draped)
