@@ -268,10 +268,10 @@ void fragment() {
 		c.a = 1.0;
 		if (face_part == 1) {
 			c.rgb = face_skin(texture(face_lines, UV), UV, v_obj + head_c, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, shape_grow.w, face_mood, far, 1.0 - 0.6 * fringe_k);
-			if (fringe_k > 0.0) c.rgb *= face_fringe(strand_tex, v_strand, v_face_key);
+			if (fringe_k > 0.0) c.rgb *= face_fringe(strand_tex, v_strand, v_face_key, step(0.5, shape_grow.w));
 		}
 		else if (face_part == 2) c.rgb = face_white(v_obj + head_c);
-		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, iris_light);
+		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, face_over_lid(v_obj + head_c, shape_lid), iris_light);
 		else if (face_part == 5) {
 			c.rgb = face_ink(v_strand.y, v_strand.z, mv_linear_input(lash_col), mv_linear_input(brow_col));
 			float edge = v_strand.y < 0.5 ? face_lash(UV.x, v_strand.xz, lash_k) : v_strand.y > 1.5 && v_strand.y < 2.5 ? face_brow(UV.x, v_strand.z, brow_k) : -1.0;   // mm, < 0 ink

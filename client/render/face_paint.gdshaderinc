@@ -77,17 +77,17 @@ float face_lash(float at, vec2 drawn, vec4 f_lash) {
 	float line = f_lash.x * (0.45 + 1.65 * smoothstep(0.02, 0.40, at) + 0.95 * smoothstep(0.45, 0.84, at)) * mix(1.0, 0.25, smoothstep(0.90, 1.0, at));
 	vec2 q = vec2(at * 49.0, drawn.y);
 	float d = q.y - line;
-	d = min(d, face_hair(q, vec2(45.6, 0.8), line + 4.6 * l, 1.15));
-	d = min(d, face_hair(q, vec2(41.2, 1.6), line + 5.2 * l, 1.30));
-	d = min(d, face_hair(q, vec2(36.2, 1.8), line + 3.4 * l, 1.25));
-	d = min(d, face_hair(q, vec2(8.0, -0.9), line + 1.2 * l, 0.70));
+	d = min(d, face_hair(q, vec2(46.0, 1.2), line + 2.9 * l, 2.10));
+	d = min(d, face_hair(q, vec2(42.0, 2.2), line + 3.3 * l, 2.20));
+	d = min(d, face_hair(q, vec2(37.4, 2.4), line + 2.1 * l, 1.90));
 	return d;
 }
 
 // A brow, one stroke on its ribbon: it sets in softly beside the nose, is widest at a third and runs out into a point.
 // at: 0 inner end .. 1 outer end; high: over its middle (mm). Distance in mm, < 0 ink.
 float face_brow(float at, float high, vec4 f_brow) {
-	float wide = 1.15 * f_brow.x * pow(smoothstep(-0.03, 0.27, at), 0.60) * pow(1.0 - smoothstep(0.34, 1.03, at), 0.70);
+	// (the ribbon's first joint is a corner: the stroke begins behind it)
+	float wide = 1.15 * f_brow.x * pow(smoothstep(0.045, 0.32, at), 0.55) * pow(1.0 - smoothstep(0.34, 1.03, at), 0.70);
 	return abs(high) - wide;
 }
 
@@ -105,12 +105,18 @@ float face_segment(vec2 p, vec2 a, vec2 b) {
 	return length(p - a - e * clamp(dot(p - a, e) / dot(e, e), 0.0, 1.0));
 }
 
+// How far a point of the iris stands over the edge of the lower lid (m), both as this person wears them. p: bind space
+float face_over_lid(vec3 p, vec4 f_lid) {
+	vec2 lid = face_lids((abs(p.x) - 0.0145) / 0.039);
+	return p.y + (p.y - FACE_IRIS.y) * f_lid.z - lid.y - f_lid.y * (lid.x - lid.y);
+}
+
 // The iris, a small picture: nearly black where the lid lies on it, deep colour round the pupil, clear flanks, a pool of
 // light at the foot; a soft upright pupil, a dark rim that breaks up below, two lights just under the lid.
 // uv: the disc's chart (v down); side: -1 / 1 which eye; key: the light in the head's axes; f_more.w: where the lid lies at
-// rest; closed: how far it has come down since (below 0: raised). shine: what gives light by itself, x the lights, y the pool
-// (it glows a little in the shade of a hat).
-vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, vec4 f_more, float closed, float far, out vec2 shine) {
+// rest; closed: how far it has come down since (below 0: raised); low: over the lower lid (face_over_lid). shine: what gives
+// light by itself, x the lights, y the pool (it glows a little in the shade of a hat).
+vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, vec4 f_more, float closed, float far, float low, out vec2 shine) {
 	vec2 q = (uv - vec2(0.5)) * 2.0;
 	q.x *= side;
 	float r = length(q);
@@ -118,17 +124,18 @@ vec3 face_iris(vec2 uv, float side, vec3 key, vec3 deep, vec3 clear, vec3 pool, 
 	float open = clamp((q.y - f_more.w) / (1.0 - f_more.w), 0.0, 1.0);   // 0 under the lid .. 1 at the foot
 	vec3 c = mix(deep, clear, smoothstep(0.10, 0.52, open + 0.10 * abs(q.x)));
 	// the pool, cooler on one side than on the other
-	vec2 w = (q - vec2(0.08, 0.70)) / vec2(0.86, 0.80);
-	float pooled = max(1.0 - smoothstep(0.10, 1.0, length(w)), 0.88 * smoothstep(0.46, 0.90, open));   // it reaches from rim to rim at the foot
+	vec2 w = (q - vec2(0.06, 0.66)) / vec2(0.74, 0.74);
+	float pooled = max(1.0 - smoothstep(0.10, 1.0, length(w)), 0.55 * smoothstep(0.50, 0.95, open));   // the flanks keep their colour down to the foot
 	c = mix(c, pool * mix(vec3(0.84, 0.98, 1.06), vec3(1.10, 0.98, 1.00), smoothstep(-0.6, 0.6, q.x)), pooled);
 	// fine rays from the pupil into the pool
 	float a = atan(q.x, q.y);
 	float ray = sin(a * 13.0 + 1.7 * sin(a * 3.0)) * 0.5 + 0.5;
 	c *= 1.0 + near * (0.24 * ray - 0.11) * smoothstep(0.26, 0.5, r) * (1.0 - smoothstep(0.66, 0.90, r)) * smoothstep(0.25, 0.6, open);
-	// the rim: dark at both sides, thin and broken at the foot
-	float foot = smoothstep(0.45, 0.95, q.y);
-	float rim = smoothstep(mix(0.76, 0.86, foot), mix(0.92, 0.97, foot), r);
-	c = mix(c, deep * 0.55, rim * (1.0 - foot * (0.35 + 0.35 * smoothstep(-0.2, 0.6, sin(a * 7.0 + 0.8)))));
+	// the rim: dark at both sides, round the foot a thin line of the iris' own colour: without it the pool runs into the white
+	float foot = smoothstep(0.35, 0.90, q.y);
+	float rim = smoothstep(mix(0.76, 0.84, foot), mix(0.92, 0.93, foot), r);
+	rim = max(rim, foot * (1.0 - smoothstep(0.0004, 0.0013 + 0.5 * fwidth(low), low)));   // most eyes hide the foot of the disc: the line runs along the lid
+	c = mix(c, mix(deep * 0.55, mix(deep, clear, 0.35) * 0.62, foot), rim * (1.0 - foot * 0.22 * smoothstep(0.1, 0.8, sin(a * 7.0 + 0.8))));
 	// the pupil
 	vec2 pq = (q - vec2(0.0, 0.02)) / (vec2(0.205, 0.290) * f_more.y);
 	c = mix(c, deep * 0.34, face_edge(length(pq) - 1.0, 0.28));
@@ -183,11 +190,21 @@ vec3 face_ear(vec3 c, vec3 at, vec3 base, float close) {
 
 // The shade the hair throws on the skin: the locks before the face as seen from the front (1 open, 0 covered; actors/groom.gd),
 // moved away from the light, soft at its edge, a second fainter one close to the hair. at: on the face as it is shaped (m).
-vec3 face_fringe(sampler2D locks, vec3 at, vec3 key) {
+// cropped: 1 under a man's short hairline, whose many small tips would throw a row of teeth: there it is one soft band.
+vec3 face_fringe(sampler2D locks, vec3 at, vec3 key, float cropped) {
 	vec2 from = vec2(clamp(key.x, -0.7, 0.7) * 0.010, 0.0050 + 0.0065 * clamp(key.y, 0.0, 1.0));
 	vec2 q = vec2(at.x + 0.096, 1.500 - at.y);
-	float thrown = smoothstep(0.75, 0.25, texture(locks, (q + vec2(from.x, -from.y)) / 0.192).r);
-	float close = smoothstep(0.95, 0.10, texture(locks, (q + vec2(from.x, -from.y) * 0.40) / 0.192).r);
+	float open = texture(locks, (q + vec2(from.x, -from.y)) / 0.192).r, near = texture(locks, (q + vec2(from.x, -from.y) * 0.40) / 0.192).r;
+	if (cropped > 0.5) {
+		for (int i = 0; i < 4; i++) {
+			vec2 aside = vec2(0.0022 * (float(i) - 1.5) * 1.6, 0.0012 * (i % 2 == 0 ? 1.0 : -1.0));
+			open += texture(locks, (q + vec2(from.x, -from.y) + aside) / 0.192).r;
+			near += texture(locks, (q + vec2(from.x, -from.y) * 0.40 + aside) / 0.192).r;
+		}
+		open *= 0.2;
+		near *= 0.2;
+	}
+	float thrown = smoothstep(0.75, mix(0.25, 0.10, cropped), open), close = smoothstep(0.95, 0.10, near);
 	float front = smoothstep(-0.010, 0.030, at.z);
 	return mix(vec3(1.0), vec3(0.93, 0.74, 0.74), 0.92 * thrown * front) * mix(vec3(1.0), vec3(0.93, 0.86, 0.90), 0.6 * close * front);
 }
