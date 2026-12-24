@@ -74,7 +74,7 @@ static func wear(root: Node, who: String) -> void:
 	for i in mi.mesh.get_surface_count():
 		var m := mi.get_surface_override_material(i) as ShaderMaterial
 		if m:
-			mi.set_surface_override_material(i, _dress(m, who, r))
+			mi.set_surface_override_material(i, _dress(m, who, r, str(mi.get_meta(&"cut", ""))))
 	if r.has("tan"):
 		for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			for i in part.mesh.get_surface_count() if part.mesh else 0:
@@ -89,16 +89,22 @@ static func wear(root: Node, who: String) -> void:
 		sk.set_bone_pose_position(head, sk.get_bone_rest(head).origin + Vector3(0.0, r.head[1], 0.0))
 
 
-static func _dress(m: ShaderMaterial, who: String, r: Dictionary) -> ShaderMaterial:
+## cut: the hair that hangs before it (actors/groom.gd), "" for the model's own
+static func _dress(m: ShaderMaterial, who: String, r: Dictionary, cut: String) -> ShaderMaterial:
 	var part := int(PARTS.get(m.resource_name, 0))
 	if part == 0:
 		return m
 	var bare: ShaderMaterial = m.get_meta(&"bare", m)
-	var key := "%d:%s" % [bare.get_instance_id(), who]
+	var key := "%d:%s:%s" % [bare.get_instance_id(), who, cut if part == 1 else ""]
 	if _worn.has(key):
 		return _worn[key]
 	var out := bare.duplicate() as ShaderMaterial
 	out.set_meta(&"bare", bare)
+	if part == 1 and cut:
+		out.set_shader_parameter("strand_tex", preload("res://actors/groom.gd").fringe(cut))   # the skin has no strands: the place is free
+		out.set_shader_parameter("fringe_k", 1.0)
+	if part == 5:
+		out.shader = Look._cel_strands()   # its lashes are painted on a ribbon and cut out like the locks of the hair
 	paint(out, part, r)
 	if out.next_pass is ShaderMaterial:
 		var ink := out.next_pass.duplicate() as ShaderMaterial

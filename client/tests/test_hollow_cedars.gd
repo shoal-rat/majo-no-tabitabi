@@ -117,23 +117,37 @@ func _relay(t, g, W, R, p) -> void:
 	p.take()
 	t.ok(p.carrying(), "the light comes along")
 	# standing still it goes back
-	for i in 13 * 30:
+	for i in int((p.HOLD + 2.0) * 30.0):
 		p.tick(1.0 / 30.0, her)
 	t.ok(not p.carrying() and p.last == 0, "it does not stay for ever")
-	# at a run, from stone to stone
-	p.take()
-	var s := 0.0
-	for i in range(1, p.at.size()):
-		var from: Vector3 = p.at[i - 1]
-		var to: Vector3 = p.at[i]
-		var n := int(from.distance_to(to) * 1.2 / 8.5 * 30.0)          # the banks wind more than the brook
-		for q in n:
-			p.tick(1.0 / 30.0, from.lerp(to, (q + 1.0) / n) - Vector3.UP)
-			s += 1.0 / 30.0
-		if not p.carrying():
-			break
-		t.ok(p.last >= i, "stone %d has taken it" % i) if i % 5 == 0 else null
-	t.ok(p.carrying(), "a runner brings it to the last stone (%.0f s)" % s)
+	# from stone to stone, at a run and at a walk: the banks wind, and one wades now and then
+	for q: Array in [["a runner", 8.5, 1.2], ["a walker", 5.5 * 0.84, 1.35]]:
+		p.state().clear()
+		p.begin()
+		p.take()
+		var s := 0.0
+		for i in range(1, p.at.size()):
+			var from: Vector3 = p.at[i - 1]
+			var to: Vector3 = p.at[i]
+			var n := int(from.distance_to(to) * float(q[2]) / float(q[1]) * 30.0)
+			for k in n:
+				p.tick(1.0 / 30.0, from.lerp(to, (k + 1.0) / n) - Vector3.UP)
+				s += 1.0 / 30.0
+			if not p.carrying():
+				break
+			t.ok(p.last >= i, "stone %d has taken it" % i) if i % 5 == 0 else null
+		t.ok(p.carrying() and p.last == p.at.size() - 1, "%s brings it to the last stone (%.0f s)" % [q[0], s])
+	var brook: Array = p.brook()
+	var missed := []
+	for i in p.IN_BROOK:                                    # a stone takes it from the path along either bank
+		var m: Vector3 = p.along(brook, 50.0 + i * p.GAP)
+		var n: Vector3 = p.along(brook, 52.0 + i * p.GAP) - p.along(brook, 48.0 + i * p.GAP)
+		n = Vector3(-n.z, 0, n.x).normalized() * (m.y + 1.5)
+		for side: float in [-1.0, 1.0]:
+			var walk := Vector3(m.x, 0, m.z) + n * side
+			if i and Vector2(walk.x - p.at[i].x, walk.z - p.at[i].z).length() > p.REACH - 0.8:
+				missed.append(i)
+	t.ok(missed.is_empty(), "and none is out of reach from either bank (%s)" % [missed])
 	t.ok(int(p.state().get("n", 0)) == p.at.size() - 1, "how far it came is kept")
 	var last: Vector3 = p.at[-1]
 	for q in 200:

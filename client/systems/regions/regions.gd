@@ -177,6 +177,8 @@ func _look_round(dt: float) -> void:
 		if _in_t >= ARRIVE and G.mode == "play":
 			_in_t = -1.0
 			_arrive(here)
+	var cam := get_viewport().get_camera_3d()
+	var eye: Vector3 = cam.global_position if cam else _her
 	for id in places:
 		var q = places[id]
 		var c: Array = q.row.centre
@@ -186,6 +188,8 @@ func _look_round(dt: float) -> void:
 			_queue.append([q, true])
 		elif d > q.near_at + FAR - NEAR and q.near_state == 2:
 			q.leave()
+		elif q.near_state == 2:
+			q.open_cells(eye)
 
 
 func _arrive(id: String) -> void:

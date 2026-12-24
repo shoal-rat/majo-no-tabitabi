@@ -10,7 +10,8 @@ const budget = {
   FaceMouth: [172, 23, 0], EyeWhite: [376, 49, 0], FaceEyelash: [174, 36, 0], EyeIris: [200, 32, 0],
   Face: [1620, 344, 99], Body: [1810, 446, 140],
   stockings: [1120, 268, 86], leather: [528, 155, 47], sole: [232, 80, 30],
-  hair: [2550, 550, 197], hairShade: [844, 112, 24], hairGlint: [210, 0, 0],
+  // near by the combed cut (actors/groom.gd crowd), farther off the model's own closed shell
+  combed: [2540, 0, 0], combedShade: [1000, 0, 0], hair: [0, 550, 197], hairShade: [0, 112, 24], hairGlint: [0, 0, 0],
   coat: [1390, 439, 156], lining: [429, 110, 37], skirt: [609, 196, 68], blouse: [685, 229, 78],
   accent: [303, 59, 0], sash: [408, 94, 28], edge: [626, 152, 32], collar: [431, 96, 20],
   metal: [150, 0, 0], gem: [91, 0, 0], starDust: [72, 0, 0], wool: [392, 132, 44],
@@ -44,14 +45,14 @@ function allowance(name, level, role, count) {
   let n = budget[kind]?.[level];
   if (n === undefined) throw Error('Unmeasured surface ' + name);
   // Without a hat and cloak the silhouette is carried by blouses, hair and shoes.
-  if (role >= 3 && ['skirt', 'leather', 'blouse', 'sash', 'coat', 'hair'].includes(kind)) {
+  if (role >= 3 && ['skirt', 'leather', 'blouse', 'sash', 'coat', 'hair', 'combed'].includes(kind)) {
     n *= level === 0 ? 1.65 : 1.44;
   }
   if (role === 0 && kind === 'Body') n *= 1.1;
   // Keep the seam connected on the skyline as well.
   if ((role === 1 || role === 2) && level === 2 && kind === 'lining') n = 86;
   // Reserve room for the inner face of the short moving hem.
-  if (role === 0 && level === 0) n -= ({hair: 176, hairShade: 73, hatRibbon: 88}[kind] || 0);
+  if (role === 0 && level === 0) n -= ({combed: 176, combedShade: 73, hatRibbon: 88}[kind] || 0);
   return Math.min(Math.round(n), count);
 }
 

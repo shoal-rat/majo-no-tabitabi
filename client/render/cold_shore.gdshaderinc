@@ -30,9 +30,9 @@ vec3 mv_cold(sampler2D noise, vec3 p, vec3 n, float ice, float px, float stroke,
 		float bare = clamp(smoothstep(0.10, 0.30, 1.0 - n.y) + 0.75 * smoothstep(0.52, 0.66, 0.6 * b.b + 0.4 * a.b), 0.0, 1.0);
 		vec3 i = mix(vec3(0.78, 0.86, 0.94), mix(vec3(0.24, 0.58, 0.80), vec3(0.10, 0.36, 0.64), smoothstep(0.30, 0.70, a.r)), bare * 0.72);
 		i = mix(i, vec3(0.30, 0.35, 0.42), 0.42 * dust);
-		// thin cracks that run round the bows
+		// thin cracks that run round the bows, in the bare ice, gone before they are a pixel wide
 		float crack = abs(texture(noise, vec2(r / 23.0 + 0.4 * a.g, turn * 1.7)).r - 0.5);
-		i = mix(i, vec3(0.045, 0.235, 0.500), (1.0 - smoothstep(0.004 + 0.02 * px, 0.016 + 0.07 * px, crack)) * mid_ * 0.9);
+		i = mix(i, vec3(0.045, 0.235, 0.500), (1.0 - smoothstep(0.004 + 0.02 * px, 0.022 + 0.10 * px, crack)) * near_ * smoothstep(0.3, 0.8, bare) * 0.7);
 		i *= 1.0 + 0.10 * (g.a - 0.5) * near_ + 0.3 * stroke;
 		c = mix(c, i, ice);
 		bend = mix(bend, (vec3(e.r, 0.5, e.g) - 0.5) * 0.36 * mid_, ice);

@@ -328,7 +328,7 @@ Cotswolds (moss and lichen on stone tiles).
 | `render/cel_paint.gdshaderinc` | the painted parts of the cel look: grain, the face key mask and edge light, the paint of combed hair, the lock planes of the models' own silver hair |
 | `render/outline.gdshader` | inverted hull (next_pass), 1.35 px at a 900-line viewport, thinner past 4–20 m, ≤ 5.5 mm, gone by `outline_far`; HSL ink from a 64 px copy of the map; per-part weight |
 | `systems/look/cel_head.gd` | per rig: the head bone's posed → bind frame on the face / hair / eye meshes (`head_x/y/z`) |
-| `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render) |
+| `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render). `even()` evens the baked values along the cloth's edges before they are written, or a wide mesh shows dark squares |
 | `systems/player/broom_mesh.gd` | her birch broom, the web's twig-by-twig mesh (`BroomMesh.mesh()`) |
 | `render/terrain_body.gdshaderinc` | the ground: biome colour from the baked field (r height, g path m, b river m, a wall shade): grass with the web's lawn detail (blade strokes, clover, flower flecks, relief) and the cool shade between the roots near, paths (paved inside settlements), the web's settlement and farm ground (gravel rings, flagstones, dirt yards, plot beds), bank sand, tide line and shingle, painted rock on slopes, sea bed |
 | `render/terrain.gdshader`, `render/terrain_far.gdshader`, `systems/world/ground_skin.gd` | that body whole, the same without what has faded from afar, and who wears which; `terrain_gi`, `terrain_far_gi` for ultra (§The ground, near and far) |
@@ -705,33 +705,51 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   (shade). `rock_tiles.png` holds the blocks and, in its second layer, what has broken off them: turn, tip, tone, distance to
   the nearest open joint, all with mip-maps, so a far block fades and never glitters. A wall turns in steps of 40°, every
   buttress on its own side of them, so a mountain a kilometre off shows a few big planes instead of a mosaic.
-- **Ledges** stand 30 m or so apart (times `ROCK_BIG`) at uneven heights, each on its own stretch of 40–120 m, thin at both
+- **Ledges** (on slopes too steep to walk up) stand 30 m or so apart (times `ROCK_BIG`) at uneven heights, each on its own stretch of 40–120 m, thin at both
   ends (`tr_ledge`; one in five runs on and on), and every buttress carries its own a little higher or lower than the
   next, so no line runs round a mountain. Turf or a lit lip on top, below it an undercut that runs out into the wall.
   Between them the stone is bedded, 3–8 m a bed, each a shade paler or deeper than the next, and gone here and there.
+  Hewn meshes (landforms, the pillars of the great walls) have real ledges and get no painted ones.
 - **One brush at every distance.** Every face carries a slow wash of its own and a few strokes laid the way it leans, more on
   one face, hardly any on the next. As on the fields the distance picks among the octaves of one noise, so from 50 m to a
-  kilometre off a stroke is about as big on the canvas; nearer by it keeps its size, about a metre, and grows fainter. The
+  kilometre off a stroke is about as big on the canvas; nearer by it keeps its size, about a metre, and grows fainter. On
+  open ground a stroke loses its hard edge between 90 and 300 m: with it a green hill wears camouflage. The
   same strokes tear the lip of a ledge, the rim of the moss and of the snow, the turf's edge and the tide line, so none of
   them is airbrushed. Near by the open joints thin out, because a net of cracks reads as plaster, and the planes part more
   clearly instead.
 - **Light and shade as a painter lays them.** Whatever the hour, a plane turned to the sun's side of its wall is pale
-  and warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade;
-  where shade, foot and stain meet the stone keeps two fifths of its value, so no wall has black holes, and a dark
-  stone takes a little sky light of its own there. A plane the sun grazes stands in half light instead of flickering
-  between the two, and shaded rock takes a clear, cool sky light.
-- **Colour** is the land's own stone (`mv_land` layer 3), or the landform's `map_tint`; warm and cool zones of 45 m, a
-  rusty cast on a buttress here and there. The region's style (`data/map/landforms.json` `tint[].style`,
+  and warm, one turned from it deep and cool, so the planes read under a frontal sun and in the wall's own shade.
+  Shaded rock takes a clear, cool sky light, dark stone more of it than pale (4.0 to 1.66 times, `light()`), and where
+  shade, foot and stain meet the stone keeps 0.55 of its value and never less than 0.10: a gorge is dim, not black (0.10 and
+  more on the screen, linear), cinder in the sun stays deep, and a shadow on chalk is no pane of blue glass. A plane the sun grazes stands in half light instead of flickering between the
+  two, and every painted plane takes two fifths of its light by the way the wall or the hewn face under it stands (`v_face`): turned
+  from the sun it is a tone in the wall, never a hole in it. Corners behind a pillar and cracks in it carry a painted shade
+  (`v_col.a`), and no sun runs down inside a crack (`v_rock.w`), where it would be a bright string. Turf on a ledge is
+  shaded as turf. The painted clay is one stuff, whether it lies as soil or stands as a wall, and the fire mountain's black
+  soil takes the sky's light like its stone: else the torn rim between the two is a rash of black specks in every shadow.
+- **Colour** is the land's own stone (`mv_land` layer 3), or the landform's `map_tint`, lifted where it is darker than a
+  mid grey; tall warm and cool zones that lie like water stains down a wall, warmer at the foot and paler and colder from
+  90 to 420 m up, a rusty cast on a buttress here and there. The region's style (`data/map/landforms.json` `tint[].style`,
   `map_tint_style`): x dark stains below the ledges where water seeps out, y a bed of dark flint just under a chalk
   ledge's height, z how deep the joints are, w how green the ledges.
 - **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, within ~50 m with the lawn's own leaves in
-  it, here and there a garden hanging a few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (about
-  40°), a dark wet foot with weed at the sea, wet rock where a fall runs, the Frostwatch's snow. On a beach and on a
+  it, within ~20 m torn by single tufts (in round cushions where one can stand; on a steep wall and from afar by the wall's own
+  strokes, which run down it), its lip in the light and a little of its shade on the stone (the lawn's rim over
+  bare rock likewise), here and there a garden hanging a few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (up to
+  about 50°, drawn in the face's own plane; on a talus close together, in grit), a dark wet foot with weed at the sea, a hand's breadth to a metre of wet stone where a wall stands in a river and moss in
+  its joints above that, wet rock where a fall runs. On the fire mountain rain has cut gullies straight down the flanks and the
+  last lava lies in dark tongues on some ribs between them (the same gullies as in `systems/world/dykes.gd`: trees hold
+  there and nowhere else on the steep), and no joint opens in its cinder; its dykes and their blocks are black basalt in
+  columns a pace wide, cracked across. The
+  Frostwatch's snow lies on ledges, heads and
+  gullies in drifts some 100 m long, and up the crown on ever steeper faces; the bare stone between is colder there, and
+  nothing in the pattern is small enough to turn the wall to cloth from afar. A round hill turns to stone only from about
+  38°, so it has one or two rock faces, not a rash of them. On a beach and on a
   brook's bank only a real step (from about 45°) is rock: sand and gravel run up to its foot.
 - **Shapes.** The landforms are hewn too (`_hewn` in `systems/world/landforms.gd`: every face flat, its edges split),
   with real ledges and an uneven plan, and solid exactly where they are drawn ([map-design.md](map-design.md) §6); the
-  turf on a tower is torn along its rim and hangs over it. The cliffs of the ground itself have their ledges painted,
-  not built.
+  turf on a tower is torn along its rim and hangs over it. Against the great walls of the ground itself stand hewn pillars,
+  flakes and ribs with ledges of their own ([map-design.md](map-design.md) §7); lower cliffs have their ledges painted.
 
 A rock pixel takes 8 to 12 reads for all of this: the wall's facing, four or five noises, two to four tiles, the land's
 stone, the stains, the loose stones and the moss's leaves where they show. `wxz` and `aw` (which way a face looks) serve the snow block after it.
@@ -874,6 +892,8 @@ The port follows the web's 2.1.0 cel path under its look hook (celmat.js + veilh
   double-sided garments −0.85 (no pull toward the camera); none on blended or alpha-tested parts, eyes, face lines,
   combed or silver hair. The sky's HDR view has a negative `PROJECTION_MATRIX[1][1]`; the width takes its absolute value.
   With the sign kept, the hull turned inward and its back faces covered the hair and the hat brim in ink.
+  On a face the hull is never thinner than about a pixel; what it lacks in width it gives up in darkness (`v_ink`), or a profile at
+  two metres is a row of black dots.
 - **Broom**: one vertex-coloured mesh of 57 curled twigs in six bark tones plus side twigs and six twine wraps
   (web journey-props.js), cel "cloth" like the web.
 

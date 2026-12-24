@@ -20,7 +20,12 @@ const U_ := Vector3.UP
 const MIDDLE := Vector2(20.0, -1168.0)           # the glacier's back; its front is looked for from here
 const FRONT := [-164.0, -47.0]                   # degrees: from the wall in the west round to the rock in the east
 const WAY_UP := Vector2(18.0, -1250.0)           # where the footpath over the ice reaches the arch
-const FALLS := [[-63.0, 338.0, 8.0, 33.0, 74], [118.0, 246.0, 5.0, 19.0, 46], [-190.0, 196.0, 5.0, 21.0, 48]]      # x, from, half its width up there and at the foot, pipes
+# the frozen falls: the line of each down the wall [height, x, half its width], the ledges it breaks over. The great one
+# comes over the saddle between the two summits and keeps to the gully under it, the one in the east over the plateau's brow
+const FALLS := [
+	[[[584.0, -138.0, 3.4], [500.0, -141.0, 4.6], [420.0, -141.0, 5.6], [340.0, -136.0, 7.4], [260.0, -139.0, 9.6], [150.0, -140.0, 13.0], [40.0, -139.0, 18.0]], [446.0, 318.0, 176.0]],
+	[[[392.0, 298.0, 4.6], [300.0, 297.0, 5.4], [180.0, 295.0, 7.6], [30.0, 292.0, 12.0]], [286.0, 152.0]],
+	[[[352.0, -236.0, 2.6], [260.0, -236.0, 4.6], [150.0, -234.0, 6.4], [30.0, -233.0, 10.0]], [254.0, 134.0]]]
 const SLIP := [Vector3(-303.5, 5.2, -1237.0), Vector3(-279.0, -0.5, -1243.5)]      # the cradle by the hut, the end in the water
 const HUT := Vector3(-321.0, 0.0, -1226.0)
 const HUT_YAW := 1.32
@@ -308,7 +313,7 @@ func far() -> void:
 ## The outermost rock of the wall behind the ice, x across it, y up (m).
 func _rock_at(x: float, y: float) -> float:
 	var z := -1216.0
-	while z < -1070.0 and ground(x, z) < y:
+	while z < -960.0 and ground(x, z) < y:
 		z += 1.5
 	return z
 
@@ -321,53 +326,61 @@ func _snow_line(x: float) -> float:
 	return ground(x, z)
 
 
-## How far a fall has spread on its way down, 0 .. 1: a little by itself, more at each of three ledges.
-static func _spread(k: float) -> float:
-	return 0.16 * k + 0.20 * smoothstep(0.20, 0.32, k) + 0.28 * smoothstep(0.48, 0.60, k) + 0.36 * smoothstep(0.76, 0.92, k)
+## A fall's middle and half its width at height y.
+static func _course(line: Array, y: float) -> Vector2:
+	for i in range(1, line.size()):
+		if y > line[i][0] or i == line.size() - 1:
+			var k := clampf(inverse_lerp(line[i - 1][0], line[i][0], y), 0.0, 1.0)
+			return Vector2(lerpf(line[i - 1][1], line[i][1], k), lerpf(line[i - 1][2], line[i][2], k))
+	return Vector2(line[0][1], line[0][2])
 
 
-## A frozen fall: the water froze as it ran, pipe beside pipe. The middle ones reach the whole way down, the others begin
-## wherever a thread of it left the rest, lie a little over those before them and mostly end in the air. All of them swell
-## at the same ledges and come out of the rock itself; where the fall meets the snow its splash has frozen into a fan.
+## A frozen fall: the water froze as it ran, string beside string, clear and blue where it comes over the brow, white with
+## air further down. At every ledge it swells, hangs over in a curtain of icicles and goes on wider behind them; its splash
+## has frozen into a fan on the snow.
 func _fall(b, q: Array, n: int) -> void:
-	const RINGS := 10
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 40 + n
-	var count: int = q[4]
-	var middle: float = q[0] + sin(4.4 + n * 2.1) * 0.55 * q[2]
-	for i in count:
-		var trunk := i < 6
-		var from := 0.0 if trunk else 0.86 * pow((i - 5.0) / (count - 6.0), 0.9)          # 0 at the top, 1 at the foot
-		var u := (i - 2.5) * 0.30 if trunk else fposmod(0.5 + i * 0.618034, 1.0) * 2.0 - 1.0      # -1 .. 1 across it
-		var down := 1.02 if trunk else from + lerpf(0.52, 0.13, pow(absf(u), 1.4)) * rng.randf_range(0.7, 1.3)
-		var hangs := down < 0.99
-		down = minf(down, 1.02)
-		var thick := lerpf(q[2], q[3], from) * rng.randf_range(0.17, 0.27) * (1.15 if trunk else 1.0)
-		var end_x: float = middle + u * q[3]             # (its foot goes under the snow, at its front edge too)
-		var snow := _snow_line(end_x)
-		var high: float = q[1] - minf(snow, ground(end_x, _rock_at(end_x, snow) - 1.6 * thick)) + 1.5
-		var path := PackedVector3Array()
-		var radii := PackedFloat32Array()
-		for r in RINGS:
-			var t := float(r) / (RINGS - 1)
-			var k := lerpf(from, down, t * t * 0.25 + t * 0.75)
-			var x: float = q[0] + sin(k * 4.4 + n * 2.1) * 0.55 * q[2] + u * lerpf(q[2], q[3], _spread(k)) + 0.12 * thick * sin(k * 31.0 + i)
-			var y: float = q[1] - high * k
-			path.append(Vector3(x, y, _rock_at(x, y) - thick * (0.10 + 0.30 * float(i % 5) / 4.0) + (thick * 1.9 if r == 0 else 0.0)))
-			var end := (1.0 - 0.94 * smoothstep(0.62, 1.0, t)) if hangs else lerpf(1.0, 1.25, t)
-			radii.append(thick * (0.35 if r == 0 else 1.0) * end * (1.0 + 0.17 * sin(k * high * 0.21 + n)))
-		for r in range(2, RINGS - 1):                    # (over the rock's hollows, not into them)
-			path[r].z = minf(path[r].z, (path[r - 1].z + path[r + 1].z) * 0.5)
-		b.pipe(path, radii, Vector3(0, 0, -1), fposmod(0.17 + 0.29 * n + 0.071 * i, 1.0))
+	var line: Array = q[0]
+	var last: Array = line[-1]
+	var steps: Array = [line[0][0]] + q[1] + [_snow_line(last[1])]
+	var tiers := steps.size() - 1
+	for j in tiers:
+		var y0: float = steps[j]
+		var y1: float = steps[j + 1]
+		var thick := 0.95 + 0.34 * j
+		var open := lerpf(0.66, 0.94, (j + 0.5) / tiers)
+		var many := maxi(4, int(2.0 * _course(line, lerpf(y0, y1, 0.4)).y / (1.25 * thick)))
+		for i in many + many / 2:                          # side by side against the rock, and some before the gaps
+			var before := i >= many
+			if j and not before and rng.randf() < 0.14:       # here and there the rock looks through
+				continue
+			var u := ((i + 0.5) / many if not before else (i - many + 0.5) / (many / 2)) * 2.0 - 1.0 + rng.randf_range(-0.9, 0.9) / many
+			var ends := absf(u) > rng.randf_range(0.45, 0.95) or before and rng.randf() < 0.6      # it hangs, or runs on to the next ledge
+			var to := lerpf(y0, y1, rng.randf_range(0.38, 0.93)) if ends else y1 - 2.0
+			_string(b, rng, line, u, y0 + rng.randf_range(0.0, 3.0 + 4.0 * j) + (4.0 if j else 0.0), to, thick * lerpf(0.55, 1.65, pow(rng.randf(), 1.5)), 0.45 * j + (0.9 * thick if before else 0.0), ends, open)
+		if j == tiers - 1:
+			break
+		for i in 9 + 4 * j:                                # the curtain on the ledge: free in the air, longest in the middle
+			var u := ((i + rng.randf_range(0.2, 0.8)) / (9.0 + 4.0 * j)) * 2.0 - 1.0
+			var c := _course(line, y1)
+			var x := c.x + u * (c.y * 1.15 + 1.0)
+			var y := y1 + (3.0 + 2.2 * j) * (0.8 * sin(u * 2.1 + n * 2.0 + j) + 0.5 * sin(u * 5.3 + j * 1.7)) + rng.randf_range(-1.0, 1.0)
+			var long := (5.0 + 4.5 * j) * rng.randf_range(0.5, 2.2) * (1.25 - 0.7 * absf(u))
+			var r := thick * rng.randf_range(0.40, 0.85)
+			var z := _rock_at(x, y) - 0.45 * j - long / 6.5
+			var top := y + rng.randf_range(3.0, 9.0)
+			b.pipe(PackedVector3Array([Vector3(x, top, _rock_at(x, top) + 0.3 * r), Vector3(x, y + 1.5, lerpf(z, _rock_at(x, y + 1.5), 0.35)), Vector3(x, y - long * 0.2, z), Vector3(x + 0.1 * r, y - long * 0.6, z), Vector3(x, y - long, z)]),
+				PackedFloat32Array([r * 0.18, r * 1.05, r, r * 0.55, 0.05]), Vector3(0, 0, -1), rng.randf(), open + 0.03)
 	for i in 17:
 		var u := (i + rng.randf_range(0.2, 0.8)) / 17.0 * 2.0 - 1.0
-		var x: float = middle + u * q[3]
+		var x: float = last[1] + u * last[2] * 1.15
 		var snow := _snow_line(x)
-		var from_ := Vector3(x, snow + rng.randf_range(4.0, 13.0) * (1.2 - 0.7 * absf(u)), 0.0)
+		var from_ := Vector3(x, snow + rng.randf_range(4.0, 12.0) * (1.2 - 0.7 * absf(u)), 0.0)
 		from_.z = _rock_at(from_.x, from_.y)
 		var on := Vector2(u * 0.9 + rng.randf_range(-0.2, 0.2), -1.0).normalized()
-		var long: float = rng.randf_range(9.0, 19.0) * (0.45 + float(q[3]) / 45.0)
-		var thick := rng.randf_range(1.5, 3.2)
+		var long: float = rng.randf_range(8.0, 17.0) * (0.45 + float(last[2]) / 26.0)
+		var thick := rng.randf_range(1.3, 2.7)
 		var path := PackedVector3Array([from_ + Vector3(0, 0, thick)])
 		var radii := PackedFloat32Array([thick * 0.5])
 		var foot := Vector2(x, _rock_at(x, snow + 0.5))
@@ -375,7 +388,26 @@ func _fall(b, q: Array, n: int) -> void:
 			var p := foot + on * long * (r / 4.0)
 			path.append(Vector3(p.x, ground(p.x, p.y) + thick * (0.15 if r else 0.5), p.y))
 			radii.append(thick * lerpf(1.15, 0.22, pow(r / 4.0, 1.3)))
-		b.pipe(path, radii, Vector3(0, 0.75, -0.66), fposmod(0.43 + 0.29 * n + 0.113 * i, 1.0))
+		b.pipe(path, radii, Vector3(0, 0.75, -0.66), rng.randf())
+
+
+## One string of a fall down the wall between two heights, at u (-1 .. 1) across it, `out` m before the rock. ends: it hangs
+## to a point; else it swells towards the ledge it runs on to.
+func _string(b, rng: RandomNumberGenerator, line: Array, u: float, from: float, to: float, thick: float, out: float, ends: bool, open: float) -> void:
+	const RINGS := 7
+	var own := rng.randf() * TAU
+	var path := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for r in RINGS:
+		var t := float(r) / (RINGS - 1)
+		var y := lerpf(from, to, t)
+		var c := _course(line, y)
+		var x := c.x + (u + 0.10 * sin(y * 0.034 + c.x)) * c.y * (1.0 + 0.14 * sin(y * 0.051 + c.x)) + 0.22 * thick * sin(y * 0.11 + own)
+		path.append(Vector3(x, y, _rock_at(x, y) - out - thick * 0.2 + (thick * 1.9 if r == 0 else 0.0)))
+		radii.append(thick * (0.35 if r == 0 else 1.0 - 0.95 * smoothstep(0.30, 1.0, t) if ends else lerpf(0.85, 1.35, t * t)) * (1.0 + 0.14 * sin(y * 0.27 + own)))
+	for r in range(2, RINGS - 1):                          # (over the rock's hollows, not into them)
+		path[r].z = minf(path[r].z, (path[r - 1].z + path[r + 1].z) * 0.5)
+	b.pipe(path, radii, Vector3(0, 0, -1), rng.randf(), open)
 
 
 ## A berg: what stands out of the water, hewn, its crown under snow; below it, a hand's breadth further in, the foot that
@@ -512,19 +544,26 @@ func _to_way(p: Vector2) -> float:
 	return least
 
 
-## What the tide leaves on the black sand: clear pieces in all sizes, thick where the shore bends in.
+## What the tide leaves on the black sand: clear pieces in all sizes, thick where the shore bends in; one kind to a cell of
+## the sowing, so that a cell is one draw.
 func _diamonds() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var kinds: Array = []
-	for i in 5:                                       # three broken, two that the sea has rounded
+	for i in 3:                                       # two broken, one that the sea has rounded
 		var b = Ice.new()
-		var half := Vector3(0.5, 0.34 + 0.05 * i, 0.40)
-		if i < 3:
-			b.hewn(Transform3D(Basis(), U_ * 0.27), half, Ice.cut_flat(rng, half, 5 + i), rng.randf(), 0.0, 0.09, 0.9)
+		var far_ = Ice.new()
+		var half := Vector3(0.5, 0.36 + 0.07 * i, 0.40)
+		var xf := Transform3D(Basis(), U_ * 0.27)
+		var id := rng.randf()
+		var planes: Array = Ice.cut_flat(rng, half, 5 + i) if i < 2 else Ice.cut(rng, 6)
+		if i < 2:
+			b.hewn(xf, half, planes, id, 0.0, 0.09, 0.9)
+			far_.plain(xf, half, planes, id, 0.0, 0.9)
 		else:
-			b.block(Transform3D(Basis(), U_ * 0.27), half, Ice.cut(rng, 5 + i % 3), rng.randf(), 6.0, 0.0, 11 if low else 14, 7 if low else 9)
-		kinds.append([b.mesh(), PackedFloat32Array()])
+			b.block(xf, half, planes, id, 6.0, 0.0, 11 if low else 14, 7 if low else 9)
+			far_.block(xf, half, planes, id, 6.0, 0.0, 6, 4)
+		kinds.append([b.mesh(), PackedFloat32Array(), far_.mesh()])
 	var want := 260 if low else 760
 	var n := 0
 	for i in 60000:
@@ -541,12 +580,12 @@ func _diamonds() -> void:
 		var s := 0.16 + 0.85 * pow(rng.randf(), 3.2) + (0.9 if rng.randf() < 0.03 else 0.0)
 		var up := normal_at(x, z)
 		var b := lying(up, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
-		kinds[rng.randi() % 5][1].append_array(row_of(Transform3D(b.scaled_local(Vector3(s * rng.randf_range(0.8, 1.6), s * rng.randf_range(0.7, 1.25), s)), Vector3(x, y - 0.05 * s, z))))
+		kinds[posmod(floori(x / 150.0) + 2 * floori(z / 150.0), 3)][1].append_array(row_of(Transform3D(b.scaled_local(Vector3(s * rng.randf_range(0.8, 1.6), s * rng.randf_range(0.7, 1.25), s)), Vector3(x, y - 0.05 * s, z))))
 		if s > 0.95:
 			solid_box(Transform3D(b, Vector3(x, y + 0.25 * s, z)), Vector3(s * 0.9, s * 0.62, s * 0.7))
 		n += 1
-	for i in 5:
-		sow("diamonds %d" % i, kinds[i][0], kinds[i][1], {"finish": glass, "to": 150.0, "cell": 74.0, "shadow": false})
+	for i in 3:
+		sow("diamonds %d" % i, kinds[i][0], kinds[i][1], {"finish": glass, "to": 150.0, "cell": 150.0, "shadow": false, "lite": kinds[i][2], "fine": 80.0})
 
 
 ## Small ice on the water: thickest under the front, some in strings where the current turns.
@@ -554,11 +593,16 @@ func _floes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31
 	var kinds: Array = []
-	for i in 4:
+	for i in 2:
 		var b = Ice.new()
-		var half := Vector3(1.0, 0.30 + 0.12 * (i % 2), 0.82)
-		b.hewn(Transform3D(Basis(), Vector3(0, -0.03, 0)), half, _sides(rng, half, 6 + i % 2, -0.1, 0.3, Vector3(0.12 * (i % 2), 1.0, 0.1)), rng.randf(), 1.0, 0.14, 0.85)
-		kinds.append([b.mesh(), PackedFloat32Array()])
+		var far_ = Ice.new()
+		var half := Vector3(1.0, 0.30 + 0.12 * i, 0.82)
+		var xf := Transform3D(Basis(), Vector3(0, -0.03, 0))
+		var planes := _sides(rng, half, 6 + i, -0.1, 0.3, Vector3(0.12 * i, 1.0, 0.1))
+		var id := rng.randf()
+		b.hewn(xf, half, planes, id, 1.0, 0.14, 0.85)
+		far_.plain(xf, half, planes, id, 1.0, 0.85)
+		kinds.append([b.mesh(), PackedFloat32Array(), far_.mesh()])
 	for i in 230 if low else 560:
 		var at: Vector2
 		if rng.randf() < 0.5:
@@ -573,9 +617,9 @@ func _floes() -> void:
 		if ground(at.x, at.y) > -0.8 or at.x > 128.0 or _in_berg(at, 0.5):
 			continue
 		var s := 0.28 + 1.5 * pow(rng.randf(), 2.6)
-		kinds[rng.randi() % 4][1].append_array(row_of(Transform3D(Basis(U_, rng.randf() * TAU).scaled_local(Vector3(s, s * 0.75, s)), Vector3(at.x, 0.0, at.y))))
-	for i in 4:
-		sow("floes %d" % i, kinds[i][0], kinds[i][1], {"finish": small, "to": 330.0, "cell": 96.0, "margin": 0.8, "shadow": false})
+		kinds[posmod(floori(at.x / 160.0) + floori(at.y / 160.0), 2)][1].append_array(row_of(Transform3D(Basis(U_, rng.randf() * TAU).scaled_local(Vector3(s, s * 0.75, s)), Vector3(at.x, 0.0, at.y))))
+	for i in 2:
+		sow("floes %d" % i, kinds[i][0], kinds[i][1], {"finish": small, "to": 330.0, "cell": 160.0, "margin": 0.8, "shadow": false, "lite": kinds[i][2], "fine": 90.0})
 
 
 func _in_berg(p: Vector2, room: float) -> bool:
@@ -783,6 +827,7 @@ func wake() -> void:
 			skin.material_override = core if n == 0 else window
 			skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			skin.set_instance_shader_parameter("held", 0.0)
+			skin.visibility_range_end = 420.0
 			node.add_child(skin)
 			skins.append(skin)
 		var thing := MeshInstance3D.new()
@@ -790,6 +835,7 @@ func wake() -> void:
 		thing.material_override = paint()
 		thing.scale = Vector3.ONE * 1.7
 		thing.position = Vector3(0, 0.12, 0)
+		thing.visibility_range_end = 160.0
 		node.add_child(thing)
 		near_root.add_child(node)
 		var s := SphereShape3D.new()
@@ -799,6 +845,7 @@ func wake() -> void:
 		kept.mesh = thing.mesh
 		kept.material_override = paint()
 		kept.scale = Vector3.ONE * 0.92
+		kept.visibility_range_end = 90.0
 		near_root.add_child(kept)
 		kept.global_transform = Transform3D(b.scaled(Vector3.ONE * 0.92), _place_on_shelf(i))
 		_shelf.append(kept)

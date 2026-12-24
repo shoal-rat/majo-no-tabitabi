@@ -33,6 +33,8 @@ func run(t) -> void:
 				most += mi.mesh.surface_get_array_index_len(0) / 3
 		t.ok(fixed <= 20 and most <= (190000 if id == "organ_shore" else 170000),        # 650 m of cliff in eleven pieces, half of them out of sight
 			 "%s up close: %d single meshes, %d triangles" % [id, fixed, most])
+		t.ok(p.tris <= (400000 if id == "sky_stair" else 250000), "%s: %d triangles in %d draws round her with all that is sown" % [id, p.tris, p.draws])
+		_sown(t, id, p, Vector3(float(c[0]), 60.0, float(c[1])))
 		var shapes := 0
 		for b in p.near_root.find_children("*", "CollisionShape3D", true, false):
 			shapes += 1
@@ -65,6 +67,23 @@ func run(t) -> void:
 			R.places[id].state().clear()
 			R.places[id].begin()
 	R.set_process(true)
+
+
+## Of the sown plants only those stand in the world that can be seen from where the eye is.
+func _sown(t, id: String, p, eye: Vector3) -> void:
+	if p._cells.is_empty():
+		return
+	var wrong := []
+	var up := 0
+	for at: Vector3 in [eye, eye + Vector3(140, 0, 0), eye]:
+		p.open_cells(at)
+		up = 0
+		for q: Array in p._cells:
+			var off: float = at.distance_to(q[3])
+			up += 1 if q[4] else 0
+			if (off < float(q[2].to) + 24.0 and q[4] == null) or (off > float(q[2].to) + 48.0 and q[4] != null):
+				wrong.append("%s %.0f m" % [q[0], off])
+	t.ok(wrong.is_empty(), "%s: what is sown stands only within sight (%d of %d cells; %s)" % [id, up, p._cells.size(), wrong.slice(0, 3)])
 
 
 ## What lies at the walls' feet (systems/regions/talus.gd) leans on them: nothing hangs across a gap or stands free in the air.
@@ -167,6 +186,20 @@ func _dams(t, W, p) -> void:
 	t.ok(wet.is_empty(), "they stand over the water (%s)" % [wet.slice(0, 3)])
 	t.ok(steep.is_empty(), "no step on them is too high (%s)" % [steep.slice(0, 3)])
 	t.ok(hollow.is_empty(), "they bear her (%d: %s)" % [hollow.size(), hollow.slice(0, 3)])
+	var high := []
+	for deck: PackedVector3Array in p._dams:                # and come down to the footpath they are part of
+		for e: Array in [[deck[0], deck[1]], [deck[-1], deck[-2]]]:
+			var out: Vector3 = ((e[0] - e[1]) * Vector3(1, 0, 1)).normalized()
+			var on: Vector3 = e[0] + out * 0.6
+			var next: float = maxf(W.height_at(on.x, on.z), _floor(W, on.x, on.z, e[0].y + 1.5))      # the ground, or the long stair or another dam
+			for other: PackedVector3Array in p._dams:       # (at a bend the next dam begins beside this one)
+				if other != deck:
+					for q in other:
+						if Vector2(q.x - e[0].x, q.z - e[0].z).length() < 1.6 and absf(q.y - e[0].y) < 0.36:
+							next = q.y
+			if absf(next - e[0].y) > 0.36:
+				high.append("%s goes on at %.2f" % [e[0].snappedf(0.1), next])
+	t.ok(high.is_empty(), "no edge where they begin and end (%s)" % [high.slice(0, 3)])
 
 
 ## The lake: its jetty and landing stand over water, a good throw runs far and a poor one does not, five bells make it hers.
@@ -184,6 +217,32 @@ func _lake(t, g, R) -> void:
 	var short := _skip(p, 0.0, 0.0)
 	t.ok(long >= 11 and long <= 20 and short >= 3 and short < long - 4, "a stone let go in time skips %d times, a careless one %d" % [long, short])
 	t.eq(int(p.state().best), long, "the best throw is kept")
+	var from := Vector3(p.BEACH.x, p.ground(p.BEACH.x, p.BEACH.y) + 1.05, p.BEACH.y)
+	var off := 0.0
+	for spin: float in [0.2, 0.6, 1.0]:                     # the glints lie where the stone will touch
+		var shown: PackedVector3Array = p.touches(from, p._aim(), 0.05, spin)
+		p.throw(from, p._aim(), 0.05, spin)
+		var had := 0
+		while p.phase == 2:
+			p.fly(1.0 / 60.0)
+			if p.hops > had and p.hops <= shown.size():
+				off = maxf(off, p._pos.distance_to(shown[p.hops - 1]) / shown[p.hops - 1].distance_to(from))
+			had = p.hops
+		t.ok(mini(p.hops, p.GLINTS) == shown.size(), "%d glints for %d touches" % [shown.size(), p.hops])
+	t.ok(off < 0.05, "the glints on the water show where it will touch (%.1f %% of the way off)" % (off * 100.0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 24
+	for i in p.BELLS.size():                                # who aims 6 degrees and 15 % beside the mark rings it all the same
+		var won := 0
+		for turn in 20:
+			for q in 6:
+				p.bells[i][2] = false
+				p.state()["bells"] = []
+				_skip(p, 1.0 - absf(rng.randf_range(-0.15, 0.15)) * p.HOLD / 0.30, p.BELLS[i][1] + deg_to_rad(rng.randf_range(-6.0, 6.0)), rng.randf_range(0.03, 0.12))
+				if p.bells[i][2]:
+					won += 1
+					break
+		t.ok(won >= 18, "bell %d: an unsteady hand rings it within six throws, %d times of 20" % [i, won])
 	p.state()["bells"] = []
 	p.begin()
 	var tries := 0

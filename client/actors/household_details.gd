@@ -3,7 +3,6 @@ extends "res://actors/needlework.gd"
 ## linen ascot for the father, rolled hems on the women's shawls, the innkeeper's key. Nothing spans a seated lap or a sleeve.
 const BARK := Color("4f3230")
 const RUSSET := Color("854453")
-const TEAL := Color("1c535d")
 const F := Vector3.BACK
 const U := Vector3.UP
 const R := Vector3.RIGHT
@@ -32,8 +31,6 @@ func _family(man: bool, inn: bool) -> ArrayMesh:
 			_waistcoat()
 		else:
 			_linen(inn)
-	if not man and _use(_sk, "J_Bip_C_Head"):
-		_pins(inn)
 	if _tri.is_empty():
 		return null
 	var mesh := ArrayMesh.new()
@@ -146,9 +143,3 @@ func _zip(first: int, count: int) -> void:
 		_triangle(i, i + 1, i + count)
 		_triangle(i + 1, i + count + 1, i + count)
 
-
-## Two pins behind the ears hold the bob back.
-func _pins(inn: bool) -> void:
-	for s: float in [-1, 1]:
-		var axis := Vector3(s * 0.52, 0.12, -0.85).normalized()
-		_badge(Vector3(s * 0.064, 1.392, -0.117), axis, 0.014, TEAL if inn else TIDE)
