@@ -70,12 +70,12 @@ func state(npc: String) -> Dictionary:
 	return {"mode": c.mode, "waiting": c.waiting, "done": c.done, "bumps": c.bumps, "at": c.i}
 
 
-## The point whoever leads is on the way to (the furthest of several), -1 when nobody does.
+## How many points whoever leads has come to (the furthest of several).
 func ahead() -> int:
-	var n := -1
+	var n := 0
 	for id in _c:
 		if _c[id].mode == "leader":
-			n = maxi(n, int(_c[id].i))
+			n = maxi(n, int(_c[id].i) + int(_c[id].done))
 	return n
 
 

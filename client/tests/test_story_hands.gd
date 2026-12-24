@@ -192,7 +192,10 @@ func _flight() -> void:
 	t.eq(int(k._v.get("next", 0)), 8, "the seventeenth mark is nothing yet for one who is on her way to the ninth")
 	P.teleport(pts[10], false)
 	await R.f(6)
-	t.eq(int(k._v.get("next", 0)), 11, "a short cut to one of the marks ahead counts those before it")
+	t.eq(int(k._v.get("next", 0)), 11, "a short cut to a mark further on counts those before it")
+	P.teleport(pts[20], false)
+	await R.f(6)
+	t.eq(int(k._v.get("next", 0)), 21, "… also a long one")
 
 
 # ---- chapter two --------------------------------------------------------------------------------------------------------
