@@ -11,6 +11,7 @@ const FALL := 2.3 / 9.5        # m down for every m of a glide (player.gd GLIDE_
 const NOTES := [1.0, 1.122, 1.26, 1.498, 1.682]
 const MOTES := 13              # on the way to every feather
 const ROOM := 1.5              # m between the way and the next crown, or the grass under it
+const AISLE := 45.0            # m to either side of it where the slopes' winds leave her alone (systems/winds)
 const SWING := [0.0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5, 0.6, -0.6]
 
 static var _mesh: ArrayMesh
@@ -45,6 +46,14 @@ func wanted() -> bool:
 
 func marker():
 	return from if wanted() else null
+
+
+## Is this on the way from the ledge to the last feather? They hang where a plain glide passes them.
+func about(p: Vector3) -> bool:
+	if root == null:
+		return false
+	var q := Vector2(p.x, p.z)
+	return Geometry2D.get_closest_point_to_segment(q, Vector2(from.x, from.z), Vector2(line[-1].x, line[-1].z)).distance_to(q) < AISLE
 
 
 func _lay_out(bell: String) -> void:
