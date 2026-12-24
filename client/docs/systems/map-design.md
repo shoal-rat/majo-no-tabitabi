@@ -336,6 +336,7 @@ grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_
   weathered, b 0.5 for hewn rock, 0 for a broken piece that is stone on its upper side too (a ledge's brink), 1 for ground
   (the scree); between two of them the paint tears its own rim; a is the shade in corners and cracks.
 - **Two meshes a group of 256 m**, near and far; the far one leaves out cracks, worn edges, ribs and every stone under two
-  metres. In all 1250 pillars, 3600 blocks and 190 k triangles near, cut in a second on the worker threads.
+  metres. It takes over at 560 m; round the tarn, where the scree is thousands of small stones, at 300 m, with the stones from
+  0.9 m up. In all 1250 pillars, 3600 blocks and 190 k triangles near, cut in a second on the worker threads.
 
 `tests/test_landforms.gd` (`_walls`) sends a ray down on every trail and every kept place, and looks for trunks under rock.
