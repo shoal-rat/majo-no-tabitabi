@@ -75,8 +75,8 @@ pixel in front of a wall of trees runs the whole shader like a leaf, because not
 
 - **The cards are cut.** A card is a whole tile of the atlas in `trees.bin`; `TreeKit` gives it a few corners round the
   painted clump instead (`FIGURE`: `eye` for mid, far and speck, `leaves` and `solid` for the shades). The eye's have four
-  corners like the whole tile: with a fifth on the firs' long boughs the far trees cost 0.3-1.4 ms more than uncut ones, for
-  all the clear pixels it saved. Nothing that is painted lies outside, on any mip level. In the common crown a fir's bough is
+  corners like the whole tile: with a fifth on the firs' long boughs the far trees cost more than uncut ones, for all the
+  clear pixels it saved (0.2-2.4 ms, the medians of five views). Nothing that is painted lies outside, on any mip level. In the common crown a fir's bough is
   two strips of half a tile each: they are cut by their left and right edge at the foot, at the bend and at the tip (`bend`),
   so the two halves stay one bough. A cut card keeps the winding it had, for the engine turns the normal of a card that shows
   its back. It takes 5 to 12 ms a species, so the thread that reads the plants does it (`TreeKit.prepare`, called by
