@@ -367,6 +367,8 @@ func interact() -> void:
 	busy = true
 	var checkpoint := func() -> bool: return ses == session and is_same(current(), step)
 	await sync_outfit()
+	if checkpoint.call():
+		await beats.relight()
 	if not checkpoint.call():
 		_unbusy(ses)
 		return

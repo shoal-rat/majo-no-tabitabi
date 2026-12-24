@@ -190,7 +190,7 @@ func _queue(P, dt: float) -> void:
 			if X.S.busy:
 				return
 			q_state = "line"
-			await X.say("c_e3_queue")
+			await X.say("c_e3_queue", {"opens": true})
 		"line":
 			# she joins the end of the line, on foot
 			if P.on_broom or X.S.busy or X.flat(P.pos, her_spot) > 3.0:

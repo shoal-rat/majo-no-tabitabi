@@ -5,7 +5,8 @@ extends RefCounted
 ##                  has cleared it · father's newspaper is there whenever father is · a flight's way back over its first marks
 ##   chapter two    a branch for the first fire flung down the road · the book there is the one she packed · the children's
 ##                  chase to its end · the neighbour from the roof window stays away · the applicant walks off · a tray of cups
-##                  through a frame that takes long · the mock exam's end finds her on the grass
+##                  through a frame that takes long · the mock exam's end finds her on the grass · hours gone by before a
+##                  scene of the night, of the evening
 ##   chapter three  the crown's and the brazier's last words left in the middle · one gust, one scene · what is hidden is not
 ##                  in the way · a flower brought on the broom, high up · ice at the window before anybody has asked · who
 ##                  walks, walks · closed in the middle of the girl's joy, of the child's words, of the night at the inn, of
@@ -58,6 +59,7 @@ func run(tt) -> void:
 	await _chase()
 	_tray()
 	await _mock()
+	await _light()
 	await _crown()
 	await _favourite()
 	await _queue()
@@ -324,6 +326,37 @@ func _mock() -> void:
 	await _quiet(func(): return R.step() != "c_e2_mock", 40.0)
 	t.ok(is_equal_approx(P.hp, hp), "… and has not been hurt (%.0f of %.0f)" % [P.hp, hp])
 	t.ok(R.step() != "c_e2_mock", "the exam is over")
+
+
+## A step waits while she sleeps by a fire or is about elsewhere: its scene has the light its words speak of.
+func _light() -> void:
+	var B = g.sys("byways")
+	var sun := func() -> float: return fposmod(S.beats._angle_now(), TAU)
+	var spoken := func() -> bool: return S.dialogue.active
+	await _to("mages", "c_e2_mossPatch")
+	await R.wait(1.5)
+	await B.rest(9.0)
+	t.ok(sun.call() < 2.0, "she has slept until the forenoon (%.2f)" % sun.call())
+	await _on_foot(S.target(S.current()) + Vector3(0.6, 0, 0.6))
+	S.interact()
+	t.ok(await R.until(spoken, 10.0) and sun.call() > 3.9 and sun.call() < 4.6, "the roofs lie in the moonlight they speak of (%.2f)" % sun.call())
+	_again()
+	await _to("mages", "c_e2_innHatch")
+	await R.wait(1.5)
+	await B.rest(2.0)
+	await _on_foot(S.target(S.current()) + Vector3(0.6, 0, 0.6))
+	var late: float = sun.call()
+	S.interact()
+	await R.wait(2.0)
+	t.ok(S.busy and absf(sun.call() - late) < 0.1 and late > 3.3, "an evening two hours on goes on (%.2f, was %.2f)" % [sun.call(), late])
+	_again()
+	await _to("flowers", "c_e3_dusk")
+	await R.wait(1.5)
+	await B.rest(13.0)
+	t.ok(sun.call() < 1.5, "and again until the forenoon (%.2f)" % sun.call())
+	await _on_foot(S.anchor("c_e3_brazier") + Vector3(0, 0, 3.0))
+	t.ok(await R.until(func(): return S.dialogue.active and said.has("c_e3_dusk"), 20.0) and sun.call() > 2.9 and sun.call() < 3.3, "the flowers are burnt in the evening (%.2f, %s)" % [sun.call(), said])
+	_again()
 
 
 ## Three cups under the broom, flown as smoothly as one can: the machine may hold its breath, only a hard stop throws them.
