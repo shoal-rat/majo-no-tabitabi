@@ -43,16 +43,16 @@ func run(t_) -> void:
 	O = P.use_arena()
 	var combat = g.sys("combat")
 	combat.set_physics_process(false)
-	var only := ""
+	var only := PackedStringArray()          # --hems=fall,broom: these motions only
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--hems="):
-			only = arg.trim_prefix("--hems=")
+			only = arg.trim_prefix("--hems=").split(",")
 	for outfit in ["elaina", "apprentice", "voile"]:
 		await P.set_outfit(outfit, true)
 		await _ticks(5)
 		_bind()
 		for motion in _motions():
-			if only != "" and not str(motion[0]).begins_with(only):
+			if only and not str(motion[0]) in only:
 				continue
 			await _watch(outfit, motion)
 		sk.skeleton_updated.disconnect(_snap)

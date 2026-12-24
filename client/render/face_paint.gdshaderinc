@@ -268,9 +268,10 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4
 		// a grown man's nose: the plane beside the ridge that turns from the light, and the ridge's edge down to the wing
 		float down = clamp((1.3930 - p.y) / 0.0192, 0.0, 1.0);
 		float aside = mix(-0.0022, -0.0046, down) - n.x;
+		float grown = smoothstep(0.45, 0.90, bridge);
 		float plane = smoothstep(-0.0003, 0.0003, aside) * (1.0 - smoothstep(0.20, 1.0, aside / mix(0.0030, 0.0066, down)));
-		plane *= smoothstep(1.3690, 1.3730, p.y) * (1.0 - smoothstep(1.3880, 1.4020, p.y));
-		c *= mix(vec3(1.0), vec3(0.86, 0.62, 0.56), 0.70 * bridge * plane);
+		plane *= smoothstep(1.3690, 1.3730, p.y) * (1.0 - smoothstep(1.3880, mix(1.4020, 1.4090, grown), p.y));
+		c *= mix(vec3(1.0), mix(vec3(0.86, 0.62, 0.56), vec3(0.74, 0.47, 0.41), grown), 0.70 * bridge * plane);
 		float dn = min(face_segment(n, vec2(-0.0022, 1.3930), vec2(-0.0046, 1.3738)), face_segment(n, vec2(-0.0046, 1.3738), vec2(-0.0014, 1.3702)));
 		float ridge = face_edge(dn - 0.00032, 0.00022) * (1.0 - smoothstep(1.3800, 1.3945, p.y));
 		c *= mix(vec3(1.0), vec3(0.52, 0.34, 0.30), 0.85 * min(1.35 * bridge, 1.0) * ridge);
@@ -278,12 +279,16 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4
 			// the bones of a man's face in thin washes: the hollow from the ear down to the corner of the mouth, the corner between
 			// brow and nose, the ball of the chin; deeper on the side away from the light
 			float away = n.x < 0.0 ? 1.0 : 0.55;
-			vec2 h = p - vec2(0.0520, 1.3590);
-			h = vec2(h.x + 0.50 * h.y, h.y - 0.42 * h.x) / vec2(0.0190, 0.0090);
+			vec2 h = p - vec2(0.0500, 1.3580);
+			h = vec2(h.x + 0.50 * h.y, h.y - 0.42 * h.x) / vec2(0.0200, 0.0100);
+			h.y *= h.y > 0.0 ? 1.7 : 0.9;   // the bone draws its upper edge, below it runs out
 			vec2 socket = (p - vec2(0.0150, 1.4085)) / vec2(0.0065, 0.0085);
 			vec2 ball = vec2(p.x, p.y - 1.3330 - 0.0030 * (p.x / 0.0100) * (p.x / 0.0100)) / vec2(0.0120, 0.0022);
-			float wash = 0.62 * exp(-1.2 * dot(h, h)) * smoothstep(-0.005, 0.035, at.z) * away + 0.62 * exp(-1.3 * dot(socket, socket)) * away + 0.30 * exp(-dot(ball, ball));
-			c *= mix(vec3(1.0), vec3(0.87, 0.66, 0.61), min(wash, 0.8));
+			float wash = mix(0.62, 1.05, grown) * exp(-1.2 * dot(h, h)) * smoothstep(-0.005, 0.035, at.z) * away + mix(0.62, 0.90, grown) * exp(-1.3 * dot(socket, socket)) * away + mix(0.30, 0.55, grown) * exp(-dot(ball, ball));
+			c *= mix(vec3(1.0), mix(vec3(0.87, 0.66, 0.61), vec3(0.77, 0.60, 0.55), grown), min(wash, 0.9));
+			// under the lower lip, a short soft dash
+			vec2 dash = vec2(p.x / 0.0072, (p.y - 1.3415) / 0.0014);
+			c *= mix(vec3(1.0), vec3(0.74, 0.54, 0.49), 0.85 * grown * exp(-dot(dash, dash)));
 			c = face_ear(c, at, base, close);
 		}
 	}

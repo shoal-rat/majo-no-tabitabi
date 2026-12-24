@@ -314,11 +314,12 @@ class Style {
    * the root, rise: the share of its length over which it gets to the full width, wave [mm, turns, phase], tone, depth,
    * gap (mm off the head), cloth (mm off the coat), dense (0..0.9: rows closer toward the tip), hub (the middle its normals lean from, else the head's), free (0..1
    * of the wind at the tip), hold (weights as if at this point's side), bared: the depth
-   * it has above the shoulder, where the locks over it part when she bows or runs, lean: share of the head's own normal
+   * it has above the shoulder, where the locks over it part when she bows or runs, lean: share of the head's own normal,
+   * groove: how dark (0..1) the edge is that runs under its neighbour, on its left (< 0) or right along its way
    */
   lock(pts, o = {}) {
     const { w = 12, tile = 0, cols = 4, arc = 0.42, fan = 0.95, taper = [0.55, 1], tip = [0.60, 0.62, 0.42, 0.50, 0.66, 0.64, 0.5, 0.4][tile], root = 0.45, rise = 0.24, wave = null, tone = 0.5, depth = 1,
-      gap = 3, cloth = 6, free = 0, lean = 0.36, twist = 0, hub = null, across = [0.012, 0.988], batch = this.locks, v = [0, 1], cut = null, swell = 0, dull = false, thread = false, dense = 0, bared = 0 } = o;
+      gap = 3, cloth = 6, free = 0, lean = 0.36, twist = 0, hub = null, across = [0.012, 0.988], batch = this.locks, v = [0, 1], cut = null, swell = 0, dull = false, thread = false, dense = 0, bared = 0, groove = 0 } = o;
     const rough = curve(pts, 12), out = (q) => (hub ? norm(sub(q, hub)) : this.hull(q));
     const rows = o.rows || clamp(Math.round(rough.length / (o.step || 0.019)), 7, 30);
     const along = (s) => s + dense * s * (1 - s);   // dense: the rows lie closer toward the tip, where a lock curls
@@ -358,7 +359,7 @@ class Style {
         B.p.push(...(thread ? q : p)); B.n.push(...(thread ? t : n));
         const u = flip ? 1 - k / cols : k / cols;
         B.uv.push(mix(u0, u1, u), mix(v[0], v[1], s));
-        B.c.push(tone, thread ? wide * 1000 : bared ? mix(depth, bared, smooth(1.22, 1.31, q[1])) : depth, dull ? 0 : seed, free * smooth(0.15, 1, s));   // number 0 takes no gloss
+        B.c.push(tone, thread ? wide * 1000 : bared ? mix(depth, bared, smooth(1.22, 1.31, q[1])) : depth * (1 - Math.abs(groove) * smooth(-0.9, 0.2, x * Math.sign(groove))), dull ? 0 : seed, free * smooth(0.15, 1, s));   // number 0 takes no gloss
         const bw = this.weigh(p, s, o);
         B.b.push(...bw.map((e) => this.bone(e[0]))); B.w.push(...bw.map((e) => e[1]));
       }
@@ -1042,35 +1043,40 @@ function mop(seed) {
   return S;
 }
 
-/** Father's: parted on his right; at the parting the front stands up from the hairline and rolls over to both sides. */
+/**
+ * Father's: parted on his right; at the parting the front stands up from the hairline and rolls over to both sides. Seven pointed
+ * locks run over to his left one behind the other, light beside dark; the nearer the temple, the lower they end, and the last ones
+ * leave the outline. Between them the dark layer shows.
+ */
 function short() {
   const { S, L, H, roots, flicks } = man(7004, [70, 16]);   // written with the parting on his left
+  const LEAF = { ...WHOLE, v: [0, 0.68], taper: [0.50, 1], dense: 0.2, cols: 6, swell: 0.14, depth: 1 }, SPLIT = { v: [0, 0.94], taper: [0.55, 1], tip: 0.85, rise: 0.22, dense: 0.2, cols: 6, swell: 0.10, depth: 1 };
   roots(24, (th) => 56 + 5 * smooth(20, 50, Math.abs(th - 26)));
-  for (const [a, b, c, y, up] of [[38, 24, 12, 50, 14], [30, -2, -26, 66, 24], [44, -30, -50, 74, 24]]) L([[mix(a, b, 0.45), 34, 11], [mix(a, b, 0.75), 33, up - 1], [b, 45, up + 1], [c, y - 7, 12]], { w: 20, tile: 5, v: [0, 0.65], taper: [0.55, 1], tip: 0.05, tone: 0.3, depth: 0.4, root: 0.15, batch: S.under });
-  // broad beside slim, long beside short: even ones side by side are the teeth of a comb
-  for (const [way, w, tone, tile] of [
-    [[[118, 15, 9], [-128, 20, 28], [-104, 46, 29], [-98, 70, 20], [-95, 87, 8]], 19, 0.45, 1],
-    [[[88, 14, 9], [-92, 14, 32], [-84, 40, 34], [-79, 66, 26], [-79, 90, 11]], 20.5, 0.8, 5],
-    [[[76, 15, 9], [-52, 14, 34], [-66, 40, 36], [-67, 62, 29], [-70, 84, 11]], 17, 0.62, 5],   // over the temple, or the skin shows between fringe and sideburn
-    [[[66, 17, 9], [-34, 13, 35], [-60, 38, 38], [-64, 64, 31], [-65, 95, 13]], 17.5, 0.4, 4],
-    [[[54, 22, 9], [8, 17, 37], [-34, 34, 42], [-47, 60, 34], [-43, 82, 18]], 20, 0.85, 1],
-    [[[44, 34, 8], [22, 24, 37], [-12, 34, 44], [-33, 58, 35], [-41, 89, 15]], 13, 0.45, 5],
-    [[[34, 52, 7], [28, 40, 28], [6, 36, 43], [-13, 54, 35], [-23, 79, 17]], 17.5, 0.9, 1],
-    [[[31, 57, 9], [27, 47, 22], [14, 43, 32], [1, 53, 27], [-5, 65, 16]], 10, 0.62, 5],
-  ]) L(way.map(([a, b, c]) => [a + S.j(-2, 2), b, c]), { ...WHOLE, v: [0, 0.68], taper: [0.48, 1], dense: 0.2, w, tone, tile, cols: 6, swell: 0.14, depth: 1, root: way[0][1] > 40 ? 0.13 : 0.45 });
-  for (const e of [44, 54]) L([[30, e, 4], [44, e - 10, 13], [64, e + 2, 13], [82, e + 22, 7]], { w: 17, tile: 5, tone: 0.3, depth: 0.4, batch: S.under });
+  for (const [a, b, c, y, up] of [[38, 24, 12, 50, 14], [30, -2, -26, 64, 26], [44, -30, -50, 71, 27], [52, -48, -66, 78, 27]]) L([[mix(a, b, 0.45), 34, 11], [mix(a, b, 0.75), 33, up - 1], [b, 45, up + 1], [c, y - 7, 12]], { w: 20, tile: 5, v: [0, 0.65], taper: [0.55, 1], tip: 0.05, tone: 0.25, depth: 0.25, root: 0.15, batch: S.under });
+  for (const [way, w, tone, tile, shape] of [
+    [[[118, 15, 9], [-128, 20, 28], [-104, 46, 29], [-98, 70, 20], [-95, 89, 9]], 19, 0.40, 1, LEAF],
+    [[[90, 14, 9], [-92, 14, 32], [-85, 40, 35], [-82, 66, 28], [-84, 92, 15]], 19, 0.85, 0, LEAF],
+    [[[72, 15, 9], [-44, 12, 35], [-69, 38, 38], [-74, 63, 33], [-77, 96, 24]], 16, 0.45, 3, SPLIT],
+    [[[62, 18, 9], [-16, 13, 38], [-53, 36, 42], [-63, 61, 36], [-66, 95, 20]], 17, 0.90, 1, LEAF],
+    [[[55, 22, 9], [6, 17, 39], [-36, 34, 44], [-49, 58, 37], [-52, 89, 19]], 16.5, 0.35, 5, LEAF],
+    [[[48, 28, 9], [16, 21, 39], [-20, 34, 45], [-35, 57, 36], [-40, 82, 18]], 15, 0.80, 1, LEAF],
+    [[[42, 37, 8], [24, 27, 37], [-6, 35, 44], [-21, 56, 35], [-29, 80, 16]], 13.5, 0.42, 5, LEAF],
+    [[[36, 49, 8], [28, 38, 31], [6, 38, 42], [-8, 54, 33], [-15, 74, 15]], 12.5, 0.92, 1, LEAF],
+    [[[32, 56, 9], [28, 46, 23], [15, 43, 33], [3, 53, 27], [-3, 67, 14]], 9.5, 0.55, 5, LEAF],
+  ]) L(way.map(([a, b, c]) => [a + S.j(-1.5, 1.5), b, c]), { ...shape, w, tone, tile, groove: 1, root: way[0][1] > 40 ? 0.13 : 0.45 });
+  for (const e of [44, 54]) L([[30, e, 4], [44, e - 10, 13], [64, e + 2, 13], [82, e + 22, 7]], { w: 17, tile: 5, tone: 0.3, depth: 0.3, batch: S.under });
   // the other way: back over the side
   for (const [way, w, tone, tile] of [
-    [[[33, 57, 9], [38, 47, 20], [50, 43, 26], [65, 56, 21], [75, 82, 8]], 12.5, 0.8, 5],
-    [[[37, 50, 8], [47, 37, 27], [68, 42, 29], [84, 60, 22], [92, 82, 9]], 14, 0.42, 1],
-    [[[50, 28, 9], [74, 28, 27], [94, 50, 25], [104, 76, 13]], 16, 0.85, 5],
-  ]) L(way, { ...WHOLE, v: [0, 0.68], taper: [0.48, 1], dense: 0.2, w, tone, tile, cols: 6, depth: 1, root: way[0][1] > 40 ? 0.13 : 0.45 });
+    [[[33, 57, 9], [38, 47, 20], [50, 43, 26], [65, 56, 21], [77, 81, 8]], 12.5, 0.85, 5],
+    [[[37, 50, 8], [47, 37, 27], [68, 42, 29], [84, 60, 22], [94, 82, 9]], 14, 0.40, 1],
+    [[[50, 28, 9], [74, 28, 27], [94, 50, 25], [106, 76, 14]], 16, 0.85, 1],
+  ]) L(way, { ...LEAF, w, tone, tile, groove: -1, root: way[0][1] > 40 ? 0.13 : 0.45 });
   // the parting itself: strands combed straight back along it and over the whorl, a little lower than its two sides and as
   // light as they are; dark ones read as a crack in the head
   for (const [a, b, up, tone, end] of [[27, 34, 23, 0.55, 22], [36, 50, 21, 0.8, 36], [32, 43, 25, 0.7, 29]]) {
     L([[a, 58, skin(58) + 0.5], [a, 50, 18], [mix(a, b, 0.4), 41, up], [mix(a, b, 0.8), 30, up], [b + 14, 20, 22], [b + 62, 15, 20], [b + 92, end, 19]], { w: 10.5, cols: 4, tile: 5, tone, depth: 0.9, root: 0.13, rise: 0.09, taper: [0.7, 1], tip: 0.4, lean: 0.6, dull: true });
   }
-  L([[31, 57, skin(57) + 0.5], [29, 49, 17], [25, 42, 25], [12, 39, 33], [-5, 50, 29]], { w: 11, cols: 4, tile: 5, tone: 0.5, depth: 0.6, root: 0.13, rise: 0.15, dull: true });   // under the front arch
+  L([[31, 57, skin(57) + 0.5], [29, 49, 17], [25, 42, 25], [12, 39, 33], [-5, 50, 29]], { w: 11, cols: 4, tile: 5, tone: 0.5, depth: 0.5, root: 0.13, rise: 0.15, dull: true });   // under the front arch
   for (const [a, b, y] of [[0, -22, 74], [-24, -44, 82], [14, -4, 66]]) H([[36, 32, 30], [a, 32, 43], [b, y, 15]]);
   flicks(0);
   S.mirror();
