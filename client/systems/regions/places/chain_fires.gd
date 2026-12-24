@@ -8,6 +8,7 @@ const BASKETS := [Vector2(6.6, 1.8), Vector2(-2.0, 6.6), Vector2(-0.6, -7.2)]
 const HOLDS := 4.6                       # s a fire in the wind lasts
 const CATCH := 8.0                       # s out of the wind until its coals are white
 const REACH := 3.4                       # m to windward that something may stand
+const BLOWS := Vector2(WIND.x, WIND.z)   # the wind one sees in grass and cloth (the breeze of the elements wanders unseen)
 const Hearth := preload("res://systems/fx/hearth.gd")
 
 var _fires: Array = []
@@ -15,6 +16,7 @@ var _life := [0.0, 0.0, 0.0]             # 0 out .. 1
 var _coal := [0.0, 0.0, 0.0]             # 0 .. 1 white
 var _lee := [false, false, false]
 var _look := 0.0
+var _gust := {}
 var _lights: Array = [null, null, null]
 
 
@@ -57,6 +59,9 @@ func near() -> void:
 
 func begun() -> void:
 	_fires.clear()
+	var E = G.sys("elements")
+	if E and _gust.is_empty():
+		_gust = E.add_wind({"kind": "gust", "pos": foot + U_ * 1.5, "dir": WIND, "radius": 24.0, "strength": 7.0})     # flames and embers lean with the streamer
 	for i in 3:
 		var f = Hearth.new({"size": 0.85, "light": 0.9, "smoke": 0.8, "embers": 6, "spread": 0.2})
 		near_root.add_child(f)
@@ -104,27 +109,20 @@ func _show(i: int) -> void:
 
 
 ## Something solid stands to windward, or she does.
-func _sheltered(i: int, blows: Vector2) -> bool:
+func _sheltered(i: int) -> bool:
 	var p := _basket(i, 1.0)
 	var P = G.sys("player")
-	var up := Vector3(-blows.x, 0, -blows.y)
+	var up := -WIND
 	if P == null:
 		return false
 	var fire := Vector2(p.x, p.z)
-	if absf(P.pos.y - p.y) < 2.0 and Rules.in_lee(fire, blows, Vector2(P.pos.x, P.pos.z), 0.8, REACH):
+	if absf(P.pos.y - p.y) < 2.0 and Rules.in_lee(fire, BLOWS, Vector2(P.pos.x, P.pos.z), 0.8, REACH):
 		return true
 	var S = G.sys("spells")
 	for e in S.entities.pillars if S else []:                # (so close to it that a ray would start inside)
-		if Rules.in_lee(fire, blows, Vector2(e.at.x, e.at.z), e.contact_r, REACH + e.contact_r):
+		if Rules.in_lee(fire, BLOWS, Vector2(e.at.x, e.at.z), e.contact_r, REACH + e.contact_r):
 			return true
 	return not (P.ray(p + up * 0.62, p + up * REACH) as Dictionary).is_empty()
-
-
-func _blows() -> Vector2:
-	var E = G.sys("elements")
-	var w: Vector3 = E.wind_at(foot + U_ * 2.0) if E else WIND
-	var v := Vector2(w.x, w.z)
-	return v.normalized() if v.length() > 0.2 else Vector2(WIND.x, WIND.z)
 
 
 func tick(dt: float, her: Vector3) -> void:
@@ -134,10 +132,9 @@ func tick(dt: float, her: Vector3) -> void:
 	_look -= dt
 	if _look <= 0.0:
 		_look = 0.25
-		var blows := _blows()
 		for i in 3:
 			if _life[i] > 0.0 and _coal[i] < 1.0:
-				_lee[i] = _sheltered(i, blows)
+				_lee[i] = _sheltered(i)
 	for i in 3:
 		if _life[i] <= 0.0 or _coal[i] >= 1.0:
 			continue
@@ -166,3 +163,5 @@ func finale() -> void:
 func sleep() -> void:
 	super()
 	_fires.clear()
+	_gust["dead"] = true
+	_gust = {}

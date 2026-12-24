@@ -237,8 +237,7 @@ func _vanes() -> void:
 
 func _fires() -> void:
 	var p = _go("chain_fires")
-	var blows: Vector2 = p._blows()
-	var up := Vector3(-blows.x, 0, -blows.y)
+	var up: Vector3 = -p.WIND
 	var far: Vector3 = p.foot + Vector3(0, 0, 14)
 	var at := func(i: int) -> Vector3: return p._basket(i, 1.0)
 	P.teleport(far)
@@ -336,6 +335,7 @@ func _bell() -> void:
 	_live(p, 3.0)
 	t.eq([p.chain.i, p._mode], [3, p.HANGS], "up to its hook")
 	await t.frames(4)
+	t.ok(not p._solid.disabled and p._solid.global_position.distance_to(p._bell.global_position) < 0.7, "a bolt that flies at it meets something")
 	_cast("wind", p._bell.global_position - Vector3(0, 0.6, 0))
 	t.ok(p.chain.done() and absf(p._rate) > 1.0, "and any knock rings it")
 	await _end(p, "chain_bell")

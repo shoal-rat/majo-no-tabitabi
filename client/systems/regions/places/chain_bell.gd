@@ -17,6 +17,7 @@ enum { SUNK_, RISING, HELD, STANDS, HOISTED, HANGS, SINKING }
 var _bell: Node3D
 var _float: Node3D
 var _rope: Node3D
+var _solid: CollisionShape3D             # what flies at it meets this (a bolt passes a mere reactor)
 var _mode := SUNK_
 var _y := SUNK
 var _hold := 0.0
@@ -89,6 +90,7 @@ func begun() -> void:
 	_bell = near_root.get_node_or_null("bell")
 	_float = near_root.get_node_or_null("float")
 	_rope = near_root.get_node_or_null("rope")
+	_solid = solid_cylinder(foot, 0.46, 1.06)
 	reactor({"kind": "prop", "material": "metal", "get_pos": func(): return _bell.global_position - U_ * 1.05 if _bell else foot, "center": false,
 		"radius": 0.55, "height": 1.0, "on": {"hit": func(_r, _el, pw, _i): _ring_it(float(pw))}})
 	var craft = G.sys("craft")
@@ -183,6 +185,11 @@ func _place() -> void:
 	_bell.global_position = Vector3(h.x, _y + (bob if _mode == HELD else 0.0), h.z)
 	_bell.rotation = Vector3(_swing, float(row.yaw), 0)
 	_bell.visible = _y > SUNK + 0.6
+	var there: bool = _mode in [STANDS, HOISTED, HANGS]
+	if _solid.disabled == there:
+		_solid.disabled = not there
+	if there and absf(_solid.position.y - _y + 0.56) > 0.02:
+		_solid.position = _bell.global_position - U_ * 0.56
 	_float.visible = _mode in [SUNK_, SINKING]
 	_float.global_position = Vector3(h.x, 0.02 + bob, h.z)
 	_float.rotation = Vector3(0.22, 0.5, 0.3 + bob * 3.0)
@@ -256,3 +263,4 @@ func sleep() -> void:
 	_bell = null
 	_float = null
 	_rope = null
+	_solid = null
