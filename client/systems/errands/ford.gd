@@ -167,14 +167,13 @@ func freeze() -> bool:
 		return false
 	var was := frozen > 0.0
 	frozen = maxf(frozen, float(F.get("iceT", 45)))
-	if was:
-		return true
-	ice.visible = true
-	if plat == null:
-		_platform()
-	E.burst("shatter_ice", mid)
-	E.sfx("freeze", {"vol": 0.7})
-	if E.step_of("er_ford") == "freeze" and not crossing:
+	if not was:
+		ice.visible = true
+		if plat == null:
+			_platform()
+		E.burst("shatter_ice", mid)
+		E.sfx("freeze", {"vol": 0.7})
+	if E.step_of("er_ford") == "freeze" and not crossing:      # also when the ice has lain there since before he asked
 		cross()
 	return true
 

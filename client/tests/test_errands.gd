@@ -298,8 +298,13 @@ func _stove() -> void:
 
 func _ford() -> void:
 	var F = E.ford
+	F.freeze()
+	t.ok(F.frozen > 0.0 and not F.crossing, "the ford: frozen before anybody asked, nobody sets off")
 	E.accept("er_ford")
 	t.eq(E.step_of("er_ford"), "freeze", "the ford: freeze it")
+	t.ok(F.crossing, "asked for while the ice lies, it will do")
+	F.restore()
+	t.ok(F.frozen == 0.0 and not F.crossing, "a reload in the middle: the water, and he on his bank")
 	var tom = E.travellers.get_npc("tomas")
 	await _place(F.start + Vector3(0, 0, 6))
 	await _until(func(): return E.travellers.is_present("tomas"), 900)
