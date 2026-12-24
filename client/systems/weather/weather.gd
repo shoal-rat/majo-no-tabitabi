@@ -14,6 +14,7 @@ extends Node
 ##   begin_eclipse() -> bool      the eclipse over the trial lake (web beginEclipse; story.begin_eclipse forwards here)
 ##   weather_name() -> String     the weather's name (world.weather.showers | overcast | cloudy | clear)
 ##   force(fields | null)         pin the weather round the focus ({cover, rain, warmth, wind}; captures and tests)
+##   cell(fields | null, x, z, r) a storm that stands in one place for a while (systems/winds): its weather within r metres
 ##   follow_save                  true: the sky clock = the save's playTime + flags.journey_sun_offset (web advanceSky)
 ##   set_enabled(on) · stats() · shots()
 
@@ -354,6 +355,20 @@ func _prepare(sky, _P) -> void:
 	_cue_z = c[2]
 	_cue_r = c[3]
 	sky.set_cue(c[0], _cue_x, _cue_z, _cue_r)
+
+
+## A passing cell: what lies under it has its own cover, rain and wind, blended over the outer 40 % of r. One at a time, and
+## the story's own cue comes back with the next step or when the cell is taken away (null).
+func cell(fields, x := 0.0, z := 0.0, r := 1.0) -> void:
+	var sky = G.sys("sky")
+	if fields == null or sky == null:
+		_stage = "~"
+		return
+	_cue = fields
+	_cue_x = x
+	_cue_z = z
+	_cue_r = r
+	sky.set_cue(fields, x, z, r)
 
 
 static func _cue_for(id: String) -> Array:
