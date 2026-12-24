@@ -569,9 +569,8 @@ func spawn_pickup(kind: String, pos: Vector3, n: int) -> void:
 
 func _env_light() -> float:
 	var sk = G.sys("sky")
-	if sk and "light" in sk:
-		return float(sk.light)
-	return 1.0
+## How light it is out of doors: 1 by day, 0 at night, nearly 0 under the eclipse.
+	return float(sk.weather.get("sunlight", 1.0)) if sk else 1.0
 
 
 # ---- story entry points (docs/systems/combat.md "Story") ---------------------------------------------------------------
