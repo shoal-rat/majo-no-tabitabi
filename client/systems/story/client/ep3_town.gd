@@ -58,7 +58,7 @@ func reset(k: String, restore: bool) -> void:
 	if town:
 		_build4()
 	if g4:
-		g4.visible = town
+		X.props.stand(g4, town)
 	if k == "c_e3_queue" and not X.done("e3_queue"):
 		q_state = "line" if restore else "arrive"
 		her_spot = X.anchor("c_e3_queueEnd")
@@ -360,7 +360,7 @@ func reset5(k: String, restore: bool) -> void:
 	if show:
 		_build5()
 	if g5:
-		g5.visible = show
+		X.props.stand(g5, show)
 	if ice_flower:
 		ice_flower.visible = show and X.led("ice", false) and l != "dawnGate"
 	if puddle:
@@ -611,7 +611,7 @@ func reset8(k: String, restore: bool) -> void:
 		_build_lamps()
 	for i in lamps.size():
 		var lp: Dictionary = lamps[i]
-		lp.node.visible = k != "" and (night or l in ["tour", "dawnGate"] or k in TOWN_DAY)
+		X.props.stand(lp.node, k != "" and (night or l in ["tour", "dawnGate"] or k in TOWN_DAY))
 		_lamp_show(i, _lamp_state(i) if night else 0)
 	# the brazier burns from the dusk talk until the inn
 	var burning: bool = (k == "c_e3_dusk" and X.done("e3_duskLit")) or k in ["c_e3_lamps", "c_e3_south"] or l == "inn"
@@ -1036,7 +1036,7 @@ func reset_dawn(k: String, _restore: bool) -> void:
 	if puddle and lump and lump.visible:
 		puddle.visible = false
 	if stall5:
-		stall5.visible = not dawn
+		X.props.stand(stall5, not dawn and g5.visible)
 
 
 func tick_dawn(_P, _dt: float) -> void:
