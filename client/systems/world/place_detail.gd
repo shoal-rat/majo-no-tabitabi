@@ -456,7 +456,11 @@ func _fountain() -> void:
 			bead(end + radial(k * 2.4) * 0.18, 0.042, 0.07 + 0.047 * cos(k * 8.0), WATER, SPRAY, k * 0.21)
 		var spout := d * 1.44 + U * 2.93
 		bead(spout, 0.16, 0.15, GILT, BRASS)
-		if i % 2:
+		if i % 2:                              # a lantern on an iron crook that stands on the rim
+			var foot := d * 3.28 + U * 1.02
+			block(foot + U * 0.04, Vector3(0.21, 0.08, 0.21), GILT, rot, BRASS)
+			cord(PackedVector3Array([foot, foot + U * 0.7, foot + U * 1.24, foot + U * 1.45 + d * 0.06, foot + U * 1.53 + d * 0.19,
+				foot + U * 1.45 + d * 0.32, foot + U * 1.19 + d * 0.38]), 0.032, IRON, BASE, 6)
 			lamp(d * 3.66 + U * 1.83, 1.32)
 	hoop(U * 2.94, 1.595, 0.045, GILT, Basis.IDENTITY, 24)
 	hoop(U * 2.54, 0.87, 0.06, GILT)

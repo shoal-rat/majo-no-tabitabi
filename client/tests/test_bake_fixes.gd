@@ -255,6 +255,19 @@ func _fountain() -> void:
 	for other: Vector3 in [at, Vector3(-2308, 30, -564), Vector3(-2010, 30, -560)]:
 		W.settle(other)
 		t.ok(not W.fit(other + Vector3(0.7, 0.97, 0), 0.2, 1.4) and W.fit(other + Vector3(1.9, 0.97, 0), 0.2, 1.2), "the pillar of the fountain at %s is solid" % other)
+	# its lanterns hang on crooks from the rim (1.0 m up) on: no height between rim and lantern without a piece of iron
+	var kit = W.details._kit(["fountain", at.x, at.z, 0.0, at.y], func(_x, _z): return at.y)
+	t.eq(kit._lamps.size(), 4, "four lanterns stand round the basin")
+	for lamp: Vector3 in kit._lamps:
+		var high: Array = [0.95, lamp.y]
+		for v: Vector3 in kit._p:
+			if Vector2(v.x - lamp.x, v.z - lamp.z).length() < 0.5 and v.y > 0.95 and v.y < lamp.y:
+				high.append(v.y)
+		high.sort()
+		var gap := 0.0
+		for k in high.size() - 1:
+			gap = maxf(gap, high[k + 1] - high[k])
+		t.ok(gap < 0.45, "a lantern of the fountain does not hang in the air (%.2f m of nothing)" % gap)
 
 
 ## Banner poles and flower pots stop her where they are drawn. The low tier leaves the banners and the lane's pots out.
