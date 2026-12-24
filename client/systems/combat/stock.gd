@@ -5,7 +5,6 @@ extends RefCounted
 const SPIKE := preload("res://systems/combat/ice_spike.gdshader")
 const MOSS := preload("res://systems/combat/moss_coat.gdshader")
 const CURTAIN := preload("res://systems/combat/aurora.gdshader")
-const PILLAR := preload("res://systems/combat/fire_pillar.gdshader")
 const SCALES := preload("res://systems/combat/dust_coat.gdshader")
 
 static var _made := {}
@@ -536,15 +535,6 @@ static func drum(rows: int) -> ArrayMesh:
 				for q in [k, k + 57, k + 1, k + 1, k + 57, k + 58]:
 					st.add_index(q)
 		return st.commit())
-
-
-## The same drum as a pillar of fire.
-static func pillar_mat() -> ShaderMaterial:
-	return _once("pillar_mat", func():
-		var m := ShaderMaterial.new()
-		m.shader = PILLAR
-		m.set_shader_parameter("look_noise", Look.noise())
-		return m)
 
 
 static func curtain_mat() -> ShaderMaterial:

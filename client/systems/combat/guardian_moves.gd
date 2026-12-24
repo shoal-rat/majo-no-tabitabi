@@ -301,23 +301,17 @@ static func _candle_step(h: Dictionary) -> bool:
 	return false
 
 
-## The last of a candle: fire shoots up out of the ground, stands for a breath and is eaten away from its foot.
+## The last of a candle: fire shoots up out of the ground, stands for a breath and sinks into its foot.
 static func _pillar(at: Vector3) -> void:
 	var C = CombatTricks.C
-	var mi := MeshInstance3D.new()
-	mi.mesh = Stock.drum(24)
-	mi.material_override = Stock.pillar_mat()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.scale = Vector3(1.5, 7.5, 1.5)
-	mi.custom_aabb = AABB(Vector3(-2, 0, -2), Vector3(4, 1.1, 4))
-	C.world.add_child(mi)
-	mi.global_position = at + Vector3.DOWN * 0.15
-	MvDrawParam.put(mi, "seed", randf() * 7.0)
-	var tw := mi.create_tween()
-	tw.tween_method(func(v: float): MvDrawParam.put(mi, "up", v), 0.0, 1.0, 0.22).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.30)
-	tw.tween_method(func(v: float): MvDrawParam.put(mi, "gone", v), 0.0, 1.0, 0.65).set_ease(Tween.EASE_IN)
-	tw.tween_callback(mi.queue_free)
+	var f := Hearth.new({"size": 5.2, "heat": 0.05, "spread": 0.5, "light": 0.0, "smoke": 0.7})
+	C.world.add_child(f)
+	f.global_position = at
+	var tw := f.create_tween()
+	tw.tween_property(f, "heat", 1.15, 0.18).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.40)
+	tw.tween_property(f, "heat", 0.0, 0.65).set_ease(Tween.EASE_IN)
+	tw.tween_callback(f.queue_free)
 	C.fx.flash(at + Vector3.UP * 2.0, COL.pg_fire, 7.0, 0.8, 15.0)
 	C.fx.burst("embers", at + Vector3.UP * 2.6, {"scale": 1.8})
 
