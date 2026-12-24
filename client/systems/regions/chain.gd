@@ -20,6 +20,7 @@ var rec                          # its record in wilds.puzzles
 var cord_at := Vector3.ZERO      # between the posts, on the ground
 var cord_yaw := 0.0              # the way they look
 var solved := false
+var hung := 0                    # knots on its cord
 var _hearts: Array = []          # what glows in each knot
 var _heat := PackedFloat32Array()
 var _told_slip := false
@@ -53,6 +54,7 @@ func spot_at(x: float, z: float, up := 0.0) -> Vector3:
 
 ## The posts, the cord and its knots, for near().
 func hang(n: int) -> void:
+	hung = n
 	var k = part("cord", {"to": 120.0})
 	var b := Basis(U_, cord_yaw)
 	var wood := F.DRIFT.darkened(0.12)

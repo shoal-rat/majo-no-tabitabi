@@ -9,10 +9,14 @@ extends RefCounted
 ##           frame, in the order of the collision bake's rows
 ##   solids  {chunk: [{kit, at: [x, y, z], yaw, why}]}  where such a thing stands without anything to stop a walker;
 ##           {drop: true, at: [x, y, z], why} takes the bake's own box there away (its thing was cut)
+##   roofs   {chunk: [{at: [x, z], ridge, slope, over: [u, v], why}]}  a house of the country whose box reaches up to the ridge:
+##           the box ends at the eaves and the gable roof lies on it as it is drawn (ridge along the box's own x, slope in m
+##           per m, over: how far the roof hangs over the walls); {at, top, why} sets the box's height and no more
 ##   own     [tag]  things the game itself builds, with a solid of their own that goes when they go (a puzzle's heap once it is
 ##           broken): the bake's copy of that solid would stay behind as an invisible wall
 
 const SLACK := 0.02
+const SHELLS := "res://data/shells/%s.bin"     # what the country's landmarks draw and the bake has no solid for (tools/world/shells.py)
 const RUNS := "res://data/cut_runs.json"       # which triangles the cuts take, by number (tools/world/cut_runs.gd)
 
 var trees := {}        # chunk -> rows of `trees`
@@ -23,6 +27,7 @@ var _runs := {}     # chunk -> {mesh: {of: how many indices it has, runs: [[firs
 var _boxes := {}    # chunk -> rows for the chunk's body
 var _cyls := {}
 var _drops := {}    # chunk -> [Vector2]
+var _roofs := {}    # chunk -> [row]
 
 
 func setup(fixes: Dictionary) -> void:
@@ -38,6 +43,7 @@ func setup(fixes: Dictionary) -> void:
 	trees = fixes.get("trees", {})
 	if FileAccess.file_exists(RUNS) and DisplayServer.get_name() != "headless":     # (nothing is drawn there: the tests read the meshes)
 		_runs = JSON.parse_string(FileAccess.get_file_as_string(RUNS))
+	_roofs = fixes.get("roofs", {})
 	var kits: Dictionary = fixes.get("kits", {})
 	var solids: Dictionary = fixes.get("solids", {})
 	for key: String in solids:
@@ -134,7 +140,38 @@ func collision(key: String, data) -> Variant:
 		data.cyls = data.get("cyls", []) + _cyls[key]
 	if _cuts.has(key) and data.has("contacts"):
 		data.contacts = _shell(data.contacts, _cuts[key])
+	if FileAccess.file_exists(SHELLS % key):
+		var raw := FileAccess.get_file_as_bytes(SHELLS % key)
+		data.contacts = data.get("contacts", PackedVector3Array()) \
+				+ raw.slice(4).decompress(raw.decode_u32(0) * 36, FileAccess.COMPRESSION_DEFLATE).to_vector3_array()
+	for r: Dictionary in _roofs.get(key, []):
+		for b: Array in data.get("boxes", []):
+			if Vector2(b[0], b[3]).distance_to(Vector2(r.at[0], r.at[1])) < SLACK:
+				if r.has("top"):
+					b[2] = float(r.top)
+				else:
+					b[2] = float(r.ridge) - float(r.slope) * float(b[5])
+					data.contacts = data.get("contacts", PackedVector3Array()) + gable(b, r)
 	return data
+
+
+## The two slopes and the two gable ends over a house's box, in world metres.
+static func gable(b: Array, r: Dictionary) -> PackedVector3Array:
+	var to := Transform3D(Basis(Vector3.UP, float(b[6])), Vector3(b[0], 0.0, b[3]))
+	var u := float(b[4]) + float(r.over[0])
+	var v := float(b[5]) + float(r.over[1])
+	var eaves := float(r.ridge) - float(r.slope) * v
+	var out := PackedVector3Array()
+	for s: float in [-1.0, 1.0]:
+		var a := to * Vector3(-u, r.ridge, 0)
+		var c := to * Vector3(u, r.ridge, 0)
+		var d := to * Vector3(u, eaves, s * v)
+		var e := to * Vector3(-u, eaves, s * v)
+		out.append_array(PackedVector3Array([a, c, d, a, d, e] if s < 0.0 else [a, d, c, a, e, d]))
+		var x := s * float(b[4])
+		var foot := [to * Vector3(x, b[2], -b[5]), to * Vector3(x, b[2], b[5]), to * Vector3(x, r.ridge, 0)]
+		out.append_array(PackedVector3Array([foot[0], foot[1], foot[2]] if s < 0.0 else [foot[1], foot[0], foot[2]]))
+	return out
 
 
 func _shell(faces: PackedVector3Array, mats: Dictionary) -> PackedVector3Array:

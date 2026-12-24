@@ -150,6 +150,7 @@ func _night() -> void:
 	var slow := await _fly(back, -1.0, float(c.def.medals[2]) * 1.12 + 4.0)
 	t.ok(str(slow.get("kind")) == "night" and slow.get("medal") == null, "too slow for a medal by night")
 	t.eq(paid, 10, "… that is ten, the forty wait")
+	t.ok(last.glow.material_override == R.company._moon, "the last ring is blue again at once: she may turn round and try it once more")
 	await _line_up(last, -1.0)
 	await _hour(22.2)
 	var end := await _fly(back, -1.0, float(c.def.medals[0]) * 1.12 - 1.0)

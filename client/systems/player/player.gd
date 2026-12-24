@@ -70,6 +70,7 @@ const SINK_T := 2.3      # s from the last breath in deep water to the same
 const DARK_T := 0.45     # the picture goes dark this long before either (ui dip)
 const LIFT := 60.0       # m over the land: how high put() looks for open ground
 const SET_T := 0.5       # s after put(): if she still falls then, what she stood on is gone
+const JAM_T := 0.2       # s without falling any further between faces that are no floor: she stands
 
 # ---- public state (read by other systems) ---------------------------------------------------------------------------
 var body: CharacterBody3D
@@ -157,6 +158,7 @@ var wall_push := 0.0
 var wind_told := false
 var sink_t := 0.0
 var _lost_t := 0.0           # s she has been falling under the land with nothing below
+var _jam_t := 0.0            # s she has been held up by faces too steep to stand on (between two rocks)
 var _set_t := 0.0            # s left to look after her once she has been set down (put)
 var _dark := false           # the picture is dark round being carried back
 var sink_warn := 0.0
@@ -563,7 +565,6 @@ func resume_hover(y: float, heading: float) -> bool:
 	set_state("broom")
 	broom.mount(false,true)
 	act("sit_broom",{"fade":0.0})
-	air_jumps = 1
 	var lens = G.sys("camera")
 	if lens:
 		lens.set_behind(heading)
@@ -951,7 +952,6 @@ func mount_broom() -> bool:
 		act("broom_mount", {"restart": true})
 	else:
 		act("sit_broom", {"fade": 0.18})
-	air_jumps = 1
 	return true
 
 
@@ -965,7 +965,6 @@ func land_on_wind(bank_target := Vector3.INF) -> void:
 	wind_bank = bank_target
 	if wind_bank.is_finite():
 		vel = Vector3.ZERO
-	fall_max_vy = 0.0
 	vel = vel.limit_length(6.0)
 	vel.y = 0.0 if wind_bank.is_finite() else -2.0
 	fx("feathers", pos + Vector3.UP, {"scale": 1.1, "color": Color("ffe9a8")})
@@ -987,8 +986,6 @@ func dismount_broom(reason: String = "manual") -> bool:
 	else:
 		set_state("air")
 		act("broom_dismount" if reason == "manual" else "fall", {"fade": 0.08, "restart": true})
-		air_jumps = 1
-		air_dodge = true
 	return true
 
 
@@ -1115,6 +1112,12 @@ func set_state(s: String) -> void:
 		dive_dip = 0.0
 	if s != "climb":
 		climb.kind = ""
+	if s != "air" and s != "ground":       # caught in the air: neither the fall nor the dodge before it goes on
+		fall_max_vy = 0.0
+		dodge_t = 0.0
+	if s != "air" and s != "glide":        # something holds her up: the second jump and the air dodge are hers again
+		air_jumps = 1
+		air_dodge = true
 
 
 ## Field walls and fences are there for her feet only. Coming down from the broom into one she stands on it.
@@ -1330,9 +1333,6 @@ func _tick(dt: float) -> void:
 					_splash(0.6)
 				else:
 					set_state("ground")
-					air_jumps = 1
-					air_dodge = true
-					fall_max_vy = 0.0
 					squash_v -= 0.46
 					# The approach has already moved this tick. Consume the
 					# current input without doing a second physics integration.
@@ -1435,7 +1435,6 @@ func _water_entry() -> void:
 			body.global_position.y = sea
 			vel = Vector3(vel.x * 0.5, 0, vel.z * 0.5)
 			set_state("swim")
-			fall_max_vy = 0.0
 			dive_dip = clampf(v / 12.0, 0.0, 1.6)   # a fall into deep water goes under for a moment (never hurts)
 			_splash(clampf(v / 8.0, 0.4, 2.0))
 			if v > 9.0:
@@ -1577,6 +1576,8 @@ func _integrate(dt: float, I: Dictionary) -> void:
 		vel.x = body.velocity.x
 		vel.z = body.velocity.z
 	p = pos
+	var stuck := not body.is_on_floor() and (ground or vel.y < -1.0) and before.distance_squared_to(p) < 6e-5
+	_jam_t = _jam_t + dt if stuck else 0.0
 	if ground:
 		if body.is_on_floor():
 			ground_normal = body.get_floor_normal()
@@ -1587,7 +1588,7 @@ func _integrate(dt: float, I: Dictionary) -> void:
 				_step_weight(minf(0.31, step_vis + drop * 0.78))
 				squash_v -= minf(0.66, drop * 1.55)
 			vel.y = 0.0
-		elif not _hold_ground(p, true, dt):
+		elif not _hold_ground(p, true, dt) and _jam_t <= JAM_T:
 			# no floor within the snap: she leaves the ground (coyote time to jump)
 			set_state("air")
 			coyote = COYOTE
@@ -1598,8 +1599,12 @@ func _integrate(dt: float, I: Dictionary) -> void:
 			_land(-vel.y)
 		elif ceiling and vel.y > 0.0:
 			vel.y = 0.0
-		else:
-			_hold_ground(p, false, dt)
+		elif _jam_t > JAM_T:
+			# wedged between two steep faces: what holds her up is as good as a floor, she can stand on it and jump
+			ground_normal = Vector3.UP
+			_land(0.0)
+		elif not _hold_ground(p, false, dt) and stuck:
+			vel.y = -1.5
 	p = pos
 	ground_y = ground_below(p.x, p.z, p.y) if not body.is_on_floor() else p.y
 	if body.is_on_floor():
@@ -1779,8 +1784,6 @@ func _land(fall_speed: float) -> void:
 	var was_glide := state == "glide"
 	set_state("ground")
 	vel.y = 0.0
-	air_jumps = 1
-	air_dodge = true
 	jump_cut = false
 	var fell := maxf(fall_speed, fall_max_vy)
 	fall_max_vy = 0.0
@@ -1963,7 +1966,7 @@ func _after_move(dt: float) -> void:
 	speed = Vector2(vel.x, vel.z).length()
 	# remember a safe spot; recover from falling out of the world
 	safe_t -= dt
-	if state == "ground" and safe_t <= 0.0 and not on_slide and not holding and not world_is_water(p.x, p.z) and ground_y > sea_level() - 0.3:
+	if state == "ground" and safe_t <= 0.0 and not on_slide and not holding and _jam_t <= 0.0 and not world_is_water(p.x, p.z) and ground_y > sea_level() - 0.3:
 		safe = p
 		safe_t = 0.5
 	var o: Vector3 = _arena.origin if _arena and _world == _arena else Vector3.ZERO   # (the test arena stands off the island)

@@ -133,6 +133,9 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
 | `guests(kind, spots, from, to)` | small life that belongs here: cranes, dragonflies, frogs, glowmoths, gulls … by the clock |
 | `state()`, `done()` | the save's row; done() is the end of the place's own task, once: it pays her (`regions.gd PAY`: 40 for a shaped land, 20 for a site with a name, 6 for a small thing beside a path; `pay` in the row for another sum) and sends `region:done {id, pay}` |
+| `numbers(key)` | a list of indices in that row (found, fitted, gone out), as ints also after a load |
+| `today()`, `clock()` | the number of the game day, the shops' own count, and the seconds so far: waited hours are in both |
+| `begin()` | runs at every approach and after a load, so it reads what `state()` says and resets nothing she has in hand |
 
 Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 22 straw thatch (`render/thatch.gdshaderinc`), 30 dry
 stone (`render/drystone.gdshaderinc`), 31 a painted board under a roof, with a little light of its own. Sawn wood is 9
@@ -289,7 +292,7 @@ drawing that can be walked in one stroke, every line once, from two of its stars
 go again line by line; after two of them the stars to begin at wear a ring. A figure that is whole goes back up into the sky and
 stays there, and a third of the lamps in the tree below take fire; after the third the tree above wears leaves of light every
 night. The hut on stilts keeps the night log that tells of it, a spyglass that names the figure still missing, and a bench on
-which one may wait for the dusk (it moves the clock, not the days played). It is walked, not flown: from the broom no star
+which one may wait for the dusk (byways `rest_until()`: the hours pass for everything). It is walked, not flown: from the broom no star
 answers.
 
 ### Smaller places

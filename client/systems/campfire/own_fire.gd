@@ -1,15 +1,17 @@
 extends RefCounted
 ## A fire of her own. Where a flame of hers has struck level open ground she can keep it: a ring of stones comes up round it, a
-## kettle is hung over it, and it burns until she has gone. One at a time; not in the rain, in a fight or among houses.
+## kettle is hung over it, and it burns until she has gone or the rain has put it out. One at a time; not in the rain, in a
+## fight, among houses or where water stands.
 
 const Props := preload("res://systems/campfire/props.gd")
 const Fire := preload("res://systems/fx/hearth.gd")
 const Steam := preload("res://systems/regions/steam.gd")
 const WINDOW := 9.0            # s she has to make up her mind
-const NEAR := 6.0              # m
+const NEAR := 9.0              # m: from where she stood when she cast it
 const LEFT := 90.0             # m: further off than this it goes out
 const FLAT := 0.22             # m the ground may rise or fall round it
 const RISE := 0.45             # s the stones take
+const DRENCH := 16.0           # s of rain until it is out; while she sits at it she keeps it going
 
 var F
 var at := Vector3.INF          # where a flame could be kept
@@ -20,6 +22,7 @@ var _hot
 var _ember: Fire
 var _handle
 var _age := 0.0
+var _rained := 0.0
 var _slow := 0.0
 
 
@@ -41,8 +44,12 @@ func update(dt: float) -> void:
 	var E = G.sys("elements")
 	if P == null or E == null:
 		return
-	if root and P.pos.distance_to(root.global_position) > LEFT and F.sitting.is_empty():
-		out()
+	if root and F.sitting.is_empty():
+		_rained = _rained + step if raining(root.global_position) else 0.0
+		if P.pos.distance_to(root.global_position) > LEFT:
+			out()
+		elif _rained > DRENCH:
+			_drown()
 	if at.is_finite():
 		t -= step
 		if t <= 0.0:
@@ -62,6 +69,9 @@ func good(p: Vector3) -> bool:
 		return false
 	var h: float = W.height_at(p.x, p.z)
 	if absf(p.y - h) > 1.6 or raining(p) or C.encounters.in_no_foes(p.x, p.z, 0.0):
+		return false
+	var R = G.sys("regions")
+	if R and R.wet(p.x, p.z):
 		return false
 	for k in 8:
 		var d := Vector2.from_angle(TAU * k / 8.0)
@@ -90,7 +100,7 @@ func _consider(p: Vector3) -> void:
 	_ember = Fire.new({"size": 0.42, "light": 0.35, "smoke": 0.5, "embers": 2})
 	G.world_root.add_child(_ember)
 	_ember.global_position = at + Vector3.UP * 0.03
-	_hot = G.sys("interact").add({"pos": at + Vector3.UP * 0.5, "radius": NEAR, "priority": 1, "prompt": G.t("campfire.do.keep"),
+	_hot = G.sys("interact").add({"pos": at + Vector3.UP * 0.5, "radius": NEAR, "priority": -3, "prompt": G.t("campfire.do.keep"),
 		"enabled": func(): return F.sitting.is_empty() and not G.sys("combat").in_combat, "on_interact": keep})
 
 
@@ -132,6 +142,7 @@ func keep() -> void:
 	fire.position.y = 0.10
 	root.add_child(fire)
 	_age = 0.0
+	_rained = 0.0
 	_grow(0.0)
 	var W = G.sys("world")
 	if W.has_method("set_grass_zone"):
@@ -141,6 +152,17 @@ func keep() -> void:
 		for q in [["hit_stone", 0.0, 1.25], ["hit_stone", 0.12, 1.45], ["hit_metal", 0.34, 0.8]]:
 			au.sfx(q[0], {"pos": p, "vol": 0.4, "pitch": q[2], "delay": q[1]})
 	_handle = F.add({"id": "own", "kind": "own", "pos": p, "fire": fire, "spout": root.to_global(Props.SPOUT)})
+
+
+func _drown() -> void:
+	var p := root.global_position + Vector3.UP * 0.25
+	var fx = G.sys("fx")
+	if fx:
+		fx.burst("steam", p, {"scale": 1.2})
+	var au = G.sys("audio")
+	if au:
+		au.sfx("steam_sizzle", {"pos": p, "vol": 0.8})
+	out()
 
 
 func _grow(k: float) -> void:

@@ -374,6 +374,7 @@ func _build_view() -> void:
 	root_vp.disable_3d = true   # the root draws no 3D of its own: the view does
 	_resize_view()
 	root_vp.size_changed.connect(_resize_view)
+	view.size_changed.connect(_redraw_under_menu)
 	RenderingServer.frame_pre_draw.connect(_sync_view_camera)
 
 
@@ -382,6 +383,12 @@ func _build_view() -> void:
 ## one synchronously, including the first frame back from a conversation.
 func _view_mode(mode: String) -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_DISABLED if mode in ["title", "menu", "boot"] else SubViewport.UPDATE_ALWAYS
+
+
+## A new size empties the frame that lies under the paper: draw it once more.
+func _redraw_under_menu() -> void:
+	if G.mode == "menu":
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 # Warm the very first 3D draw under the opaque title. It can include shader

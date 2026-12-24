@@ -162,6 +162,9 @@ func _build_flow() -> void:
 	# the terrain's data texture (r = height, m; web wData): the swell's depth mask for the sea's lift
 	var wv = G.sys("world") if G.has_sys("world") else null
 	var dt = wv.get("_data_tex") if wv else null
+	if wv and dt == null and not G.booted_ok:                 # behind the title the ground is laid over many frames
+		G.booted.connect(_build_flow, CONNECT_ONE_SHOT)
+		return
 	if dt is Texture2D:
 		mat.set_shader_parameter("data_tex", dt)
 		mat.set_shader_parameter("data_half", FLOW_HALF)   # the bake's square [-2560, 2560]² (web DATA_HALF)
@@ -170,6 +173,7 @@ func _build_flow() -> void:
 	for m in _mats:
 		m.set_shader_parameter("flow_tex", _flow_tex)
 		m.set_shader_parameter("flow_rect", Vector3(-FLOW_HALF, -FLOW_HALF, 1.0 / (2.0 * FLOW_HALF)))
+	_ground = null                                            # the ground's skin may be there already: it is given the current too
 
 
 ## The web's water grid (water.js waterGeometry): (n + 1)² vertices on the plane y = 0, the axis
