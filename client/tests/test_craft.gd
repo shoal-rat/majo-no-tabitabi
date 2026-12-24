@@ -332,7 +332,8 @@ func _trees_and_rewind() -> void:
 	var tr := {}
 	var bd := INF
 	for x in C.trees_near(shore, 80.0):
-		if float(x.height) > 4.0 and x.pos.distance_to(shore) < bd:
+		var free: bool = not C.trees._guarded(x.pos.x, x.pos.z) and not C.trees.ancient(C.trees.find(x.pos, 1.0))
+		if float(x.height) > 4.0 and free and x.pos.distance_to(shore) < bd:   # (not one that stands guard over a camp or a place)
 			bd = x.pos.distance_to(shore)
 			tr = x
 	t.ok(not tr.is_empty(), "a standing tree of the baked world near the lake")
