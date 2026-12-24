@@ -1,7 +1,7 @@
 extends RefCounted
-## The knots' page over a fire (systems/knots): the handle of the broom with its loops, the ten cords, and what the chosen
-## one does. A low sheet like the kettle's (ui/screens/pot.gd), so that the fire stays in sight. ←→↑↓ or the pointer
-## choose, E ties on or takes off, Esc is done.
+## The knots' page over a fire or a counter (systems/knots): the handle of the broom with its loops, the ten cords, and what
+## the chosen one does. A low sheet like the kettle's (ui/screens/pot.gd), so that the fire stays in sight. ←→↑↓ or the
+## pointer choose, E ties on or takes off, Esc is done. At the fire her sitting holds the game; elsewhere the page does.
 ##   await Knots.open(ui, knots)
 
 signal closed
@@ -42,6 +42,7 @@ var _sel := 0
 var _t := 0.0
 var _pull := 0.0                # the cord that was just tied draws tight
 var _done := false
+var _holds := false             # the game waits for this page
 
 
 static func open(ui, k) -> void:
@@ -118,7 +119,10 @@ func _build(ui, k) -> void:
 			break
 	_modal = {"node": _node, "update": _update, "relabel": _hints}
 	ui.push_modal(_modal)
-	if DisplayServer.get_name() != "headless":
+	_holds = G.mode == "play"
+	if _holds:
+		ui.enter_menu_mode()
+	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_hints()
 	_show()
@@ -244,6 +248,8 @@ func _close() -> void:
 	_done = true
 	CER.sfx("ui_close", 0.6)
 	_ui.pop_modal(_modal)
+	if _holds:
+		_ui.leave_menu_mode()
 	_node.queue_free()
 	closed.emit()
 

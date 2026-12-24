@@ -1,6 +1,6 @@
 extends "res://systems/byways/marks/piece.gd"
 ## prop — a thing that stays: {file (sculpt) | fn (props.gd; arg?), at, face?, toward? "star" (it points at one), size?,
-## col? [r, h] (solid), night? (seen from dusk to dawn only), light? [colour, energy, reach, height], look? "script" (a key
+## col? [r, h] (solid), house? [width, depth, eaves, ridge] (solid under a gable roof), night? (seen from dusk to dawn only), light? [colour, energy, reach, height], look? "script" (a key
 ## to look at it), lie? (flat on the slope), afloat? (it rides on the water, `draft` m deep)}.
 
 var _node: Node3D
@@ -22,8 +22,31 @@ func build() -> void:
 		_node.basis = lie(at) * _node.basis
 	if d.has("col"):
 		Props.WP.collider(root, at, float(d.col[0]), at.y - 0.3, at.y + float(d.col[1]), id)
+	if d.has("house"):
+		_house(_node.global_transform.orthonormalized(), d.house)
 	if d.has("look"):
 		hot(at + Vector3(0, 0.8, 0), str(d.get("prompt", "look")), func(): B.say_soon(str(d.look)))
+
+
+## Walls and roof in one hull, the ridge along the house's own x.
+func _house(xf: Transform3D, size: Array) -> void:
+	var x := float(size[0]) * 0.5 + 0.22
+	var z := float(size[1]) * 0.5 + 0.22
+	var corners := PackedVector3Array()
+	for s: float in [-1.0, 1.0]:
+		for t: float in [-1.0, 1.0]:
+			corners.append_array([Vector3(x * s, -1.3, z * t), Vector3(x * s, float(size[2]), z * t)])
+		corners.append(Vector3(x * s, float(size[3]), 0.0))
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = corners
+	var solid := CollisionShape3D.new()
+	solid.shape = hull
+	var body := StaticBody3D.new()
+	body.name = "col_" + id
+	body.collision_mask = 0
+	body.add_child(solid)
+	root.add_child(body)
+	body.global_transform = xf
 
 
 func tick(dt: float) -> void:

@@ -9,7 +9,8 @@ extends Control
 ##    news: Callable -> String (what the last bought news said, shown in place of the description)}
 ## A row: {id, name, desc, price, icon, owned (int | bool), max, level (true: owned / max are levels, drawn as pips),
 ##   next (what the next level gives), gives: [[icon, n], …] (what eating it brings), left (portions today), out,
-##   out_text}. Without refresh the UI counts owned up itself; owned true with no max = sold out.
+##   out_text, says ("news" | "knot": what stands under the name comes from client.shop.<says>.today | told)}. Without refresh
+##   the UI counts owned up itself; owned true with no max = sold out.
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
@@ -106,8 +107,8 @@ static func _own_text(it: Dictionary) -> String:
 	var mx = it.get("max")
 	if it.get("level", false):
 		return G.t("gameplay.shop.level", {"lv": _owned(it), "max": int(mx)})
-	if it.has("tells"):
-		return G.t("client.shop.news.told" if it.get("out", false) else "client.shop.news.today")
+	if it.has("says"):
+		return G.t("client.shop.%s.%s" % [it.says, "told" if it.get("out", false) else "today"])
 	var parts := PackedStringArray()
 	if _owned(it) > 0:
 		parts.append(G.t("ui.shop.ownedMax", {"n": _owned(it), "max": int(mx)}) if mx is int or mx is float
@@ -433,7 +434,7 @@ func _detail(S: Dictionary, i: int) -> void:
 	var msg_y: float = D.size.y - 20.0
 	var act_h := 36.0
 	var act_y := msg_y - 8.0 - act_h
-	var told: String = str(S.o.news.call()) if it.get("out", false) and S.o.get("news") is Callable and it.has("tells") else ""
+	var told: String = str(S.o.news.call()) if it.get("out", false) and S.o.get("news") is Callable and it.get("says") == "news" else ""
 	var ds := U.label(D, told if told != "" else str(it.get("desc", "")), "body", 15.5, T.INK2, 400, 0.03, false, 1.75)
 	U.wrap(ds, TextServer.AUTOWRAP_ARBITRARY)
 	ds.clip_text = true

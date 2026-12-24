@@ -63,22 +63,23 @@ static func face(role: String, weight: int = 400, spacing_em: float = 0.0, size:
 	if role == "display":
 		fv.variation_opentype = {WGHT: clampi(weight, 200, 900)}
 	fv.spacing_glyph = sp
-	# every role falls back to the others: a character missing from the serif subset is drawn in the kai face, which has one
-	# weight only and is thickened to that of its neighbours
-	var fb: Array[Font] = []
-	for r in ["display", "body"]:
-		if r == role:
-			continue
-		if role == "display" and weight > 400:
-			var thick := FontVariation.new()
-			thick.base_font = base(r)
-			thick.variation_embolden = minf((weight - 400) / 700.0, 0.6)
-			fb.append(thick)
-		else:
-			fb.append(base(r))
+	# the roles fall back to one another: a character missing from the serif subset is drawn in the kai face
+	var fb: Array[Font] = [kai(weight) if role == "display" else base("display")]
 	fv.fallbacks = fb
 	_var[key] = fv
 	return fv
+
+
+## The kai face beside the serif: it has one weight only and is thickened to that of its neighbours. sp: letter-spacing in px.
+static func kai(weight: int, sp := 0) -> Font:
+	var key := "kai|%d|%d" % [weight, sp]
+	if not _var.has(key):
+		var fv := FontVariation.new()
+		fv.base_font = base("body")
+		fv.variation_embolden = clampf((weight - 400) / 700.0, 0.0, 0.6)
+		fv.spacing_glyph = sp
+		_var[key] = fv
+	return _var[key]
 
 
 ## Has the serif subset every character of it? (Latin, digits and marks it always has.)

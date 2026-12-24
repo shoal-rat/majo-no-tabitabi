@@ -150,8 +150,12 @@ func press(it: Dictionary) -> void:
 	if g.mode != "play" or R.t.paused:
 		await _off(name)
 	var front := {}
-	for i in 9:
-		P.teleport(_beside(p, 0.0 if i == 8 else minf(1.3, float(it.radius) * 0.6), i), true)
+	for i in 18:
+		if i == 9:
+			if g.mode == "play":
+				break
+			await _off(name)                                  # a word came in between (what she has just learnt, a stranger): once more
+		P.teleport(_beside(p, 0.0 if i % 9 == 8 else minf(1.3, float(it.radius) * 0.6), i), true)
 		P.vel = Vector3.ZERO
 		await A.frames(20 if i == 0 else 5)
 		if not I.list.has(it) or not _on(it):

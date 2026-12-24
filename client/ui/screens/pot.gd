@@ -228,7 +228,7 @@ func _show() -> void:
 	var tint := Color.WHITE
 	if _in.size() < 2:
 		_name.text = G.t("campfire.pot.pick")
-		_does.text = ""
+		_does.text = G.t("campfire.pot.star") if range(_items.size()).any(_goes) else ""
 	else:
 		var r := Brews.of(_f.data, _items[_in[0]].id, _items[_in[1]].id)
 		if _f.knows(r.id):
