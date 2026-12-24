@@ -546,6 +546,7 @@ func _shadow_reach(moon: bool, again := false) -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if splits == 1 \
 		else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if splits >= 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = minf(far, MOON_SHADOW_M) if moon else far
+	sun.shadow_normal_bias = 2.4 if splits == 2 else 1.2      # (two maps for it all: the far one's texels striped paths and meadows)
 
 
 # ---- clock --------------------------------------------------------------------------------------------------------

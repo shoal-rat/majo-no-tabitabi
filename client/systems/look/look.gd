@@ -1584,6 +1584,10 @@ static func world_material(row: Dictionary) -> Material:
 	_weather(m, surface_of(tag, textured, see_through, nm))
 	if str(row.get("name", "")) == "flora-fields":
 		_set_fields(m)
+		if _ground:
+			m.set_shader_parameter("ground_field", _ground)
+			m.set_shader_parameter("ground_rect", _ground_rect)
+		_weathered.append(weakref(m))      # (told of the ground later, if it is not there yet: the paths cross the fields)
 	if str(row.get("season", "")) == "trunk":
 		m.set_shader_parameter("season_bark", 1.0)
 	m.resource_name = "look wm%d %s" % [int(row.get("id", -1)), str(row.get("name", ""))]

@@ -281,9 +281,13 @@ func _stone(at: Vector3, size: float, rng: RandomNumberGenerator) -> void:
 	for level: Array in [[root - 0.15, 0.95, 0.5], [0.18, 1.0, 0.95], [0.78, 0.72, 1.0], [0.92, 0.0, 1.0]] if size > 0.35 else [[root, 1.0, 0.7], [0.6, 0.7, 1.0], [0.75, 0.0, 1.0]]:
 		var pts := PackedVector3Array()
 		var tone := PackedFloat32Array()
+		var lift := 0.0
 		for k in m:
 			var o: Vector2 = plan[k] * float(level[1]) * (rng.randf_range(0.86, 1.08) if level[1] > 0.0 else 1.0) + off * maxf(level[0], 0.0)
-			pts.append(at + Vector3(o.x, float(level[0]) * high + (o.dot(tip) + rng.randf_range(-0.07, 0.07) * size if level[0] > 0.0 else 0.0), o.y))
+			if level[0] > 0.0:
+				var u := rng.randf_range(-0.07, 0.07) * size
+				lift = u if level[1] > 0.0 or k == 0 else lift      # (one point at the very top, or it gapes there)
+			pts.append(at + Vector3(o.x, float(level[0]) * high + (o.dot(tip) + lift if level[0] > 0.0 else 0.0), o.y))
 			tone.append(level[2])
 		pts.append(pts[0])
 		tone.append(tone[0])

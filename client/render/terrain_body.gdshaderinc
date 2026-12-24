@@ -328,8 +328,8 @@ vec3 tr_snow(vec3 c, vec2 xz, float lain, float trod, float way, float px, float
 	float come = smoothstep(0.34, 0.58, 0.6 * b.r + 0.4 * b.b) * (1.0 - 0.8 * trod);
 	float foot = smoothstep(0.52, 0.95 - aa, f) * (1.0 - smoothstep(1.0 - aa, 1.0, f));
 	float lip = 1.0 - smoothstep(0.03, 0.24 + aa, f);
-	c *= mix(vec3(1.0), vec3(0.70, 0.815, 0.965), 0.85 * foot * come * near_);
-	c *= mix(vec3(1.0), vec3(1.17, 1.13, 1.08), lip * come * near_);
+	c *= mix(vec3(1.0), vec3(0.76, 0.855, 0.975), 0.80 * foot * come * near_);
+	c *= mix(vec3(1.0), vec3(1.12, 1.09, 1.05), lip * come * near_);
 	c *= mix(vec3(1.0), vec3(0.88, 0.94, 1.0), smoothstep(0.52, 0.57, 0.55 * b.g + 0.45 * a.b) * 0.8 * near_);
 	c *= 1.0 + 0.10 * (d.b - 0.5) * near_;
 	// the way through it: packed grey-blue, and over that prints a foot long, one deeper than the next, each with a lit rim
@@ -345,8 +345,8 @@ vec3 tr_snow(vec3 c, vec2 xz, float lain, float trod, float way, float px, float
 			o = vec2(cs * o.x + sn * o.y, cs * o.y - sn * o.x);
 			float e = length(vec2(o.x / 0.125, o.y / (0.048 + 0.12 * max(o.x, 0.0)))), soft = 0.10 + 6.0 * px;
 			float there = worn_in * sharp * smoothstep(0.25, 0.75, fract(r.x * 7.0 + r.z)) * smoothstep(0.30, 0.62, trod);
-			c *= mix(vec3(1.0), vec3(0.66, 0.775, 0.93), there * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, e)));
-			c *= 1.0 + 0.13 * there * smoothstep(1.0, 1.0 + soft, e) * (1.0 - smoothstep(1.15, 1.75, e));
+			c *= mix(vec3(1.0), vec3(0.76, 0.85, 0.955), there * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, e)));
+			c *= 1.0 + 0.10 * there * smoothstep(1.0, 1.0 + soft, e) * (1.0 - smoothstep(1.15, 1.75, e));
 		}
 	}
 	bend = vec3(go.x, 0.0, go.y) * 0.22 * (foot - lip) * come * near_;
@@ -467,7 +467,7 @@ void fragment() {
 	// and behind the Frostwatch the shore is black sand, snow and a glacier (render/cold_shore.gdshaderinc)
 	float cold = 0.0, ice = 0.0;
 	if (xz.y < -1120.0 && abs(xz.x) < 560.0) {
-		cold = smoothstep(0.25, 0.75, 1.0 - textureLod(mv_land, vec3((xz + 2560.0) / 5120.0, 7.0), 0.0).a + 0.6 * (n1 - 0.5)) * on_ground;
+		cold = smoothstep(0.38, 0.58, 1.0 - textureLod(mv_land, vec3((xz + 2560.0) / 5120.0, 7.0), 0.0).a + 0.9 * (n1 - 0.5) + 0.8 * (n2 - 0.5)) * on_ground;      // (its last snow lies in patches on the turf)
 		ice = cold * smoothstep(1.10, 1.03, length((xz - vec2(20.0, -1168.0)) / vec2(168.0, 104.0)) + 0.14 * (n1 - 0.5)) * smoothstep(0.2, 2.6, h) * smoothstep(74.0, 62.0, h + 14.0 * (n1 - 0.5)) * smoothstep(0.40, 0.66, v_wn.y);
 	}
 	// a tile's own plane where a cliff drops a whole step of the grid: the corners' normals there still look up, and
@@ -625,7 +625,7 @@ void fragment() {
 				ga = mix(ga, ca, clov);
 				gn = mix(gn, cn, clov);
 			}
-			c *= mix(vec3(1.0), ga.rgb * 2.0, det_k * mix((1.0 - wood) * LAWN_DETAIL, 1.0, low));
+			c *= mix(vec3(1.0), ga.rgb * 2.0, det_k * mix((1.0 - wood) * LAWN_DETAIL * (1.0 - 0.6 * ash), 1.0, low));      // (on black ash every pale stroke of it would show as scribble)
 			dn_acc = gn;
 			flecks = gn.a * det_k * (1.0 - wood);
 			tuft = mix(0.5, ga.a, det_k);
@@ -725,6 +725,13 @@ void fragment() {
 			own = mix(own, mix(vec3(mv_lum(own)), own, 0.38), smoothstep(0.02, 0.09, c.g - c.r));      // (among green turf a red land's earth is brown: humus)
 			vec3 soil = mix(dirt * vec3(0.9, 0.87, 0.84), own * (0.45 + 1.3 * mv_lum(dirt)), mix(0.25, 0.95, smoothstep(0.15, 0.6, mv_lum(own))));
 			soil = mix(soil, beds * (0.6 + 1.3 * mv_lum(dirt)), clay);
+			if (close_by && clay > 0.02 && px < 0.05) {      // (at her feet: crumbs, hair cracks, and a skin burst into plates here and there)
+				vec3 skin = tr_crust(xz, 0.0, px);
+				vec4 crumb = tr_noise(look_noise, xz, 0.62, 0.17, mip);
+				float k = clay * (1.0 - smoothstep(0.02, 0.05, px));
+				soil *= mix(1.0, skin.x * (0.86 + 0.28 * crumb.g) * (1.0 - 0.20 * smoothstep(0.030, 0.006, abs(crumb.b - 0.5)) * smoothstep(0.40, 0.55, crumb.r)), k);
+				ridge_n += vec3(skin.y, 0.0, skin.z) * k;
+			}
 			// (its rim is broken by the turf's own tufts near by, by the brush from afar)
 			float grit = mix(n2 - 0.5, 0.8 * stroke, smoothstep(0.05, 0.2, px));
 			soil *= mix(vec3(0.66, 0.7, 0.8), mix(vec3(0.96, 0.97, 1.0), vec3(1.2, 1.12, 0.98), smoothstep(0.4, 0.62, n1)), smoothstep(0.3, 0.95, bald + grit));
@@ -930,6 +937,9 @@ void fragment() {
 			fr.tone += ps * (1.5 * (tr_h21(vec2(pi, 3.7)) - 0.5) + 1.3 * smoothstep(0.30, 0.43, abs(pf)) * (1.0 - seam));
 			post = ps * max(seam, 0.7 * across);
 		}
+		// (loose cinder shows its planes from afar; whoever walks along it sees rills and grit)
+		float slack = 0.85 * cinder * (1.0 - basalt) * (1.0 - smoothstep(0.05, 0.30, aa));
+		fr.tilt *= 1.0 - slack; fr.tone *= 1.0 - slack; fr.rim *= 1.0 - slack; fr.lip *= 1.0 - slack;
 		if (clay > 0.0) {   // (clay breaks into no blocks)
 			fr.tilt *= 1.0 - 0.65 * clay; fr.tone *= 1.0 - 0.75 * clay; fr.joint *= 1.0 - 0.9 * clay; fr.rim *= 1.0 - 0.8 * clay;
 		}
@@ -971,6 +981,10 @@ void fragment() {
 			rc = mix(rc, beds * mix(vec3(1.06, 1.04, 1.0), vec3(0.66, 0.68, 0.76), clamp(rill, 0.0, 1.0) * steep), clay);
 			if (close_by) crust = mix(crust, tr_crust(q, steep, aa), clay);
 			rc *= crust.x;
+		}
+		if (close_by && slack > 0.02) {
+			crust = mix(crust, tr_crust(q, max(steep, 0.6), max(aa, 0.034)), slack);
+			rc *= mix(1.0, crust.x * (0.84 + 0.32 * zB.b), slack);
 		}
 		rc *= 1.0 - vec3(0.24, 0.27, 0.2) * cut;
 		// (no stone is darker than a painter would lay it in: slate and gorge walls are a mid grey, or their shade is a hole)
@@ -1025,6 +1039,15 @@ void fragment() {
 		rc *= max(1.0, max(0.55 * plain, 0.10) / max(mv_lum(rc), 1e-3));
 		rc = mix(rc, mv_lum(rc) * vec3(0.42, 0.38, 0.46), 0.9 * basalt);   // (the last lava: the one stone that is all but black)
 		rc *= 1.0 - 0.5 * post;
+		// (within a few steps a block has a skin: rain-dark and worn places, a hair crack, crusts of lichen on its back; a whole
+		// wall of it would wear a net)
+		float touch = close_by ? (1.0 - smoothstep(0.008, 0.019, aa)) * (1.0 - on_ground) : 0.0;
+		if (touch > 0.01) {
+			vec4 sa = textureLod(look_noise, q / 1.7, amip - log2(1.7)), sb = textureLod(look_noise, q / 0.43 + 0.3, amip - log2(0.43));
+			rc *= mix(vec3(1.0), mix(vec3(0.80, 0.84, 0.92), vec3(1.10, 1.075, 1.01), smoothstep(0.38, 0.62, 0.55 * sa.g + 0.45 * sb.r)), touch);
+			rc *= 1.0 - 0.30 * touch * smoothstep(0.030, 0.012, abs(sa.r - 0.5)) * smoothstep(0.42, 0.55, sb.b) * smoothstep(0.46, 0.56, zB.a);
+			rc = mix(rc, mv_lum(rc) * vec3(1.20, 1.26, 0.74), 0.55 * touch * smoothstep(0.575, 0.60, 0.6 * sb.g + 0.4 * sa.b) * smoothstep(0.0, 0.5, v_wn.y));
+		}
 		// grass and moss on the ledges and on what lies flat, little above the tree line
 		float high = smoothstep(175.0, 235.0, v_wp.y + (zA.r - 0.5) * 50.0);
 		float green = max(led * smoothstep(0.38, 0.54, zA.a - 0.17 + 0.12 * sty.w), smoothstep(0.55, 0.7, lay.y + 0.35 * fr.tilt.y + 0.45 * (zA.g - 0.42) + 0.4 * (zA.a - 0.67) + 0.5 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));
@@ -1061,7 +1084,7 @@ void fragment() {
 		// the sea: dark wet rock up to an uneven tide line, weed below the water line
 		float wetb = (1.0 - smoothstep(-0.2, 0.2, h - 1.3 - 2.6 * zB.b - 0.9 * stroke_k)) * smoothstep(-1.4, -0.3, h) * smoothstep(20.0, 45.0, f.b);
 		if (wetb > 0.0 && has_field)      // (a wall behind a beach or a meadow, however low it stands, has none)
-			wetb *= smoothstep(1.0, 0.1, textureLod(field, at_field + normalize(v_wn.xz + 1e-4) * 9.0 / field_rect.zw, 0.0).r);
+			wetb *= smoothstep(1.0, 0.1, max(textureLod(field, at_field + normalize(v_wn.xz + 1e-4) * 9.0 / field_rect.zw, 0.0).r, textureLod(field, at_field + normalize(v_wn.xz + 1e-4) * 4.0 / field_rect.zw, 0.0).r));
 		rc *= mix(vec3(1.0), mix(vec3(0.8, 0.85, 0.95), vec3(0.42, 0.47, 0.5), smoothstep(0.03, 0.2, mv_lum(rc))), wetb);   // (dark stone loses less by it)
 		rc = mix(rc, vec3(0.11, 0.13, 0.08), 0.5 * (1.0 - smoothstep(-0.2, 0.6, h)) * smoothstep(-2.5, -0.5, h));
 		// a wall that stands in a river: dark and wet a hand's breadth to a metre up, moss in its joints above that
@@ -1157,7 +1180,7 @@ void fragment() {
 	// turning into the blade tops' colour from ~8 m on (x 0.6 of the web's GRASS_TOP: the client's blades)
 	float grassy = (1.0 - path) * (1.0 - clamp(bank, 0.0, 1.0)) * (1.0 - rock) * (1.0 - farm_k) * (1.0 - plaza_m)
 		* smoothstep(-1.5, 0.0, h) * (1.0 - bare) * (1.0 - map_snow_k) * (1.0 - bald);
-	c *= mix(1.0, 0.55 + 0.45 * dn_acc.b, 0.5 * LAWN_DETAIL * det_dry * grassy);
+	c *= mix(1.0, 0.55 + 0.45 * dn_acc.b, 0.5 * LAWN_DETAIL * (1.0 - 0.6 * ash) * det_dry * grassy);
 	v_lawn = grassy;
 	v_pool = wood;
 	// (turf on a ledge has turf's shade; clay is one stuff, whether it lies as soil or stands as a wall, and the fire
