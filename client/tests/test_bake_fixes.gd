@@ -2,7 +2,7 @@ extends RefCounted
 ## What data/world_fixes.json corrects in the bake (systems/world/bake_fixes.gd, world.gd), seen where she walks: no field
 ## stones in the quarry's rubble heap, no oriel roof coming up through a balcony, nobody walking through a market stall, a
 ## fountain's pillar, a flower pot or a banner's pole, no fence hanging over a slope, and the globes of the street lamps are
-## glass instead of flat discs.
+## glass instead of flat discs, and the roofs of the country's houses hold her where they are drawn.
 
 var t
 var W
@@ -26,8 +26,28 @@ func run(tt) -> void:
 	_posts_and_pots(g.data("world_fixes", {}).get("solids", {}))
 	await _town_pieces(g)
 	_fences(g.data("world_fixes", {}).get("fit", {}))
+	await _roofs(g.data("world_fixes", {}).get("roofs", {}))
 	W.settle(home)
 	await t.settle_crowds()
+
+
+## Over every slope, a third and two thirds of the way down: what stops a fall is the drawn roof, not the air over it.
+func _roofs(rows: Dictionary) -> void:
+	t.ok(rows.size() >= 9, "country houses with a roof of their own (%d chunks)" % rows.size())
+	for key: String in rows:
+		var bake = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/colliders/%s.json" % key))
+		for r: Dictionary in rows[key]:
+			var b: Array = bake.boxes.filter(func(q): return Vector2(q[0], q[3]).distance_to(Vector2(r.at[0], r.at[1])) < 0.02)[0]
+			W.reach(Vector3(b[0], b[2], b[3]))
+			W.settle(Vector3(b[0], b[2], b[3]))
+			await t.frames(2)
+			var off := 0.0
+			for v: float in [-0.66, -0.33, 0.33, 0.66]:
+				var p := Vector3(b[0], 0, b[3]) + Basis(Vector3.UP, b[6]) * Vector3(b[4] * 0.3, 0, b[5] * v)
+				var want: float = r.top if r.has("top") else r.ridge - r.slope * absf(b[5] * v)
+				var hit: Dictionary = P.ray(Vector3(p.x, b[2] + 6.0, p.z), Vector3(p.x, b[1], p.z))
+				off = maxf(off, absf(hit.get("position", Vector3.ZERO).y - want))
+			t.ok(off < 0.06, "the roof at (%d, %d) holds her where it is drawn (%.2f m off)" % [b[0], b[3], off])
 
 
 func _globes() -> void:
