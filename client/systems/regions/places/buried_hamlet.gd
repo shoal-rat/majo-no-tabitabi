@@ -589,8 +589,10 @@ func _knock() -> void:
 				lines.append_array(_said(["about%d" % i]))
 				told |= 1 << i
 		lines.append_array(_said(["all_1", "me_2", "all_2"]))
-	await story.dialogue.play(lines, {"id": it, "skippable": true})
+	var r: Dictionary = await story.dialogue.play(lines, {"id": it, "skippable": true})
 	_talk = false
+	if r.get("aborted", false):      # the journey was left or read again in the middle of it
+		return
 	st["met"] = true
 	st["told"] = told                # only what has been spoken of: what she had uncovered before they met comes up at the next knock
 	if told == (1 << HEAPS.size()) - 1 and not bool(st.get("done", false)):

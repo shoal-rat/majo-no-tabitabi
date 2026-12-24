@@ -198,6 +198,12 @@ not quite there) are the five of this folder.
 beside her, the postman on his road, the barrow, the ovens. `tests/test_byways_hands.gd`: what no plan of the lanes does:
 another byway followed on the way, a step while she listens, an hour that passes, ice that begins a step off the rock.
 
+`tests/test_careless.gd`: the same hands, but in the middle of every objective she does something else first (`tests/careless/acts.gd`:
+flies 300 m off, opens every page, saves and loads, dies, lets eleven hours pass, takes up another byway, sets this one aside,
+talks to somebody else, casts everything, presses every key, sits down at a fire, leaves in the middle of the words) and must still
+be able to finish. The suite plays three quests with three acts; its header names the sweeps over all byways, the three chapters
+and every prompt of the island.
+
 `tests/test_byways.gd`: the data, the places against ground, water, colliders and the wind's passes, the air from ring to
 ring of every race (hers as wide as she is, and the other one's curve), every lasting change
 in every variant, every link of every quest by direct events, every node saved, loaded, set aside and left with nothing

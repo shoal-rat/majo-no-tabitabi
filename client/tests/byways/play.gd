@@ -851,7 +851,7 @@ func _k_build(r, o, how: String) -> void:
 	var want := 2 if how == "firm" or o.d.get("firm", false) else 1
 	var n := 0
 	for part in beams:
-		if o.over or n >= want:
+		if o.over or n >= want or not is_instance_valid(part):       # (the journey was loaded under her hands: the step begins anew)
 			break
 		n += 1
 		var over := Vector2(part.global_position.x - a.lerp(b, 0.5).x, part.global_position.z - a.lerp(b, 0.5).z).length() < 2.0
@@ -866,10 +866,12 @@ func _lay(part, to: Vector3, edge: Vector3) -> void:
 	var u := Vector3(to.x - edge.x, 0, to.z - edge.z).normalized()
 	var stand := edge - u * 2.2
 	for k in 3:
+		if not is_instance_valid(part):
+			return
 		await go(part.global_position + u.cross(Vector3.UP) * -1.5 - u * 1.5, {"r": 0.6, "snap": k > 0})
 		turn(P.pos + u * 10.0)
 		await R.f(3)
-		if not await KitRoute._grab(R, part):
+		if not is_instance_valid(part) or not await KitRoute._grab(R, part):
 			continue
 		# lifted clear of the pile first, then along the quay
 		await _hold(func(): return part.global_position + Vector3(0, 1.2, 0), 1.0)
@@ -879,6 +881,8 @@ func _lay(part, to: Vector3, edge: Vector3) -> void:
 		await _hold(func(): return to + Vector3(0, 0.22, 0), 1.6)
 		C.release(false)
 		await R.f(40)
+		if not is_instance_valid(part):
+			return
 		say("    beam at %s (wanted %s)" % [part.global_position, to])
 		if Vector2(part.global_position.x - to.x, part.global_position.z - to.z).length() < 1.2 and absf(part.global_position.y - to.y) < 0.8:
 			return
@@ -898,7 +902,7 @@ func _hold(at: Callable, sec: float, until_there = null) -> void:
 	while R.game_time() - t0 < sec and C.mode == "hold":
 		_reach_to(p)
 		await R.f(1)
-		if until_there and Vector2(until_there.global_position.x - p.x, until_there.global_position.z - p.z).length() < 0.3 and until_there.linear_velocity.length() < 0.6:
+		if is_instance_valid(until_there) and Vector2(until_there.global_position.x - p.x, until_there.global_position.z - p.z).length() < 0.3 and until_there.linear_velocity.length() < 0.6:
 			return
 
 
@@ -1324,10 +1328,12 @@ func _k_ferry(r, o, how: String) -> void:
 		P.dismount_broom("ground")
 		await still(0.8)
 		for k in 3:
-			if o._how != "raft" and await KitRoute._grab(R, part):
+			if o._how != "raft" and is_instance_valid(part) and await KitRoute._grab(R, part):
 				await _hold(func(): return a + o._u * 2.4 + Vector3(0, 0.2, 0), 6.0, part)
 				C.release(false)
 				await still(2.0, func(): return o._how == "raft")
+		if not is_instance_valid(part):
+			return
 		say("    raft: %s, the log %.1f m off" % [o._how, flat(part.global_position)])
 		if await KitRoute._grab(R, part):      # out as far as the thread is long, then from the other side
 			await _hold(func(): return a + o._u * 12.5, 7.0)
@@ -1336,7 +1342,7 @@ func _k_ferry(r, o, how: String) -> void:
 		await go(ground(b), {"r": 1.0, "air": true})
 		P.dismount_broom("ground")
 		await still(0.8)
-		if await KitRoute._grab(R, part):
+		if is_instance_valid(part) and await KitRoute._grab(R, part):
 			await _hold(func(): return ground(b) - o._u * 2.6, 20.0)
 		look_free()
 		return
@@ -1391,6 +1397,8 @@ func _k_hunt(r, o, how: String) -> void:
 func _k_shy(r, o, how: String) -> void:
 	var stand: Vector3 = o.place("stand")
 	await go(stand, {"r": 1.2})
+	if not is_instance_valid(o._node):
+		return
 	var off: Vector3 = stand + (stand - o._node.global_position).normalized() * 20.0
 	var t0: float = R.game_time()
 	var peeks := 2 if how == "peek" else 0
@@ -1414,7 +1422,7 @@ func _k_dance(_r, o, how: String) -> void:
 	if pane == null:
 		return
 	await go(pane._n.to_global(Vector3(0, 0, 1.3)), {"r": 0.5})
-	if not await use("the pane"):
+	if not await use("the pane") or not is_instance_valid(pane._n):
 		return
 	R.ok(pane.close, "dance: she is close to it")
 	var bee: Node3D = pane._n.get_node("Dancer")
@@ -1425,6 +1433,8 @@ func _k_dance(_r, o, how: String) -> void:
 	while R.game_time() - t0 < 30.0 and not (wags > 0 and pane._wag == 0 and from != Vector3.INF):
 		var was: int = pane._wag
 		await R.f(1)
+		if not is_instance_valid(bee):
+			return
 		if was == 0 and pane._wag == 1:
 			from = bee.position
 			wags = 0
@@ -1434,6 +1444,8 @@ func _k_dance(_r, o, how: String) -> void:
 	inp.sim_move(0.0, -1.0)
 	await R.f(8)
 	inp.sim_move(0.0, 0.0)
+	if not is_instance_valid(pane._n):
+		return
 	R.ok(not pane.close and P.control, "dance: a step takes her back")
 	var sun: Vector3 = g.sys("sky").sun_dir
 	var yaw := atan2(sun.x, sun.z) - atan2(to.x - from.x, to.y - from.y)
