@@ -196,6 +196,8 @@ func run(t) -> void:
 		sh.code = FileAccess.get_file_as_string("res://render/%s.gdshader" % wall)
 		var bare := RegEx.create_from_string("(?s)#ifdef PAINTED_DEPTH.*?#endif").sub(sh.code, "", true)
 		t.ok(bare != sh.code and RegEx.create_from_string("(?m)^\\s*NORMAL\\s*=").search(bare) == null, "render/%s keeps its painted normal for light()" % wall)
+		var handed := RegEx.create_from_string("v_bent = (\\w+)").search_all(bare)
+		t.ok(not handed.is_empty() and handed.all(func(m): return m.get_string(1) == "normalize"), "... at full length, or a round roof shines in half the width")
 		var tier: Dictionary = g.quality
 		for indirect in [false, true]:
 			g.quality = tier.merged({"sdfgi": indirect, "ssil": false}, true)

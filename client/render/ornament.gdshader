@@ -223,7 +223,7 @@ void fragment() {
 	// sills, bands and buttresses on a hollow house: nothing of them from inside
 	if (!FRONT_FACING && wall_up.x > 0.5 && wall_up.x < 1.5 && (abs(stone - 10.0) < 0.1 || abs(stone - 5.0) < 0.1)) discard;
 	ALBEDO = pigment;
-	v_bent = NORMAL;
+	v_bent = normalize(NORMAL);
 	wall_light = vec2(1.0);
 	if (stone > 20.5) {
 		ALBEDO = mv_thatch(world_pos, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), pigment, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));

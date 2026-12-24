@@ -433,7 +433,7 @@ void fragment() {
 			c.rgb = mix(c.rgb, MV_SNOW, smoothstep(0.42, 0.68, up + nz * 0.35) * smoothstep(0.2, 0.6, w) * season_snow);
 		}
 	}
-	v_bent = bent;
+	v_bent = normalize(bent);      // (between two corners of a round roof it is short; what is in NORMAL the engine cures itself)
 #ifdef PAINTED_DEPTH
 	NORMAL = bent;
 #endif
