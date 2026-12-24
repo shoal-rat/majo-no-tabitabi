@@ -132,19 +132,23 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 		side = 1.0 if cross.dot(camera.cam.global_position - a) > 0.0 else -1.0
 	if first and pair and gap < 5.4 and absf(a.y - b.y) < 1.35:
 		var centre := a.lerp(b, 0.5)
-		var aim := centre - UP * (0.244 if brim else 0.32)
-		var distance := maxf(2.42, 0.98 * gap + 0.80) * widen
+		# One sits and the other stands, or one stands higher on a roof: room for both heads, the higher one with its hat.
+		var rise := absf(a.y - b.y)
+		var aim := centre - UP * ((0.244 if brim else 0.32) - 0.34 * rise)
+		var distance := (maxf(2.42, 0.98 * gap + 0.80) + 0.55 * rise) * widen
 		# Looking from the listener's end gives the first line a face,
 		# even when the speaker is taller and wears a broad brim.
 		var bias := 1.0 if hero else -1.0
 		for hand in [side, -side]:
 			for skew: float in [0.62, 0.28, -0.16, -0.44]:
 				var axis := (cross * float(hand) + d * (skew * bias)).normalized()
-				var eye := centre + axis * distance + UP * ((0.016 if brim else 0.18) + absf(a.y - b.y) * 0.38)
+				var eye := centre + axis * distance + UP * ((0.016 if brim else 0.18) + rise * 0.38)
 				# Lower the opening shot under the reader's brim. If the
 				# hillside rises behind the camera, raise the lens on the
 				# same side of the line before considering a reverse.
-				if on_ground:
+				# Without a brim there is nothing to look under: the lens
+				# stays between the two and does not look up at who stands.
+				if on_ground and brim:
 					for lift in [0.32, 0.59, 0.87]:
 						var low := Vector3(eye.x, minf(eye.y, b.y + float(lift)), eye.z)
 						if not camera.dialogue_blocked(a, low) and not camera.dialogue_blocked(b, low):
