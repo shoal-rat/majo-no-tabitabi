@@ -1,0 +1,59 @@
+extends RefCounted
+## A leg pushes the cloth it comes against and never pulls the cloth behind it. The skirt and coat chains are children of
+## the thighs: a stride dragged the back of a coat forward into the skirt under it, and a seat dragged it through the
+## hips. Each chain hangs from the waist as at rest and goes with its thigh only to the side where the leg presses on it.
+## Runs at the end of the pose layer, before the springs swing the chains about the place given here.
+const SLACK := 0.14     # rad on either side of upright over which the leg takes a panel up
+const EDGE := 0.04      # m before or behind its thigh from which a chain counts as front or back
+
+var weight := 1.0       # 0: the chains stay on the thighs (seats with cloth fitted to the clip, bench_cloth.gd)
+var _hips := -1
+var _root := PackedInt32Array()
+var _thigh := PackedInt32Array()
+var _knee := PackedInt32Array()
+var _way := PackedVector2Array()     # the side of the leg the cloth is on: (+1 left, -1 right, +1 before, -1 behind)
+var _rest: Array[Transform3D] = []   # root in the frame of the hips
+var _upright := PackedVector2Array() # the thigh's own angles at rest
+
+
+func bind(sk: Skeleton3D) -> void:
+	_hips = sk.find_bone("J_Bip_C_Hips")
+	if _hips < 0:
+		return
+	var home := sk.get_bone_global_rest(_hips).affine_inverse()
+	for ids in Actor.cloth_chains(sk, false):
+		var up := sk.get_bone_parent(ids[0])
+		var leg := sk.get_bone_name(up) if up >= 0 else ""
+		if not leg.ends_with("_UpperLeg"):
+			continue
+		var knee := sk.find_bone(leg.replace("UpperLeg", "LowerLeg"))
+		if knee < 0:
+			continue
+		var r := home * sk.get_bone_global_rest(ids[0])
+		var t := home * sk.get_bone_global_rest(up).origin
+		var ahead := r.origin.z - t.z
+		_root.append(ids[0])
+		_thigh.append(up)
+		_knee.append(knee)
+		_rest.append(r)
+		_way.append(Vector2(0.0, signf(ahead)) if absf(ahead) > EDGE else Vector2(1.0 if leg.contains("_L_") else -1.0, 0.0))
+		_upright.append(_angles(home * sk.get_bone_global_rest(knee).origin - t))
+
+
+static func _angles(d: Vector3) -> Vector2:
+	return Vector2(atan2(d.x, -d.y), atan2(d.z, -d.y))
+
+
+func apply(sk: Skeleton3D) -> void:
+	if weight < 0.001 or _root.is_empty():
+		return
+	var hips := sk.get_bone_global_pose(_hips)
+	var inv := hips.affine_inverse()
+	for i in _root.size():
+		var leg := inv * sk.get_bone_global_pose(_knee[i]).origin - inv * sk.get_bone_global_pose(_thigh[i]).origin
+		var turn := _angles(leg) - _upright[i]
+		var way := _way[i]
+		var press := way.x * turn.x if way.x != 0.0 else way.y * turn.y
+		var pull := (1.0 - smoothstep(-SLACK, SLACK, press)) * weight
+		if pull > 0.001:
+			sk.set_bone_global_pose(_root[i], sk.get_bone_global_pose(_root[i]).interpolate_with(hips * _rest[i], pull))

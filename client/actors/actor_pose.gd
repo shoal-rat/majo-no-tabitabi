@@ -37,6 +37,7 @@ var passenger    # A companion shares the player grip, without the input layer.
 var stage_wand   # Draw and recall on a live actor, independent of player inputs.
 var motion   # Player-only layered motion and grip, advanced by Actor.
 var climbing   # player-only wall and ledge solver, sampled on the physics tick
+var panels     # panel_hang.gd: skirt and coat chains pushed by a leg, never pulled along by it
 var reach := {"R": null, "L": null, "FR": null, "FL": null}
 ## A light touch on her own lapel starts from the collision-corrected
 ## idle pose. Keep both travel hands active underneath the gesture.
@@ -529,6 +530,8 @@ func _process_modification_with_delta(dt: float) -> void:
 				sk.set_bone_global_pose(foot, ankle)
 			else:
 				_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3.BACK)
+	if panels:
+		panels.apply(sk)
 
 
 ## A light prop on a table. Roll the wrist before touching down and

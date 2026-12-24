@@ -107,6 +107,8 @@ func tick(actor, dt: float) -> float:
 		var b := smoothstep(0.0, 1.0, _amount.y)
 		actor.pose.seated_lap = a
 		actor.pose.seated_grass = b
+		if actor.pose.panels:
+			actor.pose.panels.weight = 1.0 - maxf(a, b)   # these shapes are cut for chains on the thighs
 		for n in _pieces:
 			n.set_blend_shape_value(0, a)
 			n.set_blend_shape_value(1, b)

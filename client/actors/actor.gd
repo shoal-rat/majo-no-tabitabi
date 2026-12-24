@@ -148,6 +148,12 @@ const SPRING_NEAR := 12.0
 var _spring_from := Transform3D.IDENTITY
 var _spring_from_ok := false
 
+## The speed the chains feel (m/s): along the ground, falling, rising. The springs keep their tips in the world, so in a
+## fall every joint lagged behind the one above it until coat fronts and braids stood on end over her head, and a boost laid
+## them out flat. They swing in a frame (_air) that is carried along with whatever goes beyond this.
+const AIR_FELT := Vector3(3.6, 1.2, 2.4)
+var _air: Node3D
+
 ## web spring.js: the air a chain feels (air x wk) against its own weight (grav x 9.8 m/s²), carried over to the
 ## client's spring gravity: m/s of wind -> gravity units here. Skirt: the wind's lift x .25 (airV).
 const GUST_AIR := [0.0251, 0.0138, 0.0079, 0.0574]
@@ -318,6 +324,9 @@ func _build(m: Node3D) -> void:
 		pose.cuff_r = cut.cuff
 	else:
 		_hand_envelope()
+	if not asset_id.contains("_swim_"):
+		pose.panels = preload("res://actors/panel_hang.gd").new()
+		pose.panels.bind(skeleton)
 	_springs()
 	for g in GAITS:
 		_gait_v[g] = float(clips().get(g, {}).get("v", 0.0)) * _hips_k
@@ -897,6 +906,10 @@ func _springs() -> void:
 	springs.name = "springs"
 	skeleton.add_child(springs)
 	springs.setting_count = roots.size()
+	_air = Node3D.new()
+	_air.name = "air"
+	_air.top_level = true
+	springs.add_child(_air)
 	# the skeleton's modifiers (the pose layer, the springs, the seat) run when _step_springs says, after the animation
 	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	var stepper := SpringStep.new()
@@ -935,6 +948,8 @@ func _springs() -> void:
 		springs.set_gravity(i, gv)
 		springs.set_radius(i, 0.02)
 		springs.set_enable_all_child_collisions(i, true)
+		springs.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE)
+		springs.set_center_node(i, NodePath("air"))
 	# colliders (web spring.js COLLIDERS, actors.spring): capsules between two bone points (bone + offset), radius in m.
 	# Each chain kind feels only its own (KIND[kind].cols, bits in CI order): coat / skirt the hips, thighs and shins;
 	# sleeves the hips, thighs and chest (never the arms they hang from); tails the hips and thighs; hair the chest,
@@ -1394,6 +1409,10 @@ func _step_springs(dt: float) -> void:
 		var turn := to.basis.get_rotation_quaternion().angle_to(_spring_from.basis.get_rotation_quaternion())
 		if moved > 0.01 or turn > 0.005:
 			n = mini(maxi(maxi(ceili(dt / SPRING_STEP - 0.01), ceili(moved / SPRING_REACH)), ceili(turn / SPRING_TURN)), most)
+	var air0 := _air.position
+	var air1 := air0
+	if _spring_from_ok:
+		air1 += _carried(to.origin - _spring_from.origin, dt)
 	if n > 1:
 		var home := skeleton.transform
 		var post := 0   # the active modifiers after the springs (bits by child index past them), off for the extra steps
@@ -1411,6 +1430,7 @@ func _step_springs(dt: float) -> void:
 			saddle.step_frame = to.affine_inverse() * saddle.holder.global_transform.orthonormalized()
 		for k in range(1, n):
 			skeleton.global_transform = _spring_from.interpolate_with(to, float(k) / n)
+			_air.position = air0.lerp(air1, float(k) / n)
 			skeleton.advance(dt / n)
 			skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 		skeleton.transform = home
@@ -1419,6 +1439,7 @@ func _step_springs(dt: float) -> void:
 		for i in range(after, mini(skeleton.get_child_count(), after + 30)):
 			if post & (1 << (i - after)):
 				(skeleton.get_child(i) as SkeletonModifier3D).active = true
+	_air.position = air1
 	if lap:
 		lap.frame_time = dt
 	skeleton.advance(dt / n)
@@ -1428,6 +1449,17 @@ func _step_springs(dt: float) -> void:
 	skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	_spring_from = to
 	_spring_from_ok = true
+
+
+## The share of a frame's way that the chains do not feel (AIR_FELT): nothing of a stroll, most of a dive or a boost.
+static func _carried(way: Vector3, dt: float) -> Vector3:
+	if dt <= 0.0:
+		return way
+	var flat := Vector2(way.x, way.z).length() / dt
+	var up := way.y / dt
+	var rise := up / (AIR_FELT.z if up > 0.0 else AIR_FELT.y)
+	var along := 1.0 - 1.0 / sqrt(1.0 + pow(flat / AIR_FELT.x, 2.0))
+	return Vector3(way.x * along, way.y * (1.0 - 1.0 / sqrt(1.0 + rise * rise)), way.z * along)
 
 
 ## The most steps the springs may take this frame (0: they rest, the pose layers still run).
