@@ -232,7 +232,7 @@ func hours_to_go() -> float:
 				w = row.when
 	if w.has("since"):
 		return maxf(0.0, Cond.hours_left(float(w.since), self)) + 0.02
-	return fposmod(float(w.hour[0]) + 0.1 - B.hour(), 24.0) if w.has("hour") else 0.0
+	return fposmod(float(w.hour[0]) + 0.1 - B.hour(), 24.0) if w.has("hour") and not Cond.test({"hour": w.hour}) else 0.0
 
 
 func hint(_why := "") -> void:
