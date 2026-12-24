@@ -25,6 +25,7 @@ const NEW := ["stonepine", "poplar", "cherry", "cedar"]   # species the bake doe
 
 static var _head := {}
 static var _raw: PackedByteArray
+static var _chosen := {}   # Vector2i (decimetres): the trees a place asked for, one by one (data/regions.json "trees")
 
 var ok := false
 var _n := 0
@@ -40,6 +41,11 @@ static func _open() -> bool:
 		if not v is Dictionary:
 			return false
 		_head = v
+		var places = JSON.parse_string(FileAccess.get_file_as_string("res://data/regions.json"))
+		for id: String in (places if places is Dictionary else {}):
+			if places[id] is Dictionary:
+				for t: Array in places[id].get("trees", []):
+					_chosen[Vector2i(roundi(t[0] * 10.0), roundi(t[1] * 10.0))] = true
 		_raw = FileAccess.get_file_as_bytes(BIN).decompress(int(_head.bytes), FileAccess.COMPRESSION_DEFLATE)
 	return _raw.size() == int(_head.get("bytes", -1))
 
@@ -125,11 +131,13 @@ func _rows(W, key: String, proto: String) -> PackedVector3Array:
 		var z := snappedf(z0 + _raw.decode_u16(o + 2) * 0.005, 0.001)
 		if W._mp and (W.districts.cleared(x, z) or W._mp.streams.submerged(x, z) or W._mp.roads.cleared(x, z) or W._mp.under_rock(x, z)):
 			z = NAN
-		out.append(Vector3(x, _raw.decode_u16(o + 4) * 0.001 * _stand(x, z), z))
+		var given := proto.ends_with("cedar") or _chosen.has(Vector2i(roundi(x * 10.0), roundi(z * 10.0)))
+		out.append(Vector3(x, _raw.decode_u16(o + 4) * 0.001 * (1.0 if given else _stand(x, z)), z))
 	return out
 
 
-## A wood stands in groups: here the tall ones together, thirty metres on the low ones, never one even hem.
+## A wood stands in groups: here the tall ones together, thirty metres on the low ones, never one even hem. (The giants
+## of the old forest and the trees a place asked for keep the height they were given.)
 static func _stand(x: float, z: float) -> float:
 	return 0.95 + 0.21 * sin(x * 0.071 + 1.7 * sin(z * 0.043)) * cos(z * 0.067 + 1.3 * sin(x * 0.037))
 

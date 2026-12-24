@@ -28,7 +28,9 @@ const WALLS := [
 	{"id": "cedar gorge", "at": Vector2(-790, -900), "r": 330.0, "wide": Vector2(16, 36), "beds": Vector2(14, 32), "proud": Vector2(0.14, 0.24),
 		"rise": 26.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.03, 0.09), "step": 0.3, "top": 150.0, "seed": 41, "wet": true},
 	{"id": "south cliffs", "at": Vector2(1660, 800), "r": 580.0, "wide": Vector2(18, 44), "beds": Vector2(16, 38), "proud": Vector2(0.15, 0.27),
-		"rise": 28.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.05, 0.05), "step": 0.35, "top": 200.0, "seed": 53, "bar": Vector3(1452, 552, 62)},
+		"rise": 28.0, "tall": Vector2(0.45, 1.0), "dip": Vector2(0.05, 0.05), "step": 0.35, "top": 200.0, "seed": 53, "bar": Vector3(1440, 530, 105)},
+	{"id": "spring head", "at": Vector2(1414, 468), "r": 46.0, "wide": Vector2(9, 21), "beds": Vector2(8, 17), "proud": Vector2(0.17, 0.28),
+		"rise": 13.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.06, 0.04), "step": 0.35, "top": 90.0, "seed": 57, "wet": true, "bar": Vector3(1452, 552, 60)},
 	{"id": "long edge", "at": Vector2(610, -200), "r": 400.0, "wide": Vector2(13, 30), "beds": Vector2(9, 20), "proud": Vector2(0.16, 0.28),
 		"rise": 18.0, "tall": Vector2(0.55, 1.0), "dip": Vector2(0.02, 0.08), "step": 0.45, "top": 110.0, "seed": 61},
 	{"id": "mirror lake", "at": Vector2(100, 500), "r": 230.0, "wide": Vector2(11, 27), "beds": Vector2(9, 21), "proud": Vector2(0.17, 0.28),
@@ -169,6 +171,16 @@ func build() -> void:
 	for p: Vector2 in feet:
 		if rng.randf() < 0.3:
 			_fan(p, rng)
+	if float(wall.step) == 0.0:   # what rolled far out from a mountain: a few great blocks among the trees, small ones beside them
+		for i in range(0, feet.size(), 9):
+			var out := -_lie(feet[i]).normalized()
+			var q: Vector2 = feet[i] + out.rotated(rng.randf_range(-0.6, 0.6)) * rng.randf_range(26.0, 95.0)
+			for k in rng.randi_range(1, 4):
+				var size := (2.4 + 4.6 * pow(rng.randf(), 2.0)) * (1.0 if k == 0 else rng.randf_range(0.2, 0.5))
+				var at := Vector3(q.x, W.height_at(q.x, q.y), q.y)
+				if at.y > 3.0 and _open(q.x, q.y) and _lie(q).length() < 0.62 and not _in_the_way(at, out, size + 1.0, size + 1.0):
+					blocks.append([at, size])
+				q += Vector2.from_angle(rng.randf() * TAU) * (size + rng.randf_range(2.0, 6.0))
 	ms = Time.get_ticks_msec() - t0
 
 
@@ -378,7 +390,7 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 			d *= smoothstep(-0.25, 0.45, up) if i > 0 else 0.0
 		stand.append([c, o, d, wide * 0.5 * lerpf(1.0, 0.62 if kind != RIB else 0.5, up)])
 	# its head draws back into the wall; on a low wall some end broad and flat, with a garden on them
-	var flat: bool = float(wall.step) > 0.0 and rng.randf() < 0.4
+	var flat: bool = float(wall.step) > 0.0 and rng.randf() < 0.28
 	if not flat:
 		stand[n][2] *= rng.randf_range(0.2, 0.55)
 		stand[n][3] *= rng.randf_range(0.45, 0.85)
@@ -446,7 +458,9 @@ func _raise(p: Vector2, rng: RandomNumberGenerator, kind: int, wide: float) -> b
 			rings.append(mid)
 		if last:                # its head is chiselled off: it falls away to the front or to one side
 			var fall := rng.randf_range(0.05, 0.4) if flat else rng.randf_range(0.6, 1.8)
-			_tip(pts, g, fall, rng.randf_range(-0.9, 0.9) * (0.2 if flat else 1.0))
+			_tip(pts, g, fall, rng.randf_range(-0.9, 0.9) * (0.4 if flat else 1.0))
+			for k in range(1, pts.size() - 1):   # (no head is a table: every corner of it has worn down its own way)
+				pts[k].y -= wide * 0.22 * pow(rng.randf(), 2.0)
 			if not flat and rng.randf() < 0.6:   # and one shoulder stands lower than the other
 				var o: Vector2 = g[1]
 				var from_here := rng.randf_range(-0.5, 0.5) * float(g[3])
@@ -624,13 +638,23 @@ func _ring(at: Array, shape: PackedVector2Array, cracks: Dictionary, level: int,
 	var tone := PackedFloat32Array()
 	for k in range(-1, shape.size() + 1):
 		if k < 0 or k == shape.size():
-			var e := c + Vector3(side.x, 0, side.y) * half * (-1.03 if k < 0 else 1.03)
+			var way := -1.0 if k < 0 else 1.0
+			var e := c + Vector3(side.x, 0, side.y) * half * 1.03 * way
 			var o := minf(_wall_at(e, out, half * 0.7 + 8.0), 0.0) - BACK
-			pts.append(e + Vector3(out.x * o, 0, out.y * o))
-			tone.append(0.2)
+			e += Vector3(out.x * o, 0, out.y * o)
+			# (its flank is broken once, at every level elsewhere: else it is a board seen from the side)
+			var front: Vector2 = shape[0 if k < 0 else shape.size() - 1]
+			var far := proud * front.y if proud > 0.0 else -BACK
+			var knee := e.lerp(c + Vector3(side.x * half * front.x + out.x * far, 0.0, side.y * half * front.x + out.y * far), 0.5 + 0.22 * sin(level * 7.1 + c.z))
+			knee += Vector3(side.x, 0, side.y) * way * half * (0.01 + 0.11 * absf(sin(level * 12.9 + c.x)))
+			for at_wall: bool in [k < 0, k >= 0]:
+				pts.append(e if at_wall else knee)
+				tone.append(0.2 if at_wall else 0.75 * shade)
 			continue
 		var q := shape[k]
-		var o := proud * q.y if proud > 0.0 else -BACK
+		var o := proud * q.y
+		if proud <= 0.0:   # (where it begins or ends it is inside the wall, whichever way the wall turns)
+			o = minf(_wall_at(c + Vector3(side.x, 0.0, side.y) * half * q.x, out, half * 0.7 + 8.0), 0.0) - BACK
 		pts.append(c + Vector3(side.x * half * q.x + out.x * o, 0.0, side.y * half * q.x + out.y * o))
 		tone.append(shade)
 		if cracks.has(k):
@@ -639,7 +663,7 @@ func _ring(at: Array, shape: PackedVector2Array, cracks: Dictionary, level: int,
 			var w := minf(0.05, 1.0 / half) * float(cr[5]) * (1.5 if level == int(cr[2]) else 0.6)    # (wide where it begins)
 			for j in 3:
 				var v := q.lerp(shape[k + 1], clampf(float(cr[0]) + float(cr[4]) * (level - int(cr[2])), 0.1, 0.9) + (j - 1) * w)
-				o = proud * v.y - (float(cr[1]) * proud if j == 1 and open else 0.0) if proud > 0.0 else -BACK
+				o = proud * v.y - (float(cr[1]) * proud if j == 1 and open else 0.0) if proud > 0.0 else o
 				pts.append(c + Vector3(side.x * half * v.x + out.x * o, 0.0, side.y * half * v.x + out.y * o))
 				tone.append(0.0 if j == 1 and open else shade)
 	return [pts, tone, worn, false]
@@ -648,7 +672,7 @@ func _ring(at: Array, shape: PackedVector2Array, cracks: Dictionary, level: int,
 ## Where the plan's own corners are in a ring that has cracks in it.
 static func _corners(m: int, cracks: Dictionary) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	var at := 1
+	var at := 2          # (after its end in the wall and the knee of its flank)
 	for k in m:
 		out.append(at)
 		at += 4 if cracks.has(k) else 1

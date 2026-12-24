@@ -431,7 +431,11 @@ void fragment() {
 	}
 	// Steep ground is rock (on a beach and on a brook's bank only a real step is: sand and gravel lie as steep as a meadow).
 	float loose_k = 0.14 * on_ground * max(1.0 - smoothstep(1.6, 3.4, h), 1.0 - smoothstep(9.0, 13.0, f.b));
-	float tilt = slope - loose_k + (n2 - 0.5) * 0.08 * (1.0 - 0.6 * scr);
+	// (what is a wall is asked of the whole wall: a bank the 2 m grid climbs in flutes is no row of green and grey teeth)
+	vec3 broad = vec3(0.0, 0.0, 1.0);       // the heights' normal smoothed over 16 m (forward differences: half a texel off)
+	bool sloping = on_ground > 0.5 && has_field && slope > 0.1;
+	if (sloping) broad = textureLod(wall_n, at_field - 0.5 / vec2(textureSize(wall_n, 0)), 0.0).xyz * 2.0 - 1.0;
+	float tilt = mix(slope, 1.0 - broad.z, sloping ? 0.5 * smoothstep(0.1, 0.2, slope) : 0.0) - loose_k + (n2 - 0.5) * 0.08 * (1.0 - 0.6 * scr);
 	// r21: a landform's talus: pale scree from ~28 deg, in long tongues down the fans (35 round the mountain's foot, 11 m wide
 	// and less) that the grass runs up between
 	float tongue = 0.0;
@@ -453,7 +457,7 @@ void fragment() {
 	// Turf ends torn, never airbrushed; a slope that is neither one nor the other all over parts into big ribs of each (the
 	// brush moves the rim by a sixth at the most: what is stone or turf beyond that needs no brush to say so).
 	float rim = 4.0 * rock * (1.0 - rock);
-	bool bare_rock = outcrop > 0.5 || shelf < 0.5 && clay + dune + cold <= 0.0 && rock + rim * (0.6 * (g2 - 0.5) - 0.17) > 0.64;
+	bool bare_rock = outcrop > 0.5 || shelf < 0.5 && clay + dune + cold <= 0.0 && rock + rim * (1.5 * (g2 - 0.5) - 0.12) > 0.64;
 	float n3 = 0.5, n4 = 0.5, calm = 0.0, stroke = 0.0, brush = 0.5;
 	if (!bare_rock) {
 		n3 = tr_noise(ground_noise, xz, 9.1, 0.0, mip).r;
@@ -462,7 +466,9 @@ void fragment() {
 		calm = smoothstep(0.12, 0.5, px);
 		stroke = tr_stroke(xz, dist, px, pix_k);
 		brush = mix(n4, 0.42, calm) + 1.8 * stroke * smoothstep(10.0, 60.0, dist);
-		rock = mix(smoothstep(0.36, 0.64, rock + 4.0 * rock * (1.0 - rock) * (0.35 * stroke + 0.6 * (g2 - 0.5))), rock, max(outcrop, shelf));
+		// (near by the rim is frayed by tufts and stones and has an edge)
+		float frill = close_by && rim * det_k > 0.03 ? det_k * (tr_noise(look_noise, xz, 2.7, 0.13, mip).g - 0.5) : 0.0;
+		rock = mix(smoothstep(0.36 + 0.09 * det_k, 0.64 - 0.09 * det_k, rock + rim * (0.25 * stroke + 1.5 * (g2 - 0.5) + 1.1 * frill)), rock, max(outcrop, shelf));
 	} else {
 		rock = 1.0;
 	}
@@ -782,14 +788,12 @@ void fragment() {
 	float torn = 0.0;   // the rock's brush: it tears the snow's rim too
 	if (rock > 0.01) {
 		float steep = smoothstep(0.32, 0.6, slope);
-		// The way the whole wall faces: the heights' normal smoothed over 16 m (forward differences: half a texel off).
-		// The grid's own flutes, 2-4 m wide, would stripe it like a bar code. The landforms' meshes keep their planes.
+		// The way the whole wall faces. The grid's own flutes, 2-4 m wide, would stripe it like a bar code. The landforms'
+		// meshes keep their planes.
 		vec3 wn = lay;
-		if (on_ground > 0.5 && steep > 0.01 && has_field) {
-			vec3 w = textureLod(wall_n, at_field - 0.5 / vec2(textureSize(wall_n, 0)), 0.0).xyz * 2.0 - 1.0;
-			float run = length(w.xy), ny = mix(lay.y, min(w.z, 0.35), 0.75);
-			vec3 broad = vec3(vec2(w.x, -w.y) / max(run, 1e-3) * sqrt(1.0 - ny * ny), ny).xzy;
-			wn = normalize(mix(lay, broad, steep * smoothstep(0.1, 0.3, run)));
+		if (sloping && steep > 0.01) {
+			float run = length(broad.xy), ny = mix(lay.y, min(broad.z, 0.35), 0.75);
+			wn = normalize(mix(lay, vec3(vec2(broad.x, -broad.y) / max(run, 1e-3) * sqrt(1.0 - ny * ny), ny).xzy, steep * smoothstep(0.1, 0.3, run)));
 		}
 		// the face's own plane: metres along it and up it (the plan where it faces the sky)
 		bool top = wn.y > 0.8, side = abs(wn.x) > abs(wn.z);
@@ -890,7 +894,7 @@ void fragment() {
 		vec3 lee = mix(vec3(0.94, 0.97, 1.0), vec3(0.74, 0.80, 0.94), smoothstep(-0.05, 0.3, dot(rn, mv_fog.xyz)));
 		rc *= mix(lee, vec3(1.15, 1.07, 0.96), smoothstep(-0.42, 0.34, relief));
 		// (the corners behind a pillar and the cracks in it: v_col.a. High up the stone is paler and colder, at the foot warm)
-		rc *= mix(vec3(1.0), vec3(0.50, 0.57, 0.74), hewn * (1.0 - kind.a));
+		rc *= mix(vec3(1.0), vec3(0.52, 0.53, 0.62), hewn * (1.0 - kind.a));
 		rc *= mix(vec3(1.05, 1.01, 0.94), vec3(0.94, 0.99, 1.09), smoothstep(90.0, 420.0, v_wp.y));
 		// (where foot, stain and lee meet it stays stone, no black hole; the dark stone of the lakes and gorges, too)
 		rc *= max(1.0, max(0.55 * plain, 0.15) / max(mv_lum(rc), 1e-3));
@@ -935,9 +939,10 @@ void fragment() {
 		// loose stones where it lies no steeper than they do
 		float loose = on_ground * (1.0 - smoothstep(0.24, 0.34, slope)) * (1.0 - 0.9 * green);
 		if (loose > 0.02) {
-			vec4 of = vec4(rc * 1.45, 1.0);
-			rc = tr_shingle(rc, xz + 3.1, 1.3, 0.45, loose, px, mip, of);
-			rc = tr_shingle(rc, xz, 0.5, 0.3, loose, px, mip, of);
+			vec4 of = vec4(rc * mix(1.45, 1.22, scr), 1.0);   // (on a talus they lie close, all sizes of them)
+			if (close_by) rc = tr_shingle(rc, xz + 5.7, 3.3, 0.2 + 0.4 * scr, loose, px, mip, of);
+			rc = tr_shingle(rc, xz + 3.1, 1.3, 0.45 + 0.35 * scr, loose, px, mip, of);
+			rc = tr_shingle(rc, xz, 0.5, 0.3 + 0.2 * scr, loose, px, mip, of);
 		}
 		rock_ao = (1.0 - 0.45 * fr.joint) * (1.0 - 0.4 * foot) * (1.0 - 0.3 * smoothstep(0.0, -0.5, rn.y));
 		rock_n = (rn - v_wn) * rock;
@@ -1168,6 +1173,8 @@ void light() {
 		// (on a round slope the grid's triangles would show where the sun leaves it: there it fades out before they shadow each other)
 		sh *= mix(1.0, smoothstep(0.0, 0.22, ndl), v_round);
 		float lit = smoothstep(-0.03 - 0.09 * v_rock.x, 0.09 + 0.2 * v_rock.x, ndl) * sh;   // (rock has faces in half light)
+		// (a painted plane takes half its light by the way the stone really faces: turned from the sun it is a tone, not a hole)
+		lit = mix(lit, smoothstep(-0.05, 0.25, dot(NORMAL, L)) * sh, 0.5 * v_rock.x);
 		float soft = clamp((ndl + 0.4) / 1.4, 0.0, 1.0);
 		float inc = clamp(ndl, 0.0, 1.0);
 		float planes = 0.27 + 0.32 * smoothstep(0.16, 0.35, inc) + 0.41 * smoothstep(0.57, 0.79, inc);

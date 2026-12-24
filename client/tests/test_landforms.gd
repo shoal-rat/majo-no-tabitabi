@@ -147,6 +147,18 @@ func _walls(t, w, lf, space: PhysicsDirectSpaceState3D) -> void:
 			for c: Array in w.placed_cylinders(key, raw.get("cyls", []) if raw is Dictionary else []):
 				trunks += int(w._mp.under_rock(c[0], c[3]) and int(c[5]) == w._flora_tag)
 	t.eq(trunks, 0, "no tree stands inside a pillar")
+	# before the cliffs the grid's cones are gone, and hewn stacks stand there
+	var Skerries := preload("res://systems/world/skerries.gd")
+	var left := 0
+	for r: Array in Skerries.ROCKS + Skerries.CHIPS:
+		left += int(w.height_at(r[0], r[1]) > 0.5)
+	t.eq(left, 0, "no cone of the height grid is left in the sea")
+	var standing := 0
+	for r: Dictionary in Skerries.towers():
+		var q := PhysicsRayQueryParameters3D.create(Vector3(r.x, 200.0, r.z), Vector3(r.x, 1.0, r.z))
+		var hit := space.intersect_ray(q)
+		standing += int(not hit.is_empty() and hit.collider == body and absf(hit.position.y - float(r.top)) < 8.0)
+	t.ok(standing == Skerries.ROCKS.size(), "%d of %d stacks stand in their place, solid" % [standing, Skerries.ROCKS.size()])
 
 
 # The bay's rock is cut in flat faces with edges between them, steps back in ledges, and is solid where it is drawn.
