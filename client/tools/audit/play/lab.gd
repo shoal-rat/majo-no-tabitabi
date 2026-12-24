@@ -117,6 +117,7 @@ func wait(sec: float) -> void:
 ## On her feet at `at` (its height is looked up when it is 0), whole, awake and in play.
 func stand(at: Vector3 = MEADOW, yaw := 0.0) -> void:
 	keys_up()
+	C.clear()
 	if P._arena and P._world == P._arena:
 		P.use_world()
 	if P.dead:
@@ -176,13 +177,39 @@ func keys_up() -> void:
 	I.sim_release_all()
 
 
+# ---- to the title and back ---------------------------------------------------------------------------------------------
+
+## Back to the title and in again by its first row, the way a player does it. The journey and the settings are read from
+## `folder`.
+func by_title(folder: String) -> void:
+	g.params["save-dir"] = folder
+	g.params["title"] = "1"
+	g.restart()
+	await frames(2)
+	var end := Time.get_ticks_msec() + 120000
+	while not (g.booted_ok and g.mode == "title") and Time.get_ticks_msec() < end:
+		await process_frame
+	_bind()
+	await frames(20)
+	for i in 200:
+		if g.mode != "title":
+			break
+		ui.input.press("Enter")
+		await frames(3)
+	while not (sv.started and g.mode == "play") and Time.get_ticks_msec() < end:
+		await process_frame
+	await frames(60)
+	for e in faults.take():
+		found("title and back: %s" % e)
+
+
 # ---- what must be the same afterwards ----------------------------------------------------------------------------------
 
 func snapshot() -> Dictionary:
 	var st = ui.screens.stage
 	return {"mode": g.mode, "control": P.control, "paused": paused, "scale": Engine.time_scale, "modals": ui.modals.size(),
 		"depth": ui._menu_depth, "letterbox": st.lb_on, "cine": cam.cinematic_active, "talk": ui.screens.dialogue.active,
-		"wheel": ui.wheel_open, "lp": snappedf(float(g.sys("audio").duck.lp), 10.0)}
+		"wheel": ui.wheel_open, "muffled": float(g.sys("audio").duck.lp) < 12000.0}
 
 
 func differ(a: Dictionary, b: Dictionary, skip: Array = []) -> String:

@@ -100,7 +100,8 @@ func _ready() -> void:
 
 ## It takes what the words have left of the page (kit.det_flow in the clipped column), once everything above has its size.
 func _fit() -> void:
-	await get_tree().process_frame
+	if is_inside_tree():
+		await get_tree().process_frame
 	var flow := get_parent().get_parent() as Control if is_inside_tree() else null
 	if flow == null:
 		return

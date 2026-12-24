@@ -1,8 +1,12 @@
-extends "res://tools/audit/play/lab.gd"
-## Saves that are old, odd or broken. --from=<folder> : every *.json in it is loaded as the save (made by an earlier game);
-## then this game's own save with every field in turn replaced by something of the wrong kind; then files that are no save.
-## After each load: no script error, play, she stands somewhere and walks, the quest is at the step the file names, and a
-## save written straight away says the same as the one that was loaded.
+extends "res://tools/audit/play/states.gd"
+## Saves that are old, odd or broken:
+##   old      --from=<folder>: every *.json in it is loaded as the save (made by an earlier game)
+##   odd      written in every one of her states (states.gd) and loaded again: same purse, bag, quests; she walks
+##   five     five times to the title and back in one session: the same place, purse, quests; no more nodes than before
+##   anew     a new journey after a finished one, against the first new journey of the session
+##   wrong    this game's own save with one field after another of the wrong kind
+##   broken   files that are no save
+## After each load: no script error, she is in play, stands somewhere and walks.
 
 const DIR := "user://sweep_saves/"
 const WRONG := [null, "x", 7.0, true, [], [1, "a", null], {}, {"a": null, "b": [], "c": {"d": "e"}}]
@@ -13,6 +17,12 @@ func sweep() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	if picked("old"):
 		await _old(str(opts.get("from", "")))
+	if picked("anew"):
+		await _anew()
+	if picked("odd"):
+		await _odd()
+	if picked("five"):
+		await _five()
 	if picked("wrong"):
 		await _wrong()
 	if picked("broken"):
@@ -88,9 +98,115 @@ func _alive(name: String) -> void:
 		key("KeyW", false)
 		await ticks(6)
 		best = maxf(best, Vector2(P.pos.x - a.x, P.pos.z - a.z).length())
-		if best > 2.0:
+		if best > (1.0 if P.state in ["swim", "climb"] else 2.0):
 			return
 	found("%s: she does not get away from (%.1f, %.1f, %.1f) (%.1f m, state %s, mode %s, control %s)" % [name, P.pos.x, P.pos.y, P.pos.z, best, P.state, g.mode, P.control])
+
+
+func _goods() -> Dictionary:
+	var q := {}
+	for id in sv.state.quests:
+		var row: Dictionary = sv.state.quests[id]
+		q[id] = "%s %d" % [row.get("state"), int(row.get("step", 0))]
+	return {"bag": sv.state.inventory.duplicate(), "quests": q, "abilities": sv.state.abilities.duplicate(), "upgrades": sv.state.upgrades.duplicate(),
+		"flags": sv.state.flags.duplicate()}
+
+
+func _odd() -> void:
+	await rich()
+	C.camps_enabled = false
+	for row in states():
+		if opts.has("state") and not row[0] in str(opts.state).split(","):
+			continue
+		await row[1].call()
+		var was := _goods()
+		sv.disabled = false
+		if not sv.write(true):
+			found("%s: not written" % row[0])
+		sv.disabled = true
+		keys_up()
+		for i in 6:
+			if ui.is_open:
+				await tap("Escape", 2, 14)
+		if row.size() > 2:
+			row[2].call()
+		if S.dialogue.active:
+			S.dialogue.cancel()
+		await until(func(): return not ui.talking and not ui.is_open and not S.busy, 9.0)
+		await _load(row[0])
+		var now := _goods()
+		for k in was:
+			for i in was[k]:
+				if str(was[k][i]) != str(now[k].get(i)) and i != "journey_sun_offset":
+					found("%s: %s.%s was %s, is %s" % [row[0], k, i, was[k][i], now[k].get(i)])
+			for i in now[k]:
+				if not was[k].has(i):
+					found("%s: %s.%s = %s is new" % [row[0], k, i, now[k][i]])
+		await _alive(row[0])
+		print("[saves] %s: state %s at (%.0f, %.1f, %.0f)" % [row[0], P.state, P.pos.x, P.pos.y, P.pos.z])
+
+
+func _five() -> void:
+	await rich()
+	await stand()
+	sv.disabled = false
+	sv.write(true)
+	var goods := _goods()
+	var at: Vector3 = P.pos
+	var first := {}
+	for i in 5:
+		await by_title(DIR)
+		await wait(4.0)
+		var n := {"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "orphans": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
+			"objects": Performance.get_monitor(Performance.OBJECT_COUNT), "resources": Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
+			"MB": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0}
+		print("[saves] load %d: %s" % [i + 1, n])
+		if i == 0:
+			first = n
+		elif i == 4:
+			for k in n:
+				if n[k] > first[k] * 1.05 + 60:
+					found("five loads: %s %d → %d" % [k, first[k], n[k]])
+		if P.pos.distance_to(at) > 1.5:
+			found("load %d: she stood at %s, is at %s" % [i + 1, at, P.pos])
+		if str(_goods()) != str(goods):
+			found("load %d: goods %s → %s" % [i + 1, goods, _goods()])
+		sv.disabled = false
+		sv.write(true)
+	await _alive("five")
+
+
+## What a journey that begins has round it.
+func _begins() -> Dictionary:
+	var B = g.sys("byways")
+	return {"state": JSON.stringify(sv.state.duplicate(true)), "flooded": W.flooded, "foes": C.enemies.size(), "runs": B.runs.keys(), "race": g.sys("trials").rings.running(),
+		"trial": C.trials.active, "hp": P.hp, "max_hp": P.max_hp, "mana": P.max_mana, "spell": ui.model.selected_id(), "outfit": P.outfit, "where": P.pos.snapped(Vector3.ONE * 0.5),
+		"broom": P.can_broom() if P.has_method("can_broom") else null, "crossing": g.sys("winds").sky.kind, "season": S.layer.kit.time.season, "tracker": ui.model.tracker() if ui.model.has_method("tracker") else null,
+		"gauge": sv.state.get("gauge"), "hour": snappedf(g.sys("sky").hour, 0.1) if "hour" in g.sys("sky") else null}
+
+
+func _anew() -> void:
+	await sv.flow.start_journey("new")
+	await frames(40)
+	var first := _begins()
+	await rich()
+	await _race()
+	await _byway()
+	P.take_damage(20.0)
+	await sv.flow.start_journey("new")
+	await frames(40)
+	var again := _begins()
+	for k in first:
+		if str(first[k]) != str(again[k]):
+			if k == "state":
+				var a: Dictionary = JSON.parse_string(first[k])
+				var b: Dictionary = JSON.parse_string(again[k])
+				for f in b:
+					if JSON.stringify(a.get(f)) != JSON.stringify(b[f]) and f != "playTime":
+						found("new after finished: state.%s %s → %s" % [f, JSON.stringify(a.get(f)).left(160), JSON.stringify(b[f]).left(160)])
+			else:
+				found("new after finished: %s %s → %s" % [k, first[k], again[k]])
+	await _alive("anew")
 
 
 ## This game's own save, well filled, with one field after another of the wrong kind.

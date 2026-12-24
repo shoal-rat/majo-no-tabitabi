@@ -60,7 +60,7 @@ func _enter(id: String) -> void:
 
 func _foes() -> void:
 	C.camps_enabled = true
-	for k in ["wolf", "slime", "moth", "raider"]:
+	for k in ["wolf", "page", "moth", "raider"].filter(func(n): return C.TYPES.has(n)):
 		var e = C.spawn(k, P.pos + Vector3(6, 0, 0).rotated(Vector3.UP, rng.randf() * TAU), {"no_appear": true})
 		if e:
 			e.aggro = true
