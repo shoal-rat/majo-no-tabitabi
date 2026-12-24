@@ -67,7 +67,7 @@ float fl_n(vec2 p) {
 	return mix(mix(fl_h(i), fl_h(i + vec2(1.0, 0.0)), f.x), mix(fl_h(i + vec2(0.0, 1.0)), fl_h(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 // web fields.js: lavender rows, wheat / barley combed, hay in mown stripes, poppies on green; w = the ragged rim's cover
-vec4 field_colour(vec2 p) {
+vec4 field_colour(vec2 p, float px) {
 	ivec2 gc = ivec2(floor((p - field_rect.xy) / field_rect.w));
 	ivec2 gs = textureSize(field_grid, 0);
 	if (gc.x < 0 || gc.y < 0 || gc.x >= gs.x || gc.y >= gs.y) return vec4(0.0);
@@ -106,6 +106,15 @@ vec4 field_colour(vec2 p) {
 	} else {
 		float sp = smoothstep(0.62, 0.7, fl_n(p * 1.4 + seed * 5.0) * 0.7 + n1 * 0.4);
 		col = mix(vec3(0.24, 0.42, 0.16), vec3(0.78, 0.17, 0.10), sp);
+		float single = 1.0 - smoothstep(0.02, 0.09, px);      // close by: heads a hand wide, each a red of its own round a dark eye
+		if (single > 0.0) {
+			vec2 q = p / 0.36, at = floor(q);
+			float h = fl_h(at + seed * 91.0), k = fl_h(at + 37.3), off = length(q - at - 0.5 - 0.5 * (vec2(fl_h(at + 11.9), fl_h(at + 71.1)) - 0.5));
+			vec3 one = vec3(0.20, 0.36, 0.13) * (0.72 + 0.56 * fl_n(p * 7.0));
+			float head = step(h, mix(0.16, 0.80, sp)) * (1.0 - smoothstep(0.30, 0.30 + 3.0 * px + 0.03, off));
+			one = mix(one, vec3(0.80, 0.19, 0.11) * (0.74 + 0.40 * k) * mix(0.42, 1.0, smoothstep(0.05, 0.13, off)), head);
+			col = mix(col, one, single);
+		}
 	}
 	return vec4(pow(col * (0.92 + 0.16 * n2), vec3(1.75)), smoothstep(0.0, 1.4, best + (n2 - 0.5) * 1.2));   // the plan's colours are the web's, brighter to the eye than to the light
 }
@@ -218,7 +227,9 @@ void fragment() {
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(texture(albedo_tex, UV));
 	if (use_vertex_color) c *= COLOR;
 	if (field_paint) {
-		vec4 fc = field_colour(v_wp.xz);
+		vec4 fc = field_colour(v_wp.xz, length(fwidth(v_wp.xz)));
+		if (ground_rect.z > 0.0)      // a footpath goes through a field, not under it
+			fc.w *= smoothstep(0.9, 1.6, textureLod(ground_field, (v_wp.xz - ground_rect.xy) / ground_rect.zw, 0.0).g + 0.6 * (fl_n(v_wp.xz * 2.3) - 0.5));
 		if (fc.w < fl_h(FRAGCOORD.xy)) discard;   // ragged, dithered rim
 		c = vec4(fc.rgb, 1.0);
 	}

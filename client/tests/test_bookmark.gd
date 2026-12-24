@@ -55,7 +55,7 @@ func run(t) -> void:
 	var menu = ui.screens.menu
 	var pane = menu.panes.journal
 	t.ok(pane.data[0].get("bookmark", false) and pane.nav.i == 0, "the first leaf on J")
-	t.ok(pane.sp.det.get_child(0).size.y <= pane.sp.det.size.y, "the journal fits in the right column")
+	t.ok(pane.K.long_page(pane.sp.det) == null, "the journal fits in the right column")
 	page.locate(menu, note.main_at)
 	await t.frames(2)
 	t.ok(menu.cur == "map" and menu.panes.map.focus.visible, "focus the live map")

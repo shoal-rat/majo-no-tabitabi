@@ -640,7 +640,8 @@ print; one she lacks is a dashed outline with the name in ink3. Names are balanc
   is under way. Its page has who asked and where, their words, what is left, what came of it. Any quest under way can
   be followed (Enter, or the button; a pin marks its row, the page opens on it); a byway can also be set aside (X),
   taken up again or left, which asks first.
-- Detail: a 280u ghost glyph at 7 %.
+- Detail: a 280u ghost glyph at 7 %. A page longer than its paper scrolls (`K.det_flow`, the arts and the bag too): the
+  wheel, a finger, PgUp / PgDn or the triggers, which the menu's foot names while there is more to read.
 - Notes and wilds: rows and details as on the web.
 
 **Spells.** A 440u split. A four-column grid of the 8 element orbs plus a seven-column arts row. Levels show as

@@ -853,7 +853,8 @@ void light() {
 		float tip = blade * smoothstep(0.5, 0.97, v_t);
 		vec3 through = mix(vec3(1.0), vec3(1.18, 1.042, 0.83), tip * lit);
 		DIFFUSE_LIGHT += mv_ambient(nw, lit, 1.0) * through * mix(0.91, 1.0, lit) / PI;
-		SPECULAR_LIGHT += mv_hemi_sky * vec3(0.01, 0.022, 0.032) * blade * (1.0 - lit) / PI;
+		// (in the shade a blade's back carries the open sky, or a meadow behind a hill is a black-green hole)
+		SPECULAR_LIGHT += mv_hemi_sky * vec3(0.030, 0.043, 0.041) * blade * (0.45 + 0.55 * smoothstep(0.15, 0.8, v_t)) * (1.0 - lit) / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 #endif

@@ -1,6 +1,7 @@
 extends RefCounted
-## teller — the three chapters by their routes (tests/story/route_ep*.gd) with the careless acts in the middle of every step
-## (tests/test_careless.gd `--story=<quest>[:<from>[:<to>]]`). A step that cannot be finished is a fault and is skipped.
+## teller — the three chapters by their routes (tests/story/route_ep*.gd) with the careless acts in the middle of every step, and
+## of every scene that waits for her hands (tests/test_careless.gd `--story=<quest>[:<from>[:<to>]]`). A step that cannot be
+## finished is a fault and is skipped.
 
 const Acts := preload("res://tests/careless/acts.gd")
 const ROUNDS := 3
@@ -44,7 +45,11 @@ var _vars := ""
 var _rounds := 0
 var _next := 0.0
 var _busy := false
+var _at := ""               # the step she is at, and since when (trace)
 var _t0 := 0.0
+var _scene := ""            # the step whose scene waits for her, what she has not done in it yet, and when she does the next
+var _left: Array = []
+var _then := 0.0
 
 
 func _init(tt) -> void:
@@ -64,18 +69,60 @@ func play(quest: String, from := "", to := "") -> void:
 	await R.t.frames(20)
 	await load(ROUTES[quest]).new().play(R)
 	_key = ""
+	_scene = ""
 
 
 func _hook() -> void:
 	if _busy or P.dead or R.quest() == "":
 		return
+	if trace and "%s/%s" % [R.quest(), R.step()] != _at:
+		if _at != "":
+			print("    %s %.0f s" % [_at, R.game_time() - _t0])
+		_at = "%s/%s" % [R.quest(), R.step()]
+		_t0 = R.game_time()
 	if g.mode == "play" and not R.S.busy and not R.S.dialogue.active:
 		await _between()
 	elif not A.cuts.is_empty():
 		_busy = true
-		if await A.inside("%s/%s" % [R.quest(), R.step()]):
+		var id: String = R.step()
+		if await A.inside("%s/%s" % [R.quest(), id]):
 			R.tries.clear()               # a scene of eight talks may be left sixteen times
+			await _again(id)
 		_busy = false
+	elif g.mode == "play" and P.control and not R.S.dialogue.active and not todo.is_empty():
+		await _within()
+
+
+## The journey is hers again after a cut: she goes back to whoever had the word and asks, as a player does. The route's hands, still
+## in the middle of the scene, find it going on.
+func _again(id: String) -> void:
+	await A.wait(0.8)                     # a scene that begins by itself has begun by now
+	var free := func() -> bool: return R.step() == id and g.mode == "play" and P.control and not R.S.busy and not R.S.dialogue.active
+	if not free.call() or not (R.S.current() is Dictionary):
+		return
+	var at: Vector3 = R.S.target(R.S.current())
+	if not R._story_offered() and at != Vector3.ZERO:
+		await A._back(at + Vector3(0, 0, 1.6))
+	if await A.until(R._story_offered, 2.0) and free.call():
+		R.inp.sim_tap("interact")
+		await A.frames(3)
+
+
+## In a scene that waits for her hands (toast over a fire, a tray of cups, the tables to listen at): everything out of `todo` once.
+func _within() -> void:
+	var key := "%s/%s" % [R.quest(), R.step()]
+	if key != _scene:
+		_scene = key
+		_left = todo.duplicate()
+		_then = R.game_time() + 1.0
+	if _left.is_empty() or R.game_time() < _then:
+		return
+	_busy = true
+	if trace:
+		print("    %s in its scene: %s" % [key, _left[0]])
+	await A.act(_left.pop_front(), key + " (in its scene)")
+	_then = R.game_time() + 1.0
+	_busy = false
 
 
 ## At the start of every step, and again when something of it is done (at most ROUNDS times a step): beside its place she does
@@ -87,10 +134,7 @@ func _between() -> void:
 	var key := "%s/%s" % [R.quest(), st.id]
 	var vars := JSON.stringify(R.S.vars())
 	if key != _key:
-		if trace and _key != "":
-			print("    %s %.0f s" % [_key, R.game_time() - _t0])
 		_key = key
-		_t0 = R.game_time()
 		_rounds = 0
 		_next = R.game_time() + 0.2
 	elif vars == _vars or _rounds >= ROUNDS:

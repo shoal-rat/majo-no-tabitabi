@@ -88,8 +88,7 @@ func _fly_on() -> void:
 
 
 func _land_beside(P) -> void:
-	await X.say("c_e3_walkerLand", {"still": true})
-	if X.key == "c_e3_flyon" and P and not P.on_broom:
+	if await X.say("c_e3_walkerLand", {"still": true}) and X.key == "c_e3_flyon" and P and not P.on_broom:
 		P.mount_broom()
 
 

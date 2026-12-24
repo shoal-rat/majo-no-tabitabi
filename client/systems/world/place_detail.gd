@@ -25,6 +25,8 @@ const FABRIC := preload("res://render/ornament.gdshader")
 const PETAL := Color("fb7580")
 const IRIS := Color("bb92e8")
 const GLAZE := Color("3b9aaa")
+const FIELD := Color("a39b8a")       # a stone from the fields round about
+const BED := 7                       # .. painted as the country's rock is (render/country_rock.gdshaderinc)
 const VERTICAL := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
 var _cache := {}
 var _stops := {}           # like _cache: [feet, radius, height] of what stops a walker
@@ -328,14 +330,15 @@ func _standing(n: int, r: float) -> void:
 		for j in 3:
 			var d := radial(a + 0.8 + j * 1.7)
 			var q := _ground(p.x + d.x * 0.74, p.z + d.z * 0.74)
-			bead(q, 0.44 + 0.10 * j, 0.23 + 0.09 * j, MOSS if j % 2 else SLATE)
+			var k := 0.85 + 0.3 * fposmod(i * 0.618 + j * 0.37, 1.0)
+			bead(q, (0.44 + 0.10 * j) * k, (0.23 + 0.09 * j) * k, MOSS if j % 2 else FIELD, BASE if j % 2 else BED)
 			if not j:
 				flowers(q + U * 0.16, 1.85, i, IRIS)
 	# Small stones set in the ground, spaced like the outer ring.
 	for i in n * 3:
 		var a := TAU * i / (n * 3)
 		var p := _ground(sin(a) * r * 0.42, cos(a) * r * 0.42)
-		block(p, Vector3(0.67, 0.27, 0.52), SLATE if i % 2 else MOSS, Basis(U, a))
+		block(p, Vector3(0.67, 0.27, 0.52), FIELD if i % 2 else FIELD.lerp(MOSS, 0.4), Basis(U, a + 0.35 * sin(i * 2.4)), BED)
 		if i % 3 == 0:
 			flowers(p + U * 0.06, 1.63, i, CREAM)
 
