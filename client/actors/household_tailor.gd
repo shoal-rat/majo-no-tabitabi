@@ -125,10 +125,22 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 	if shaped:
 		_normals(a, original, Folds.takes(piece))
 	if fine and piece == &"father_coat":
-		a = Waistcoat.cut(a)
+		var shirt := part.get_node_or_null("../father_blouse") as MeshInstance3D
+		a = Waistcoat.cut(a, shirt.mesh.surface_get_arrays(0), _binds(shirt.skin, part.skin)) if shirt and shirt.skin and part.skin else Waistcoat.cut(a)
 	elif fine and piece == &"father_skirt":
 		a = Waistcoat.trousers(a)
 	return _mesh(src, a, mat)
+
+
+## The binds of one skin as another numbers them (0 for a bone the other has not).
+static func _binds(from: Skin, to: Skin) -> PackedInt32Array:
+	var of := {}
+	for i in to.get_bind_count():
+		of[to.get_bind_name(i) if to.get_bind_name(i) != &"" else to.get_bind_bone(i)] = i
+	var out := PackedInt32Array()
+	for i in from.get_bind_count():
+		out.append(of.get(from.get_bind_name(i) if from.get_bind_name(i) != &"" else from.get_bind_bone(i), 0))
+	return out
 
 
 static func _mesh(src: ArrayMesh, a: Array, mat: Material) -> ArrayMesh:
@@ -242,11 +254,21 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			var flare := smoothstep(1.06, 0.95, p.y) * smoothstep(0.02, -0.04, p.z)
 			p.z -= 0.014 * flare
 			p.x *= 1.0 + 0.05 * flare
+			# Over the shoulder and before the arm it lies on the shirt. It stood 2-3 cm off it: a lowered arm drew the shirt away
+			# below and left a hollow strap in the air.
+			var out := absf(p.x)
+			var lie := smoothstep(0.050, 0.085, out) * smoothstep(1.17, 1.24, p.y) * (1.0 - 0.45 * smoothstep(0.100, 0.118, out))
+			p.z *= 1.0 - (0.30 if p.z > 0.0 else 0.05) * lie
+			p.y -= 0.008 * smoothstep(1.235, 1.28, p.y) * smoothstep(0.045, 0.075, out)
 		&"father_blouse":
 			var inset := 1.0 - smoothstep(0.134, 0.179, x)
 			var yoke := smoothstep(1.079, 1.194, p.y)
 			p.z *= 1.0 - 0.30 * yoke * inset * smoothstep(0.055, 0.101, x)
 			p.y -= yoke * inset * smoothstep(0.065, 0.1, x) * 0.005
+			# Its trunk (seven rows, none wider than 16 cm) ends inside the sleeves. A lowered arm left its square corner standing on
+			# the shoulder.
+			if x < 0.165 and absf(uv.y * 6.0 - 3.5) < 0.6 and absf(uv.y * 6.0 - roundf(uv.y * 6.0)) < 0.05:
+				p.x *= 1.0 - 0.20 * smoothstep(0.095, 0.150, x)
 			if p.y < 0.991:
 				p.x *= 0.90
 				p.z *= 0.947
