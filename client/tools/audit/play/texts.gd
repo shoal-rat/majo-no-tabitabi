@@ -7,6 +7,7 @@ extends "res://tools/audit/play/states.gd"
 
 const SHAPES := ["1280x720", "1280x800", "1512x982", "1024x768", "2560x1080"]
 const SLACK := 2.0
+const MvBox := preload("res://ui/widgets/mv_box.gd")
 
 var shape := ""
 var seen := {}             # a fault once, not once a shape
@@ -77,7 +78,7 @@ func look(where: String, top: Node, overlaps := true) -> void:
 
 
 ## [label, the rect of its letters, how clear, what is cut, in a scroll]
-func _gather(n: Node, a: float, clip: Rect2, out: Array, scrolled := false) -> void:
+func _gather(n: Node, a: float, clip: Rect2, out: Array, scrolled := false, paper := Rect2()) -> void:
 	if n is CanvasItem:
 		if not n.visible:
 			return
@@ -87,7 +88,7 @@ func _gather(n: Node, a: float, clip: Rect2, out: Array, scrolled := false) -> v
 	if n is Control and n.clip_contents:
 		clip = clip.intersection(n.get_global_rect())
 		scrolled = scrolled or n is ScrollContainer
-	if n is Label and n.text.strip_edges() != "" and a * n.self_modulate.a > 0.2:
+	if n is Label and n.text.strip_edges() != "" and a * n.self_modulate.a * _ink(n) > 0.2:      # (not the big pale glyph behind a page)
 		var f: Font = n.label_settings.font if n.label_settings else n.get_theme_font("font")
 		var fs: int = n.label_settings.font_size if n.label_settings else n.get_theme_font_size("font_size")
 		var box: Rect2 = n.get_global_rect()
@@ -111,9 +112,20 @@ func _gather(n: Node, a: float, clip: Rect2, out: Array, scrolled := false) -> v
 		var y: float = box.position.y + (maxf(0.0, n.size.y - h) * 0.5 if n.vertical_alignment == VERTICAL_ALIGNMENT_CENTER else 0.0)
 		var r := Rect2(x, y, w, h)
 		if absf(n.get_global_transform().get_rotation()) < 0.01 and clip.intersects(r):
+			if cut == "" and not scrolled and paper.has_point(r.position + Vector2(2, 2)) and not paper.grow(4.0).encloses(r):
+				cut = "%s runs off its paper %s" % [r, paper]
 			out.append([n, r if not scrolled else r.intersection(clip), a, cut, scrolled])
+	if n is MvBox:
+		paper = n.get_global_rect()
+	for c in n.get_children():                         # a paper lies under what stands beside it, too
+		if c is MvBox and c.visible and c.size.x > 60.0 and (not paper.has_area() or paper.encloses(c.get_global_rect())) and c.get_child_count() == 0:
+			paper = c.get_global_rect()
 	for c in n.get_children():
-		_gather(c, a, clip, out, scrolled)
+		_gather(c, a, clip, out, scrolled, paper)
+
+
+func _ink(l: Label) -> float:
+	return l.label_settings.font_color.a if l.label_settings else l.get_theme_color("font_color").a
 
 
 # ---- what is said ------------------------------------------------------------------------------------------------------
@@ -193,6 +205,7 @@ func _t_letters() -> void:
 	var all := []
 	for f in ["byways", "gameplay", "regions", "story", "knots", "campfire", "client", "winds", "elements", "combat"]:
 		_strings(g.raw(f), f, all)
+	all = all.filter(func(kv): return not kv[0].begins_with("story.paper"))          # (it has its own page)
 	var CO = ui.screens.coach
 	var n := 0
 	for kv in all:
@@ -248,7 +261,8 @@ func _t_names() -> void:
 		rows.append([g.t("world.place." + str(id)), g.t("world.sub." + str(id)) if g.has_text("world.sub." + str(id)) else ""])
 	var R = g.sys("regions")
 	for row in R.rows:
-		rows.append([g.t("regions.%s.name" % row.id), g.t("regions.%s.sub" % row.id) if g.has_text("regions.%s.sub" % row.id) else ""])
+		if g.has_text("regions.name." + str(row.id)):
+			rows.append([g.t("regions.name." + str(row.id)), g.t("regions.sub." + str(row.id)) if g.has_text("regions.sub." + str(row.id)) else ""])
 	for r in rows:
 		st.banner(r[0], r[1])
 		st._layout_banner()
@@ -295,7 +309,7 @@ func _t_pages() -> void:
 
 ## Down the list, row by row: what stands beside it.
 func _rows(where: String, pane, top: Node) -> void:
-	var data = pane.get("data") if pane.get("data") != null else pane.get("list")
+	var data = pane.get("data") if pane.get("data") != null else pane.get("cards")
 	var n: int = data.size() if data is Array else 0
 	for i in n:
 		if pane.has_method("_set_sel"):
@@ -356,9 +370,9 @@ func _t_resize() -> void:
 	for tab in ["map", "items", "spells", "wardrobe", "journal", "settings"]:
 		ways[tab] = func(): ui.open_menu(tab)
 	ways["shop"] = func(): shop.open("city")
-	ways["paper"] = func(): ui.show_newspaper() if ui.has_method("show_newspaper") else ui.screens.newspaper.show_paper()
+	ways["paper"] = func(): (func(): await ui.show_newspaper()).call()
 	ways["talk"] = func():
-		ui.line({"name": "提灯的人", "text": "桥那头的磨坊主说，昨天夜里有人看见一盏灯沿着河岸往上游走，走得很慢。", "choices": ["顺着河岸去找那盏灯", "算了"]})
+		(func(): await ui.line({"name": "提灯的人", "text": "桥那头的磨坊主说，昨天夜里有人看见一盏灯沿着河岸往上游走，走得很慢。", "choices": ["顺着河岸去找那盏灯", "算了"]})).call()
 		ui.screens.dialogue._complete()
 	for w in ways:
 		ways[w].call()
@@ -372,6 +386,7 @@ func _t_resize() -> void:
 		ways[w].call()
 		await wait(1.6)
 		var fresh := _rects()
+		print("[texts] pulled %s: %d texts" % [w, fresh.size()])
 		for k in fresh:
 			if not live.has(k):
 				_say("pulled " + w, "“%s” is not there" % k)

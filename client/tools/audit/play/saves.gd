@@ -60,7 +60,9 @@ func _old(from: String) -> void:
 			continue
 		var name := f.get_basename()
 		var txt := FileAccess.get_file_as_string(from.path_join(f))
-		var was: Dictionary = JSON.parse_string(txt)
+		var was = JSON.parse_string(txt)
+		if not was is Dictionary or not was.has("quests"):
+			continue                              # some other file of the folder
 		_file(txt)
 		await _load(name)
 		if not sv.loaded:
