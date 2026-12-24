@@ -31,6 +31,7 @@ func run(t_) -> void:
 	_days()
 	_guests()
 	_dusk()
+	_organ()
 	sky.set_hour(hour)
 	g.mode = mode
 	sv.state = kept
@@ -195,6 +196,20 @@ func _dusk() -> void:
 
 
 ## She has played half a phrase and stands there: the sea says it again.
+func _organ() -> void:
+	var p = _come("organ_shore")
+	var isle := Vector3(p.HALL.x, p.ISLET, p.HALL.y)
+	p._sent.clear()
+	p.playing = -1
+	p.answer(p.PHRASES[0][0])
+	t.ok(p.heard.size() == 1 and p._next >= 12.0, "a right note gives her time for the next (%.0f s)" % p._next)
+	var again := false
+	for i in 30 * 40:
+		p.tick(1.0 / 30.0, isle)
+		again = again or p.playing >= 0
+	t.ok(again, "she does not go on: the swell plays the phrase once more")
+
+
 ## The sleeper she left behind waits by its flower until she comes there on foot.
 ## The tower falls, goes under and rocks itself quiet in one movement.
 ## The long cloths over the downs are seen from far off, so they have their colours before she is near.

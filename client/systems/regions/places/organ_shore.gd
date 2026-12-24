@@ -822,8 +822,9 @@ func _swell(dt: float, her: Vector3) -> void:
 				fx.burst("splash", p, {"scale": 2.2 + randf(), "count": 1.4})
 			if hits == 1:
 				sound("splash_big", p, 0.35, 0.62)
-	if not _here(her, 90.0) or not heard.is_empty() or not _sent.is_empty():
+	if not _here(her, 90.0) or not _sent.is_empty():
 		return
+	heard.clear()                                                 # she broke off in the middle: the phrase begins again
 	for i in ROWS.size():
 		if fx:
 			var m := _toward(ROWS[i][0], 16.4)
@@ -909,7 +910,7 @@ func answer(r: int) -> void:
 	if solved >= PHRASES.size() or playing >= 0:
 		return
 	var tune: Array = PHRASES[solved]
-	_next = maxf(_next, 9.0)
+	_next = maxf(_next, 15.0)                                     # time to find the next one
 	if heard.size() < tune.size() and tune[heard.size()] == r:
 		heard.append(r)
 		if heard.size() == tune.size():
