@@ -191,7 +191,12 @@ func _dams(t, W, p) -> void:
 		for e: Array in [[deck[0], deck[1]], [deck[-1], deck[-2]]]:
 			var out: Vector3 = ((e[0] - e[1]) * Vector3(1, 0, 1)).normalized()
 			var on: Vector3 = e[0] + out * 0.6
-			var next: float = _floor(W, on.x, on.z, e[0].y + 1.5)      # (the ground, the long stair or another dam)
+			var next: float = maxf(W.height_at(on.x, on.z), _floor(W, on.x, on.z, e[0].y + 1.5))      # the ground, or the long stair or another dam
+			for other: PackedVector3Array in p._dams:       # (at a bend the next dam begins beside this one)
+				if other != deck:
+					for q in other:
+						if Vector2(q.x - e[0].x, q.z - e[0].z).length() < 1.6 and absf(q.y - e[0].y) < 0.36:
+							next = q.y
 			if absf(next - e[0].y) > 0.36:
 				high.append("%s goes on at %.2f" % [e[0].snappedf(0.1), next])
 	t.ok(high.is_empty(), "no edge where they begin and end (%s)" % [high.slice(0, 3)])

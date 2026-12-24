@@ -544,7 +544,8 @@ func _to_way(p: Vector2) -> float:
 	return least
 
 
-## What the tide leaves on the black sand: clear pieces in all sizes, thick where the shore bends in.
+## What the tide leaves on the black sand: clear pieces in all sizes, thick where the shore bends in; one kind to a cell of
+## the sowing, so that a cell is one draw.
 func _diamonds() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
@@ -579,7 +580,7 @@ func _diamonds() -> void:
 		var s := 0.16 + 0.85 * pow(rng.randf(), 3.2) + (0.9 if rng.randf() < 0.03 else 0.0)
 		var up := normal_at(x, z)
 		var b := lying(up, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
-		kinds[rng.randi() % 3][1].append_array(row_of(Transform3D(b.scaled_local(Vector3(s * rng.randf_range(0.8, 1.6), s * rng.randf_range(0.7, 1.25), s)), Vector3(x, y - 0.05 * s, z))))
+		kinds[posmod(floori(x / 150.0) + 2 * floori(z / 150.0), 3)][1].append_array(row_of(Transform3D(b.scaled_local(Vector3(s * rng.randf_range(0.8, 1.6), s * rng.randf_range(0.7, 1.25), s)), Vector3(x, y - 0.05 * s, z))))
 		if s > 0.95:
 			solid_box(Transform3D(b, Vector3(x, y + 0.25 * s, z)), Vector3(s * 0.9, s * 0.62, s * 0.7))
 		n += 1
@@ -616,7 +617,7 @@ func _floes() -> void:
 		if ground(at.x, at.y) > -0.8 or at.x > 128.0 or _in_berg(at, 0.5):
 			continue
 		var s := 0.28 + 1.5 * pow(rng.randf(), 2.6)
-		kinds[rng.randi() % 2][1].append_array(row_of(Transform3D(Basis(U_, rng.randf() * TAU).scaled_local(Vector3(s, s * 0.75, s)), Vector3(at.x, 0.0, at.y))))
+		kinds[posmod(floori(at.x / 160.0) + floori(at.y / 160.0), 2)][1].append_array(row_of(Transform3D(Basis(U_, rng.randf() * TAU).scaled_local(Vector3(s, s * 0.75, s)), Vector3(at.x, 0.0, at.y))))
 	for i in 2:
 		sow("floes %d" % i, kinds[i][0], kinds[i][1], {"finish": small, "to": 330.0, "cell": 160.0, "margin": 0.8, "shadow": false, "lite": kinds[i][2], "fine": 90.0})
 

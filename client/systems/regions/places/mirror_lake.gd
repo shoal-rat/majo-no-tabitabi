@@ -819,12 +819,12 @@ func _show_rings(her: Vector3) -> void:
 	var way := _way(her)
 	var spots := touches(way[0], way[1], way[2], spin_now())
 	_glints.multimesh.visible_instance_count = spots.size() * 2
-	var gold := Color(1.0, 0.80, 0.38).lerp(Color(1.5, 1.28, 0.70), smoothstep(0.75, 1.0, spin_now()))
+	var gold := Color(1.0, 0.74, 0.30).lerp(Color(1.5, 1.06, 0.40), smoothstep(0.75, 1.0, spin_now()))
 	var along := Vector3(way[1].x, 0.0, way[1].y)
 	for i in spots.size():                                   # a streak on the water and a spark over it, larger the farther off
 		var far := spots[i].distance_to(her)
-		var spark := 0.15 + 0.010 * far
-		_glints.multimesh.set_instance_transform(i * 2, Transform3D(Basis(along.cross(Vector3.UP) * (0.40 + 0.014 * far), Vector3.UP, along * (0.45 + 0.055 * far)), spots[i] + Vector3.UP * 0.05))
+		var spark := 0.12 + 0.0065 * far
+		_glints.multimesh.set_instance_transform(i * 2, Transform3D(Basis(along.cross(Vector3.UP) * (0.40 + 0.014 * far), Vector3.UP, along * (0.40 + 0.030 * far)), spots[i] + Vector3.UP * 0.05))
 		_glints.multimesh.set_instance_transform(i * 2 + 1, Transform3D(face.scaled(Vector3.ONE * spark), spots[i] + Vector3.UP * (0.12 + spark)))
 		_glints.multimesh.set_instance_color(i * 2, Color(gold, 0.55 - 0.03 * i))
 		_glints.multimesh.set_instance_color(i * 2 + 1, Color(gold, 0.95 - 0.045 * i))
