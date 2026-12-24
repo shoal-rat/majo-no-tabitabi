@@ -46,7 +46,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;
+	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y) || mv_drowned(v_wp.y, CAMERA_VISIBLE_LAYERS)) discard;
 	float dist = length(VERTEX), near = 1.0 - smoothstep(14.0 * size, 34.0 * size, dist);
 	vec2 at = UV + vec2(v_misc.z * 3.0, v_misc.z);
 	vec3 b = texture(bark, vec3(at, layer)).rgb;

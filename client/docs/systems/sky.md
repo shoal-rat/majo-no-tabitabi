@@ -57,7 +57,8 @@ a cloud, below 0 the way to the nearest one:
 3. **The dry hollows** (`cloud_hollow`). No cloud forms over the City of Magic's plateau, snow or cool water while the
    weather is fair: cones of clear air that widen upward, so the clouds round them step down toward the gap. A wet front
    closes them.
-4. **The foot** cuts all of it off flat and curves up toward a cloud's edge.
+4. **The foot** cuts all of it off flat and curves up toward a cloud's edge. Broad bags hang from it (`cloud_bag`): a lit
+   flank toward the sun, a dark heart, a thin pale rim, so a cloud seen from below has a shape too.
 5. **The cauliflower** (`cloud_billow.png`, 96³ over 740 m): lobes 148, 67 and 32 m across, the small ones on the crests of
    the greater, so the creases stay clean. A great head grows great lobes, a small one small, and none so large that it would
    cut the neck its head hangs on by. A crease cuts 22 m deep at most, for a head of 85 m: under it the head is whole. These
@@ -168,7 +169,6 @@ back into the last one; the Moon's path, key and shadow map; the eclipse. `tests
 ## Missing
 
 - The Moon has no phase cycle, and its face does not turn through the night.
-- The water's mirror shows the dome without clouds (`render/water.gdshader` draws its own).
 
 ## Covered views
 

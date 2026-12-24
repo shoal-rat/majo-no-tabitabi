@@ -71,7 +71,7 @@ void fragment() {
 	// its foot stands in the haze it sheds over the sea
 	float foot = 1.0 - smoothstep(-2.0, 22.0, v_wp.y + 0.8 * growth(v_wp * vec3(1.0, 0.4, 1.0) + 60.0, lod));
 	ALBEDO = mv_surface_out(mix(c, air, mix(0.18, 0.62, smoothstep(160.0, 520.0, far)) * foot + 0.25 * grey * (1.0 - foot)));
-	ALPHA = smoothstep(0.03, 0.34 + 0.20 * near, rim);
+	ALPHA = smoothstep(0.05, 0.38 + 0.20 * near, dot(normalize(u + 0.7 * near * n), -dir));
 	ALPHA_SCISSOR_THRESHOLD = 0.18;
 	ALPHA_ANTIALIASING_EDGE = 0.55;
 }

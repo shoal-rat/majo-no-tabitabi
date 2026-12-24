@@ -464,8 +464,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 			// the petal colour: the drift's flower, the land's other one on a few of its stems; dusk reds and moon blues
 			float mixc = smoothstep(0.38, 0.62, textureLod(ground_noise, root / 52.0 + 0.12, 0.0).r);
 			float st_h = fract(spot.w * 7.31 + tile * 3.7 + var_h * 1.9);   // this stem's own hash
-			vec3 petal = mix(fl_a.rgb, fl_b.rgb, step(st_h, clamp(drift.y, 0.1, 0.9)));
-			petal *= petal;
+			vec3 petal = mv_petal(mix(fl_a.rgb, fl_b.rgb, step(st_h, clamp(drift.y, 0.1, 0.9))));
 			petal = mix(petal, mix(vec3(0.91, 0.22, 0.18), vec3(0.96, 0.54, 0.15), mixc), dusk * (1.0 - 0.83 * fwet));
 			vec3 moon = mix(vec3(0.43, 0.74, 0.82), vec3(0.58, 0.48, 0.86), mixc);
 			petal = mix(petal, moon, night);
@@ -585,7 +584,7 @@ MeadowVertex grow(vec3 model, vec2 uv, vec2 seed_uv, vec4 blade, vec4 spot, vec4
 				if (segs < 1.5) t = 1.0 - t;   // the far rings' single triangle stands on its tip: a head on a stalk
 				float g_mixc = step(0.5, textureLod(ground_noise, root / 52.0 + 0.12, 0.0).r);   // one colour, not a mix
 				fl_c = dr.y > fract(keep_h * 29.7) ? textureLod(mv_land, vec3(lu, 7.0), 0.0).rgb : fa.rgb;
-				fl_c = mix(fl_c * fl_c, vec3(0.74, 0.27, 0.72), step(dr.x, bank) * 0.7);
+				fl_c = mix(mv_petal(fl_c), vec3(0.74, 0.27, 0.72), step(dr.x, bank) * 0.7);
 				fl_c = mix(fl_c, mix(vec3(0.91, 0.22, 0.18), vec3(0.96, 0.54, 0.15), g_mixc), land.y * (1.0 - 0.83 * wet));
 				fl_c *= 0.86 + 0.24 * fract(keep_h * 5.3);
 			}

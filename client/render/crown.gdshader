@@ -51,9 +51,9 @@ float hash2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.54
 // The sun falls into a wood through wells: columns along its rays, a stride or three across, where no clump of leaves
 // throws a shade. Every tree keeps the same ones free, so they reach the ground as pools of light and touch the leaves on
 // their way.
-bool sun_well(vec3 wp) {
+bool sun_well(vec3 wp, float size) {
 	vec2 at = wp.xz - mv_fog.xz * (wp.y / max(mv_fog.y, 0.2));
-	return textureLod(look_noise, at / 41.0, 0.0).g + 0.45 * (textureLod(look_noise, at / 190.0, 0.0).r - 0.5) > 0.625;
+	return textureLod(look_noise, at / 41.0, 0.0).g + 0.45 * (textureLod(look_noise, at / 190.0, 0.0).r - 0.5) > 0.655 - 0.055 * size;
 }
 
 void vertex() {
@@ -100,7 +100,7 @@ void vertex() {
 			}
 		}
 
-		if (ortho && v_solid == 0 && sun_well((MODEL_MATRIX * vec4(axial ? mix(CUSTOM1.xyz, VERTEX, 0.6) : VERTEX, 1.0)).xyz)) keep = 0.0;
+		if (ortho && v_solid == 0 && sun_well((MODEL_MATRIX * vec4(axial ? CUSTOM1.xyz + NORMAL : VERTEX, 1.0)).xyz, min(length(UV2) * sc, 2.6))) keep = 0.0;
 		// before the lens whole branches give way, never leaf by leaf: those in its face and those between it and the rider
 		if (main_view && v_solid == 0) {
 			vec3 cam = CAMERA_POSITION_WORLD, mid = (MODEL_MATRIX * vec4(axial ? CUSTOM1.xyz : VERTEX, 1.0)).xyz;

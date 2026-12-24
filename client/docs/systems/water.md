@@ -114,8 +114,11 @@ lake: the plane moves there and its picture fades in within half a second. One p
 Pools higher up and the GL renderers walk the reflected ray through the picture on the screen instead (`w_walk`).
 
 - It draws no sky, no water, no grass rings and no fx, is lit by its own sun without shadows, and clears to alpha 0: its
-  alpha says where something stands, and the water shows the sky everywhere else. Ground under the plane is fogged with a
+  alpha says where something stands, and the water shows the sky everywhere else. Things under the plane are fogged with a
   marker colour that the water takes out again.
+- The reflected camera stands below the bed and looks up through it. The ground's back faces let it out, but a shelf before
+  the far bank is a front face and would hide that bank's whole picture. So the ground's shader drops the drowned ground by
+  60 m for this camera (`render/terrain_body.gdshaderinc` `vertex()`).
 - **What stands only in the water** is on `BELOW_LAYER`, which the mirror draws and the view does not (`sky.gd`); what the water
   must not show is on `SKIP_LAYER`. The Tree Below lives on the two (docs/systems/regions.md).
 - **Glowing cards** outside the fx layer end in `MV_ADD` (`render/additive.gdshaderinc`), which writes their brightness into alpha:
@@ -130,7 +133,8 @@ Pools higher up and the GL renderers walk the reflected ray through the picture 
 The water reads it along the plain reflected ray with a little ripple, so she stays readable on moving water.
 
 **The sky** comes from `sky_probe.gd`: 384 × 192 px along the camera's heading, tilted up 40° through a 100° lens, drawn
-again every 0.3 s, after 6 m or an 8° turn. Where the clouds are a picture traced for the main camera, the probe has one of
+again every 0.3 s, after 6 m or an 8° turn, and at once when the sun jumps or the sky clouds over in one step (a cut, a
+saved game). Where the clouds are a picture traced for the main camera, the probe has one of
 its own. The flooded rice beds read the probe too. It is the only sky fresh water mirrors: pieces of the screen's own sky
 laid over it left outlines at dusk.
 

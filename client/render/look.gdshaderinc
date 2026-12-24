@@ -199,6 +199,9 @@ float mv_ao_affect(vec3 c, float dist) {
 #define MV_PAINT_L 1700.0
 #define MV_PAINT_THIN 0.7
 #define MV_MIRROR_LAYERS 917504u
+// In the water's mirror (systems/water/mirror.gd) what stands under the plane is no part of the picture: a pier's piles
+// would hang before the far bank as bars of sky. For the shaders that discard anyway.
+bool mv_drowned(float y, uint layers) { return y < mv_fog_clip && (layers & MV_MIRROR_LAYERS) == 0u; }
 vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec3 rd = mat3(inv_view) * view_pos;   // camera -> fragment, world
 	float d = length(view_pos);
@@ -224,10 +227,10 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec4 air = vec4(c, (base + (1.0 - base) * aerial) * paint_thin);
 	// under the crowns the air is moist and holds the light that falls in: the far trunks stand as clear shapes before it
 	if (mv_weather.z > 0.0) {
-		float moist = 0.42 * mv_weather.z * (1.0 - exp(-max(d - 16.0, 0.0) / 85.0)) * (1.0 - 0.75 * mv_sky.x) * exp(-max(rd.y - 6.0, 0.0) / 30.0);
-		vec3 glow = mv_hemi_sky * vec3(0.20, 0.30, 0.24) + scatter * 1.5;
-		air.rgb = (air.rgb * air.a * (1.0 - moist) + glow * moist) / max(air.a + moist * (1.0 - air.a), 1e-4);
-		air.a += moist * (1.0 - air.a);
+		float moist_ = 0.42 * mv_weather.z * (1.0 - exp(-max(d - 16.0, 0.0) / 85.0)) * (1.0 - 0.75 * mv_sky.x) * exp(-max(rd.y - 6.0, 0.0) / 30.0);
+		vec3 breath_ = mv_hemi_sky * vec3(0.20, 0.30, 0.24) + scatter * 1.5;
+		air.rgb = (air.rgb * air.a * (1.0 - moist_) + breath_ * moist_) / max(air.a + moist_ * (1.0 - air.a), 1e-4);
+		air.a += moist_ * (1.0 - air.a);
 	}
 	bool mirror = (layers & MV_MIRROR_LAYERS) == 0u;
 	// the mirror: the reflected camera's distance is the reflected ray's whole path (eye -> water -> surface), so the

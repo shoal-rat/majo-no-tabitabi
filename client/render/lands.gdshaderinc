@@ -60,6 +60,12 @@ vec3 mv_meadow_far(vec3 c, vec3 tip, float swell, vec4 lie, float n4) {
 	vec3 t = tip * tip * mix(vec3(0.5, 0.68, 0.84), vec3(1.09, 1.07, 0.92), k);
 	return mix(c, t * mix(1.0, 0.85, mv_sky.z), 0.22 + 0.26 * k + 0.1 * smoothstep(0.55, 0.8, lie.a));
 }
+// The light (linear) of a flower the lands' map holds. A petal is never one pure ink: there is a little white in it, the most
+// in the blues (systems/world/lands.gd petal() is the same).
+vec3 mv_petal(vec3 kept) {
+	vec3 p = kept * kept;
+	return mix(p, vec3(1.0), 0.05 + 0.10 * p.b);
+}
 // Petals seen over green, k of them: a plain blend of two opposite hues would turn brown between them.
 vec3 mv_petals(vec3 c, vec3 petal, float k) {
 	vec3 m = mix(c, petal, k);

@@ -45,6 +45,9 @@ answers whether it is raining at a point.
   2.5 min. It darkens ×(.74, .75, .79). Puddles use the web's dusk-wood formula: noise / 7 + .83, sites in flat
   hollows and the ruts of paths, threshold .64–.69, colour ×(.34, .31, .36), the sky in the emission. They show within
   140 m of the camera.
+- **The air of a wood** (`mv_weather.z`, `render/look.gdshaderinc` `mv_air`). Every quarter second the camera's place is looked up
+  in the forest floor (`woods.gd` `floor_image`), 0 in the open and above the crowns, 1 deep under them. There the air between
+  the trunks is moist and holds the light that falls in: from 16 m on the far trunks stand as clear shapes before a pale green.
 - **Rain rings on water** (`mv_weather.x`, water.gdshader). The web's `wRainRings`: two staggered 0.85 m cells,
   within 50 m. The level follows "raining at the camera" at a rate of dt × 0.8. Off on the low tier.
 - **The lake clearing.** While the step is `lake` or the eclipse runs (and the trial lake exists), a window opens

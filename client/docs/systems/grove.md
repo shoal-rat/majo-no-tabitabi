@@ -29,8 +29,20 @@ vertical.
 Light works on the puffs, never on single cards. Each corner takes the normal of its puff blended with the crown's, the
 sun fades along its way through the crown ellipsoid, and the sky light that reaches a card is baked into the mesh. The
 shadow map is read where the sun ray leaves the crown: a wall, a hill or another tree shades it, its own cards never
-speckle it. Leaves drift in hue leaf by leaf (atlas blue), tree by tree and over the land (`TreeKit.leaf`), a fifth of
+speckle it. **Wells** (`sun_well`): columns along the sun's rays, a stride or three across, where no tree's leaves throw a
+shade. All trees keep the same ones free, so in a closed wood the sun reaches the ground in pools and lights the leaves it
+passes; the floor there takes more of it (`v_pool` in the ground's shader). Leaves drift in hue leaf by leaf (atlas blue), tree by tree and over the land (`TreeKit.leaf`), a fifth of
 the bake's random tint is kept.
+
+The clumps of the atlas are sprigs on twigs (`clump` in `gen-canopy.mjs`): six to nine leaves, large at the foot and small at the
+tip, each sprig of one value and turned its own way, with the crown's dark between them. Blossom clumps are open flowers whose
+middles are hardly deeper than the petals, or a cherry would be sown with dots from afar.
+
+**Before the lens** a branch gives way whole: cards within a stride or two of the camera, and those between it and the rider
+(`mv_leaf_fade`), shrink to nothing in `vertex()`. Cutting them pixel by pixel left loose leaves and dots across the picture.
+
+On ultra the engine's bounced light would lay the sky's blue on the shade a second time (`light()` holds the sky's already), so
+the crowns take an eighth of it there (`bounce`).
 
 The habits are in `gen-trees.mjs`: `round` (linden), `vase` (elm), `spread` (oak, plane, cherry), `layers` (beech),
 `column` (hornbeam, poplar), `tiers` (ginkgo), `weep` (birch), `clouds` (Scots pine), `umbrella` (stone pine),

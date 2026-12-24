@@ -212,7 +212,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;   // the follow camera's near fade (look.gdshaderinc)
+	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z) || mv_drowned(v_wp.y, CAMERA_VISIBLE_LAYERS)) discard;   // the follow camera's near fade (look.gdshaderinc)
 	vec4 c = mv_colour_sample(albedo) * mv_colour_sample(texture(albedo_tex, UV));
 	if (use_vertex_color) c *= COLOR;
 	if (field_paint) {

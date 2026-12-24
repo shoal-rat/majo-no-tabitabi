@@ -49,7 +49,7 @@ void vertex() {
 			float tall = (8.0 + 9.0 * s.z) * gust * smoothstep(0.0, 0.2, p) * (1.0 - 0.55 * smoothstep(0.3, 1.0, p));
 			size = vec2(2.6 + 0.42 * tall, 0.5 * tall);
 			pos += LEE * (0.1 * tall - 1.6) + vec3(0.0, size.y - 0.5, 0.0);
-			opacity = 0.85 * smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.34, 0.96, p));
+			opacity = 0.62 * smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.34, 0.96, p));
 			kind = 1.0;
 		} else if (i < 46.0) {
 			float up = 1.5 + 17.0 * p * gust;
@@ -78,11 +78,11 @@ void fragment() {
 	if (effect == 1 && kind > 0.5) {
 		float y = 0.5 + 0.5 * v.y;
 		if (kind < 1.5) {               // hairs from one foot, each as high as it was thrown
-			float hair = v.x / (0.30 + 0.62 * y);
+			float hair = v.x / (0.62 + 0.34 * y);      // (a broad foot: on a point it would be a flame)
 			float thrown = clamp((texture(look_noise, vec2(hair * 0.13 + seed, seed)).r - 0.3) / 0.4, 0.0, 1.0);
 			float strand = texture(look_noise, vec2(hair * 0.41 + seed, y * 0.23 - TIME * 0.31)).g;
 			k = (1.0 - smoothstep(0.42, 1.0, abs(hair))) * (1.0 - smoothstep(0.10 + 0.62 * thrown, 0.34 + 0.66 * thrown, y));
-			k *= mix(0.45 + 0.55 * smoothstep(0.38, 0.62, strand), 1.0, 1.0 - smoothstep(0.0, 0.3, y));
+			k *= mix(0.45 + 0.55 * smoothstep(0.38, 0.62, strand), 1.0, 1.0 - smoothstep(0.0, 0.3, y)) * smoothstep(0.0, 0.16, y);
 		} else {
 			float torn = texture(look_noise, v * vec2(0.11, 0.07) + vec2(seed, -TIME * 0.05)).b;
 			k *= 0.30 + 0.70 * smoothstep(0.24, 0.80, torn + 0.2 * k);

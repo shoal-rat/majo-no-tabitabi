@@ -58,6 +58,7 @@ var _wq := Vector4(-1, -1, 0, 0)
 var _woods: Image            # the floor under the crowns (R8, the whole island)
 var _deep := 0.0             # how deep in a wood the camera stands 0..1
 var _deep_target := 0.0
+var _deep_from := Vector3.INF
 var _tier := 1.0
 var _ray: PhysicsRayQueryParameters3D
 var _rain_mi: MeshInstance3D
@@ -407,7 +408,10 @@ func _wet(dt: float, here: float) -> void:
 		var cam := get_viewport().get_camera_3d() if get_viewport() else null
 		var c: Vector3 = cam.global_position if cam else _focus(G.sys("player"))
 		_rings_target = 1.0 if (_tier > 0.4 and rain_at(c.x, c.z) >= 0.34) else 0.0
-		_deep_target = _wood_at(c) if _tier > 0.0 else 0.0
+		_deep_target = _wood_at(c)
+		if c.distance_squared_to(_deep_from) > 900.0:      # a cut
+			_deep = _deep_target
+		_deep_from = c
 	_rings += (_rings_target - _rings) * minf(1.0, dt * 0.8)
 	_deep = move_toward(_deep, _deep_target, dt * 0.6)
 	var soak := clampf((here - 0.2) / 0.4, 0.0, 1.0)

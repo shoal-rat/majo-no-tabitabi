@@ -380,6 +380,12 @@ void vertex() {
 	float bank = mv_lake_bank(v_wp.xz, UV2);
 	VERTEX.y += bank;
 	v_wp.y += bank;
+	// the water's mirror (systems/water/mirror.gd) looks up through the bed: a shelf before the far bank would stand in front
+	// of the bank's whole picture, so in there the drowned ground lies far down
+	if ((CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) == 0u && PROJECTION_MATRIX[3][3] < 0.5 && v_wp.y < mv_fog_clip) {
+		VERTEX.y -= 60.0;
+		v_wp.y -= 60.0;
+	}
 	v_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_col = COLOR;
 }
@@ -1150,9 +1156,10 @@ void fragment() {
 			aa = 0.05 + 0.24 * hazy;
 			k = mix(k, mix(0.55, 0.3, hazy) * smoothstep(thin - aa, thin + aa, clumps) * smoothstep(0.0, mix(0.12, 0.8, hazy), drift.x), wash);
 			vec3 petal = mix(fa.rgb, tr_land(lu, 7.0, 0.0).rgb, mix(step(heads.r, drift.y), drift.y, max(wash, 0.4)));
-			petal *= petal;
-			// (a thousand petals and the light between them are never one pure ink: the deep blues and reds pale as they merge)
-			petal = mix(vec3(max(mv_lum(petal), 0.24 * wash)), petal, mix(0.94, 0.58, wash));
+			// (and as they merge with the light between them the deep blues and reds pale)
+			float merged = max(wash, smoothstep(12.0, 55.0, dist));
+			petal = mv_petal(petal);
+			petal = mix(vec3(max(mv_lum(petal), 0.22 * merged)), petal, mix(0.96, 0.62, merged));
 			k *= mix(flecks * 0.5, 1.0, smoothstep(10.0, 45.0, dist)) * (1.0 - 0.5 * smoothstep(400.0, 1500.0, dist)) * (1.0 - bald) * (1.0 - worn) * (1.0 - 0.4 * mv_lum(petal));
 			c = mv_petals(c, petal * tus_k * mix(vec3(0.66, 0.72, 0.9), vec3(1.12, 1.06, 1.0), smoothstep(0.2, 0.8, 0.6 * swell + 0.4 * heads.g)), k);
 		}

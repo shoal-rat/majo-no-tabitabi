@@ -250,28 +250,37 @@ function twigs(seed) {
   return T;
 }
 
-// A flat bough of needles: stem at the bottom edge, tip at the top; paired side shoots, needles all along them
+// A flat bough of needles: stem at the bottom edge, tip at the top; paired side shoots that carry shoots of their own, short
+// needles all along them (long ones on bare shoots read as the lobes of a fern)
 function bough(seed, o) {
   const T = new Tile(), R = rng(seed);
   const spine = (t) => [0.5 + o.sway * Math.sin(t * 2.4 + 0.3) * t, mix(0.985, 0.05, t)];
-  const shoot = (x, y, a, L, tone, dens) => {
+  const shoot = (x, y, a, L, tone, dens, fine = 1) => {
     const n = Math.max(4, Math.round(L * dens));
     for (let j = 0; j <= n; j++) {
       const t = j / n, px = x + Math.cos(a) * L * t, py = y + Math.sin(a) * L * t;
       for (const side of [-1, 1]) {
-        const na = a + side * mix(0.95, 0.42, t) * (0.85 + 0.3 * R()), nl = o.needle * mix(1, 0.72, t) * (0.8 + 0.4 * R());
-        T.leaf(px, py, na, nl, o.thick, 'needle', tone * (0.9 + 0.22 * R()) * mix(0.86, 1.12, t), R(), { shadow: 0.86 });
+        const na = a + side * mix(0.98, 0.42, t) * (0.8 + 0.4 * R()), nl = o.needle * fine * mix(1, 0.72, t) * (0.75 + 0.5 * R());
+        T.leaf(px, py, na, nl, o.thick, 'needle', tone * (0.86 + 0.28 * R()) * mix(0.86, 1.12, t), R(), { shadow: 0.84 });
       }
     }
-    T.leaf(x + Math.cos(a) * L * 0.96, y + Math.sin(a) * L * 0.96, a, o.needle * 0.9, o.thick, 'needle', tone * 1.12, R(), { shadow: 0.9 });
+    T.leaf(x + Math.cos(a) * L * 0.97, y + Math.sin(a) * L * 0.97, a, o.needle * 0.9 * fine, o.thick, 'needle', tone * 1.12, R(), { shadow: 0.9 });
   };
-  for (const [l, tone] of [[0, 0.46], [1, 0.62], [2, 0.82]]) {
+  for (const [l, tone] of [[0, 0.44], [1, 0.62], [2, 0.84]]) {
     const n = o.pairs + (l ? 0 : 2);
     for (let i = 0; i < n; i++) {
       const t = (i + 0.3 + l * 0.3) / n, [x, y] = spine(t * 0.93);
       // broad near the stem and thin toward the tip, every shoot of its own length: a branch, not a frond
       const L = o.wide * Math.pow(1.02 - t, 0.72) * (0.50 + 0.50 * smooth(0, 0.22, t)) * [1.0, 0.92, 0.74][l];
-      for (const side of [-1, 1]) if (l < 2 || R() < 0.8) shoot(x, y, -Math.PI / 2 + side * mix(1.05, 0.50, t) + (R() - 0.5) * 0.34, L * (0.58 + 0.50 * R()), tone * (0.90 + 0.2 * R()), o.dens);
+      for (const side of [-1, 1]) {
+        if (l === 2 && R() > 0.8) continue;
+        const a = -Math.PI / 2 + side * mix(1.05, 0.50, t) + (R() - 0.5) * 0.34, long = L * (0.56 + 0.48 * R()), light = tone * (0.90 + 0.2 * R());
+        for (let k = 0; k < 4; k++) {       // the lesser shoots first, the leader over them
+          const q = (k + 0.5 + 0.5 * R()) / 4.6, w = k & 1 ? 1 : -1;
+          shoot(x + Math.cos(a) * long * q, y + Math.sin(a) * long * q, a + w * (0.62 + 0.25 * R()), long * mix(0.40, 0.20, q) * (0.8 + 0.4 * R()), light * (0.84 + 0.2 * R()), o.dens, 0.86);
+        }
+        shoot(x, y, a, long, light, o.dens);
+      }
     }
   }
   for (let i = 0; i < 40; i++) { const [a, b] = spine(i / 40), [c, d] = spine((i + 1) / 40); T.twig(a, b, c, d, 0.0075 * (1 - i / 46), 0.0072 * (1 - i / 45), 0.4); }
@@ -338,8 +347,8 @@ const TILES = [
   () => twigs(59),
   () => clump(61, { ...oval, lobed: true, len: 0.175, n: 112, r: 0.40, ragged: 0.18 }),
   () => clump(67, { ...oval, fan: true, len: 0.142, n: 128, r: 0.365, ragged: 0.30, jit: 2.0 }),
-  () => bough(71, { pairs: 10, wide: 0.47, needle: 0.047, thick: 0.0052, dens: 62, sway: 0.03 }),
-  () => bough(73, { pairs: 8, wide: 0.44, needle: 0.050, thick: 0.0054, dens: 58, sway: -0.05 }),
+  () => bough(71, { pairs: 9, wide: 0.45, needle: 0.030, thick: 0.0042, dens: 88, sway: 0.03 }),
+  () => bough(73, { pairs: 7, wide: 0.43, needle: 0.032, thick: 0.0044, dens: 84, sway: -0.05 }),
   () => tufts(79, { n: 34, r: 0.33, each: 44, needle: 0.125, thick: 0.0044 }),
   () => tufts(83, { n: 62, r: 0.37, each: 30, needle: 0.075, thick: 0.0046 }),
   () => strands(89, { n: 11, len: 0.10 }),

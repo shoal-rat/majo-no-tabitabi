@@ -289,6 +289,15 @@ to `majo-trailer-2/audit/clipworld/` (or `--out`); `tools/audit/clip_stills.gd` 
 into `stills/`. `--probe=x,y,z` prints the solids round a point and the surfaces under it (for moving a spot);
 `--map=x0,z0,x1,z1` draws the floor cells of an area. A full run takes 2–8 min.
 
+## Field stones
+
+The bake laid 266 slabs and heaps of four shapes round the trial lake, all the same way up and side by side in pairs.
+`field_stones.gd` takes those rows out (`BAKED`) and gives about half of the places a company instead: one large stone with two
+or three small ones, of six shapes built by `Forms.sack` and painted as the country's own rock (`render/field_stone.gdshader`,
+moss 1). They stand a third to a half deep in the turf, turned and tilted freely, the large ones 6 m and the small ones 2.5 m
+off every way. Whatever stands higher than a step is solid. `plan(W, key)` is the same every time; `plots.gd` hangs the blocks
+and `placed_cylinders` adds the colliders. Test: `test_field_stones.gd`.
+
 ## Clipping fixes (`data/world_fixes.json`)
 
 The baked world is generated, so the client corrects it at load (systems/world); the audit reads the same tables:
