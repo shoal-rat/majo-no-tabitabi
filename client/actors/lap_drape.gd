@@ -5,6 +5,14 @@ extends RefCounted
 ## the binding and the seated fold. Nothing is re-meshed at runtime.
 const Fit := preload("res://actors/garment_fit.gd")
 const COUNT := 16
+# Where the travelling coat lies when she sits: for each cloth chain from front to back the way of its three joints (degrees round
+# from the front, FALL: down behind the seat) and how far under the seat's face the chain runs for its cloth to lie on it (m).
+const FALL := 999.0
+const ON_BENCH := [[50.0, 100.0, 150.0], [85.0, 170.0, FALL], [158.0, FALL, FALL], [FALL, FALL, FALL], [FALL, FALL, FALL]]
+const ON_GROUND := [[52.0, 74.0, 84.0], [72.0, 88.0, 95.0], [100.0, 108.0, 110.0], [140.0, 143.0, 145.0], [170.0, 171.0, 172.0]]
+const UNDER := [0.080, 0.095, 0.105]
+const SEAT := 0.123                       # m from her hips down to the board …
+const FLOOR := 0.107                      # … and to the ground
 var weight := 0.0
 var on_bench := false
 var on_ground := false
@@ -21,6 +29,8 @@ var _festival := false
 var _bones := PackedInt32Array()
 var _directions := PackedVector2Array()
 var _fold := PackedFloat32Array()
+var _coat: Array[PackedInt32Array] = []  # the chains of an open coat over the skirt, and their number from the front (< 0: her right)
+var _turn := PackedInt32Array()
 
 
 func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
@@ -162,6 +172,56 @@ func _floor_fold(sk: Skeleton3D) -> void:
 		sk.set_bone_pose(_bones[j],Transform3D(drape,tuck))
 
 
+## An open coat over this skirt.
+func over(sk: Skeleton3D) -> void:
+	var hip := sk.get_bone_global_rest(_hip).origin if _hip >= 0 else Vector3.ZERO
+	for ids in Actor.cloth_chains(sk, false):
+		var p := sk.get_bone_global_rest(ids[0]).origin - hip
+		if ids.size() == 3:
+			_coat.append(ids)
+			_turn.append((1 if p.x > 0.0 else -1) * (1 + clampi(roundi((rad_to_deg(atan2(absf(p.x), p.z)) - 18.0) / 36.0), 0, 4)))
+
+
+## She sits: her coat lies beside her on the seat and falls behind it, on the ground it lies round her. Hung from the waist it went
+## straight down through the board.
+func _spread(sk: Skeleton3D) -> void:
+	var hip := sk.get_bone_global_pose(_hip)
+	var ahead := Vector3(hip.basis.z.x, 0.0, hip.basis.z.z).normalized()
+	var aside := Vector3.UP.cross(ahead)
+	var way: Array = ON_GROUND if on_ground else ON_BENCH
+	var seat := hip.origin.y - (FLOOR if on_ground else SEAT)
+	for c in _coat.size():
+		var ids := _coat[c]
+		var hand := signf(_turn[c])
+		var row: Array = way[absi(_turn[c]) - 1]
+		var at := sk.get_bone_global_pose(ids[0]).origin
+		var up := Vector3.UP
+		for k in 3:
+			var rest := sk.get_bone_global_rest(ids[k])
+			var from := sk.get_bone_global_rest(ids[mini(k, 1)]).origin
+			var v := sk.get_bone_global_rest(ids[mini(k, 1) + 1]).origin - from
+			var length := v.length()
+			var to := Vector3.DOWN
+			var face := up
+			if row[k] == FALL:
+				to = (Vector3.DOWN - ahead * (0.34 if k == 0 else 0.08)).normalized()
+				face = -ahead
+			else:
+				var angle := deg_to_rad(row[k])
+				var out := aside * (sin(angle) * hand) + ahead * cos(angle)
+				var drop := clampf((at.y - (seat - UNDER[k])) / length, -0.6, 0.95)
+				to = out * sqrt(1.0 - drop * drop) - Vector3.UP * drop
+			# the cloth's face at rest is away from the middle, along the chain's own direction
+			var old := v / length
+			var skin := Vector3(from.x, 0.0, from.z - sk.get_bone_global_rest(_hip).origin.z)
+			skin = (skin - old * skin.dot(old)).normalized()
+			face = (face - to * face.dot(to)).normalized()
+			var turn := Basis(to, face, to.cross(face)) * Basis(old, skin, old.cross(skin)).transposed()
+			sk.set_bone_global_pose(ids[k], Transform3D(turn * rest.basis, at))
+			at += to * length
+			up = face
+
+
 func reset() -> void:
 	_fold.fill(0.0)
 	air = Vector3.ZERO
@@ -173,6 +233,8 @@ func reset() -> void:
 func drape(sk: Skeleton3D) -> void:
 	if _bones.is_empty():
 		return
+	if on_ground or on_bench:
+		_spread(sk)
 	if weight >= 0.99999:
 		_fold.fill(0.0)
 		return

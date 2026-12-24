@@ -289,7 +289,7 @@ func _badge(center: Vector3, n: Vector3, r: float, gem: Color) -> void:
 
 
 func _cuff(side: int) -> void:
-	# Narrow satin with a rolled warm edge. The cuff tapers away from the linen.
+	# Narrow satin with a rolled warm edge, 2 mm off the linen, which widens towards the hand.
 	var start := _pos.size()
 	var colors := [GOLD, LIGHT, INK, Color("735278"), INK, LIGHT, GOLD]
 	for i in colors.size():
@@ -297,11 +297,12 @@ func _cuff(side: int) -> void:
 		for j in 28:
 			var a := TAU * j / 28.0
 			var n := Vector3(0.0, cos(a), sin(a))
-			var radius := 0.049 + (0.001 if i == 1 or i == 5 else 0.0)
-			_point(Vector3(x * side, 1.219, 0.005) + n * radius, n, colors[i])
+			var roll := 0.001 if i == 1 or i == 5 else 0.0
+			var wide := maxf(x - 0.468, 0.0)
+			_point(Vector3(x * side, 1.220 + n.y * (0.0385 + 0.13 * wide + roll), 0.0037 + n.z * (0.0396 + 0.20 * wide + roll)), n, colors[i])
 		if i > 0:
 			_bridge(start + 28 * (i - 1), 28)
-	_badge(Vector3(side * 0.474, 1.219, 0.055), Vector3.BACK, 0.009, ENAMEL)
+	_badge(Vector3(side * 0.474, 1.220, 0.0475), Vector3.BACK, 0.009, ENAMEL)
 
 
 ## A thin cord on the actual waved brim, including the upturned side: its radius, its colour above and below.
