@@ -54,8 +54,10 @@ void fragment() {
 	vec3 lump = texture(look_noise, s * 0.17 + seed).rgb;
 	float curl = lump.r * 0.60 + texture(look_noise, s * 0.43 + seed * 1.7 + (lump.gb - 0.5) * 0.10).g * 0.40;
 	float ball = 1.0 - sqrt(r2);                                         // 1 in the middle, 0 at the rim
-	float d = smoothstep(0.02, 0.46, ball - (0.60 - curl) * 0.95);
-	float a = d * body * mix(0.62, 1.10, breath) * smoothstep(0.0, 0.07, life) * (1.0 - smoothstep(0.42 + 0.20 * who.z, 0.80 + 0.20 * who.z, life));
+	// it dries up from its rim: gaps open, wisps are left, and only they grow thin (a whole pale puff would hang there blue)
+	float old = smoothstep(0.30 + 0.18 * who.z, 0.90 + 0.10 * who.z, life);
+	float d = smoothstep(0.02, 0.46, ball - (0.60 - curl) * mix(0.95, 1.9, old) - 0.55 * old);
+	float a = d * body * mix(0.62, 1.10, breath) * smoothstep(0.0, 0.07, life) * (1.0 - smoothstep(0.66, 1.0, life));
 	// a round body, its lumps pushed into the light
 	vec3 n = normalize(vec3(q * 0.95 + (lump.gb - 0.5) * vec2(1.5), sqrt(max(0.0, 1.0 - r2)) + 0.25));
 	vec3 nw = normalize(mat3(INV_VIEW_MATRIX) * n);
@@ -64,7 +66,7 @@ void fragment() {
 	float through = pow(max(0.0, dot(eye, normalize(mv_sun_dir))), 5.0) * (1.0 - d * 0.55);
 	vec3 shade = mv_hemi_sky * 0.62 + mv_hemi_gnd * 0.30 + mv_bounce * 0.14;
 	shade = mix(vec3(dot(shade, vec3(0.30, 0.55, 0.15))), shade, 0.40);      // (thin steam before the sky is no bluer than the sky)
-	vec3 c = tint * (shade * (0.80 + 0.24 * nw.y) + mv_sun_col * (0.05 + 0.30 * lit + 0.40 * through));
+	vec3 c = tint * (shade * (0.80 + 0.24 * nw.y) + mv_sun_col * (0.05 + 0.30 * lit + 0.40 * through + 0.20 * (1.0 - d)));
 	c += tint * glow * (exp(-rise / (high * 0.34)) * (0.75 - 0.45 * nw.y) + 0.05);
 	// soft against rock and water, gone before the eye
 	float depth = texture(depth_tex, SCREEN_UV).r;

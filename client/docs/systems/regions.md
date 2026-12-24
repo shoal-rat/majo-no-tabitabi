@@ -175,7 +175,7 @@ A blue mist lies in the hollows, thin by day, thick before sunrise, by night and
 **烬冠, the Cinder Crown.** Three wells of mineral water stand in the broken summit at 118, 146 and 156 m
 (`render/mineral_lake.gdshader`: turbid colour, crusts of sulphur along the shore, a patch that boils) and over the crown a
 column of steam 300 m high that everybody on the island can see (`steam.gd`, `render/steam_puff.gdshader`: it comes in breaths, each
-wider and thicker than the pause after it, wanders on its way up and comes apart at its head). A cast of hers
+wider and thicker than the pause after it, wanders on its way up and dries up at its head: gaps open, wisps are left). A cast of hers
 colours the well it goes into, each element in its own colour, spreading from where it struck; the column takes the mean of
 the three. On the rim hangs a dyer's rack with three stamped cloths: orders for the colour of the evening steam. Whoever
 gives the mountain that colour and lets it stand for some breaths has filled the order, and far away a bell answers.
