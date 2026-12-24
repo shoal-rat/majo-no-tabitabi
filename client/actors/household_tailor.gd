@@ -238,6 +238,10 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			if p.z > 0.0 and row > 2:
 				var facing := 1.0 - smoothstep(0.0, 0.076, minf(uv.x, 1.0 - uv.x))
 				p.z += 0.009 * facing
+			# Behind, its hem stands off the seat of the trousers.
+			var flare := smoothstep(1.06, 0.95, p.y) * smoothstep(0.02, -0.04, p.z)
+			p.z -= 0.014 * flare
+			p.x *= 1.0 + 0.05 * flare
 		&"father_blouse":
 			var inset := 1.0 - smoothstep(0.134, 0.179, x)
 			var yoke := smoothstep(1.079, 1.194, p.y)
@@ -253,9 +257,12 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 				p.x *= 1.0 + 0.27 * open
 				p.z += (0.27 * (p.z + 0.010) + 0.006 * signf(p.z)) * open
 		&"father_skirt":
+			var seat := smoothstep(0.72, 0.86, p.y)
 			if p.y > 0.929:
 				p.x *= 0.915
 				p.z *= 0.86
+			if p.z < 0.0:
+				p.z *= 1.0 - 0.10 * seat
 		&"father_hair", &"father_hairShade":
 			var top := smoothstep(1.45, 1.52, p.y)
 			var curl := smoothstep(0.050, 0.079, p.z)

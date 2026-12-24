@@ -436,11 +436,13 @@ func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
 	# The upper arm and forearm are 408 mm together in each of the player's rigs.
 	var length := 0.392
 	if _wardrobe == "char_elaina":
-		h = Vector3(-0.196, 0.0, 0.203) if right else Vector3(0.262, 0.0, 0.112)
+		h = Vector3(-0.196, 0.0, 0.200) if right else Vector3(0.275, 0.0, 0.120)
+		length = 0.392 if right else 0.384
 	elif _wardrobe == "char_elaina_voile":
 		h = Vector3(-0.198, 0.0, 0.046) if right else Vector3(0.198, 0.0, 0.052)
 	elif _apprentice:
-		h = Vector3(-0.208, 0.0, 0.084) if right else Vector3(0.207, 0.0, 0.088)
+		h = Vector3(-0.243, 0.0, 0.092) if right else Vector3(0.243, 0.0, 0.096)
+		length = 0.386
 	else:
 		h = Vector3(-0.185, 0.0, 0.086) if right else Vector3(0.183, 0.0, 0.062)
 		if _wardrobe == "char_elaina_swim_a":

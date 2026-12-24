@@ -67,8 +67,8 @@ func _under(img: Image, shade: Color, light: Color) -> void:
 		var t := (y - top + 0.5) / top
 		for x in w:
 			var turn := TAU * (x + 0.5) / w
-			var line := 0.66 + 0.03 * sin(turn - 0.35) + 0.03 * sin(2.0 * turn + 1.1)
-			img.set_pixel(x, y, a.lerp(b, 0.12 * t + (1.0 - 0.12 * t) * smoothstep(line - 0.13, line + 0.13, t)).linear_to_srgb())
+			var line := 0.75 + 0.03 * sin(turn - 0.35) + 0.03 * sin(2.0 * turn + 1.1)      # (hair and crown cover what lies under 0.5)
+			img.set_pixel(x, y, a.lerp(b, smoothstep(line - 0.14, line + 0.10, t)).linear_to_srgb())
 
 
 ## The crown of her hat gets a patch of its own in the sheet's lowest quarter (hat_fit.gd CROWN_V): felt with a few large values,

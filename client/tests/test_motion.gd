@@ -168,7 +168,9 @@ func _check_gestures(t) -> void:
 						speakers = speakers and d.y > 0.055 and d.z > 0.14
 					else:
 						out = Vector3(minf(out.x, d.x * (-1.0 if right else 1.0)), maxf(out.y, absf(d.y)), maxf(out.z, d.z))
-						relaxed = relaxed and absf(d.y) < 0.11 and d.z < 0.19 and d.x * (-1.0 if right else 1.0) > 0.14
+						# The satchel takes the place beside her right hip: over the travelling coat that hand rests just before it.
+						var ahead := 0.215 if right and _a.asset_id == "char_elaina" else 0.19
+						relaxed = relaxed and absf(d.y) < 0.11 and d.z < ahead and d.x * (-1.0 if right else 1.0) > 0.14
 						relaxed = relaxed and f.y < h.y - 0.02 and (gp[hb[12]].origin - h).length() > 0.085
 			var tag: String = "%s %s %s" % [_a.asset_id, mode, state]
 			print("[motion] ", tag, " resting hands from the hips (m) ", out, " gap (m) ", closest, " max wrist bend (deg) ", bend, " frames ", samples)
