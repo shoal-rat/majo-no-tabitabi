@@ -6,12 +6,13 @@
 #include "res://render/crown_place.gdshaderinc"
 
 uniform float crown_top = 8.0;            // the crown's upper edge (model)
+uniform vec4 ball = vec4(0.0, 0.0, 0.0, 1e6);      // the middle and radius of the whole body (model): botanical_unseen()
 uniform int season_kind = 2;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
-	if (dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz) < 1e-5) {   // felled
+	if (dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz) < 1e-5 || botanical_unseen(MODEL_MATRIX, ball, VIEW_MATRIX, PROJECTION_MATRIX)) {   // felled, or not in this map
 		VERTEX = vec3(0.0);
 	} else {
 		float sc = length(MODEL_MATRIX[1].xyz), number = CUSTOM0.z, keep = 1.0;

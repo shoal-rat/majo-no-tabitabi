@@ -18,6 +18,7 @@ uniform float climbs = 2.3;                     // m: how far up the stem the mo
 uniform bool close = false;                     // the detailed body, inside reach; else the light one, outside it
 uniform float reach = 0.0;                      // 0: this body shows at every distance
 uniform float size = 1.0;                       // how much more than a common tree (tree_kit.gd stature)
+uniform vec4 ball = vec4(0.0, 0.0, 0.0, 1e6);   // the middle and radius of the whole body (model): botanical_unseen()
 
 varying vec3 v_wp;
 varying vec4 v_misc;   // sky light, height over the foot (m), the tree's number, winter
@@ -33,7 +34,7 @@ void vertex() {
 		bool inside = botanical_distance(CAMERA_POSITION_WORLD - org, M[1], 4) < reach * 0.86;
 		gone = gone || inside != close;
 	}
-	if (gone) {
+	if (gone || botanical_unseen(MODEL_MATRIX, ball, VIEW_MATRIX, PROJECTION_MATRIX)) {
 		VERTEX = vec3(0.0);
 		NORMAL = vec3(0.0, 1.0, 0.0);
 	} else {

@@ -149,6 +149,12 @@ static func mesh(species: String, tier: String) -> ArrayMesh:
 	return _meshes[key]
 
 
+## A ball round all of a body, its cards grown to the full: middle and radius (render/botanical_lod.gdshaderinc).
+static func ball(m: ArrayMesh) -> Vector4:
+	var c := m.custom_aabb.get_center()
+	return Vector4(c.x, c.y, c.z, m.custom_aabb.size.length() * 0.575 + 0.6)
+
+
 ## The triangles of a crown from the outside in, the upper ones a little earlier: the outer cards hide the inner ones from
 ## the sun and from the eye alike, and what is hidden already is never painted.
 static func _outside_in(a: Array, species: String) -> void:
