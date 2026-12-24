@@ -31,7 +31,7 @@ a number of a blow. The name and a ring that runs out stand under her health.
 | brew | of | what it does |
 |---|---|---|
 | 提灯汤 `lamp` | mushroom, glowshroom | after dark a light of 8 m goes with her, moths round it; it counts as light for shades and flowers, and foes see her as they do by day |
-| 夜莓茶 `night` | berry, sunseed | mana comes back at 4 a second without the sun (else 1.6) |
+| 夜莓茶 `night` | berry, sunseed | on her feet mana comes back at 4 a second without the sun (else 1.6) |
 | 冬钓粥 `warm` | fish, rice | 60 health at once; neither frost nor cold takes hold |
 | 泥路羹 `road` | pumpkin, carrot | 20 health; mud, frost and shallow water do not slow her |
 | 猫步茶 `soft` | apple, sunseed | her steps, jumps and landings are heard at a third of the distance |

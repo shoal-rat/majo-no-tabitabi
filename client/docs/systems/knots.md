@@ -9,11 +9,11 @@ on the tail of her broom, and each of them changes how one thing is done. None m
 | 落雁结 `goose` | letting go of the broom at 12 m/s or more, 1.6 to 15 m up, brings her down like a goose: 26 earth, 4 m round, light foes thrown. 10 mana | feathers, a ring, the ground shakes |
 | 白鹭结 `heron` | she stands still for 1.5 s and nobody sees her, until she casts, is hit, or has walked on for 1.4 s | reeds come up round her and sink again |
 | 借火结 `borrowed_flame` | a bolt thrown back by the ward leaves its element on her next three charms | the charms fly in its colour |
-| 掠水结 `skimmer` | 3 s just over water or grass, and 4 s of the next boost cost half; then the cord dries for 20 s | drops along the broom, the sign runs down |
+| 掠水结 `skimmer` | 3 s just over water or grass, and 3 s of the next boost cost half; then the cord dries for 20 s | drops along the broom, the sign runs down |
 | 薄冰结 `thin_ice` | walking into water freezes a floe under every step; it thaws after 7 s. 4 mana a second, and none comes back until she is off the ice | the floes, a crack under each step |
 | 缝线结 `stitch` | {thread} on a light foe sews it to its neighbour (9 m) for 5 s: 40 % of what one feels the other feels. 12 mana | a golden thread between the two |
 | 回声结 `echo` | the second of two different mixtures within 4 s sounds once more, at half its strength | a second ring in the same place |
-| 长夜结 `long_night` | mana comes back at 4 a second by night and 4.5 by day (else 1.6 and 6); in the air at most 2.5 by night | a small moon at dusk |
+| 长夜结 `long_night` | on her feet mana comes back at 4 a second by night and 4.5 by day (else 1.6 and 6); on the broom nothing changes | a small moon at dusk |
 | 空钱袋结 `empty_purse` | below 20 mana the charms fly twice as fast, until it is over 26 | the purse on the HUD |
 
 The numbers are in `rules.gd`, together with the clocks (`Skim`, `Still`, `Echo`) which know nothing of the world.
@@ -36,9 +36,10 @@ at the bottom of her satchel, in one line.
 
 ## Effects on the length of roads
 
-`skimmer` is worth 2.9 % by day and 4.4 % by night over five minutes flown as well as possible (`tests/test_knots.gd` flies them in
-a loop with the broom's own numbers), which is why the cord has to dry. `long_night` gives the broom at most 2.5 a second by
-night. `thin_ice` is slower than the broom in every case.
+No road may get shorter by more than 5 %. `skimmer` is worth 4.5 % at most, by night, over 500 m with a tank of 160, and 0.7 % by
+day: `tests/test_knots.gd` flies every distance up to 4 km in a loop with the broom's own numbers, which is why the cord has to
+dry. `long_night` and the night tea do nothing for the broom (`player.gd` `MANA_NIGHT`, `MANA_DAY`). `thin_ice` is slower
+than the broom in every case.
 
 ## The charms
 

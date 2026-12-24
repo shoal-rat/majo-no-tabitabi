@@ -102,9 +102,9 @@ func _clocks() -> void:
 	for i in 600:
 		k = s.step(1.0 / 60.0, false, false)
 	t.eq(k, 0.5, "and it waits for her")
-	for i in 239:
+	for i in 179:
 		k = s.step(1.0 / 60.0, false, true)
-	t.eq(k, 0.5, "for four seconds of boost")
+	t.eq(k, 0.5, "for three seconds of boost")
 	for i in 3:
 		k = s.step(1.0 / 60.0, false, true)
 	t.eq(k, 1.0, "and no longer")
@@ -135,28 +135,49 @@ func _clocks() -> void:
 	t.ok(not e.heard("conduct", 12.0), "too late is too late")
 
 
-## The longest road with the skimmer against the same one without: a minute's flight wins less than 4 %, by day and by night.
+## No road gets shorter by more than 5 %, whatever its length, flown with the broom's own numbers: by day and by night, with a
+## small tank and a large one, skimming whenever the cord is dry or only when the mana is out.
 func _roads() -> void:
-	for regen: float in [6.0, 1.6]:
-		var gone := []
-		for with in [false, true]:
-			var s := Rules.Skim.new()
-			var mana := 100.0
-			var x := 0.0
-			var tired := false
-			for i in 60 * 300:
-				var b: bool = not tired and mana > 0.5
-				if mana <= 0.5:
-					tired = true
-				elif mana > 15.0:
-					tired = false
-				var due: float = s.step(1.0 / 60.0, not b, b) if with else 1.0
-				mana = clampf(mana + (-Broom.BOOST_MANA * due if b else regen) / 60.0, 0.0, 100.0)
-				x += (Broom.BOOST if b else Broom.CRUISE) / 60.0
-			gone.append(x)
-		t.ok(gone[1] / gone[0] < 1.045, "skimming as well as anybody can for five minutes takes her %.1f %% further (mana %.1f/s)" % [(gone[1] / gone[0] - 1.0) * 100.0, regen])
-	var P2 = P
-	t.ok(P2.NIGHT_ALOFT <= 2.5, "long nights do not lengthen the boost in the air")
+	for regen: float in [P.MANA_DAY, P.MANA_NIGHT]:
+		for tank: float in [100.0, 160.0]:
+			var bare := _flight(regen, tank, false, false)
+			var best := [0.0, 0]
+			for eager in [false, true]:
+				var with := _flight(regen, tank, true, eager)
+				for i in range(1, bare.size()):
+					var wins: float = 1.0 - with[i] / bare[i]
+					if wins > best[0]:
+						best = [wins, (i + 1) * 100]
+			t.ok(best[0] < 0.046, "skimming saves %.1f %% at most, over %d m (mana %.1f a second, %d of it)" % [best[0] * 100.0, best[1], regen, tank])
+
+
+## Seconds to every 100 m of a road of 4 km. eager: she skims for the cord first, whenever it is dry.
+func _flight(regen: float, tank: float, knot: bool, eager: bool) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var s := Rules.Skim.new()
+	var dt := 1.0 / 60.0
+	var mana := tank
+	var speed := Broom.CRUISE
+	var gust := 0.0
+	var x := 0.0
+	var tired := false
+	var i := 0
+	while x < 4000.0:
+		i += 1
+		if mana <= 0.5:
+			tired = true
+		elif mana > 15.0:
+			tired = false
+		var b := not tired and not (eager and s.left <= 0.0 and s.dry <= 0.0)
+		var due: float = s.step(dt, not b, b) if knot else 1.0
+		mana = clampf(mana + (-Broom.BOOST_MANA * due if b else regen) * dt, 0.0, tank)
+		gust = lerpf(1.0 if b else 0.0, gust, exp(-(4.2 if b else 2.4) * dt))
+		var target := Broom.CRUISE + (Broom.BOOST - Broom.CRUISE) * gust
+		speed = lerpf(target, speed, exp(-(0.84 if speed > target else 1.25 + 0.92 * gust) * dt))
+		x += speed * dt
+		if x >= (out.size() + 1) * 100.0:
+			out.append(i * dt)
+	return out
 
 
 func _words() -> void:
@@ -353,6 +374,23 @@ func _each() -> void:
 	# long night
 	await _only("long_night")
 	t.eq([P.mana_night, P.mana_day], [4.0, 4.5], "nights give more, days less")
+	var sky = g.sys("sky")
+	var was: float = sky.hour()
+	sky.set_hour(1.0)
+	await _secs(0.5)
+	var back := []
+	for aloft in [false, true]:
+		if aloft:
+			P.teleport(at + Vector3(0, 12, 0))
+			P.broom.mount()
+			P.set_state("broom")
+		P.mana = 40.0
+		await _secs(1.0)
+		back.append(P.mana - 40.0)
+	t.ok(absf(back[0] - 4.0) < 0.2 and absf(back[1] - P.MANA_NIGHT) < 0.1, "on her feet %.1f a second, on the broom as ever %.1f" % back)
+	P.broom.dismount("ground")
+	P.set_state("ground")
+	sky.set_hour(was)
 	await _only("")
 	t.eq([P.mana_night, P.mana_day], [1.6, 6.0], "without the knot it is as it was")
 	await _goose()

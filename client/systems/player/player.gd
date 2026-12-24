@@ -62,7 +62,8 @@ const PLAYER_LAYER := 2
 ## her (in the springs' space) while she walks, so it never touches her cloth.
 const BROOM_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, 0.05))
 const TWIGS_COL_XF := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, 0.0, -0.82))   # bundle -0.46 … -1.15
-const NIGHT_ALOFT := 2.5        # mana a second by night on the broom, whatever gives her more of it on her feet
+const MANA_NIGHT := 1.6         # mana that comes back in a second without the sun ..
+const MANA_DAY := 6.0           # .. and under it, when it stands high: the broom flies on these, whatever she drank or tied
 const BROOM_COL_PARK := Vector3(0.0, -1000.0, 0.0)
 const LIE_T := 2.8       # s she lies there after a lost fight before she is carried back
 const SINK_T := 2.3      # s from the last breath in deep water to the same
@@ -143,8 +144,8 @@ var safe := Vector3.ZERO
 var safe_t := 0.0
 var swim_t := 0.0
 var wade := false
-var mana_night := 1.6         # mana that comes back in a second without the sun ..
-var mana_day := 6.0           # .. and under it, when it stands high
+var mana_night := MANA_NIGHT  # the same on her feet, where a brew or a knot may change it
+var mana_day := MANA_DAY
 var sure_foot := false        # mud, frost and shallow water do not slow her
 var dead_t := 0.0
 var slide_t := 0.0
@@ -624,8 +625,8 @@ func recalc_gifts() -> void:
 	var F = G.sys("campfire")
 	var K = G.sys("knots")
 	var long: bool = K != null and K.on("long_night")
-	mana_night = 4.0 if long or F != null and F.has("night") else 1.6
-	mana_day = 4.5 if long else 6.0
+	mana_night = 4.0 if long or F != null and F.has("night") else MANA_NIGHT
+	mana_day = 4.5 if long else MANA_DAY
 	sure_foot = F != null and F.has("road")
 
 
@@ -1985,8 +1986,8 @@ func _after_move(dt: float) -> void:
 		var light := 1.0
 		if env and "weather" in env:
 			light = clampf(float(env.weather.get("sunlight", 1.0)) * (1.0 - float(env.weather.get("night", 0.0))), 0.0, 1.0)
-		# (what gives mana by night gives little of it in the air: the roads stay as long as they are)
-		mana = minf(max_mana, mana + maxf(minf(mana_night, NIGHT_ALOFT) if on_broom else mana_night, mana_day * light) * dt)
+		# (what a brew or a knot gives is for her feet: in the air the roads stay as long as they are)
+		mana = minf(max_mana, mana + (maxf(MANA_NIGHT, MANA_DAY * light) if on_broom else maxf(mana_night, mana_day * light)) * dt)
 	# stamina refills on firm ground and on the broom
 	stam.tick(dt, state == "ground" or state == "broom")
 

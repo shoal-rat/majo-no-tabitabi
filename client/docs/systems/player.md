@@ -113,7 +113,7 @@ also sweep into overhangs. The hair and coat still have their own spring contact
   `gliding`, `speed`, `sprinting`, `boosting`, `hp / max_hp`, `mana / max_mana`, `stamina / max_stamina`, `winded`,
   `outfit`, `visual_pos` (render-interpolated), `body`, `actor`, `broom` (`Broom`: `bank`, `skim`, `speed` …),
   `holding` (the loading guard held her this tick). `broom.thrift` (0..1 of what a boost costs, a [knot](knots.md)'s work) and
-  `broom_node()`, where the charms hang. On the broom at most 2.5 mana a second come back by night (`NIGHT_ALOFT`).
+  `broom_node()`, where the charms hang. On the broom mana comes back as it always does (`MANA_NIGHT`, `MANA_DAY`), whatever she drank or tied.
 - Do: `put(p, snap = false)`, `teleport(p, snap = true)`, `rest_place()`, `set_control(on)`, `mount_broom()`, `dismount_broom(reason)`, `toggle_broom()`,
   `take_damage(amount, opts) -> float`, `heal(n)`, `spend_mana(n)`, `add_mana(n)`, `play_action(name, opts)`,
   `await set_outfit(id)`, `revive()`, `respawn()`, `recalc_stats()`.
