@@ -185,7 +185,7 @@ func _fault(where: String, a: String, what: String) -> void:
 func _sane(where: String, a: String) -> void:
 	await R.t.process_frame
 	var fine := func() -> bool:
-		if g.mode == "talk" or R.S.dialogue.active:
+		if g.mode == "talk" or R.S.dialogue.active or ui.ceremony_active:     # a new art has its page when it is quiet, also now
 			ui.input.press("Space")
 		return g.mode == "play" and not P.dead and (P.control or Lens.open()) and Engine.time_scale in [1.0, _pace] and not R.t.paused and not ui.is_open
 	# a scene that begins again is read to its end, however long: what counts is that it goes on
@@ -198,7 +198,7 @@ func _sane(where: String, a: String) -> void:
 			break
 	if not well:
 		_fault(where, a, "the game is not hers again after 40 s: mode %s, control %s, dead %s, time %.2f, page %s, words %s, story busy %s" % [g.mode, P.control, P.dead,
-			Engine.time_scale, ui.is_open, R.S.dialogue.cur.id if R.S.dialogue.active else "-", R.S.busy])
+			Engine.time_scale, _page(), R.S.dialogue.cur.id if R.S.dialogue.active else "-", R.S.busy])
 		if ui.is_open:
 			ui.close_menu()
 			ui._discard_modals()
@@ -212,6 +212,15 @@ func _sane(where: String, a: String) -> void:
 		await frames(10)
 	if P.pos.y < W.height_at(P.pos.x, P.pos.z) - 1.5 and not P.world_is_water(P.pos.x, P.pos.z):
 		_fault(where, a, "under the ground at %s (land %.1f)" % [P.pos.snapped(Vector3.ONE * 0.1), W.height_at(P.pos.x, P.pos.z)])
+
+
+## The page that lies open, by its name.
+func _page() -> String:
+	var m = ui.top_modal()
+	for k in ui.screens:
+		if m != null and ui.screens[k].get("modal") is Dictionary and is_same(ui.screens[k].modal, m):
+			return "%s %s" % [k, ui.screens[k].get("cur")]
+	return str(m.get("node", m.keys())) if m != null else "-"
 
 
 func _back(was: Vector3) -> void:
