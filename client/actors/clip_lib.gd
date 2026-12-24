@@ -237,7 +237,7 @@ static func resting_finger(finger: String, joint: int, right: bool, curl := 1.0)
 	if finger == "Thumb":
 		q = Quaternion.from_euler(REST_THUMB[joint])
 	else:
-		var fan: float = {"Index": -0.050, "Middle": -0.008, "Ring": 0.034, "Little": 0.076}[finger] if joint == 0 else 0.0
+		var fan: float = {"Index": 0.100, "Middle": 0.012, "Ring": -0.072, "Little": -0.150}[finger] if joint == 0 else 0.0      # the four lie together
 		q = Quaternion.from_euler(Vector3(0.0, fan, -deg_to_rad(REST_HAND[finger][joint] * curl)))
 	return Quaternion(q.x, -q.y, -q.z, q.w) if right else q
 

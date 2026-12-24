@@ -429,34 +429,27 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 	sk.set_bone_global_pose(foot, placed)
 
 
-## A long travelling coat has a purse projecting out to the right,
-## whereas the summer shirt opens at the front. Let the hand settle
-## diagonally in front of those hems instead of straight out to the side.
-## Keep a soft elbow by deriving height from the remaining reach.
-func resting_wrist(shoulder: Vector3, right: bool, inhale: float, listening := false) -> Vector3:
+## Both arms hang beside the skirt with a soft elbow. The satchel projects at her right hip, so over the travelling coat that hand
+## settles just before it; the height comes from what the arm's reach leaves.
+func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
 	var h: Vector3
+	# The upper arm and forearm are 408 mm together in each of the player's rigs.
+	var length := 0.392
 	if _wardrobe == "char_elaina":
-		h = Vector3(-0.205, 0.0, 0.1508) if right else Vector3(0.225, 0.0, 0.149)
+		h = Vector3(-0.196, 0.0, 0.203) if right else Vector3(0.262, 0.0, 0.112)
 	elif _wardrobe == "char_elaina_voile":
-		h = Vector3(-0.197, 0.0, 0.113) if right else Vector3(0.198, 0.0, 0.102)
-	elif _wardrobe == "char_elaina_swim_a":
-		h = Vector3(-0.173, 0.0, 0.158) if right else Vector3(0.176, 0.0, 0.162)
+		h = Vector3(-0.198, 0.0, 0.046) if right else Vector3(0.198, 0.0, 0.052)
 	elif _apprentice:
-		h = Vector3(-0.206, 0.0, 0.114) if right else Vector3(0.204, 0.0, 0.110)
+		h = Vector3(-0.212, 0.0, 0.056) if right else Vector3(0.212, 0.0, 0.062)
 	else:
 		h = Vector3(-0.185, 0.0, 0.086) if right else Vector3(0.183, 0.0, 0.062)
-	# Lower the school cuffs beside the pleats. The gown and the
-	# satchel need their full clearance even when listening.
-	if listening and _apprentice:
-		h.z = 0.102 if right else 0.106
+		if _wardrobe == "char_elaina_swim_a":
+			h = Vector3(-0.173, 0.0, 0.158) if right else Vector3(0.176, 0.0, 0.162)
+		length = 0.378 if right else 0.369
 	h.z += 0.006 * inhale
+	length -= 0.0025 * inhale
 	var reach_xz := Vector2(h.x - shoulder.x, h.z - shoulder.z)
-	# Arm length is 408 mm in each of the supplied player rigs. Leave
-	# room for the wrist to yield to the left sleeve and flared skirt.
-	var length := (0.378 if right else 0.369) - 0.0025 * inhale
-	if _wardrobe == "char_elaina":
-		length = (0.3683 if right else 0.362) - 0.0025 * inhale
-	h.y = clampf(shoulder.y - sqrt(maxf(0.0, length * length - reach_xz.length_squared())), -0.035, 0.045)
+	h.y = clampf(shoulder.y - sqrt(maxf(0.0, length * length - reach_xz.length_squared())), -0.045, 0.050)
 	return h
 
 
