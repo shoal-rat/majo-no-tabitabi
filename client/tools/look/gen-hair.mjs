@@ -313,11 +313,12 @@ class Style {
    * far the normals turn across it), taper [from, to] of the width's fall toward the tip, tip width there, root width at
    * the root, rise: the share of its length over which it gets to the full width, wave [mm, turns, phase], tone, depth,
    * gap (mm off the head), cloth (mm off the coat), dense (0..0.9: rows closer toward the tip), hub (the middle its normals lean from, else the head's), free (0..1
-   * of the wind at the tip), hold (weights as if at this point's side), lean: share of the head's own normal
+   * of the wind at the tip), hold (weights as if at this point's side), bared: the depth
+   * it has above the shoulder, where the locks over it part when she bows or runs, lean: share of the head's own normal
    */
   lock(pts, o = {}) {
     const { w = 12, tile = 0, cols = 4, arc = 0.42, fan = 0.95, taper = [0.55, 1], tip = [0.60, 0.62, 0.42, 0.50, 0.66, 0.64, 0.5, 0.4][tile], root = 0.45, rise = 0.24, wave = null, tone = 0.5, depth = 1,
-      gap = 3, cloth = 6, free = 0, lean = 0.36, twist = 0, hub = null, across = [0.012, 0.988], batch = this.locks, v = [0, 1], cut = null, swell = 0, dull = false, thread = false, dense = 0 } = o;
+      gap = 3, cloth = 6, free = 0, lean = 0.36, twist = 0, hub = null, across = [0.012, 0.988], batch = this.locks, v = [0, 1], cut = null, swell = 0, dull = false, thread = false, dense = 0, bared = 0 } = o;
     const rough = curve(pts, 12), out = (q) => (hub ? norm(sub(q, hub)) : this.hull(q));
     const rows = o.rows || clamp(Math.round(rough.length / (o.step || 0.019)), 7, 30);
     const along = (s) => s + dense * s * (1 - s);   // dense: the rows lie closer toward the tip, where a lock curls
@@ -357,7 +358,7 @@ class Style {
         B.p.push(...(thread ? q : p)); B.n.push(...(thread ? t : n));
         const u = flip ? 1 - k / cols : k / cols;
         B.uv.push(mix(u0, u1, u), mix(v[0], v[1], s));
-        B.c.push(tone, thread ? wide * 1000 : depth, dull ? 0 : seed, free * smooth(0.15, 1, s));   // number 0 takes no gloss
+        B.c.push(tone, thread ? wide * 1000 : bared ? mix(depth, bared, smooth(1.22, 1.31, q[1])) : depth, dull ? 0 : seed, free * smooth(0.15, 1, s));   // number 0 takes no gloss
         const bw = this.weigh(p, s, o);
         B.b.push(...bw.map((e) => this.bone(e[0]))); B.w.push(...bw.map((e) => e[1]));
       }
@@ -449,7 +450,9 @@ class Style {
       for (let i = 0; i < B.p.length; i += 3) {
         const p = B.p.slice(i, i + 3), ph = phOf(p), r = len(sub(p, C));
         const room = ph < 75 ? Math.min(ph < 70 ? over(thOf(p), ph) - 0.0065 : 1, ray(C, norm(sub(p, C)), this.body.felt, false) - 0.004) : 1;
-        if (r > room) { const q = add(C, mul(sub(p, C), room / r)); for (let k = 0; k < 3; k++) B.p[i + k] = q[k]; }
+        // but never into the head: below the edge of a hat one sees her crown from behind, and it was bare skin
+        const least = ph < 75 ? this.body.skull.at(thOf(p), ph) + 0.0022 : 0, to = Math.max(Math.min(r, room), least);
+        if (to !== r) { const q = add(C, mul(sub(p, C), to / r)); for (let k = 0; k < 3; k++) B.p[i + k] = q[k]; }
       }
     }
   }
@@ -575,8 +578,8 @@ function her(hat) {
     return L(roll ? curl(pts, turn, roll) : pts, { kind: 'back', chain: chainAt(mix(x0, xe, 0.5)), gap: 3, cloth: 6 + up * 0.35, free: 0.6, dense: 0.35, step: 0.023, ...o });
   };
   const flow = (th) => 0.10 + 0.30 * Math.sin(th * RAD * 1.5);   // where in the wave a lock is, by its place on the head
-  for (let i = 0; i < 10; i++) { const th = mix(80, 280, i / 9), x = Math.sin(th * RAD); long(th, x * 0.165, 0.985 + 0.05 * x * x + S.j(-0.015, 0.015), { lift: 9, cloth: 6, w: 30, tile: 4, depth: 0.05, tone: S.j(0.2, 0.4), cols: 3, curtain: true, taper: [0.75, 1], tip: 0.5, amp: 0.016, turns: 1.05, ph: flow(th), dense: 0 }); }
-  for (let i = 0; i < 10; i++) { const th = mix(78, 282, i / 9) + S.j(-3, 3), x = Math.sin(th * RAD); long(th, x * 0.208, 0.915 + 0.06 * x * x + S.j(-0.02, 0.03), { lift: 15, cloth: 12, w: S.j(24, 28), tile: any(S, [0, 5, 4]), depth: 0.40, tone: S.j(0.25, 0.5), ...WHOLE, taper: [0.78, 1], curtain: true, amp: 0.024, turns: 1.05, ph: flow(th) + S.j(-0.05, 0.05), roll: 0.030, turn: S.R() < 0.7 ? Math.sign(x) || 1 : -(Math.sign(x) || 1) }); }
+  for (let i = 0; i < 10; i++) { const th = mix(80, 280, i / 9), x = Math.sin(th * RAD); long(th, x * 0.165, 0.985 + 0.05 * x * x + S.j(-0.015, 0.015), { lift: 9, cloth: 6, w: 30, tile: 4, depth: 0.05, bared: 0.7, tone: S.j(0.2, 0.4), cols: 3, curtain: true, taper: [0.75, 1], tip: 0.5, amp: 0.016, turns: 1.05, ph: flow(th), dense: 0 }); }
+  for (let i = 0; i < 10; i++) { const th = mix(78, 282, i / 9) + S.j(-3, 3), x = Math.sin(th * RAD); long(th, x * 0.208, 0.915 + 0.06 * x * x + S.j(-0.02, 0.03), { lift: 15, cloth: 12, w: S.j(24, 28), tile: any(S, [0, 5, 4]), depth: 0.40, bared: 0.85, tone: S.j(0.25, 0.5), ...WHOLE, taper: [0.78, 1], curtain: true, amp: 0.024, turns: 1.05, ph: flow(th) + S.j(-0.05, 0.05), roll: 0.030, turn: S.R() < 0.7 ? Math.sign(x) || 1 : -(Math.sign(x) || 1) }); }
   for (const [th, xe, low, w, tone, roll, turn] of [[84, 0.196, 1.040, 17, 0.55, 0.046, 1], [99, 0.232, 0.945, 22, 0.9, 0.056, 1], [116, 0.190, 0.888, 24, 0.6, 0.050, 1], [133, 0.144, 0.925, 21, 0.95, 0.040, 1], [150, 0.100, 0.872, 25, 0.62, 0.048, 1],
     [167, 0.046, 0.905, 22, 0.92, 0.038, -1], [181, -0.004, 0.868, 25, 0.6, 0.044, -1], [195, -0.052, 0.905, 22, 0.95, 0.040, -1], [211, -0.106, 0.875, 25, 0.64, 0.050, -1], [228, -0.150, 0.925, 21, 0.92, 0.040, -1],
     [245, -0.196, 0.885, 24, 0.6, 0.052, -1], [261, -0.238, 0.955, 22, 0.9, 0.058, -1], [276, -0.200, 1.048, 17, 0.55, 0.046, -1]]) {
