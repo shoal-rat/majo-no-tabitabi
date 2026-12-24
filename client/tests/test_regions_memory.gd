@@ -29,6 +29,8 @@ func run(t_) -> void:
 	_loaded_lists()
 	await _hamlet()
 	_days()
+	_guests()
+	_dusk()
 	sky.set_hour(hour)
 	g.mode = mode
 	sv.state = kept
@@ -162,6 +164,36 @@ func _days() -> void:
 
 
 ## Beasts that keep their hours come by the sun's clock.
+func _guests() -> void:
+	var p = _come("glass_flats")
+	var kept: Array = p._guests
+	var her := Vector3(p.TREE.x, 2.0, p.TREE.y)
+	var near := PackedVector2Array([Vector2(her.x + 30.0, her.z)])
+	sky.set_hour(23.0)
+	p._guests = [["glowmoths", near, 19.0, 5.0, null, 0.0], ["cranes", near, 5.5, 19.0, null, 0.0]]
+	p._guest_t = 0.0
+	p.call_guests(0.5, her)
+	t.ok(p._guests[0][5] > 0.0, "at eleven at night the glowmoths are called")
+	t.ok(p._guests[1][5] <= 0.0, "and the cranes are not")
+	p._guests = kept
+	sky.set_hour(12.0)
+
+
+func _dusk() -> void:
+	var p = _come("cinder_crown")
+	var was: float = sky.info.get("dusk", 0.0)
+	var night: float = sky.weather.get("night", 0.0)
+	sky.weather["night"] = 0.0
+	sky.info["dusk"] = 0.0
+	p.drift(0.1)
+	t.eq(p._night_, 0.0, "by day the wells are only warm")
+	sky.info["dusk"] = 1.0
+	p.drift(0.1)
+	t.ok(p._night_ > 0.3, "at dusk their light is on the steam already (%.2f)" % p._night_)
+	sky.info["dusk"] = was
+	sky.weather["night"] = night
+
+
 ## She has played half a phrase and stands there: the sea says it again.
 ## The sleeper she left behind waits by its flower until she comes there on foot.
 ## The tower falls, goes under and rocks itself quiet in one movement.

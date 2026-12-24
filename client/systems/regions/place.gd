@@ -455,7 +455,7 @@ func call_guests(dt: float, her: Vector3) -> void:
 	var sky = G.sys("sky")
 	if small == null or sky == null:
 		return
-	var hour: float = sky.weather.get("hour", 12.0)
+	var hour: float = sky.hour()
 	for g: Array in _guests:
 		if g[4] != null and small.groups.has(g[4]):
 			continue
