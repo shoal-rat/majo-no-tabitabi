@@ -611,10 +611,11 @@ static func _begin(R, id: String) -> void:
 				off = o
 				break
 		await R.go(p + off, {"walk": true, "r": 1.2, "done": R._story_offered})
-	var offered: bool = await R.until(func(): return I.current != null, 4.0)
+	var asked := func() -> bool: return I.current is Dictionary and int(I.current.get("priority", 0)) >= 0   # a tip of the journal's is no answer
+	var offered: bool = await R.until(asked, 4.0)
 	if not offered:
 		await R.place(p + Vector3(0.6, 0.0, 0.6))
-		offered = await R.until(func(): return I.current != null, 2.0)
+		offered = await R.until(asked, 2.0)
 	R.ok(offered, "%s: interact offered at %s (she is at %s)" % [id, p, R.P.pos])
 	R.inp.sim_tap("interact")
 	await R.f(3)

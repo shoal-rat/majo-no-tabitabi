@@ -78,11 +78,28 @@ func _hook() -> void:
 		await _between()
 	elif not A.cuts.is_empty():
 		_busy = true
-		if await A.inside("%s/%s" % [R.quest(), R.step()]):
+		var id: String = R.step()
+		if await A.inside("%s/%s" % [R.quest(), id]):
 			R.tries.clear()               # a scene of eight talks may be left sixteen times
+			await _again(id)
 		_busy = false
 	elif g.mode == "play" and P.control and not R.S.dialogue.active and not todo.is_empty():
 		await _within()
+
+
+## The journey is hers again after a cut: she goes back to whoever had the word and asks, as a player does. The route's hands, still
+## in the middle of the scene, find it going on.
+func _again(id: String) -> void:
+	await A.wait(0.8)                     # a scene that begins by itself has begun by now
+	var free := func() -> bool: return R.step() == id and g.mode == "play" and P.control and not R.S.busy and not R.S.dialogue.active
+	if not free.call() or not (R.S.current() is Dictionary):
+		return
+	var at: Vector3 = R.S.target(R.S.current())
+	if not R._story_offered() and at != Vector3.ZERO:
+		await A._back(at + Vector3(0, 0, 1.6))
+	if await A.until(R._story_offered, 2.0) and free.call():
+		R.inp.sim_tap("interact")
+		await A.frames(3)
 
 
 ## In a scene that waits for her hands (toast over a fire, a tray of cups, the tables to listen at): everything out of `todo` once.
