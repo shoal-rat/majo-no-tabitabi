@@ -988,7 +988,7 @@ function parted(seed, low, full, grey = false) {
   M([[40, 50, 7], [31, 38, 22], [16, 42, 28], [2, 57, 24], [-9, 73 + D, 13]], 15, 0.5);
   M([[37, 58, skin(58) + 0.6], [31, 48, 19], [21, 48, 24], [11, 58, 21], [3, 69 + D * 0.8, 13]], 11.5, 0.75, { root: 0.2 });
   // along the bottom of the parting, as light as its two sides: the dark cap looked out between their roots like a crack
-  for (const [a, b, c, tone] of [[36, 42, 52, 0.6], [43, 52, 66, 0.75]]) L([[a, 58, skin(58) + 0.5], [a + 1, 47, 11], [b, 34, 13], [c, 22, 14], [c + 34, 13, 13], [c + 120, 18, 12]], { w: 11, cols: 4, tile: 5, tone, depth: 0.9, root: 0.2, rise: 0.1, taper: [0.7, 1], tip: 0.4, lean: 0.7, dull: true });
+  for (const [a, b, c, tone] of [[36, 42, 52, 0.6], [43, 52, 66, 0.75]]) L([[a, 58, skin(58) + 0.5], [a + 1, 47, 11], [b, 34, 13], [c, 22, 14], [c + 26, 15, 12]], { w: 11, cols: 4, tile: 5, tone, depth: 0.9, root: 0.2, rise: 0.1, taper: [0.7, 1], tip: 0.4, lean: 0.7, dull: true });
   // over the parting to the side
   M([[52, 26, 8], [74, 28, 20], [94, 50, 19], [104, 77, 11]], 16, 0.8);
   M([[44, 42, 8], [54, 36, 20], [72, 44, 22], [85, 62, 17], [91, 84, 8]], 14.5, 0.4);
