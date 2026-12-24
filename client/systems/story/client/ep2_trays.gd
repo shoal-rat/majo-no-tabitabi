@@ -50,11 +50,7 @@ static func _deliver(S, id: String, ok: Callable) -> void:
 	var row: Array = TRAYS[id]
 	var to: Vector3 = S.anchor(row[0])
 	var T := _tray()
-	var st := {"cups": [], "fell": int(X.lget("cups", 0)), "prev": Vector3.INF, "acc": Vector3.ZERO, "tp": Vector3.INF,
-		"tv": Vector3.ZERO, "slid": 0.0, "given": false}
-	for k in CUPS:
-		var a := TAU * k / CUPS + 0.5
-		st.cups.append({"o": Vector2(cos(a), sin(a)) * 0.15, "v": Vector2.ZERO, "on": true, "node": T.cups[k]})
+	var st := _laid(T, int(X.lget("cups", 0)))
 	if stg:
 		stg.tray_target(to)
 	X.coach("tray.cups", {"n": CUPS, "of": CUPS}, 3.0)
@@ -63,7 +59,7 @@ static func _deliver(S, id: String, ok: Callable) -> void:
 		var dt := maxf(G.get_process_delta_time(), 1.0 / 240.0)
 		var P = X.player()
 		if P:
-			_tick(st, T, P, dt)
+			_swing(st, T, P.pos + Vector3(0, 0.9, 0), dt)
 		await G.frame
 	X.unhot(hot)
 	if stg:
@@ -93,10 +89,35 @@ static func _deliver(S, id: String, ok: Callable) -> void:
 	await X.say("c_e2_tray_end", {"npc": "innkeeper"})
 
 
-## One frame of the tray: it swings under her (a damped spring), its acceleration slides the cups; a cup past the rim
-## falls (or, after five, stops there).
-static func _tick(st: Dictionary, T: Dictionary, P, dt: float) -> void:
-	var hand: Vector3 = P.pos + Vector3(0, 0.9, 0)
+## The tray laid: three cups on it, `fell` of them lost on the trips before.
+static func _laid(T: Dictionary, fell: int) -> Dictionary:
+	var st := {"cups": [], "fell": fell, "prev": Vector3.INF, "acc": Vector3.ZERO, "tp": Vector3.INF, "tv": Vector3.ZERO,
+		"slid": 0.0, "given": false}
+	for k in CUPS:
+		var a := TAU * k / CUPS + 0.5
+		st.cups.append({"o": Vector2(cos(a), sin(a)) * 0.15, "v": Vector2.ZERO, "on": true, "node": T.cups[k]})
+	return st
+
+
+## One frame of the tray, in steps of 1/60 s along the way her hand has come: a frame that takes long (a street that comes in)
+## throws no cup off, and when she is put somewhere else the tray goes with her. `gust`: what the wind pulls at it (m/s²).
+static func _swing(st: Dictionary, T: Dictionary, hand: Vector3, dt: float, gust := Vector3.ZERO) -> void:
+	var from: Vector3 = st.get("hand", hand)
+	st["hand"] = hand
+	if from.distance_to(hand) > 4.0 + 60.0 * dt:
+		for k in ["tp", "prev"]:
+			if st[k] != Vector3.INF:
+				st[k] += hand - from
+		from = hand
+	var n := clampi(ceili(dt * 60.0 - 0.01), 1, 30)
+	for i in n:
+		st.tv = (st.tv as Vector3) + gust * (dt / n)
+		_tick(st, T, from.lerp(hand, float(i + 1) / n), dt / n)
+
+
+## It swings under her (a damped spring), its acceleration slides the cups; a cup past the rim falls (or, after five, stops
+## there).
+static func _tick(st: Dictionary, T: Dictionary, hand: Vector3, dt: float) -> void:
 	var want := hand - Vector3(0, HANG, 0)
 	if st.tp == Vector3.INF:
 		st.tp = want

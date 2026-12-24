@@ -152,6 +152,8 @@ func sail(dt: float) -> void:
 		if water:
 			water.wake(_keel.global_position, 0.35 + 0.08 * absf(_v))
 	if _riding:
+		if P.control and G.mode == "play":        # somebody spoke to her on the way: she still sits
+			P.set_control(false)
 		P.set_pos(_keel.to_global(SEAT))
 		P.vel = Vector3.ZERO
 		P.yaw = _yaw

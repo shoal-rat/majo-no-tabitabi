@@ -57,7 +57,13 @@ func _init(c) -> void:
 	G.on("enemy:killed", _on_killed)
 	G.on("player:died", _on_died)
 	if G.has_signal("mode_changed"):
-		G.mode_changed.connect(func(m): if m != "play": _end_slow())   # a menu over a slow beat: time back to 1 at once
+		G.mode_changed.connect(_mode)      # (a method, not a lambda: the hub outlives the journey, a lambda would keep this alive)
+
+
+## A menu over a slow beat: time back to 1 at once.
+func _mode(m: String) -> void:
+	if m != "play":
+		_end_slow()
 
 
 func is_active() -> bool:

@@ -15,6 +15,11 @@ static var _table := {}
 static var _worn := {}   # "material:person" -> ShaderMaterial
 
 
+## A new journey: whoever still wears a face keeps it, the others go with the journey they were made for.
+static func let_go() -> void:
+	_worn.clear()
+
+
 static func table() -> Dictionary:
 	if _table.is_empty():
 		_table = JSON.parse_string(FileAccess.get_file_as_string(TABLE))

@@ -51,6 +51,7 @@ func setup(quality: String) -> void:
 		_cover.append(float(plants.cover))
 	_material = ShaderMaterial.new()
 	_material.shader = SURFACE
+	_material.set_shader_parameter("look_noise", preload("res://render/tex/noise4.png"))
 	_material.set_shader_parameter("reach", 28.0 if _tier == 1 else 49.0 if _tier == 2 else 76.0)
 	for i in TYPES:
 		_surfaces.append(Plants.new().make(i))

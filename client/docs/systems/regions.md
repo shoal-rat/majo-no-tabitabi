@@ -10,6 +10,7 @@ relief that replaces it. It is data, made by a generator; nothing in `assets/wor
     node tools/map/gen-banks.mjs                                   how far a river is: gravel, mud, damp ground (4 s)
     node tools/map/gen-trails.mjs [--preview=<file.ppm>]           the footpaths, finger posts, the places' floors (2 s)
     node tools/map/gen-woods.mjs                                   where the trees stand (docs/systems/woods.md)
+    python3 tools/map/gen-boughs.py                                trees whose boughs hang across a footpath: left out
     tools/map/bake.sh                                              the pause map's picture
 
 Run them in that order after any change; each reads what the one before wrote. All are deterministic.
@@ -125,10 +126,10 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 |---|---|
 | `part(name, {from, to, finish, shadow})` | a kit (`systems/world/wonder_mesh.gd`): one mesh, one draw, filled in world coordinates |
 | `surface(name, arrays, {…})` | ready-made arrays |
-| `sow(name, mesh, rows, {to, cell, lite, fine})` | many copies of a small mesh, in cells of `cell` m; a cell stands in the world only while the eye is within `to` + 24 m of it (`open_cells`, asked every 0.2 s). `lite`: a plainer mesh that takes over beyond `fine` m. `show_sown(name, shown)` lights or hides them by the hour |
+| `sow(name, mesh, rows, {to, cell, lite, fine})` | many copies of a small mesh, in cells of `cell` m; a cell stands in the world only while the eye is within `to` + 24 m of it (`open_cells`, asked every 0.2 s). `lite`: a plainer mesh that takes over beyond `fine` m, at that very distance: a margin on both sides of the border would keep both away from whoever arrives inside it (the engine asks more of an instance that is not shown yet). `show_sown(name, shown)` lights or hides them by the hour |
 | `Forms` (`forms.gd`) | hut, steps, bench, parasol, path_lamp, signpost, punt, stepping stones, and the colours they share |
 | `Talus` (`talus.gd`) | what has fallen from a wall: a slope along its foot that covers the tents where a cliff drops a whole step of the 2 m height grid; it takes a line before the wall, follows the foot by itself, sinks into the ground where the wall leaps back or forth (none hangs across a bend), and says where the foot runs (`feet`) for blocks and ferns. `stone`: its upper edge lies uneven and grows turf in patches; clay (the Slot, the Blue Spring) keeps one line and grows none |
-| `solid…`, `solid_faces` | collision of the near part, asked for in `near()` (set in one a frame) or `wake()`; not in `far()`, which nobody touches |
+| `solid…`, `solid_hull`, `solid_faces` | collision of the near part (`solid_hull` takes the corners of one block, `solid_faces` triangles), asked for in `near()` (set in one a frame) or `wake()`; not in `far()`, which nobody touches |
 | `pool(x, z, r, level)` | still water at its own height |
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
 | `guests(kind, spots, from, to)` | small life that belongs here: cranes, dragonflies, frogs, glowmoths, gulls … by the clock |
@@ -256,7 +257,10 @@ door, a well, a boat's name board and a hopscotch; a cast of wind or two hands u
 half door knows what each was; when all five have been told of, lamps burn at night in the windows under water.
 
 **碎星冰湖, the Calf Water** (`places/calf_water.gd`, `ice.gd`, `render/{glacier_ice,clear_ice,aurora}.gdshader`,
-`render/cold_shore.gdshaderinc`): behind the Frostwatch a glacier comes down to the sea. The generator gives its back
+`render/cold_shore.gdshaderinc`): behind the Frostwatch a glacier comes down to the sea. Snow lies over the black sand: here it
+comes down to the wash, there it leaves a broad black beach with the sea's stones in it. Close by it is packed in thin plates that
+lie over each other down the wind, with torn rims, and the footpath through it is full of prints (`tr_snow` in
+`render/terrain_body.gdshaderinc`, for all snow one can stand on). The generator gives its back
 (`ice`, an ellipse the ground's shader paints as firn); the front is built on the outline of that ground: `_trace()` walks out
 from the glacier's middle degree by degree, `_wall()` sets hewn blocks along it, none flush with the next, `_arch()` lets
 some of them reach 90 m out into the lagoon (`ARCH`: the deck one walks on, the underside one flies under). Where the rock stands
@@ -372,7 +376,7 @@ two heights that nothing else knows. A script overrides `begun()`, `settle_in()`
 
 Five bare hilltops carry a tor, each with a silhouette of its own that is seen from two valleys away: a castle, a pile that is
 widest at the top, a ship's bow, a nest and a sleeper (`logan_1` to `logan_5`, `places/logan.gd`; blocks from
-`forms.gd sack()`). Beside each lies a stone of some fifty tons on one point. A push or a gust sets it rocking and it knocks its
+`forms.gd sack()`, solid as the hull of their corners: `solid_hull`). None stands within 20 m of a page's trial. Beside each lies a stone of some fifty tons on one point. A push or a gust sets it rocking and it knocks its
 own number, one to five (`logan_knock`); rings on the ground show the count to whoever plays without sound. They wake only in
 the order of their numbers, one after the other over as many days as she likes, and a wrong one just goes back to sleep. A
 woken one gets a wide ring of flowers for good and counts itself at sunset. Learned from the Logan Rock of Treen and the

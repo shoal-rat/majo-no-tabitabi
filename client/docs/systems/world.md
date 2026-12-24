@@ -274,6 +274,31 @@ obsolete cathedral strips. `tests/test_city_contacts.gd` queries the live physic
 supports, at both water levels in the east, from 24 directions around the dome and across the district details.
 The samples test clearance and support. Small fittings, textiles and fully scripted camera moves need visual review.
 
+## The country's landmarks
+
+What the bake draws of the landmarks outside the towns (falls and tors, dry walls, haystacks, the aqueduct, ruins, piers) has
+hardly a solid. `data/shells/<chunk>.bin` holds their hard faces (a 32-bit count, then the deflated float32 triangles in world
+metres), and `<chunk>_more.bin` those of the details the client adds (`countryside.gd`: trestles, hives, stacks, the mills'
+galleries), left out on low, where these are not drawn. `bake_fixes.gd` joins them to the chunk's collision shell. After a world
+bake or a change to a landmark: `tools/world/country_faces.gd` (headless, writes the details' triangles), then
+`tools/world/shells.py` (`--list=<chunk>` prints the pieces it keeps and drops; cloth, leaves and what is too small to stop
+anybody go). `tests/test_bake_fixes.gd` sends a ray at one landmark of each kind. The boulders of the wonders over 0.6 m
+(`wonder_mesh.gd shard`) are solid by themselves.
+
+## Sweeps that look for faults
+
+All headless and read-only, usage in their headers; the places come from `tools/audit/stands.gd` (about 900: regions and their
+spots, sites, camps, byways, signs, landmarks).
+
+| tool | looks for |
+|---|---|
+| `wander.gd` | plays badly, with the real keys: where she is held, inside something, under the land, moved, the lens in a solid |
+| `things.gd` | what is drawn against what is solid: walked through, invisible, no floor; `--lens` the follow camera |
+| `people.gd` | the cast at every step, the byways' people, the travellers: in the air, sunk, in a wall, in each other |
+| `talks.gd` | the shots of every conversation from three sides: the lens in something, a face behind something |
+| `boost.gd` | hurried flights over the island: what comes or goes before her eyes, ground that does not carry |
+| `hanging.py` | from the triangles of `things.gd --dump`: what hangs in the air or has sunk |
+
 ## Clipping audit
 
 `tools/audit/clip_audit.gd` (headless, read-only; usage in its header) walks the 167 chunks in 3×3 windows with its
@@ -335,6 +360,9 @@ The baked world is generated, so the client corrects it at load (systems/world);
   so do the pillars of the three fountains and the flower pots at the doors of the home town and the flower lane. A row
   with `drop` takes the bake's own box away where its thing was cut. The banner poles and pots that
   `systems/world/place_detail.gd` adds at build time carry their solids themselves.
+- `roofs`: `{chunk: [{at: [x, z], ridge, slope, over: [side, eaves] | top, why}]}`. The bake gives a country house one box up to
+  the middle of its roof. The box ends at the eaves here and the two slopes and gables are faces, so that she lands on what is
+  drawn; `top` sets the height of a flat one (the gate's towers).
 - `own`: tags of baked cylinders that are left out. The puzzles of the wilds build their chest, heap, thicket, lantern,
   wheel and beacon with a solid of their own and take it away when it is broken, burnt or flown; the bake's copy stayed
   behind as an invisible wall round the chest.

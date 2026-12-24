@@ -512,8 +512,8 @@ func _water_at(pos: Vector3, r: float) -> void:
 		_bud.scale = Vector3.ONE * 0.1
 		create_tween().tween_property(_bud, "scale", Vector3.ONE, 1.0).set_delay(0.5)
 	X.fx("hit_water", b, {"count": 8, "power": 0.4})
-	await X.wait(1.4)
-	await X.say("c_e3_herbs", {"npc": "e3Child", "still": true})
+	if not await X.wait(1.4) or not await X.say("c_e3_herbs", {"npc": "e3Child", "still": true}):
+		return
 	_herbing = false
 	X.S.save()
 

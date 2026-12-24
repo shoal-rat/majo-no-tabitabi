@@ -29,6 +29,7 @@ var _gone := -1.0
 var _good := 0
 var _there := false
 var _mm: MultiMesh
+var _leaf: StandardMaterial3D
 var _leaves: MultiMeshInstance3D
 var _streaks: MultiMeshInstance3D
 var _hit_n := 0
@@ -130,14 +131,19 @@ func begun() -> void:
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_colors = true
-	var q := QuadMesh.new()
-	q.size = Vector2(0.24, 0.13)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = 1.0
-	q.material = mat
-	_mm.mesh = q
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.18, 0, 0), Vector3(-0.03, 0.09, 0.03), Vector3(0.18, 0, 0), Vector3(-0.03, -0.09, 0.03)])
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var leaf := ArrayMesh.new()
+	leaf.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	_leaf = StandardMaterial3D.new()                         # unlit: seen against the sun they must not be black
+	_leaf.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_leaf.vertex_color_use_as_albedo = true
+	_leaf.vertex_color_is_srgb = true
+	_leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
+	leaf.surface_set_material(0, _leaf)
+	_mm.mesh = leaf
 	_mm.instance_count = LEAVES
 	for i in LEAVES:
 		_mm.set_instance_color(i, [Color("8fae4f"), Color("d6a640"), Color("c86f3a"), Color("f0e6c4")][i % 4])
@@ -150,8 +156,8 @@ func begun() -> void:
 	var s := MultiMesh.new()
 	s.transform_format = MultiMesh.TRANSFORM_3D
 	var bar := BoxMesh.new()
-	bar.size = Vector3(0.028, 0.028, 1.9)
-	bar.material = Props.glow(Color("eafff2"), 1.0, {"alpha": 0.42})
+	bar.size = Vector3(0.04, 0.04, 1.9)
+	bar.material = Props.glow(Color("eafff2"), 1.0, {"alpha": 0.5})
 	s.mesh = bar
 	s.instance_count = STREAKS
 	_streaks = MultiMeshInstance3D.new()
@@ -206,6 +212,8 @@ func _blow(quiet := false) -> void:
 	_there = r[2]
 	_gone = 0.0
 	_hit_n = 1
+	var w = G.sys("weather")
+	_leaf.albedo_color = Color.WHITE.lerp(Color(0.34, 0.38, 0.52), float(w.state.night) if w else 0.0)
 	_leaves.visible = true
 	_streaks.visible = true
 	sound("gust", _way[0], 0.4 if quiet else 0.9, 1.1)
@@ -301,5 +309,6 @@ func sleep() -> void:
 	_boards.clear()
 	_wheel = null
 	_mm = null
+	_leaf = null
 	_leaves = null
 	_streaks = null

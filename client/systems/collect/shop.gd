@@ -10,7 +10,7 @@ extends RefCounted
 ##                                  other row of data/shops.json; kept in the save. drop_stock(id, key) takes it away
 ##   day() -> int                   the game day; it turns at dawn, when the shelves are filled again
 ## A row: {item | up | news, price, n (portions a day, none = any number), key}. {dish: [ids]} is one of them, by day.
-## Saved in state.shop, every field optional: {day, sold: {"shop.key": n}, extra: {shop: {key: row}}, met, fed}.
+## Saved in state.shop, every field optional: {day, sold: {"shop.key": n}, knot (bought today), extra: {shop: {key: row}}, met, fed}.
 
 const DAY := 1440.0            # s of the sky's clock in one round of the sun
 const DAWN := 0.85             # the sun's angle at clock 0 (sky.gd): the count turns when the angle passes 0
@@ -73,6 +73,7 @@ func state() -> Dictionary:
 	if settled and d != was and d != was - 1:
 		s["day"] = d
 		s["sold"] = {}
+		s.erase("knot")
 	if not (s.get("sold") is Dictionary):
 		s["sold"] = {}
 	return s
@@ -139,13 +140,13 @@ func stock(id: String) -> Array:
 			row = row.duplicate()
 			row["item"] = all[posmod(day(), all.size())]
 			row.erase("dish")
-		if row.has("knot"):                      # the one she lacks today (systems/knots)
+		if row.has("knot"):                      # one she lacks (systems/knots); what she bought today stays on his cloth
 			var K = G.sys("knots")
-			var lacks: String = K.for_sale(day()) if K else ""
-			if lacks == "":
+			var it: String = state().get("knot", K.for_sale(day())) if K else ""
+			if it == "":
 				continue
 			row = row.duplicate()
-			row["knot"] = lacks
+			row["knot"] = it
 			row["price"] = K.price()
 		var k := key_of(row)
 		if k == "" or seen.has(k) or (row.has("item") and not C.ITEMS.has(row.item)):
@@ -185,9 +186,9 @@ func view(id: String, r: Dictionary) -> Dictionary:
 			v["out_text"] = G.t("client.shop.betterInCity")
 		return v
 	if r.has("knot"):
-		v.merge({"name": G.t("knots.%s.name" % r.knot), "desc": G.t("knots.%s.does" % r.knot), "icon": "thread", "tells": true})
+		v.merge({"name": G.t("knots.%s.name" % r.knot), "desc": G.t("knots.%s.does" % r.knot), "icon": "thread", "says": "knot"})
 	elif r.has("news"):
-		v.merge({"name": G.t("client.shop.news.name"), "desc": G.t("client.shop.news.desc"), "icon": "news", "tells": true,
+		v.merge({"name": G.t("client.shop.news.name"), "desc": G.t("client.shop.news.desc"), "icon": "news", "says": "news",
 			"out_text": G.t("client.shop.news.told")})
 		if C.pedlar and C.pedlar.treat():
 			v.price = 0
@@ -245,6 +246,7 @@ func buy(id: String, key: String) -> bool:
 		elif r.has("knot"):
 			if not G.sys("knots").give(str(r.knot)):
 				return false
+			state()["knot"] = str(r.knot)
 		else:
 			sv.add_item(str(r.item), 1)
 		if int(v.price) > 0:

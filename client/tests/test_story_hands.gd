@@ -3,17 +3,21 @@ extends RefCounted
 ## is fast, is far away, does things in another order.
 ##   chapter one    a breakfast left in the middle counts once · the rain waits while she is away · the porch stays as she
 ##                  has cleared it · father's newspaper is there whenever father is · a flight's way back over its first marks
-##   chapter two    the book by the first fire is the one she packed · the children's chase to its end · the neighbour from
-##                  the roof window stays away · the applicant walks off · the mock exam's end finds her on the grass
+##   chapter two    a branch for the first fire flung down the road · the book there is the one she packed · the children's
+##                  chase to its end · the neighbour from the roof window stays away · the applicant walks off · a tray of cups
+##                  through a frame that takes long · the mock exam's end finds her on the grass · hours gone by before a
+##                  scene of the night, of the evening
 ##   chapter three  the crown's and the brazier's last words left in the middle · one gust, one scene · what is hidden is not
 ##                  in the way · a flower brought on the broom, high up · ice at the window before anybody has asked · who
-##                  walks, walks
+##                  walks, walks · closed in the middle of the girl's joy, of the child's words, of the night at the inn, of
+##                  a cast that has just landed
 
 const Route := preload("res://tests/story/route.gd")
 const Stage1 := preload("res://systems/story/client/ep1_stage.gd")
 const Chores := preload("res://systems/story/client/ep1_04.gd")
 const Lib2 := preload("res://systems/story/client/ep2_lib.gd")
 const Gate := preload("res://systems/story/client/ep2_gate.gd")
+const Trays := preload("res://systems/story/client/ep2_trays.gd")
 const FILE_TIMEOUT := 1500.0
 
 var t
@@ -48,17 +52,21 @@ func run(tt) -> void:
 	await _porch()
 	await _paper()
 	await _flight()
+	await _branch()
 	await _book()
 	await _hatch()
 	await _applicant()
 	await _chase()
+	_tray()
 	await _mock()
+	await _light()
 	await _crown()
 	await _favourite()
 	await _queue()
 	await _gust()
 	await _window()
 	await _brazier()
+	await _closed()
 	await _solid()
 	g.off("dialogue:start", note)
 	R.inp.sim_release_all()
@@ -200,6 +208,23 @@ func _flight() -> void:
 
 # ---- chapter two --------------------------------------------------------------------------------------------------------
 
+func _branch() -> void:
+	await _to("mages", "c_e2_campFire")
+	var ring: Vector3 = S.anchor("c_e2_fireRing")
+	await _on_foot(ring + Vector3(0, 0, 1.6))
+	S.interact()
+	var craft = g.sys("craft")
+	var lying := func() -> Array: return craft.parts_near(ring, 14.0).filter(func(p): return str(p.type) == "log_short")
+	await _quiet(func(): return not S.dialogue.active and lying.call().size() == 3, 40.0)
+	t.eq(lying.call().size(), 3, "three dry branches round the camp")
+	lying.call()[0].global_position = ring + Vector3(60, 8, 0)
+	await R.f(3)
+	t.eq(lying.call().size(), 2, "one is flung down the road")
+	await R.wait(3.0)
+	t.eq(lying.call().size(), 3, "… and lies where it lay at first again")
+	_again()
+
+
 func _book() -> void:
 	var XT = load("res://tests/test_story_x_ep2.gd")
 	for book in ["herbs", null]:
@@ -303,6 +328,67 @@ func _mock() -> void:
 	t.ok(R.step() != "c_e2_mock", "the exam is over")
 
 
+## A step waits while she sleeps by a fire or is about elsewhere: its scene has the light its words speak of.
+func _light() -> void:
+	var B = g.sys("byways")
+	var sun := func() -> float: return fposmod(S.beats._angle_now(), TAU)
+	var spoken := func() -> bool: return S.dialogue.active
+	await _to("mages", "c_e2_mossPatch")
+	await R.wait(1.5)
+	await B.rest(9.0)
+	t.ok(sun.call() < 2.0, "she has slept until the forenoon (%.2f)" % sun.call())
+	await _on_foot(S.target(S.current()) + Vector3(0.6, 0, 0.6))
+	S.interact()
+	t.ok(await R.until(spoken, 10.0) and sun.call() > 3.9 and sun.call() < 4.6, "the roofs lie in the moonlight they speak of (%.2f)" % sun.call())
+	_again()
+	await _to("mages", "c_e2_innHatch")
+	await R.wait(1.5)
+	await B.rest(2.0)
+	await _on_foot(S.target(S.current()) + Vector3(0.6, 0, 0.6))
+	var late: float = sun.call()
+	S.interact()
+	await R.wait(2.0)
+	t.ok(S.busy and absf(sun.call() - late) < 0.1 and late > 3.3, "an evening two hours on goes on (%.2f, was %.2f)" % [sun.call(), late])
+	_again()
+	await _to("flowers", "c_e3_dusk")
+	await R.wait(1.5)
+	await B.rest(13.0)
+	t.ok(sun.call() < 1.5, "and again until the forenoon (%.2f)" % sun.call())
+	await _on_foot(S.anchor("c_e3_brazier") + Vector3(0, 0, 3.0))
+	t.ok(await R.until(func(): return S.dialogue.active and said.has("c_e3_dusk"), 20.0) and sun.call() > 2.9 and sun.call() < 3.3, "the flowers are burnt in the evening (%.2f, %s)" % [sun.call(), said])
+	_again()
+
+
+## Three cups under the broom, flown as smoothly as one can: the machine may hold its breath, only a hard stop throws them.
+func _tray() -> void:
+	var T: Dictionary = Trays._tray()
+	var st: Dictionary = Trays._laid(T, 0)
+	var on := func() -> int: return st.cups.filter(func(c): return c.on).size()
+	var way := {"at": S.anchor("c_e2_kitchen") + Vector3(0, 12, 0), "speed": 0.0}
+	var fly := func(sec: float, dt: float) -> void:
+		var left := sec
+		while left > 0.001:
+			way.speed = move_toward(float(way.speed), 12.0, 4.0 * dt)
+			way.at += Vector3(1, 0, 0) * float(way.speed) * dt
+			Trays._swing(st, T, way.at, dt)
+			left -= dt
+	fly.call(5.0, 1.0 / 60.0)
+	t.eq(on.call(), 3, "a tray flown straight on keeps its cups")
+	for long: float in [0.1, 0.25, 0.4]:
+		fly.call(long, long)
+		fly.call(1.5, 1.0 / 60.0)
+		t.eq(on.call(), 3, "… through a frame of %.2f s" % long)
+	fly.call(3.0, 1.0 / 25.0)
+	t.eq(on.call(), 3, "… at twenty-five frames a second")
+	way.at += Vector3(0, -40, 300)
+	fly.call(1.5, 1.0 / 60.0)
+	t.eq(on.call(), 3, "… and when she is put somewhere else")
+	for i in 90:                      # against a wall
+		Trays._swing(st, T, way.at, 1.0 / 60.0)
+	t.ok(on.call() < 3, "a hard stop throws them (%d left)" % on.call())
+	T.root.queue_free()
+
+
 func _riders_up(c: Vector3) -> int:
 	return ["e2KidA", "e2KidB", "e2KidC", "saya"].filter(func(id): return (C.pos_of(id) as Vector3).y > c.y + 6.0).size()
 
@@ -333,6 +419,17 @@ func _favourite() -> void:
 	await _on_foot(girl + Vector3(1.6, 0, 1.2))
 	t.ok(await R.until(func(): return X.field._trying or said.has("c_e3_favTry"), 6.0), "beside her it is")
 	await _quiet(func(): return not X.field._trying and not S.busy, 30.0)
+	# the right one at the first guess, and the game closed in the middle of her joy
+	await _to("flowers", "c_e3_fav")
+	X.set_led("fav", "")
+	X.set_led("favTries", 0)
+	X.vars()["e3_holding"] = 0
+	await _on_foot(girl + Vector3(1.6, 0, 1.2))
+	t.ok(await _quiet(func(): return str(X.led("fav", "")) != "", 20.0), "red it is")
+	_again()
+	t.ok(await _quiet(func(): return R.step() != "c_e3_fav" and not S.busy, 40.0), "closed there and opened again, the chapter goes on (%s)" % [said])
+	t.eq(said.count("c_e3_favTry"), 1, "… she is glad of it once more")
+	t.eq([str(X.led("fav", "")), int(X.led("favTries", 0))], ["first", 1], "… and it is still the first guess")
 
 
 func _queue() -> void:
@@ -379,6 +476,15 @@ func _window() -> void:
 	await R.f(5)
 	t.ok(X.town._iced or X.led("ice", false), "after the talk it is what the child wanted")
 	await _quiet(func(): return R.step() != "c_e3_stall" and not S.busy, 40.0)
+	# in the save the flower stands on the sill, and the child has not said a word yet
+	sv.state.flags.erase("e3_stall")
+	await _to("flowers", "c_e3_stall")
+	X.vars()["e3_stallTalked"] = true
+	X.set_led("ice", true)
+	await _on_foot(X.anchor("c_e3_stall") + Vector3(1.0, 0, 1.5))
+	_again()
+	t.ok(await _quiet(func(): return R.step() != "c_e3_stall" and not S.busy, 40.0), "closed before the child has found her words: she says them when the game is opened again, and the chapter goes on (%s)" % [said])
+	t.eq(said.count("c_e3_iceFlower"), 1, "… once")
 
 
 func _brazier() -> void:
@@ -387,6 +493,40 @@ func _brazier() -> void:
 	await _on_foot(S.anchor("c_e3_brazier") + Vector3(3.5, 0, -3.0))
 	t.ok(await _quiet(func(): return R.step() != "c_e3_dusk", 60.0), "the old guard says it again and the chapter goes on (%s)" % [said])
 	t.eq(said.count("c_e3_duskTalk"), 1, "… once")
+
+
+## The game closed at this moment and opened again: the story begins anew over what the save holds.
+func _again() -> void:
+	said.clear()
+	S.start(true)
+
+
+func _closed() -> void:
+	var X = _x()
+	await _to("flowers", "inn")
+	await _on_foot(S.target(S.current()) + Vector3(0, 0, 1.2))
+	await _quiet(func(): return not S.busy and not S.dialogue.active, 20.0)
+	S.interact()
+	t.ok(await R.until(func(): return S.dialogue.active and said.has("inn"), 10.0), "she lies on the bed and counts the boards")
+	var night: float = S.beats._angle_now()
+	_again()
+	await R.wait(2.5)
+	t.ok(R.step() == "inn" and absf(angle_difference(S.beats._angle_now(), night)) < 0.05, "closed in the middle of the night she has the night still before her (%.2f, was %.2f, at %s)" % [S.beats._angle_now(), night, R.step()])
+	await _to("flowers", "c_e3_well")
+	X.vars()["e3_stallTalked"] = true
+	X.vars().erase("e3_herbs")
+	X.plaza._water_at(X.plaza._box(), 1.0)
+	t.ok(X.plaza._herbing, "the water has reached the herbs")
+	_again()
+	await R.wait(3.0)
+	t.ok(not said.has("c_e3_herbs"), "a journey opened before the child has seen it does not begin with her words (%s)" % [said])
+	var bare: Array = []
+	for f in DirAccess.get_files_at("res://systems/story/client"):
+		if f.begins_with("ep3_") and f.ends_with(".gd"):
+			for line in FileAccess.get_file_as_string("res://systems/story/client/" + f).split("\n"):
+				if line.strip_edges().begins_with("await X.wait("):
+					bare.append("%s: %s" % [f, line.strip_edges()])
+	t.eq(bare, [], "whoever waits in chapter three asks whether the journey is still the same")
 
 
 ## Every body of the chapter's set pieces: in the way when one sees it, not in the way when one does not.

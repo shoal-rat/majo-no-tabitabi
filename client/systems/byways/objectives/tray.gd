@@ -9,7 +9,7 @@ const Trays := preload("res://systems/story/client/ep2_trays.gd")
 const OFF := 5.0               # s on foot after which the tray is back at the hatch
 
 var _t := {}                   # the tray's nodes, empty while it stands at the hatch
-var _cups := {}                # its state (see ep2_trays._tick)
+var _cups := {}                # its state (see ep2_trays._laid)
 var _i := 0                    # the window it goes to now
 var _off := 0.0
 var _hatch
@@ -25,8 +25,7 @@ func enter(_restore: bool) -> void:
 
 func _take() -> void:
 	_t = Trays._tray()
-	_cups = {"cups": [], "fell": int(st.get("fell", 0)), "prev": Vector3.INF, "acc": Vector3.ZERO, "tp": Vector3.INF, "tv": Vector3.ZERO, "slid": 0.0}
-	_fill()
+	_cups = Trays._laid(_t, int(st.get("fell", 0)))
 	_off = 0.0
 	B.sfx("glass", {"vol": 0.6, "pitch": 1.1})
 	B.dirty()
@@ -89,8 +88,7 @@ func tick(dt: float, near: bool) -> int:
 			miss()
 		_back()
 		return 0
-	_cups.tv = (_cups.tv as Vector3) + _gust() * dt
-	Trays._tick(_cups, _t, P, dt)
+	Trays._swing(_cups, _t, P.pos + Vector3(0, 0.9, 0), dt, _gust())
 	return 0
 
 

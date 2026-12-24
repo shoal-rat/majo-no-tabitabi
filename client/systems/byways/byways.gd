@@ -111,6 +111,7 @@ func _exit_tree() -> void:
 	_set_mood("")
 	for r in _live:
 		r.dispose()
+		r.objs.clear()          # each points back at its run
 	runs.clear()
 	_live = []
 	if people:

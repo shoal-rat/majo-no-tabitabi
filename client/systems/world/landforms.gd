@@ -1612,12 +1612,10 @@ func _rocks(groups: Dictionary, called: String, body: StaticBody3D, near := NEAR
 			mi.name = "%s_%d_%d_%s" % [called, k.x, k.y, "near" if lod == 0 else "far"]
 			mi.mesh = m
 			if lod == 0:
-				mi.visibility_range_end = near
-				mi.visibility_range_end_margin = 30.0
+				mi.visibility_range_end = near      # (no margins: whoever arrived within them saw neither of the two)
 				tris += (a[2] as PackedInt32Array).size() / 3
 			else:
 				mi.visibility_range_begin = near
-				mi.visibility_range_begin_margin = 30.0
 			root.add_child(mi)
 			W.skin.wear(mi)
 		if not (g.faces as PackedVector3Array).is_empty():

@@ -151,12 +151,29 @@ static func split(parent: Control, list_w := 400.0) -> Dictionary:
 	return {"root": R, "list": L, "det": flow, "det_box": D}
 
 
-## The detail column: a VBox filling `flow`, plus the ghost glyph behind (right -6u, bottom -36u of .mn-det).
+## The detail column: a VBox filling `flow`, plus the ghost glyph behind (right -6u, bottom -36u of .mn-det). What is longer
+## than the paper scrolls: wheel, finger, turn().
 static func det_flow(flow: Control) -> VBoxContainer:
 	clear(flow)
-	var v := vbox(flow)
-	v.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)   # width follows the column; height = content
-	return v
+	var sc := scroll(flow)
+	full(sc[0])
+	return sc[1]
+
+
+## The scroller of a detail column that runs on past the foot of its paper, else null.
+static func long_page(flow: Control) -> ScrollContainer:
+	var s := flow.get_child(0) as ScrollContainer if flow and flow.get_child_count() else null
+	return s if s and s.get_v_scroll_bar().visible else null
+
+
+## PgUp / PgDn (the pad's triggers) move such a page by most of its height. → did they?
+static func turn(flow: Control, inp) -> bool:
+	var by := int(inp.code_pressed("PageDown")) - int(inp.code_pressed("PageUp"))
+	var s := long_page(flow) if by else null
+	if s == null:
+		return false
+	s.scroll_vertical += roundi(by * s.size.y * 0.8)
+	return true
 
 
 ## `.ghost`: a 280u glyph (or pictogram) in brass at 7 %, bottom-right of the detail column.

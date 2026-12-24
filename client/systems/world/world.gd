@@ -769,6 +769,7 @@ func _load_fixes() -> void:
 					_fix.get_or_add(str(k), []).append(row)
 					if _protos.get(str(row.proto), {}).get("def", {}).get("kind", "") == "rock":
 						stones.add(str(k), row)
+	bake_fixes.details = G.quality.get("name") != "low"
 	bake_fixes.setup(f)
 	var fit = f.get("fit", {})
 	if fit is Dictionary:

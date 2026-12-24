@@ -8,9 +8,12 @@ func states() -> Array:
 		["wheel", _wheel], ["summon", _summon], ["ultimate", _ultimate], ["eat", _eat], ["talk", _talk], ["fade", _fade], ["dead", _dead],
 		["stagger", _stagger], ["wind", _wind], ["race", _race, _race_off], ["trial", _trial, _trial_off], ["byway", _byway, _byway_off], ["hold", _hold, _hold_off],
 		["shop", _shop], ["learn", _learn], ["paper", _paper], ["card", _card], ["ferry", _ferry],
-		["fire", _fire, _fire_off], ["pot", _pot, _fire_off], ["knots", _knots, _fire_off], ["hours", _rest, _fire_off]]
+		["fire", _fire, _fire_off], ["pot", _pot, _fire_off], ["knots", _knots, _fire_off], ["hours", _rest, _fire_off],
+		["sledge", _sledge, _sledge_off], ["boat", _boat, _boat_off],
+		["rod", _rod, _lens_off], ["choir", _choir, _lens_off], ["comb", _comb, _lens_off]]
 
 var _hearth                 # the fire she sits at
+var _mark := ""             # what she is bent over
 
 
 func _stand() -> void:
@@ -361,3 +364,86 @@ func _fire_off() -> void:
 
 func _peace() -> void:
 	C.clear()
+
+
+## Over the dunes on the sand sledge.
+func _sledge() -> void:
+	var p = g.sys("regions").place("white_combs")
+	var from: Vector2 = p.COURSES[0].from
+	await stand(Vector3(from.x, 0.0, from.y))
+	await until(func(): return p.sail != null, 12.0)
+	if p.sail == null:
+		print("[states] sledge: it is not there")
+		return
+	p._board(0)
+	key("KeyW", true)
+	await ticks(50)
+
+
+func _sledge_off() -> void:
+	var p = g.sys("regions").place("white_combs")
+	if p.sail:
+		p.sail.stop("ground")
+
+
+## In the boat that takes its own way along the coast.
+func _boat() -> void:
+	var M = g.sys("byways").marks
+	M.put("shy_boat", 1, "loose")
+	await stand(Vector3(-1190.0, 0.0, 591.4))
+	await until(func(): return M.piece("shy_boat", "boat") != null, 12.0)
+	var b = M.piece("shy_boat", "boat")
+	if b == null:
+		print("[states] boat: it is not there")
+		return
+	b._board()
+	await ticks(90)
+
+
+func _boat_off() -> void:
+	var M = g.sys("byways").marks
+	var b = M.piece("shy_boat", "boat")
+	if b:
+		b._leave(false)
+	M.drop("shy_boat")
+
+
+## A piece of the byways' standing things, built, with her in front of it.
+func _piece(id: String, k: String, at: Vector3):
+	var M = g.sys("byways").marks
+	_mark = id
+	M.put(id)
+	await stand(at)
+	await until(func(): return M.piece(id, k) != null, 12.0)
+	if M.piece(id, k) == null:
+		print("[states] %s: it is not there" % id)
+	return M.piece(id, k)
+
+
+## With the rod over the edge of the cloud, the camera beside her.
+func _rod() -> void:
+	var p = await _piece("yesterday_rod", "angle", Vector3(675.6, 0.0, -1009.9))
+	if p:
+		p._start()
+		await wait(1.6)
+
+
+## On the shore, listening to the seals.
+func _choir() -> void:
+	var p = await _piece("evening_choir", "choir", Vector3(-138.0, 0.0, 736.0))
+	if p:
+		p._listen()
+		await wait(2.0)
+
+
+## Bent over the glass of the hive.
+func _comb() -> void:
+	var p = await _piece("bee_pane", "comb", Vector3(-1698.6, 0.0, -172.0))
+	if p:
+		p._look()
+		await wait(1.6)
+
+
+func _lens_off() -> void:
+	load("res://systems/byways/lens.gd").off()
+	g.sys("byways").marks.drop(_mark)

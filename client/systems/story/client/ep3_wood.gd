@@ -305,11 +305,9 @@ func _ceiling(P, lp: Vector2, dt: float) -> void:
 func _turn_back(P, lp: Vector2) -> void:
 	_moving_back = true
 	X.S.busy = true
-	var ses: int = X.S.session
 	P.set_control(false)
 	X.fade(1.0, 0.35)
-	await X.wait(0.4)
-	if ses != X.S.session:
+	if not await X.wait(0.4):
 		_moving_back = false
 		return
 	var a: Array = at_s(maxf(lp.x - 2.0, 0.0))
@@ -456,14 +454,10 @@ func _gust() -> void:
 	if cam:
 		var c: Vector3 = P.pos + Vector3(0, 2.2, 0) - d_edge * 3.5 + Vector3(-d_edge.z, 0, d_edge.x) * 1.8
 		cam.cinematic(c, sea_pt + Vector3(0, 1.5, 0), 1.1)
-	await X.wait(1.1)
-	if ses != X.S.session:
+	if not await X.wait(1.5):
 		return
-	await X.wait(0.4)
 	# the petals come back over her
 	X.sea.wind(P.pos + d_edge * 2.0, -d_edge, 1.2)
-	if ses != X.S.session:
-		return
 	await X.S.dialogue.play("c_e3_gust", {"cam": false, "keep_cam": true})
 	if ses != X.S.session:
 		return
