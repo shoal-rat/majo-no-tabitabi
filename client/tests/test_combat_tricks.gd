@@ -520,3 +520,6 @@ func _advice() -> void:
 	CombatTricks.solved("howl", P.pos)
 	CombatTricks.meet("howl")
 	t.ok(int(C.encounters.state.seen.trick_howl) >= 9, "and never again once she found the answer")
+	for k: String in g._text:
+		if k.begins_with("combat.advice."):
+			t.ok(not "{" in CombatTricks.advice(k.trim_prefix("combat.advice.")), "the key is written into the advice: " + k)

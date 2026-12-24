@@ -199,7 +199,12 @@ static func meet(id: String) -> void:
 	if n <= 3:
 		seen["trick_" + id] = n
 	if n == 2 and G._text.has("combat.advice." + id):
-		C.toast(G.t("combat.advice." + id), {"dur": 6.5, "icon": "bang"})
+		C.toast(advice(id), {"dur": 6.5, "icon": "bang"})
+
+
+static func advice(id: String) -> String:
+	var inp = G.sys("input")
+	return G.t("combat.advice." + id, {"guard": inp.key_label("guard") if inp else "?"})
 
 
 ## She found the answer: say so, and never explain it again.
