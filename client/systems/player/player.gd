@@ -1775,10 +1775,10 @@ func _step_glide(dt: float, I: Dictionary) -> void:
 	vel.z = Broom.damp(vel.z, cos(yaw) * fwd, 2.4, dt)
 	var lift := 0.0
 	var tail := 0.0
-	var el = G.sys("elements")
-	if not wind_landing and el and el.has_method("wind_at"):
-		var w: Vector3 = el.wind_at(pos + Vector3(0, 1, 0))
-		lift = maxf(0.0, w.y)
+	var air = G.sys("winds")
+	if not wind_landing and air:
+		var w: Vector3 = air.under(pos + Vector3(0, 1, 0))
+		lift = w.y
 		tail = w.x * sin(yaw) + w.z * cos(yaw)
 		vel.x += w.x * 0.6 * dt
 		vel.z += w.z * 0.6 * dt
