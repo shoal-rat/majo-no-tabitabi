@@ -950,7 +950,16 @@ function man(seed, whorl = [150, 15], grey = false) {
       L([[th + turn * 0.1, e, 0.8], [th, e - 8, 7], [th - turn * 0.3, e - 18, 14]], { w: S.j(6, 9), cols: 3, tile: any(S, [2, 3, 7]), tone: S.j(0.3, 0.5), depth: 0.45, root: 0.75, v: [0.9, 0.15], dull: true });
     }
   };
-  return { S, L, H, roots, dark };
+  // slim points that leave the outline of a cut parted on his left; they begin inside the hair and come out between the
+  // locks: over the far side, the crown's back, the near side
+  const flicks = (up) => {
+    for (const [way, tone] of [
+      [[[-97, 38, 18], [-93, 54, 25], [-91, 69, 28], [-93, 81, 33]], 0.8], [[[-77, 36, 23], [-74, 52, 30], [-73, 67, 32], [-76, 79, 36]], 0.45],
+      [[[-57, 36, 30], [-56, 53, 35], [-56, 67, 35], [-60, 78, 39]], 0.85], [[[-146, 24, 15], [-136, 40, 23], [-131, 56, 27], [-130, 67, 32]], 0.6],
+      [[[152, 26, 13], [166, 42, 20], [173, 57, 24], [176, 67, 29]], 0.75], [[[80, 32, 17], [94, 48, 23], [102, 62, 24], [108, 73, 28]], 0.5],
+    ]) L(way.map(([a, b, c], i) => [a + S.j(-3, 3), b + S.j(-2, 2), c + up + (i > 2 ? S.j(-2, 3) : 0)]), { w: S.j(4.5, 6), cols: 3, tile: any(S, [7, 2]), tone, depth: 0.9, root: 0.06, rise: 0.7, taper: [0.5, 1], free: 0.3 });
+  };
+  return { S, L, H, roots, dark, flicks };
 }
 
 /**
@@ -959,7 +968,7 @@ function man(seed, whorl = [150, 15], grey = false) {
  * low: how much farther it comes down, full: how much higher the crown stands (mm).
  */
 function parted(seed, low, full, grey = false) {
-  const { S, L, H, dark } = man(seed, [62, 17], grey);
+  const { S, L, H, dark, flicks } = man(seed, [62, 17], grey);
   const D = low, U = full;
   // a dark layer closes them from below
   for (const [a, b, c, y] of [[34, 18, 2, 60], [38, -2, -22, 66], [46, -28, -46, 74]]) L([[a, 34, 8], [mix(a, b, 0.6), 30, 16], [b, 44, 17], [c, y + D - 10, 10]], { w: 20, tile: 5, tone: 0.3, depth: 0.4, batch: dark });
@@ -976,12 +985,13 @@ function parted(seed, low, full, grey = false) {
   L([[42, 38, 6], [54, 36, 15], [68, 56, 13], [78, 80, 7]], { w: 13, tone: 0.75, tile: 5, depth: 0.95 });
   L([[48, 28, 8], [70, 32, 17], [88, 56, 15], [96, 80, 8]], { w: 16, tone: 0.45, tile: 1, depth: 1 });
   for (const [a, b, y] of [[-10, -30, 72], [4, -12, 66], [-36, -58, 80]]) H([[36, 26, 26 + U], [a, 34, 36 + U], [b, y + D, 14]]);
+  flicks(U - 6);
   return S;
 }
 
 /** Father's: parted on his right; at the parting the front stands up from the hairline and rolls over to both sides. */
 function short() {
-  const { S, L, H, roots } = man(7004, [70, 16]);   // written with the parting on his left
+  const { S, L, H, roots, flicks } = man(7004, [70, 16]);   // written with the parting on his left
   roots(24, (th) => 56 + 5 * smooth(20, 50, Math.abs(th - 26)));
   for (const [a, b, c, y, up] of [[38, 24, 12, 50, 14], [30, -2, -26, 66, 24], [44, -30, -50, 74, 24]]) L([[a, 36, 10], [mix(a, b, 0.6), 30, up - 1], [b, 44, up + 1], [c, y - 10, 12]], { w: 20, tile: 5, tone: 0.3, depth: 0.4, batch: S.under });
   for (const [way, w, tone, tile] of [
@@ -1006,6 +1016,7 @@ function short() {
   }
   L([[31, 57, skin(57) + 0.5], [29, 49, 17], [25, 42, 25], [12, 39, 33], [-5, 50, 29]], { w: 11, cols: 4, tile: 5, tone: 0.5, depth: 0.6, root: 0.13, rise: 0.15, dull: true });   // under the front arch
   for (const [a, b, y] of [[0, -22, 74], [-24, -44, 82], [14, -4, 66]]) H([[36, 32, 30], [a, 32, 43], [b, y, 15]]);
+  flicks(0);
   S.mirror();
   return S;
 }

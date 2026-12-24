@@ -120,6 +120,8 @@ combed nylon from a dialogue's distance.
   grows by another measure needs another look here.
 - A parting between two locks that arch away is a valley with the dark layer at its bottom, from the front a bald patch:
   strands combed back along it fill it to just below its two sides (`short()`).
+- As painted, a few slim points leave the outline of a short cut (`flicks()`). They run with the locks and begin inside
+  them; across the flow, or with their root in the open, they read as twigs laid on top.
 - Styles follow the portraits. `Groom.WORN` says what a model wears: `her` (apprentice, gown), `her_hat` (travelling, low
   under the crown), `fran`, `saya` (with the plait and its band; the flower girl wears it too), `bob` (the mother, the
   innkeeper), `bob_hat` (the examiner), `short` (the father: parted on his right, swept up and over to the left).
