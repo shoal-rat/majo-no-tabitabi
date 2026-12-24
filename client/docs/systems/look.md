@@ -1034,7 +1034,7 @@ CPU (systems' process pass + one physics step) is 2-7 ms on every tier.
   does not test what stands between the camera and the water); the grass rings 1.6-3.0 ms (7-12 %, burst 5-16 %); SSAO 0.7-4.4 ms; the flower rings 0.7-1.9 ms (2-7 %,
   burst 3-12 %); surface detail, lamp pools and the mark map stay within the noise (< 0.6 ms).
 - Trimmed in round 10: grass rings and flower wedges wholly inside a bare box (the City of Magic, a room floor) are
-  hidden (`_grass_hide_bare`); the shader cleared every blade there but the vertices ran. City street: high burst
+  hidden (`_grass_mark_bare`); the shader cleared every blade there but the vertices ran. City street: high burst
   58.4 → 52.1 ms (−11 %), low 25.1 → 19.9 ms (−21 %); the shots match outside the wind and the clouds.
 - Rice to the web's reach (round 12; the parity kit's ripe-paddies view on high, own ms, the round's shader at 16 m
   and the new one alternating per sample of 32-64 draws, 6-8 pairs; the GPU was shared with three other probes and

@@ -26,6 +26,7 @@ func run(t_) -> void:
 	_dial()
 	_cairn()
 	_sea()
+	_bare()
 	g.mode = mode
 	P.teleport(home)
 
@@ -136,6 +137,21 @@ func _sea() -> void:
 
 
 ## Paved ground stays bare while she walks: the rings that hold nothing are not drawn, at any step.
+func _bare() -> void:
+	var grass: Node3D = g.sys("world")._grass
+	var back: Vector2 = grass.get_meta("follow_at", Vector2.ZERO)
+	var hidden := func() -> int: return grass.get_children().filter(func(n): return not n.visible).size()
+	var at := Vector3(-2150.0, 0.0, -560.0)                  # a street of the City of Magic
+	Look.grass_follow(grass, at)
+	var first: int = hidden.call()
+	Look.grass_follow(grass, at + Vector3(0.5, 0.0, 0.0))
+	var second: int = hidden.call()
+	t.ok(first > 0 and second == first, "in the city the same rings are left out at every step (%d, then %d)" % [first, second])
+	Look.grass_follow(grass, Vector3(1240.0, 0.0, -120.0))
+	t.ok(hidden.call() < first, "in the meadow they are there (%d left out)" % hidden.call())
+	Look.grass_follow(grass, Vector3(back.x, 0.0, back.y))
+
+
 ## The wool is laid out for every new flock (a second journey bakes them again).
 ## Rain on its way has no badge on the map, only its name.
 ## The world stands still under the menu's paper. A new size of the window empties that frame: it is drawn once more.
