@@ -111,7 +111,7 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 					y = lerpf(crag(q) - 0.5, y, there[j])
 				at.append(Vector3(q.x, y, q.y))
 				var lip: bool = v > 1 and HEIGHTS[v - 2] > top      # (turf lies on its upper edge here and there, not as one green band)
-				bare.append(Vector3(-out[j].x, 0, -out[j].y) * 0.9 * (1.0 - smoothstep(-0.05, 0.2, wear.get_noise_2d(t * 1.3, 150.0))) if lip else Vector3.ZERO)
+				bare.append(Vector3(-out[j].x, 0, -out[j].y) * 0.9 * (1.0 - smoothstep(0.1, 0.34, wear.get_noise_2d(t * 3.0, 150.0))) if lip else Vector3.ZERO)
 				if i == 0 or v == 0 or part[j] != part[_i(i - 1, m, closed)] or (there[j] <= 0.0 and there[_i(i - 1, m, closed)] <= 0.0):
 					continue
 				var a := first + (i - 1) * wide + v - 1
