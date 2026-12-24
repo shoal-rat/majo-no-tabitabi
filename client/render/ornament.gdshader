@@ -231,6 +231,9 @@ void fragment() {
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 		ALBEDO = mv_drystone(world_pos, n, pigment, 2.0 * length(VERTEX) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
 		v_bent = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+#ifdef PAINTED_DEPTH
+		NORMAL = v_bent;
+#endif
 	} else if (stone > 7.5) {
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 		vec2 run = normalize(vec2(n.z, -n.x) + vec2(1e-5)), p = vec2(dot(wall_at.xz, run), wall_at.y);

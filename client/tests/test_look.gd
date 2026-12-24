@@ -189,6 +189,19 @@ func run(t) -> void:
 		Look.terrain_material(prev_ground, prev_rect)
 	# the foot shade is now one of several: eaves, balconies and the ground all take their share (wall.gdshaderinc mv_shade)
 	t.ok(FileAccess.get_file_as_string("res://render/toon.gdshader").contains("* v_wall.x / PI"), "the wall foot loses sky light")
+	# walls and fittings are painted once a frame: NORMAL, which the pass before the picture works out too, stays the mesh's own
+	# but where indirect light goes by it
+	for wall: String in ["toon", "ornament"]:
+		var sh := Shader.new()
+		sh.code = FileAccess.get_file_as_string("res://render/%s.gdshader" % wall)
+		var bare := RegEx.create_from_string("(?s)#ifdef PAINTED_DEPTH.*?#endif").sub(sh.code, "", true)
+		t.ok(bare != sh.code and RegEx.create_from_string("(?m)^\\s*NORMAL\\s*=").search(bare) == null, "render/%s keeps its painted normal for light()" % wall)
+		var tier: Dictionary = g.quality
+		for indirect in [false, true]:
+			g.quality = tier.merged({"sdfgi": indirect, "ssil": false}, true)
+			Look.wall_brush(sh)
+			t.eq(sh.code.contains("#define PAINTED_DEPTH"), indirect, "... and writes it for the depth pass only where indirect light goes by it")
+		g.quality = tier
 	var tile_m = Look.world_material({"id": 30, "type": "MeshToonMaterial", "color": "#ffffff", "vertexColors": true, "userData": {"surface": "tile"}})
 	t.ok(low or is_equal_approx(float(tile_m.get_shader_parameter("weather_k")), 1.0), "a baked roof weathers like the walls under it")
 	t.ok(FileAccess.get_file_as_string("res://render/post.gdshader").contains("pow(max(c, vec3(0.0)), vec3(tone_pow))"), "the post pass takes the AgX look power")

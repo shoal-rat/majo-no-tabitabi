@@ -57,7 +57,7 @@ varying float v_det_h;   // the surface pattern's height at the fragment (0.5 fl
 varying vec2 v_wall;     // how much of the sky (x) and of the sun (y) eave, balcony and ground leave a wall, for light()
 varying float v_low;     // 1 all over a face: a kerb of the City's streets, no higher than a finger: its side is paving too
 // The painted normal, for light(). In NORMAL the pass before the picture would need it too (the occlusion reads normals),
-// and every wall would be painted twice a frame
+// and every wall would be painted twice a frame. Only where indirect light goes by it (PAINTED_DEPTH, Look.wall_brush)
 varying vec3 v_bent;
 
 float fl_h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -434,6 +434,9 @@ void fragment() {
 		}
 	}
 	v_bent = bent;
+#ifdef PAINTED_DEPTH
+	NORMAL = bent;
+#endif
 	ALBEDO = c.rgb;
 	if (alpha_scissor > 0.0) { ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = alpha_scissor; }
 	EMISSION = mv_linear_input(emission_col) * emission_k + glass_refl * v_glass;
