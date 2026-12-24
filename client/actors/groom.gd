@@ -54,6 +54,9 @@ static func comb(root: Node, id: String, own := "") -> void:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mi.visibility_range_end = NEAR
 				mi.visibility_range_end_margin = 1.0
+		elif not _read(style).is_empty():
+			mi.get_parent().remove_child(mi)   # a cut without this part: the model's own would stand off it like needles
+			mi.queue_free()
 	for name in row.get("gone", []):
 		var part := root.find_child(name, true, false)
 		if part:

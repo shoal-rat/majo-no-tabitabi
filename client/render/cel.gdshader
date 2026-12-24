@@ -274,7 +274,7 @@ void fragment() {
 		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, iris_light);
 		else if (face_part == 5) {
 			c.rgb = face_ink(v_strand.y, v_strand.z, mv_linear_input(lash_col), mv_linear_input(brow_col));
-			float edge = v_strand.y < 0.5 ? face_lash(UV.x, v_strand.xz, lash_k) : -1.0;   // mm, < 0 ink
+			float edge = v_strand.y < 0.5 ? face_lash(UV.x, v_strand.xz, lash_k) : v_strand.y > 1.5 && v_strand.y < 2.5 ? face_brow(UV.x, v_strand.z, brow_k) : -1.0;   // mm, < 0 ink
 #ifdef MV_COVERAGE
 			// the engine's edge filter makes one soft pixel of it: (alpha - 0.35 - 0.5) / fwidth(alpha) + 0.5
 			ALPHA = clamp(0.85 - 0.1 * edge, 0.0, 1.0);
@@ -314,10 +314,11 @@ void fragment() {
 	v_crease = has_ao ? smoothstep(CREASE - aw, CREASE + aw, v_ao) : 1.0;
 	v_paint = 1.0;
 	if (kind == 2 && cel_q.w > 0.5) {
-		// under a man's broad chin the shade runs in a bow, not to a point
-		// (and stays under the bone toward the ear)
-		float broad = shape_grow.y * shape_grow.w * smoothstep(0.0, 0.034, abs(v_obj.x));
-		v_paint = face_key_mask(v_obj + vec3(0.0, mix(0.0290, 0.0095, smoothstep(-0.003, 0.048, v_obj.z)) * broad, 0.0), v_face_key);
+		// under a man's jaw the shade is a band of even width along the bone, from the chin to the ear
+		float side = abs(v_obj.x) / 0.082;
+		float drawn = 0.100 * (-0.983 + side * (0.30 + 0.23 * side) + 0.20 * (1.0 - smoothstep(-0.003, 0.048, v_obj.z)));
+		float bone = 1.3122 - head_c.y + 0.53 * max(0.052 - head_c.z - v_obj.z, 0.0);
+		v_paint = face_key_mask(v_obj + vec3(0.0, shape_grow.y * shape_grow.w * (drawn - bone), 0.0), v_face_key);
 	}
 	v_lift = vec4(1.0, 1.0, 1.0, 0.0);
 	// hair: the painterly grain (vertical-stretched noise in the head's frame) doubles as the lock-by-lock shift
