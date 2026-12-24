@@ -187,14 +187,14 @@ func _begins() -> Dictionary:
 
 func _anew() -> void:
 	await sv.flow.start_journey("new")
-	await frames(40)
+	await frames(150)   # the slow clocks (stamps, regions) have all ticked
 	var first := _begins()
 	await rich()
 	await _race()
 	await _byway()
 	P.take_damage(20.0)
 	await sv.flow.start_journey("new")
-	await frames(40)
+	await frames(150)
 	var again := _begins()
 	for k in first:
 		if str(first[k]) != str(again[k]):
