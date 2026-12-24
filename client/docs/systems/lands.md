@@ -122,7 +122,8 @@ grass, cotton grass, cushions, irises, toadstools. `plants` in the table gives a
 its open ground they hold. `Understory.species` lays them out in colonies some 20–40 m across, with a few of the land's
 others among them; the flowering kinds keep to the drifts. Along a border both lands' plants come up, as often as the
 land's share there. Banks, shores, path edges and woods keep their own rules (rushes, thrift, shingle, bracken) in every
-land. Petals take the land's flower colours in the shader, leaves lean toward its grass.
+land. Petals take the land's flower colours in the shader, leaves lean toward its grass, and a stone is a knocked-about piece of its
+rock: within 24 m with worn brows, cracks and crusts of lichen on its back.
 
 Every kind has a plainer level for the squares the camera is not in or within 12 m of (176–684 triangles near, 104–396
 plain): one draw per kind and 32 m square. The bushes are built like bushes: short leaves or upright sprays
