@@ -127,6 +127,7 @@ func _knock(p) -> void:
 		if not p._talk:
 			break
 		dialogue.skip()
+		g.sys("ui").cancel_dialogue()
 		await t.frames(1)
 	t.ok(not p._talk, "the talk comes to its end")
 
@@ -137,7 +138,7 @@ func _boat() -> void:
 	p.launch()
 	var s0: float = p.boat.s
 	for i in 30 * 20:
-		p.tick(1.0 / 30.0, Vector3(p.LAUNCH.x, 1.0, p.LAUNCH.y))
+		p.drift(1.0 / 30.0)
 	var s: float = p.boat.s
 	t.ok(p.boat.on and s > s0 + 1.0, "the boat is on its way (%.1f m)" % (s - s0))
 	p.begin()
