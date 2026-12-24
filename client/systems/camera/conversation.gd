@@ -119,7 +119,8 @@ static func seated(camera, face: Vector3, front: Vector3, listener: Vector3, sid
 static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool, first: bool, side: float,
 		others: Array[Vector3], on_ground := false, brim := false) -> Dictionary:
 	var view_size: Vector2 = camera.cam.get_viewport().get_visible_rect().size
-	var widen := width_factor(view_size.x / maxf(view_size.y, 1.0))
+	var aspect := view_size.x / maxf(view_size.y, 1.0)
+	var widen := width_factor(aspect)
 	var pair := b.is_finite()
 	var d := b - a if pair else facing
 	d.y = 0.0
@@ -173,8 +174,8 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 	var best := Vector3.INF
 	var best_room := 0.0
 	var best_side := side
-	var fallback := Vector3.INF
-	var fallback_side := side
+	var picked := {}
+	var cost := INF
 	# A last-resort profile can hide every feature behind a curl or
 	# the edge of a bonnet. Look across the line before accepting it.
 	var angles := [0.52,0.79,0.31]
@@ -185,33 +186,55 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 		radius = minf(radius,gap-0.64)
 	for i in 4:
 		var hand := side if i % 2 == 0 else -side
-		for offset: float in (angles if i < 2 else [1.08,1.48]):
-			var axis := (forward * cos(offset) + cross * float(hand) * sin(offset)).normalized()
-			var eye := speaking + axis * radius + UP * (0.012 if brim else 0.12)
-			if (pair and masks_face(eye, speaking, partner)) or obscured(eye, speaking, others):
-				continue
-			var safe: Vector3 = camera.dialogue_eye(speaking, eye)
-			var space := safe.distance_to(speaking)
-			if space > radius - 0.03:
-				if stacked(eye, speaking, others):
-					if not fallback.is_finite():
-						fallback = eye
-						fallback_side = float(hand)
+		var fan: Array = angles if i < 2 else [1.08,1.48]
+		for k in fan.size():
+			var axis := (forward * cos(fan[k]) + cross * float(hand) * sin(fan[k])).normalized()
+			# The listener stands wholly in the picture or out of it. Where its
+			# edge would run through her face, the lens comes nearer and past her.
+			for step: float in ([1.0,0.82,0.67] if pair else [1.0]):
+				var reach := radius * step
+				var price := 0.7 * i + 0.11 * k + 0.4 * (1.0 - step)
+				if price >= cost:
+					break
+				var eye := speaking + axis * reach + UP * (0.012 if brim else 0.12)
+				if (pair and masks_face(eye, speaking, partner)) or obscured(eye, speaking, others):
 					continue
-				var angle := maxf(31.0, rad_to_deg(2.0*atan(0.575/radius)))
-				return {eye = eye, aim = target, fov = angle, side = hand, wide = false}
-			if space > best_room and not (pair and masks_face(safe, speaking, partner)) and not obscured(safe, speaking, others):
-				best_side = float(hand)
-				best = safe
-				best_room = space
-	if fallback.is_finite():
-		return {eye = fallback, aim = target, fov = 32.0, side = fallback_side, wide = false}
+				var safe: Vector3 = camera.dialogue_eye(speaking, eye)
+				var space := safe.distance_to(speaking)
+				if space <= reach - 0.03:
+					if step == 1.0 and space > best_room and not (pair and masks_face(safe, speaking, partner)) \
+							and not obscured(safe, speaking, others):
+						best_side = float(hand)
+						best = safe
+						best_room = space
+					continue
+				var angle := maxf(31.0, rad_to_deg(2.0*atan(0.575/reach)))
+				if pair:
+					price += cut(eye, target, angle, aspect, partner)
+				if stacked(eye, speaking, others):
+					price += 3.0
+				if price < cost:
+					cost = price
+					picked = {eye = eye, aim = target, fov = angle, side = hand, wide = false}
+	if picked:
+		return picked
 	if best_room >= 0.97:
 		var fov := clampf(rad_to_deg(2.0 * atan(0.61 / best_room)), 34.0, 60.0)
 		return {eye = best, aim = target, fov = fov, side = best_side, wide = false}
 	# No viable portrait (for instance inside a tiny recess). Keep the
 	# normal follow camera rather than invent a position behind the wall.
 	return {}
+
+
+## How far the picture's left or right edge runs through a head: 1 through the middle of the face, 0 with all of it in or out.
+static func cut(eye: Vector3, aim: Vector3, fov: float, aspect: float, head: Vector3) -> float:
+	var ray := (aim - eye).normalized()
+	var to := head - eye
+	var depth := to.dot(ray)
+	if depth < 0.05:
+		return 0.0
+	var edge := absf(to.dot(ray.cross(UP).normalized())) - depth * tan(deg_to_rad(fov) * 0.5) * aspect
+	return maxf(0.0, 1.0 - absf(edge + 0.02) / 0.17)
 
 
 static func obscured(eye: Vector3, face: Vector3, others: Array[Vector3]) -> bool:
