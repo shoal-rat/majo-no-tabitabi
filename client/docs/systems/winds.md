@@ -112,7 +112,6 @@ On one breath from the top of a column, over whatever lies between:
 | `lake` | the southern cairn, and a stray star 93 m up |
 | `crag` | the hermit's cottage on its rock (51 m) |
 | `cliff` | the Stone Crown (36 m) |
-| `pass` | the western tor |
 | `crown` | a stray star 120 m over the high ground, at 249 m |
 
 On the broom every place could be reached before; now the mana for it comes with the way up.
