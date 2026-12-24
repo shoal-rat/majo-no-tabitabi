@@ -252,6 +252,13 @@ func solid_faces(faces: PackedVector3Array) -> void:
 	_shapes.append(s)
 
 
+## A boulder: the hull round its corners (what Forms.sack hands back).
+func solid_hull(corners: PackedVector3Array) -> void:
+	var s := ConvexPolygonShape3D.new()
+	s.points = corners
+	solid(s, Transform3D())
+
+
 func ground(x: float, z: float) -> float:
 	return W.height_at(x, z)
 
