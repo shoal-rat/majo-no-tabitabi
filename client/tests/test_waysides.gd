@@ -131,6 +131,7 @@ func _scarecrow(t, _g, R, four: Array) -> void:
 ## The view the place has in mind is free, something grows there at its hour, two a day, and her map knows the fire.
 func _fireside(t, g, R, eight: Array) -> void:
 	var F = g.sys("campfire")
+	F.start()
 	var W = g.sys("world")
 	var sky = g.sys("sky")
 	var sv = g.sys("save")

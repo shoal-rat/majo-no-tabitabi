@@ -330,6 +330,14 @@ above the ground they are): three painted tones, cracks that end, rounds of lich
 Vertex alpha says how rough it is: 1 weathered, 0 worn smooth by hands or feet. The door's pane reads the finished opaque
 picture; crowns (alpha to coverage) are not in it yet and stand black there, so the pane paints those itself.
 
+### Cords beside the way
+
+Six rows `chain_*` stand at six landmarks and hold the things of the [chains](wilds.md#chains). Their scripts extend `chain.gd`, which
+extends `wayside.gd`: the cord with its knots, what the hand reads there, the step that is lost. Keys beside `site`, `script`
+and `yaw` (that of the landmark, so that both have one plan): `cord` (`[x, z, yaw]` in that plan), `bare` (`[[x, z, r], …]` in
+that plan: ground trodden bare, where no flower stands and her fire does not run off through the meadow), and `top` and `water`,
+two heights that nothing else knows. A script overrides `begun()`, `settle_in()`, `lost(i)` and `finale()`, and calls `hear(on, at)`.
+
 ### Tors and rocking stones
 
 Five bare hilltops carry a tor, each with a silhouette of its own that is seen from two valleys away: a castle, a pile that is

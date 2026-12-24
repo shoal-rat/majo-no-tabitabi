@@ -13,6 +13,7 @@ const RIGHT_WAY := [3, 3, 1]
 const CLOTH := [Color("c8483f"), Color("3f7c9c"), Color("d9a232")]
 const SPEED := 13.0                      # m/s of the breath
 const LEAVES := 26
+const STREAKS := 9                       # pale ones among them, long as an arm span
 const HIGH := 1.55
 
 var m_ := [1, 0, 2]
@@ -29,6 +30,7 @@ var _good := 0
 var _there := false
 var _mm: MultiMesh
 var _leaves: MultiMeshInstance3D
+var _streaks: MultiMeshInstance3D
 var _hit_n := 0
 var _squall := 9.0
 
@@ -44,11 +46,11 @@ func near() -> void:
 	hang(4)
 	var k = part("horn", {"to": 320.0})
 	var h := _at(HORN)
-	var side := Basis(b.z, -b.x, U_)                         # a lathe along the plan's x: its y runs downwind
-	k.lathe(h - b.x * 1.5, PackedVector2Array([Vector2(1.18, 0.0), Vector2(1.02, 0.35), Vector2(0.70, 0.95), Vector2(0.42, 1.65), Vector2(0.30, 2.5)]), Color("f1e3c0"), 20, 0, Basis(b.z, b.x, -U_))
-	k.lathe(h - b.x * 1.5, PackedVector2Array([Vector2(0.28, 2.5), Vector2(0.40, 1.65), Vector2(0.68, 0.95), Vector2(1.0, 0.35), Vector2(1.17, 0.0)]), Color("a8553f"), 20, 0, Basis(b.z, b.x, -U_))
+	var side := Basis(b.z, b.x, U_)                          # what is turned round the plan's x: its y runs downwind
+	k.lathe(h - b.x * 1.5, PackedVector2Array([Vector2(1.18, 0.0), Vector2(1.02, 0.35), Vector2(0.70, 0.95), Vector2(0.42, 1.65), Vector2(0.30, 2.5)]), Color("f1e3c0"), 20, 0, side)
+	k.lathe(h - b.x * 1.5, PackedVector2Array([Vector2(0.28, 2.5), Vector2(0.40, 1.65), Vector2(0.68, 0.95), Vector2(1.0, 0.35), Vector2(1.17, 0.0)]), Color("a8553f"), 20, 0, side)
 	for q in [[-1.5, 1.19], [-0.55, 0.71], [1.0, 0.31]]:
-		k.hoop(h + b.x * float(q[0]), float(q[1]), 0.034, F.DRIFT.darkened(0.2), Basis(b.z, b.x, -U_), 22, 0)
+		k.hoop(h + b.x * float(q[0]), float(q[1]), 0.034, F.DRIFT.darkened(0.2), side, 22, 0)
 	for s in [-1.0, 1.0]:
 		for x in [-1.25, 0.75]:
 			var foot_: Vector3 = h + b.x * x + b.z * s * 0.95
@@ -62,9 +64,8 @@ func near() -> void:
 			var d := Basis(U_, yaw + j * PI / 4.0) * Vector3(0, 0, 0.21)
 			k.block(p + d + U_ * 0.70, Vector3(0.03, 0.02, 0.07), F.BRASS_KNOB, Basis(U_, yaw + j * PI / 4.0), 4)
 		solid_cylinder(p - U_ * 0.2, 0.2, 2.6)
-		k = part("board%d" % i, {"to": 320.0})
-		_board(k, i)
-		k = part("more%d" % i, {"to": 10.0})
+	for i in 3:
+		_board(part("board%d" % i, {"to": 320.0}), i)
 	k = part("pump", {"to": 300.0})
 	var w := _at(WHEEL, 0.0)
 	for s in [-1.0, 1.0]:
@@ -86,7 +87,7 @@ func near() -> void:
 		var x: Vector3 = Basis(Vector3.BACK, j * TAU / 10.0) * Vector3.RIGHT
 		k.beam(d * 0.08, d * 0.98, 0.035, F.OAK, 0)
 		k.face(d * 0.34 - x * 0.05 + Vector3(0, 0, 0.05), d * 0.96 - x * 0.07 + Vector3(0, 0, 0.09), d * 0.96 + x * 0.24 - Vector3(0, 0, 0.07), d * 0.34 + x * 0.11 - Vector3(0, 0, 0.04), CLOTH[j % 3].lerp(Color("f1e3c0"), 0.25 if j % 2 else 0.85))
-	k.hoop(Vector3.ZERO, 0.98, 0.024, F.IRON, Basis(Vector3.RIGHT, PI * 0.5), 30, 4)
+	k.hoop(Vector3.ZERO, 0.98, 0.024, F.IRON, Basis(Vector3.RIGHT, PI * 0.5), 30, 4)      # (iron round the tips)
 	k.bead(Vector3.ZERO, 0.11, 0.09, F.BRASS_KNOB, 4)
 	k = part("pour", {"to": 160.0, "shadow": false})
 	var spout := w - b.z * 1.0 + U_ * 0.82
@@ -146,6 +147,19 @@ func begun() -> void:
 	_leaves.custom_aabb = AABB(foot - Vector3(30, 6, 30), Vector3(60, 16, 60))
 	_leaves.visible = false
 	near_root.add_child(_leaves)
+	var s := MultiMesh.new()
+	s.transform_format = MultiMesh.TRANSFORM_3D
+	var bar := BoxMesh.new()
+	bar.size = Vector3(0.028, 0.028, 1.9)
+	bar.material = Props.glow(Color("eafff2"), 1.0, {"alpha": 0.42})
+	s.mesh = bar
+	s.instance_count = STREAKS
+	_streaks = MultiMeshInstance3D.new()
+	_streaks.multimesh = s
+	_streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_streaks.custom_aabb = _leaves.custom_aabb
+	_streaks.visible = false
+	near_root.add_child(_streaks)
 
 
 func settle_in() -> void:
@@ -157,6 +171,7 @@ func settle_in() -> void:
 	_spin = 0.0
 	_gone = -1.0
 	_leaves.visible = false
+	_streaks.visible = false
 
 
 ## Its cloth looks the way the rule counts: m eighths of a circle from the plan's x towards its z.
@@ -192,6 +207,7 @@ func _blow(quiet := false) -> void:
 	_gone = 0.0
 	_hit_n = 1
 	_leaves.visible = true
+	_streaks.visible = true
 	sound("gust", _way[0], 0.4 if quiet else 0.9, 1.1)
 	_burst("leaves", _way[0], {"dir": (_way[1] - _way[0]).normalized(), "scale": 0.9})
 
@@ -244,9 +260,18 @@ func _run(dt: float) -> void:
 		var a := i * 2.4 + x * 1.1
 		p += Vector3(cos(a) * 0.42, sin(a * 1.3) * 0.38, sin(a) * 0.42)
 		_mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(a * 1.7, a, a * 0.6)) * (1.0 if show else 0.0), p))
+	for i in STREAKS:
+		var x := _gone - 0.4 - i * 0.42
+		var p := _on_way(clampf(x, 0.0, end))
+		var on := _on_way(clampf(x + 0.8, 0.0, end)) - p
+		var show := x > 0.0 and on.length_squared() > 0.01
+		var a := i * 1.9 + x * 0.6
+		var b := Basis.looking_at(on, U_) if show else Basis.from_scale(Vector3.ZERO)
+		_streaks.multimesh.set_instance_transform(i, Transform3D(b, p + b.x * cos(a) * 0.5 + b.y * sin(a) * 0.45))
 	if _gone > end + LEAVES * 0.17:
 		_gone = -1.0
 		_leaves.visible = false
+		_streaks.visible = false
 	elif _gone > end and _gone - dt * SPEED <= end:
 		_arrived()
 
@@ -277,3 +302,4 @@ func sleep() -> void:
 	_wheel = null
 	_mm = null
 	_leaves = null
+	_streaks = null

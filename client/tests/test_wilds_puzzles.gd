@@ -89,7 +89,10 @@ func run(t_) -> void:
 	t.ok(float(side.get("rose", 0.0)) > 3.0, "the warmed sky lantern rises on the wind (%.1f m)" % float(side.get("rose", 0.0)))
 	t.ok(bool(side.get("burning", false)), "the thicket burns before it falls")
 	t.ok(bool(side.get("beacon_lit", false)), "the beacon flame shows")
-	# opened chests stay open; the markers forget them
+	# opened chests stay open; the markers forget them (the boxes at the cords, not played here, are still to be had)
+	for d: Dictionary in Wl.puzzle_defs():
+		if d.kind == "chain":
+			Wl.wstate().seen.erase(d.id)
 	var mk: Array = Wl.markers()
 	t.ok(not mk.any(func(m): return m.icon == "chest"), "opened chests leave the map")
 	# saved: write, wipe, load: all 17 open again, the frozen pools and spun wheels restored

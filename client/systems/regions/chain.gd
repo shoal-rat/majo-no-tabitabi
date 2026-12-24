@@ -62,6 +62,7 @@ func hang(n: int) -> void:
 		var top: Vector3 = p + U_ * (1.62 + 0.07 * s) + b.x * s * 0.05
 		k.limb(p - U_ * 0.3, p.lerp(top, 0.5) + b.z * 0.03 * s, top, 0.062, 0.045, 7, wood)
 		k.bead(top + U_ * 0.02, 0.058, 0.05, wood.lightened(0.18))
+		solid_cylinder(p - U_ * 0.2, 0.08, 1.8)
 		for q in 3:
 			k.hoop(top - U_ * (0.10 + 0.035 * q), 0.056, 0.012, F.ROPE_PALE, b, 9, 0)
 		ends.append(top - U_ * 0.13)
@@ -96,12 +97,7 @@ func wake() -> void:
 	_heat.fill(0.0)
 	for i in chain.steps.size():
 		var m := MeshInstance3D.new()
-		var ball := SphereMesh.new()
-		ball.radius = 0.062
-		ball.height = 0.124
-		ball.radial_segments = 10
-		ball.rings = 5
-		m.mesh = ball
+		m.mesh = orb(0.062, 0.124, 10, 5)
 		m.material_override = Props.glow(TINTS[i % TINTS.size()].lightened(0.35), 0.0)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.visibility_range_end = 120.0
@@ -110,6 +106,7 @@ func wake() -> void:
 		m.visible = false
 		_hearts.append(m)
 	hotspot(cord_at + U_ * 0.8, 2.3, "chains.look", look)
+	_bare(true)
 	begun()
 
 
@@ -131,6 +128,15 @@ func begin() -> void:
 		_heat[i] = 1.0 if solved else 0.0
 		_show_heart(i)
 	settle_in()
+
+
+## row.bare = [[x, z, r], …] of its plan: ground that feet have trodden bare. Her fire does not run off through the meadow there.
+func _bare(on: bool) -> void:
+	var i := 0
+	for c: Array in row.get("bare", []):
+		var p := spot_at(float(c[0]), float(c[1]))
+		W.set_grass_zone("%s_%d" % [id, i], {"kind": "paved", "x": p.x, "z": p.z, "r": float(c[2]), "band": [-0.9, 1.4], "inside": 0.2} if on else null)
+		i += 1
 
 
 # ---- to override -----------------------------------------------------------------------------------------------------
@@ -227,4 +233,5 @@ func sleep() -> void:
 			E.unregister(r)
 	_reactors.clear()
 	_hearts.clear()
+	_bare(false)
 	chain = null

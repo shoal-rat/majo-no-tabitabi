@@ -8,7 +8,8 @@ const STONES := [Vector2(-6.2, -6.6), Vector2(-0.2, -9.4), Vector2(6.0, -6.9)]  
 const ORDER := [3, 1, 2]
 const BOWL := Vector2(0.02, -2.25)
 const STAY := 55.0                       # s the signs can be read
-const VEIL := Vector2(1.95, 1.55)        # m
+const VEIL := Vector2(2.4, 1.75)         # m
+const VEIL_UP := 0.85                    # m: above the leaves that stand round the bowl
 
 var _signs: ShaderMaterial
 var _bands: Array = []                   # a glow for the rings of each stone
@@ -61,8 +62,8 @@ func near() -> void:
 				arc.append(p + b * Vector3(sin(a) * 0.50, y, cos(a) * 0.33))
 			k.cord(arc, 0.036, Color.WHITE, 0, 5)
 	k = part("veil", {"to": 90.0, "shadow": false, "finish": _signs})
-	var x := Basis(U_, yaw).x
-	var a0 := spot_at(BOWL.x, BOWL.y + 0.55) - x * VEIL.x * 0.5 + U_ * 0.42
+	var x := -Basis(U_, yaw).x                               # they are read from outside: the first one on the left there
+	var a0 := spot_at(BOWL.x, BOWL.y + 0.55) - x * VEIL.x * 0.5 + U_ * VEIL_UP
 	k.face(a0, a0 + x * VEIL.x, a0 + x * VEIL.x + U_ * VEIL.y, a0 + U_ * VEIL.y, Color.WHITE)
 	_signs.set_shader_parameter.call_deferred("origin", a0)
 	_signs.set_shader_parameter.call_deferred("across", x * VEIL.x)

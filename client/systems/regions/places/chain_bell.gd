@@ -16,7 +16,7 @@ enum { SUNK_, RISING, HELD, STANDS, HOISTED, HANGS, SINKING }
 
 var _bell: Node3D
 var _float: Node3D
-var _rope: MeshInstance3D
+var _rope: Node3D
 var _mode := SUNK_
 var _y := SUNK
 var _hold := 0.0
@@ -41,7 +41,7 @@ func _deck(x: float, z: float, up := 0.0) -> Vector3:
 
 func near() -> void:
 	plant()
-	cord_at = _deck(float(row.cord[0]), float(row.cord[1]))
+	hang(4)
 	var b := Basis(U_, float(row.yaw))
 	var k = part("crane", {"to": 420.0})
 	var hook := _hook()
@@ -70,40 +70,25 @@ func near() -> void:
 		var h: float = k.jitter(0.02, 0.62)
 		var r := lerpf(0.50, 0.335, sqrt(h / 0.62))
 		k.bead(Vector3(cos(a) * r, -1.06 + h, sin(a) * r), k.jitter(0.018, 0.04), 0.03, Color("e9e2cf") if i % 3 else Color("6f9c84"))
+	k = part("rope", {"to": 420.0})                          # a metre of it, drawn out in _place()
+	k.cord(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), 0.024, F.ROPE_PALE, 0, 6)
 	k = part("float", {"to": 260.0})
 	for q in 3:
 		k.bead(Vector3(0, 0.02 + 0.17 * q, 0), 0.15 - 0.02 * q, 0.10, Color("d2553f") if q % 2 == 0 else Color("f3ead2"))
 	solid_box(Transform3D(b, _deck(-1.2, AT.y, 0.6)), Vector3(0.3, 1.2, 2.0))
 
 
-func wake() -> void:
-	cord_at = _deck(float(row.cord[0]), float(row.cord[1]))
-	super()
-
-
-## The posts of its cord stand on boards here.
+## Everything here stands on the boards.
 func on_ground(x: float, z: float, up := 0.0) -> Vector3:
 	var p := super(x, z, up)
-	p.y = maxf(p.y, DECK + up) if Vector2(x - foot.x, z - foot.z).length() > 3.0 and foot != Vector3.ZERO else p.y
+	p.y = maxf(p.y, DECK + up)
 	return p
 
 
 func begun() -> void:
 	_bell = near_root.get_node_or_null("bell")
 	_float = near_root.get_node_or_null("float")
-	_rope = MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 0.022
-	c.bottom_radius = 0.022
-	c.height = 1.0
-	c.radial_segments = 5
-	c.rings = 1
-	_rope.mesh = c
-	var m := StandardMaterial3D.new()
-	m.albedo_color = F.ROPE_PALE.darkened(0.1)
-	m.roughness = 1.0
-	_rope.material_override = m
-	near_root.add_child(_rope)
+	_rope = near_root.get_node_or_null("rope")
 	reactor({"kind": "prop", "material": "metal", "get_pos": func(): return _bell.global_position - U_ * 1.05 if _bell else foot, "center": false,
 		"radius": 0.55, "height": 1.0, "on": {"hit": func(_r, _el, pw, _i): _ring_it(float(pw))}})
 	var craft = G.sys("craft")
@@ -163,7 +148,7 @@ func _ring_it(pw: float) -> void:
 	if _bell == null or _mode != HANGS:
 		return
 	_rate += clampf(pw, 0.5, 1.6) * 2.6
-	_burst("hit_metal", _bell.global_position - U_ * 0.7, {"scale": 0.7})
+	_burst("spark", _bell.global_position - U_ * 0.7, {"scale": 0.7})
 	_strike(1.0)
 	if not solved and hear("ring"):
 		pass

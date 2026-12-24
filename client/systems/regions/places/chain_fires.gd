@@ -4,7 +4,7 @@ extends "res://systems/regions/chain.gd"
 ## A pillar of earth will do, a plank, or she stands there herself. The streamer on the cairn's pole shows the wind.
 ## Learnt from the drift-net villages of Jutland, whose women lit three fires on a dune for the boats.
 
-const BASKETS := [Vector2(6.4, 0.6), Vector2(-2.6, 6.1), Vector2(-4.2, -5.0)]
+const BASKETS := [Vector2(6.6, 1.8), Vector2(-2.0, 6.6), Vector2(-0.6, -7.2)]
 const HOLDS := 4.6                       # s a fire in the wind lasts
 const CATCH := 8.0                       # s out of the wind until its coals are white
 const REACH := 3.4                       # m to windward that something may stand
@@ -50,7 +50,7 @@ func near() -> void:
 			k.limb(p + U_ * (0.80 + 0.035 * j) - u, p + U_ * (0.86 + 0.035 * j), p + U_ * (0.86 + 0.035 * j) + u, 0.052, 0.034, 5, F.DRIFT.darkened(0.08 * (j % 3)))
 		solid_cylinder(p - U_ * 0.2, 0.42, 1.35)
 	for i in 5:                                              # a heap for the next one who comes
-		var p := spot_at(2.5 + 0.22 * i, 4.6 + 0.1 * (i % 2), 0.10 + 0.13 * (i % 2))
+		var p := spot_at(2.0 + 0.22 * i, 3.4 + 0.1 * (i % 2), 0.10 + 0.13 * (i % 2))
 		var d := Basis(U_, 0.4 + 0.2 * i) * Vector3(0.8, 0, 0)
 		k.limb(p - d, p + U_ * 0.03, p + d, 0.075, 0.05, 6, F.DRIFT.darkened(0.07 * i))
 
@@ -110,8 +110,13 @@ func _sheltered(i: int, blows: Vector2) -> bool:
 	var up := Vector3(-blows.x, 0, -blows.y)
 	if P == null:
 		return false
-	if absf(P.pos.y - p.y) < 2.0 and Rules.in_lee(Vector2(p.x, p.z), blows, Vector2(P.pos.x, P.pos.z), 0.8, REACH):
+	var fire := Vector2(p.x, p.z)
+	if absf(P.pos.y - p.y) < 2.0 and Rules.in_lee(fire, blows, Vector2(P.pos.x, P.pos.z), 0.8, REACH):
 		return true
+	var S = G.sys("spells")
+	for e in S.entities.pillars if S else []:                # (so close to it that a ray would start inside)
+		if Rules.in_lee(fire, blows, Vector2(e.at.x, e.at.z), e.contact_r, REACH + e.contact_r):
+			return true
 	return not (P.ray(p + up * 0.62, p + up * REACH) as Dictionary).is_empty()
 
 

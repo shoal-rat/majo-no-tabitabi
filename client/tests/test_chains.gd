@@ -122,7 +122,7 @@ func _rows() -> void:
 			continue
 		var l: Dictionary = Wl.LM[d.lm]
 		t.ok(absf(float(p.row.site[0]) - float(l.x)) < 0.1 and absf(float(p.row.site[1]) - float(l.z)) < 0.1 and absf(float(p.row.yaw) - Wl.lm_yaw(d.lm)) < 0.01, "%s stands at %s and is turned with it" % [d.id, d.lm])
-		t.eq([int(d.loot.dust), d.loot.items.size(), d.loot.items.values()], [90, 1, [1]], d.id + " pays 90 and one thing for the pot")
+		t.eq([int(d.loot.dust), d.loot.items.size(), d.loot.items.values().map(func(n): return int(n))], [90, 1, [1]], d.id + " pays 90 and one thing for the pot")
 		t.ok(d.loot.items.keys().all(func(x): return g.sys("collect").ITEMS.has(x)), d.id + ": a thing there is")
 		var words := ["meet", "solved", "after"]
 		for i in d.steps.size():
@@ -135,9 +135,10 @@ func _rows() -> void:
 
 func _go(id: String):
 	var p = R.places[id]
-	R.settle(p.foot + Vector3(0, 0, 1400.0))
-	P.teleport(p.foot + Vector3(0, 40, 0))
-	R.settle(p.foot)
+	var at := Vector3(float(p.row.site[0]), 60.0, float(p.row.site[1]))
+	R.settle(at + Vector3(0, 0, 1400.0))
+	P.teleport(at + Vector3(0, 10, 0))
+	R.settle(at)
 	p.state().clear()
 	p.begin()
 	t.ok(p.awake and p.chain != null and p.chain.i == 0 and not p.solved, id + " is there, its knots dark")
@@ -167,8 +168,8 @@ func _end(p, id: String) -> void:
 	t.ok(absf(at.y - rec.chest_y) < 0.01, "and stands on the ground")
 	var dust: int = sv.item_count("stardust")
 	PZ._open_chest(rec)
-	await t.frames(3)
 	t.eq([PZ._st(rec), sv.item_count("stardust") - dust], ["open", 90], "it pays 90")
+	await t.frames(3)
 	_live(p, 1.0)
 	R.settle(p.foot + Vector3(0, 0, 1400.0))
 	R.settle(p.foot)
@@ -178,7 +179,7 @@ func _end(p, id: String) -> void:
 	var costs := Vector2i(0, 0)
 	for m in p.near_root.find_children("*", "MeshInstance3D", true, false):
 		if m.mesh:
-			costs += Vector2i(1, m.mesh.surface_get_array_index_len(0) / 3 if m.mesh is ArrayMesh else 200)
+			costs += Vector2i(1, m.mesh.surface_get_array_index_len(0) / 3)
 	t.ok(costs.x <= 24 and costs.y < 60000, "%s near: %d meshes, %d triangles" % [id, costs.x, costs.y])
 
 
@@ -246,15 +247,15 @@ func _fires() -> void:
 	_live(p, 5.0, far)
 	t.eq([p._life[0], p.chain.i], [0.0, 0], "and is blown out")
 	_cast("fire", at.call(0))
-	P.pos = Vector3(p._basket(0).x, p._basket(0).y, p._basket(0).z) + up * 1.6
+	P.body.global_position = Vector3(p._basket(0).x, p._basket(0).y, p._basket(0).z) + up * 1.6
 	_live(p, 9.0, P.pos)
 	t.eq([p._coal[0], p.chain.i], [1.0, 1], "with her to windward it burns white")
-	P.pos = far
+	P.body.global_position = far
 	_live(p, 9.0, far)
 	t.ok(p._life[0] == 1.0, "then the wind can do nothing to it")
 	_cast("wind", at.call(0))
 	t.ok(p._life[0] == 1.0, "nor can hers")
-	S.entities.spawn_pillar(p._basket(1) + up * 3.0, {"team": "player", "power": 1.0})
+	S.entities.spawn_pillar(p._basket(1) + up * 3.0, {"caster": "player", "team": "player", "power": 1.0})
 	await _frames(50)
 	_cast("fire", at.call(1))
 	_live(p, 9.0, far)
@@ -264,10 +265,10 @@ func _fires() -> void:
 	_cast("water", at.call(2))
 	t.ok(p._life[2] == 0.0, "water puts it out")
 	_cast("fire", at.call(2))
-	P.pos = Vector3(p._basket(2).x, p._basket(2).y, p._basket(2).z) + up * 1.6
+	P.body.global_position = Vector3(p._basket(2).x, p._basket(2).y, p._basket(2).z) + up * 1.6
 	_live(p, 9.0, P.pos)
 	t.ok(p.chain.done(), "all three")
-	P.pos = far
+	P.body.global_position = far
 	await _end(p, "chain_fires")
 	t.ok(p._fires.all(func(f): return f.visible), "they go on burning")
 	S.clear()
@@ -317,8 +318,8 @@ func _bell() -> void:
 	t.ok(p._pull(), "and pulls")
 	_live(p, 3.0)
 	t.ok(p.chain.i == 1 and p._bell.visible and p._mode == p.HELD, "the bell comes up as far as the water")
-	_live(p, 12.0)
-	t.eq([p.chain.i, p._thread_point() is Vector3], [0, false], "nobody can hold it for ever")
+	_live(p, 11.2)
+	t.eq([p.chain.i, p._mode, p._thread_point() is Vector3], [0, p.SINKING, false], "nobody can hold it for ever")
 	_live(p, 3.0)
 	p._pull()
 	_live(p, 3.0)
@@ -334,6 +335,7 @@ func _bell() -> void:
 	t.ok(p._pull(), "from there it can be pulled on")
 	_live(p, 3.0)
 	t.eq([p.chain.i, p._mode], [3, p.HANGS], "up to its hook")
+	await t.frames(4)
 	_cast("wind", p._bell.global_position - Vector3(0, 0.6, 0))
 	t.ok(p.chain.done() and absf(p._rate) > 1.0, "and any knock rings it")
 	await _end(p, "chain_bell")
