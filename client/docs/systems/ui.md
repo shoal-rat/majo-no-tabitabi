@@ -558,6 +558,7 @@ modal. Closing pops it and resumes play immediately while the sheet fades.
 **Data.** Pages read `ui.providers.<journal|map_markers|items|lore|spells|outfits>` (a Callable or an Array). Without
 one they read the save state and `G.data`; the gallery uses `ui.model.sample`.
 The journal's sights add what `winds.journal()` gives: a page for the warm air and one for each thing that crossed her way.
+In a journal from before the land grew they begin with 补记 (`menu/addenda.gd`; when it shows: `docs/systems/story.md`).
 
 **Shell.**
 - Backdrop: the backdrop blur, then the radial veil (a click on it closes the menu).

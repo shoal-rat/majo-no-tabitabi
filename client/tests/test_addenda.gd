@@ -83,7 +83,7 @@ func _shut() -> void:
 func _load(name: String, finished: Dictionary, flags := {}) -> void:
 	var st: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIX + name + ".json"))
 	for q: String in finished:
-		st.quests[q] = {"done": true, "step": 0}
+		st.quests[q] = {"state": "done", "step": 40, "vars": {}}
 	st.flags.merge(flags, true)
 	sv.erase()
 	var f := FileAccess.open(sv.save_path(), FileAccess.WRITE)
