@@ -156,6 +156,8 @@ static func _retarget(src: Animation, mask: PackedByteArray, heroine: bool) -> A
 			for i in a.track_get_key_count(nt):
 				var key = a.track_get_key_value(nt, i)
 				a.track_set_key_value(nt, i, key + Vector3.UP * gain if ty == Animation.TYPE_POSITION_3D else _straight(bone, key))
+	if not heroine and str(src.resource_name) in WALKS:
+		_walk_tall(a)
 	return a
 
 
@@ -204,6 +206,75 @@ static func _leg_gain(src: Animation) -> float:
 		var reach := func(thigh: Quaternion, shin: Quaternion) -> float: return -(thigh * (Vector3.DOWN * THIGH + shin * (Vector3.DOWN * SHIN))).y
 		out += 0.5 * (reach.call(_straight("UpperLeg", q["UpperLeg"]), _straight("LowerLeg", q["LowerLeg"])) - reach.call(q["UpperLeg"], q["LowerLeg"]))
 	return out
+
+
+## The walks of the library set the loaded leg down with a knee bent by thirty degrees, one more than the other: people crept. The
+## hips go up as far as both legs reach and the legs are solved again to the same steps; no foot moves. (Her own is ground_stride.gd.)
+const WALKS := ["Walk", "Walk_Formal"]
+const TALLER := 0.024            # m
+const REACH := 0.7185            # m from hip to ankle: the straightest leg, a knee of 15 degrees
+const KNEE := Vector3(-0.0190, -0.3311, -0.0059)
+const ANKLE := Vector3(-0.0097, -0.3898, -0.0199)
+
+
+static func _walk_tall(a: Animation) -> void:
+	var at := {}
+	for t in a.get_track_count():
+		at[[str(a.track_get_path(t).get_concatenated_subnames()), a.track_get_type(t)]] = t
+	var root: int = at.get(["J_Bip_C_Hips", Animation.TYPE_POSITION_3D], -1)
+	var sway: int = at.get(["J_Bip_C_Hips", Animation.TYPE_ROTATION_3D], -1)
+	var legs := []
+	for side: String in ["J_Bip_L_", "J_Bip_R_"]:
+		var row := []
+		for part: String in ["UpperLeg", "LowerLeg", "Foot"]:
+			row.append(at.get([side + part, Animation.TYPE_ROTATION_3D], -1))
+		if row.min() < 0:
+			return
+		legs.append(row)
+	if root < 0 or sway < 0:
+		return
+	var times := PackedFloat32Array()
+	for i in a.track_get_key_count(root):
+		times.append(a.track_get_key_time(root, i))
+	var keys := [[], [], [], [], [], []]
+	for i in times.size():
+		var hips: Vector3 = a.track_get_key_value(root, i)
+		var turn := a.rotation_track_interpolate(sway, times[i])
+		var rise := TALLER
+		var solved := []
+		for side in 2:
+			var flip := Vector3(1.0 if side == 0 else -1.0, 1.0, 1.0)
+			var thigh: Quaternion = turn * a.rotation_track_interpolate(legs[side][0], times[i])
+			var shin: Quaternion = thigh * a.rotation_track_interpolate(legs[side][1], times[i])
+			var foot: Quaternion = shin * a.rotation_track_interpolate(legs[side][2], times[i])
+			var v1 := thigh * (KNEE * flip)
+			var v2 := shin * (ANKLE * flip)
+			var down := v1 + v2
+			# how far the joint may rise before this leg is at full stretch
+			rise = minf(rise, maxf(0.0, sqrt(maxf(0.0, REACH * REACH - down.x * down.x - down.z * down.z)) + down.y))
+			solved.append([thigh, shin, foot, v1, v2])
+		a.track_set_key_value(root, i, hips + Vector3.UP * rise)
+		for side in 2:
+			var leg: Array = solved[side]
+			var v1: Vector3 = leg[3]
+			var v2: Vector3 = leg[4]
+			var to := v1 + v2 - Vector3.UP * rise
+			var axis := v1.cross(v2)
+			var wanted := acos(clampf((to.length_squared() - v1.length_squared() - v2.length_squared()) / (2.0 * v1.length() * v2.length()), -1.0, 1.0))
+			var knee := Quaternion(axis.normalized(), wanted - v1.angle_to(v2)) if axis.length_squared() > 1e-8 else Quaternion.IDENTITY
+			var swing := Quaternion((v1 + knee * v2).normalized(), to.normalized())
+			var thigh: Quaternion = swing * (leg[0] as Quaternion)
+			var shin: Quaternion = swing * knee * (leg[1] as Quaternion)
+			keys[side * 3].append(turn.inverse() * thigh)
+			keys[side * 3 + 1].append(thigh.inverse() * shin)
+			keys[side * 3 + 2].append(shin.inverse() * (leg[2] as Quaternion))
+	for side in 2:
+		for part in 3:
+			var t: int = legs[side][part]
+			while a.track_get_key_count(t):
+				a.track_remove_key(t, a.track_get_key_count(t) - 1)
+			for i in times.size():
+				a.rotation_track_insert_key(t, times[i], (keys[side * 3 + part][i] as Quaternion).normalized())
 
 
 # ---- how the head is carried -------------------------------------------------------------------------------------------

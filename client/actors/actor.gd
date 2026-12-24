@@ -159,6 +159,7 @@ const AIR_FELT := Vector3(3.6, 1.2, 2.4)
 const DRAG := [0.45, 0.45, 0.6, 0.45]      # of a chain by its kind: hair, sleeve, skirt, tail
 var _gust := Vector3.ZERO
 var _borne := false                        # this figure's chains are carried along like that
+var _held := 0.0
 
 ## web spring.js: the air a chain feels (air x wk) against its own weight (grav x 9.8 m/s²), carried over to the
 ## client's spring gravity: m/s of wind -> gravity units here. Skirt: the wind's lift x .25 (airV).
@@ -254,6 +255,7 @@ func use_pose_palette() -> void:
 
 
 var lap: Lap
+var tumble := 0.0      # 0..1: in a roll, when her clothes stay closed round her (lap_drape.gd, voile_drape.gd)
 var _seat_panels: Array[MeshInstance3D] = []
 var _seat_keys := PackedInt32Array()
 
@@ -261,7 +263,7 @@ var _seat_keys := PackedInt32Array()
 func seated_fold(weight: float) -> void:
 	if _seat_panels.is_empty():
 		return
-	var f := smoothstep(0.01, 0.78, weight) * (1.0 - smoothstep(0.0, 1.0, _fold))
+	var f := maxf(smoothstep(0.01, 0.78, weight) * (1.0 - smoothstep(0.0, 1.0, _fold)), lap.tucked)
 	if is_equal_approx(lap.weight, f):
 		return
 	lap.weight = f
@@ -1460,6 +1462,18 @@ func _step_springs(dt: float) -> void:
 	_spring_from_ok = true
 
 
+## On a seat (0..1) the shapes of bench_cloth.gd are cut for skirt chains that lie still on the thighs: their own weight pulled
+## them six degrees a joint through the board, and a hand at rest pushed one aside.
+func hold_skirts(k: float) -> void:
+	if springs == null or is_equal_approx(k, _held):
+		return
+	_held = k
+	for i in _spring_kind.size():
+		if _spring_kind[i] == 2:
+			springs.set_stiffness(i, lerpf(2.2, 420.0, k * k))
+			springs.set_enable_all_child_collisions(i, k < 0.5)
+
+
 ## The part of her speed that the chains do not feel (AIR_FELT): nothing of a stroll, most of a dive or a boost.
 static func _carried(v: Vector3) -> Vector3:
 	if v.length_squared() > 3600.0:        # not a speed but another place
@@ -1499,6 +1513,11 @@ class SpringStep extends Node:
 func _process(dt: float) -> void:
 	if not _climb_panels.is_empty():
 		_gather(dt)
+	if pose and pose.motion:
+		var rolls := current == "dodge" and busy
+		tumble = move_toward(tumble, 1.0 if rolls else 0.0, dt * (16.0 if rolls else 6.0))
+		if lap:
+			lap.tumble = tumble
 	_gust_springs(dt)
 	if tree == null:
 		return

@@ -108,7 +108,8 @@ func tick(actor, dt: float) -> float:
 		actor.pose.seated_lap = a
 		actor.pose.seated_grass = b
 		if actor.pose.panels:
-			actor.pose.panels.weight = 1.0 - maxf(a, b)   # these shapes are cut for chains on the thighs
+			actor.pose.panels.weight = 1.0 - maxf(a, b)   # these shapes are cut for chains on the thighs …
+		actor.hold_skirts(maxf(a, b))                     # … that lie still there
 		for n in _pieces:
 			n.set_blend_shape_value(0, a)
 			n.set_blend_shape_value(1, b)
@@ -124,11 +125,14 @@ static func _shape(part: MeshInstance3D, sk: Skeleton3D, poses: Array, unit: flo
 	var skin := part.skin
 	var lower := PackedByteArray()
 	var bindings := PackedInt32Array()
+	var hung := PackedInt32Array()     # the cloth chains: long skirts hang on them since they fold (actor.gd _drape_long_cloth)
+	for ids in Actor.cloth_chains(sk):
+		hung.append_array(ids)
 	for i in skin.get_bind_count():
 		var bone := skin.get_bind_name(i)
 		var n := sk.find_bone(bone) if bone != "" else skin.get_bind_bone(i)
 		bindings.append(n)
-		lower.append(int(n >= 0 and sk.get_bone_name(n) in [&"J_Bip_C_Hips", &"J_Bip_L_UpperLeg", &"J_Bip_R_UpperLeg"]))
+		lower.append(int(n >= 0 and (sk.get_bone_name(n) in ["J_Bip_C_Hips", "J_Bip_L_UpperLeg", "J_Bip_R_UpperLeg"] or n in hung)))
 	var keys: Array = []
 	for clip in 2:
 		var matrices: Array[Transform3D] = []

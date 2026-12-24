@@ -310,7 +310,7 @@ void fragment() {
 	float px = nv / max(fwidth(nv), 1e-4) * 0.5 / max(max(VIEWPORT_SIZE.y, 400.0) / 900.0, 0.5);
 	v_rim = (1.0 - smoothstep(1.6, 3.2, px)) * smoothstep(0.45, 0.7, 1.0 - nv);
 	v_back = FRONT_FACING ? 0.0 : cel_g.y;
-	float aw = max(fwidth(v_ao) * 0.75, 0.015);
+	float aw = max(fwidth(v_ao) * 0.75, 0.04);
 	v_crease = has_ao ? smoothstep(CREASE - aw, CREASE + aw, v_ao) : 1.0;
 	v_paint = 1.0;
 	if (kind == 2 && cel_q.w > 0.5) {

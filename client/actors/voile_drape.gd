@@ -93,7 +93,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	# On a wall one knee is up at her belt and the other leg hangs. The rows lie over the raised thigh as over a lap; each
 	# one also rolls with the higher knee and turns its long axis along the line between the two.
 	var wall := smoothstep(0.0, 1.0, _wall)
-	stride *= 1.0 - wall
+	stride *= (1.0 - wall) * (1.0 - _actor.tumble)      # in a roll the rows follow the legs, not the way
 	var across := (k - l).normalized()
 	var split := clampf((absf(k.z - l.z) - 0.10) / 0.30, 0.0, 1.0) * (1.0 - wall)
 	var seated := maxf(0.0, (upper.normalized().z - 0.54) / 0.46) * (1.0 - split)
