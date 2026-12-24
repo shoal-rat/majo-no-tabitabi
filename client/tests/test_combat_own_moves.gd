@@ -423,7 +423,7 @@ func _ridges() -> void:
 	await _ticks(2)
 	hp = _open()
 	var from_it := [0.0]                  # the fire below may set the grass alight: only the guardian's harm counts here
-	var told := func(ev): from_it[0] += float(ev.amount) if ev.get("source") == e else 0.0
+	var told := func(ev): from_it[0] += float(ev.amount) if is_same(ev.get("source"), e) else 0.0
 	g.on("player:damaged", told)
 	await _secs(1.25)
 	var h := CombatTricks.find("pg_ice")
