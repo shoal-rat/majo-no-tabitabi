@@ -49,8 +49,9 @@ A stranger has to read it as air from 200 m, without a glowing pillar and withou
 - What lies about goes up in two loose ribbons from the foot: seeds, petals, heather, leaves, chaff, dust, ash; pale strokes
   beside them. One MultiMesh for the three nearest columns; the shader works a copy's place out from its number, and three
   uniforms follow twice a second. A column keeps its third of the copies and its birds for as long as it is in sight.
-- The strokes climb with the spiral when one looks at a column from afar. Round her they are shorter, go round more than up
-  and half of them turn over once: a line that only climbs is a scratch on the lens for somebody who hangs in it at a slant.
+- The strokes climb with the spiral when one looks at a column from afar. Round her they are shorter, go round more than up,
+  have a wave in them, and three in five turn over once: a line that only climbs is a scratch on the lens for somebody who
+  hangs in it at a slant, and an arc at her own height is a straight line.
   Strokes keep the same thinness in the picture at any distance (3–4 mrad) and are gone within 7 m of the lens.
 - A small cloud over each of the six nearest, larger with the sun, from 1700 m off. Round her feet the grass leans in when
   she stands at the foot of one.
