@@ -84,6 +84,7 @@ var pr_tx: Label
 var pr_text := ""
 var pr_on := false
 var pr_k := 0.0
+var pr_band := Vector2.ZERO
 var _pr_re := RegEx.create_from_string("^(\\S{1,6})\\s{2,}(.+)$")
 # hints
 var hints: Control
@@ -429,10 +430,17 @@ func _layout_prompt() -> void:
 	var w := x + tw + 22.0
 	pr_box.size = Vector2(w, 42)
 	prompt_n.size = Vector2(w, 42)
-	prompt_n.position = Vector2(roundf(size.x * 0.5 - w * 0.5), size.y - 150.0 - 42.0 + 8.0 * (1.0 - HK.ease(pr_k)))
+	var at := roundf(size.x * 0.5 - w * 0.5)
+	if ui.touch != null:                # out from under the thumb buttons
+		pr_band = ui.touch.prompt_band
+		if pr_band.y > 0.0:
+			at = maxf(pr_band.x, minf(at, pr_band.y - w))
+	prompt_n.position = Vector2(at, size.y - 150.0 - 42.0 + 8.0 * (1.0 - HK.ease(pr_k)))
 
 
 func _update_prompt(rdt: float) -> void:
+	if ui.touch != null and ui.touch.prompt_band != pr_band:
+		_layout_prompt()
 	var k := HK.tw(pr_k, 1.0 if pr_on else 0.0, 0.18, rdt)
 	if k != pr_k:
 		pr_k = k
