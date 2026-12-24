@@ -339,6 +339,13 @@ func set_aim(point: Vector3, body: CraftPart = null) -> void:
 	aim.body = body
 
 
+## Another end of the same thread, for whoever ties something else with it (systems/knots): one mesh, unit length along y.
+func thread_mesh() -> MeshInstance3D:
+	var m: MeshInstance3D = _beam.duplicate()
+	m.material_override = _beam_mat.duplicate()
+	return m
+
+
 func clear_aim() -> void:
 	aim_pinned = false
 
@@ -882,8 +889,11 @@ func _process(dt: float) -> void:
 		else:
 			rewind.toggle(false)
 	if inp and inp.pressed("thread") and G.mode == "play":
+		var cords = G.sys("knots")
 		if not knows("thread"):
 			_toast("unknown")
+		elif mode == "off" and _can_use() and cords and cords.stitch():
+			pass                         # it ties one foe to the next (knot "stitch")
 		elif mode == "off":
 			if rewind and rewind.mode != "off":
 				rewind.toggle(false)

@@ -154,6 +154,8 @@ static func _sense(e: Foe, dt: float, d: float, up: float, sight: float, reach: 
 	var audible := 9.0 if fast else (2.7 if skim else (5.0 if pl.speed > 5.0 else 3.0))
 	if pl.gliding:
 		audible *= 0.45               # wings of light make no sound
+	if C.hush:
+		audible *= 0.35
 	var range_k := 0.31 if skim else (1.13 if fast else 1.0)
 	var visible := facing > 0.18 and d < sight * range_k and height < reach
 	if (visible or d < audible or e.aggro) and d < 35.0:
@@ -196,6 +198,11 @@ static func _sense(e: Foe, dt: float, d: float, up: float, sight: float, reach: 
 	return false
 
 
+## She smells of something better than herself (campfire brew "feed"): a wild beast lets her be, until she strikes at it.
+static func _tame(e: Foe) -> bool:
+	return e.type in ["wolf", "froststag", "embersnake"] and not e.elite and e.hp >= e.max_hp and C.time - e.last_hit_t > 6.0
+
+
 ## Aggro, calm, leash, fear (web beasts.js front). Returns busy | idle | fight.
 static func front(e: Foe, dt: float) -> String:
 	var Pl = P()
@@ -208,7 +215,7 @@ static func front(e: Foe, dt: float) -> String:
 	if e.data.has("quits"):
 		C.goals.quit(e, dt)
 		return "busy"
-	if C.calm and not e.boss and not e.ignore_calm:
+	if (C.calm or C.fed_beasts and _tame(e)) and not e.boss and not e.ignore_calm:
 		e.notice = 0.0
 		e.listen_t = 0.0
 		e.aggro = false
@@ -219,9 +226,9 @@ static func front(e: Foe, dt: float) -> String:
 		return "idle"
 	if e.step_attack(dt):
 		return "busy"
-	# a steam cloud hides her
+	# a steam cloud hides her, or the heron's knot
 	var el_sys = G.sys("elements")
-	if el_sys and el_sys.has_method("concealed_at") and el_sys.concealed_at(Pl.pos):
+	if C.veiled or el_sys and el_sys.has_method("concealed_at") and el_sys.concealed_at(Pl.pos):
 		if not e.aggro and e.data.get("seek") == null:
 			wander(e, dt, speed_of(e) * 0.4)
 			anim(e, e.move.length_squared() > 0.05)

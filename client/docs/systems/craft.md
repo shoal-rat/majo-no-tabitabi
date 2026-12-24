@@ -83,6 +83,9 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
   `parts_near(pos, r)`, `assembly_of(p)`, `caps()`. A part: `damage(n, info)`, `ignite()`, `break_apart(info)`.
 - Thread and knots (tests, scripted scenes): `set_aim(point, body?)` (pins the aim), `clear_aim()`, `grab(p)`,
   `release(tie)`, `tie(a, b, point?)`, `snip(p)`, `knot_point(tie)`, `hand()`, `drop()`.
+- `thread_mesh()`: the golden thread's own mesh for other systems. On a light foe {thread} asks [her knots](knots.md)
+  (`stitch()`) before it takes aim; `add_reel(point, pull)` gives it something to pull that is no part (point: Callable → Vector3
+  or null, pull: Callable → bool).
 - Wind: `wind_at(pos)`, `breeze()`, `gust(origin, dir, big) -> sails hit`, `build_raft(centre, n, yaw, sail)`.
 - Magic's hooks: `tree_hit(pos, element, power, {team, dir, blast, split, heavy, from})`, `fell_tree(pos, dir)`,
   `char_tree(pos)`, `trees_near(pos, r) -> [{id, pos, height, trunk_r}]`.

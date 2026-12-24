@@ -33,6 +33,8 @@
   { "name": "windbells", "script": "res://systems/windbells/windbells.gd" },
   { "name": "regions", "script": "res://systems/regions/regions.gd" },
   { "name": "byways", "script": "res://systems/byways/byways.gd" },
+  { "name": "campfire", "script": "res://systems/campfire/campfire.gd" },
+  { "name": "knots", "script": "res://systems/knots/knots.gd" },
   { "name": "winds", "script": "res://systems/winds/winds.gd" },
   { "name": "debug", "script": "res://systems/debug/debug.gd" }
 ]

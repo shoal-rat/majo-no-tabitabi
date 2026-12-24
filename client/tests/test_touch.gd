@@ -82,6 +82,7 @@ func run(runner) -> void:
 	t.eq(adaptive._cap, 30, "the scene responds when the switch is reset")
 	await _lesson_card()
 	await _help_rows()
+	await _prompt()
 	_flight_cue()
 	var sky = g.sys("sky")
 	var layout: Vector2 = _at(pad.buttons.attack)
@@ -354,6 +355,27 @@ func _help_rows() -> void:
 				t.ok(r.ds.get_minimum_size().y <= r.ds.size.y and r.ds.position.y + r.ds.size.y <= r.node.size.y, "%s fits its row" % r.ds.text.left(12))
 		ui.layers.host.remove_child(view)
 	view.free()
+
+
+## The interact prompt sits in the middle, but a long one gives way to the thumb buttons beside it.
+func _prompt() -> void:
+	var hud = ui.screens.hud
+	var before: Dictionary = pad.buttons.duplicate()
+	pad.buttons["rewind"] = Vector2(pad.size.x - 559.0, pad.size.y - 180.0)     # the button nearest to the middle
+	pad.prompt_band = pad._band(192.0, 142.0)
+	for text in ["读一读", "坐下来等到傍晚再说", "把帽子挂回稻草人头上去吧"]:
+		hud.prompt("E  " + text)
+		hud._layout_prompt()
+		var box := Rect2(hud.prompt_n.position, hud.prompt_n.size)
+		var free: bool = box.position.x >= 156.0 + pad.STICK * pad._scale
+		for id in pad.buttons:
+			var r: float = pad._radius(id)
+			free = free and not box.intersects(Rect2(pad.buttons[id] - Vector2.ONE * r, Vector2.ONE * r * 2.0))
+		t.ok(free, "a prompt of %d characters lies clear of the thumb buttons" % text.length())
+	hud.prompt("")
+	pad.buttons = before
+	pad.prompt_band = pad._band(192.0, 142.0)
+	await t.frames(2)
 
 
 ## At the end of the overheard talk there is a long two-line caption.
