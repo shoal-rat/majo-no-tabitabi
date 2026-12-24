@@ -15,6 +15,7 @@ vec3 mv_cold(sampler2D noise, vec3 p, vec3 n, float ice, float px, float stroke,
 	// the snow: one sheet over the upper beach, its lower edge blown out into tongues and feathers; a scoured hollow here
 	// and there; near the water the sand is black
 	float high = p.y + 2.3 * (b.r - 0.5) + 1.3 * (a.r - 0.5) + 0.6 * (e.r - 0.5) * mid_ * smoothstep(5.0, 3.0, p.y);
+	high += 2.9 * (texture(noise, p.xz / 173.0 + 0.41).r - 0.47);      // (it comes down to the wash here, and leaves a broad black beach there)
 	high -= 3.4 * smoothstep(0.30, 0.55, 1.0 - n.y) + 2.0 * smoothstep(0.64, 0.80, b.b);
 	// (close by its rim is torn into feathers that point down the wind, never a soft shade)
 	high += 1.1 * (0.6 * texture(noise, q / vec2(3.1, 0.93) + 0.3).r + 0.4 * e.g - 0.5) * near_;

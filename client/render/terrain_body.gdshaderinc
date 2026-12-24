@@ -317,8 +317,8 @@ vec3 tr_pebbles(vec2 xz, float px) {
 	return mix(vec3(0.86), mix(vec3(0.72, 0.72, 0.74), mix(vec3(0.95, 0.95, 0.97), vec3(1.15, 1.12, 1.08), v.z), st), k);
 }
 // Snow close by: thin plates the wind has packed and laid over each other, longer with it than across, each with a lit lip and
-// blue shade at its foot, glazed patches between the powder; trod: where feet have packed it into prints.
-vec3 tr_snow(vec3 c, vec2 xz, float lain, float trod, float px, float mip, out vec3 bend) {
+// blue shade at its foot, glazed patches between the powder; trod: where feet have packed it, way: which way they went (rad).
+vec3 tr_snow(vec3 c, vec2 xz, float lain, float trod, float way, float px, float mip, out vec3 bend) {
 	const vec2 go = vec2(0.8645, 0.5026);
 	vec2 q = vec2(dot(xz, go), dot(xz, vec2(-go.y, go.x)));
 	float near_ = lain * (1.0 - smoothstep(0.045, 0.16, px));
@@ -332,9 +332,23 @@ vec3 tr_snow(vec3 c, vec2 xz, float lain, float trod, float px, float mip, out v
 	c *= mix(vec3(1.0), vec3(1.17, 1.13, 1.08), lip * come * near_);
 	c *= mix(vec3(1.0), vec3(0.88, 0.94, 1.0), smoothstep(0.52, 0.57, 0.55 * b.g + 0.45 * a.b) * 0.8 * near_);
 	c *= 1.0 + 0.10 * (d.b - 0.5) * near_;
-	// prints, a foot long, their far rim lit
-	float print = smoothstep(0.55, 0.60, d.g) * trod * near_, rim = smoothstep(0.50, 0.545, d.g) * trod * near_ - print;
-	c *= mix(vec3(1.0), vec3(0.66, 0.77, 0.93), print) * (1.0 + 0.12 * rim);
+	// the way through it: packed grey-blue, and over that prints a foot long, one deeper than the next, each with a lit rim
+	float worn_in = trod * near_;
+	if (worn_in > 0.02) {
+		c *= mix(vec3(1.0), vec3(0.88, 0.925, 0.98), worn_in * (0.55 + 0.45 * smoothstep(0.35, 0.65, d.r)));
+		float sharp = 1.0 - smoothstep(0.02, 0.07, px);
+		for (int i = 0; i < 2 && sharp > 0.0; i++) {
+			vec2 g = xz / 0.41 + float(i) * vec2(0.37, 0.61), at = floor(g);
+			vec3 r = vec3(tr_h21(at), tr_h21(at + 17.3), tr_h21(at + 41.9));
+			vec2 o = (g - at - 0.5 - 0.42 * (r.xy - 0.5)) * 0.41;
+			float turn = way + 0.9 * (r.z - 0.5), cs = cos(turn), sn = sin(turn);
+			o = vec2(cs * o.x + sn * o.y, cs * o.y - sn * o.x);
+			float e = length(vec2(o.x / 0.125, o.y / (0.048 + 0.12 * max(o.x, 0.0)))), soft = 0.10 + 6.0 * px;
+			float there = worn_in * sharp * smoothstep(0.25, 0.75, fract(r.x * 7.0 + r.z)) * smoothstep(0.30, 0.62, trod);
+			c *= mix(vec3(1.0), vec3(0.66, 0.775, 0.93), there * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, e)));
+			c *= 1.0 + 0.13 * there * smoothstep(1.0, 1.0 + soft, e) * (1.0 - smoothstep(1.15, 1.75, e));
+		}
+	}
 	bend = vec3(go.x, 0.0, go.y) * 0.22 * (foot - lip) * come * near_;
 	return c;
 }
@@ -708,6 +722,7 @@ void fragment() {
 		if (bald > 0.02) {
 			vec3 own = textureLod(mv_land, vec3(lu, 3.0), 0.0).rgb;
 			own *= own;
+			own = mix(own, mix(vec3(mv_lum(own)), own, 0.38), smoothstep(0.02, 0.09, c.g - c.r));      // (among green turf a red land's earth is brown: humus)
 			vec3 soil = mix(dirt * vec3(0.9, 0.87, 0.84), own * (0.45 + 1.3 * mv_lum(dirt)), mix(0.25, 0.95, smoothstep(0.15, 0.6, mv_lum(own))));
 			soil = mix(soil, beds * (0.6 + 1.3 * mv_lum(dirt)), clay);
 			// (its rim is broken by the turf's own tufts near by, by the brush from afar)
@@ -1045,6 +1060,8 @@ void fragment() {
 		}
 		// the sea: dark wet rock up to an uneven tide line, weed below the water line
 		float wetb = (1.0 - smoothstep(-0.2, 0.2, h - 1.3 - 2.6 * zB.b - 0.9 * stroke_k)) * smoothstep(-1.4, -0.3, h) * smoothstep(20.0, 45.0, f.b);
+		if (wetb > 0.0 && has_field)      // (a wall behind a beach or a meadow, however low it stands, has none)
+			wetb *= smoothstep(1.0, 0.1, textureLod(field, at_field + normalize(v_wn.xz + 1e-4) * 9.0 / field_rect.zw, 0.0).r);
 		rc *= mix(vec3(1.0), mix(vec3(0.8, 0.85, 0.95), vec3(0.42, 0.47, 0.5), smoothstep(0.03, 0.2, mv_lum(rc))), wetb);   // (dark stone loses less by it)
 		rc = mix(rc, vec3(0.11, 0.13, 0.08), 0.5 * (1.0 - smoothstep(-0.2, 0.6, h)) * smoothstep(-2.5, -0.5, h));
 		// a wall that stands in a river: dark and wet a hand's breadth to a metre up, moss in its joints above that
@@ -1239,7 +1256,15 @@ void fragment() {
 		float lain = max(max(map_snow_k, cold_lain), snow_cov) * smoothstep(0.5, 0.75, v_wn.y);
 		if (lain > 0.03) {
 			vec3 plates;
-			c = tr_snow(c, xz, lain, max(trod, path * snow_cov), px, mip, plates);
+			float feet = max(trod, path * snow_cov), way = 0.0;
+			if (feet > 0.02 && has_field) {       // along the trail, square to the fall of the distance from it
+				vec2 one = 3.0 / field_rect.zw;
+				float ex = textureLod(field, at_field + vec2(one.x, 0.0), 0.0).g + textureLod(field, at_field - vec2(one.x, 0.0), 0.0).g;
+				float ez = textureLod(field, at_field + vec2(0.0, one.y), 0.0).g + textureLod(field, at_field - vec2(0.0, one.y), 0.0).g;
+				float d1 = textureLod(field, at_field + 0.7 * one, 0.0).g, d2 = textureLod(field, at_field + vec2(0.7, -0.7) * one, 0.0).g;
+				way = atan(ex, d1 > d2 ? -ez : ez);
+			}
+			c = tr_snow(c, xz, lain, feet, way, px, mip, plates);
 			ridge_n += plates;
 		}
 	}

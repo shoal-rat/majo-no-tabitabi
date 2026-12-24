@@ -11,6 +11,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // petal, which carries only its shading and takes one of the land's two flower colours here, anything else leaf and stalk,
 // drawn a little toward the tips of the land's grass. UV.y: how much of its own normal a leaf keeps (a bush's round form).
 uniform float reach = 76.0;
+uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 varying vec3 pigment;
 varying float leaf;
 varying float form;
@@ -65,6 +66,18 @@ void vertex() {
 void fragment() {
 	if (leaf > 0.5 && mv_leaf_cut(VERTEX, FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) discard;
 	ALBEDO = pigment;
+	float far = length(VERTEX);
+	if (leaf < 0.5 && far < 24.0) {       // a stone close by: rain streaks and worn brows, crusts of lichen on its back, moss from the turf up
+		vec3 p = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+		vec2 at = abs(n.y) > 0.62 ? p.xz : abs(n.x) > abs(n.z) ? p.zy : p.xy;
+		float k = 1.0 - smoothstep(13.0, 24.0, far), lod = log2(max(far * 0.35, 1.0));
+		vec4 a = textureLod(look_noise, at / 1.7, lod), b = textureLod(look_noise, at / 0.43 + 0.3, lod + 2.0);
+		float wear = smoothstep(0.38, 0.62, 0.55 * a.g + 0.45 * b.r);
+		ALBEDO *= mix(vec3(1.0), mix(vec3(0.76, 0.80, 0.89), vec3(1.15, 1.11, 1.02), wear), k);
+		ALBEDO *= 1.0 - 0.30 * k * smoothstep(0.030, 0.012, abs(a.r - 0.5)) * smoothstep(0.42, 0.55, b.b);       // (a crack)
+		float crust = smoothstep(0.575, 0.60, 0.6 * b.g + 0.4 * a.b) * smoothstep(-0.1, 0.5, n.y);
+		ALBEDO = mix(ALBEDO, mv_lum(ALBEDO) * vec3(1.24, 1.30, 0.72), 0.62 * k * crust);
+	}
 	ROUGHNESS = 0.89;
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
