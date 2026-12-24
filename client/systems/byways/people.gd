@@ -75,7 +75,7 @@ func _init(byways, root: Node3D) -> void:
 		spot[n.id] = -2
 
 
-## Everybody back to where their story has them (a journey begins or is loaded).
+## Nobody is anywhere (a journey begins or is loaded): settle() puts everybody where their story has them, once it is on.
 func reset() -> void:
 	for n in npcs.list:
 		n.walk = null
@@ -86,7 +86,6 @@ func reset() -> void:
 	out.clear()
 	_held.clear()
 	_t = 0.0
-	_settle()
 	_tread()
 
 
@@ -94,7 +93,7 @@ func update(dt: float) -> void:
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.5
-		_settle()
+		settle()
 		_tread()
 	npcs.update(dt)
 
@@ -115,7 +114,7 @@ func _tread() -> void:
 			W.set_grass_zone("byways_who_" + n.id, null)
 
 
-func _settle() -> void:
+func settle() -> void:
 	for id in defs:
 		var d: Dictionary = defs[id]
 		var here: bool = out.get(id, false)

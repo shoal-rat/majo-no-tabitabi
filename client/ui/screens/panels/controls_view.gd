@@ -118,7 +118,7 @@ func render() -> void:
 			if str(row[0]).begins_with("client."):
 				key = row[0]
 			var ds := U.tlabel(r, key, {}, "body", 14.5, T.INK, 400, 0.04, false, 1.16 if ui.touch != null else 1.4)
-			b.rows.append({"node": r, "ks": ks, "ds": ds})
+			b.rows.append({"node": r, "ks": ks, "ds": ds, "h": _height()})
 		_blocks.append(b)
 	_layout()
 
@@ -138,7 +138,7 @@ func _height() -> float:
 
 
 func _block_h(b: Dictionary) -> float:
-	return 6.0 + 14.0 + 8.0 + b.rows.size() * _height() + 16.0
+	return b.rows.reduce(func(h, r): return h + float(r.h), 6.0 + 14.0 + 8.0 + 16.0)
 
 
 func _layout() -> void:
@@ -148,6 +148,12 @@ func _layout() -> void:
 	var cw := (W - PAD.x * 2.0 - GAP) * 0.5
 	var total := 0.0
 	for b in _blocks:
+		for r in b.rows:
+			r.h = _height()
+			if ui.touch != null:          # whole sentences: two lines take the room of two
+				U.wrap(r.ds, TextServer.AUTOWRAP_ARBITRARY)
+				r.ds.size = Vector2(cw - 12, 0)
+				r.h = maxf(r.h, r.ds.get_minimum_size().y + 18.0)
 		total += _block_h(b)
 	# balance: the first column takes groups until it holds about half
 	var split := _blocks.size()
@@ -179,16 +185,15 @@ func _layout() -> void:
 		for r in b.rows:
 			var n: Control = r.node
 			n.position = Vector2(x, y)
-			n.size = Vector2(cw, _height())
+			n.size = Vector2(cw, r.h)
 			var ks: HBoxContainer = r.ks
 			ks.position = Vector2(6, 0)
 			ks.size = Vector2(132, ROW_H)
 			var ds: Label = r.ds
 			if ui.touch != null:
-				U.wrap(ds, TextServer.AUTOWRAP_ARBITRARY)
 				ds.position = Vector2(6, 3)
-				ds.size = Vector2(cw - 12, _height() - 6)
-				y += _height()
+				ds.size = Vector2(cw - 12, r.h - 6)
+				y += r.h
 				continue
 			var dh := ds.get_minimum_size().y
 			ds.position = Vector2(6 + 132 + 14, (ROW_H - dh) * 0.5)

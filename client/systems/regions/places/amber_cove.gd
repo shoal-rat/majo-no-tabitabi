@@ -112,10 +112,7 @@ func _inside(k, what: String, _n: int) -> void:
 
 
 func _found() -> Array:
-	var st := state()
-	if not (st.get("found") is Array):
-		st["found"] = []
-	return st["found"]
+	return numbers("found")
 
 
 func wake() -> void:

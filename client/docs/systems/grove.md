@@ -14,7 +14,10 @@ seeded scripts.
 | `tools/look/gen-bark.mjs` | five bark layers (furrowed, birch, pine plates, smooth, cedar strips) → `render/tex/bark.png` (~1.5 s) |
 | `systems/world/tree_kit.gd` | meshes, materials, species colours (`LEAF`), bark and moss (`SKIN`), distances (`THIN`) |
 | `systems/world/grove.gd` | which trees are drawn at which tier, in 64 m cells (`World.grove`) |
-| `render/crown.gdshader` | leaf cards: light, season, wind, level of detail |
+| `render/crown_body.gdshaderinc` | leaf cards: light, season, wind, level of detail; `crown.gdshader` is all of it, `crown_out.gdshader` the one past the sun's shadow maps |
+| `render/crown_place.gdshaderinc` | where a card's corner stands, for the eye and for the sun |
+| `render/crown_shade.gdshader`, `crown_shade_far.gdshader` | the crown in the sun's shadow maps |
+| `tools/look/gen-card-cut.py` | the corners of the cards → `data/flora/card_cut.json` (~15 s, after `gen-canopy.mjs`) |
 | `render/wood.gdshader` | trunks, limbs and roots |
 | `systems/world/skyline.gd` + `render/skyline.gdshader` | whole woods past the last tree the grove draws |
 | `tools/look/studio.sh` | a running game that takes orders, to see a change on a frame in seconds |
@@ -55,13 +58,37 @@ dithered double image.
 | mid + trunk | common crown; plain trunk | to `THIN` (62–180 m) |
 | far | the ranked cards and a stem | to about 415 m |
 | speck | a handful of triangles | to the flora distance |
-| shade | the far body, shadow maps only | inside the tree shadow distance |
+| far_out | the far body, lit at its corners | past the sun's shadow maps (260 m) |
+| shade | the far body, shadow maps only | where a shadow falls less than 45 m from the camera |
+| shade_far | the same, solid | other shadows inside the tree shadow distance |
 
 `TreeKit.stature(species)` is 1 for trees up to 20 m and grows with the height (2.4 for the cedar): the distances of all tiers,
 the thinning of the crown and the height the moss climbs are multiplied by it. A cell knows its tallest tree, so the shadow of
 a giant is drawn from further away.
 
 Budgets are locked by `tests/test_grove.gd`: near 2600, mid 1100, far 260, speck 60, wood 3400, trunk 420 triangles.
+
+### What a crown costs
+
+A wood is bound by its small triangles, a slope of firs by the pixels of its cards: most of a card is clear, and a clear
+pixel in front of a wall of trees runs the whole shader like a leaf, because nothing ends it early. Four things keep that down.
+
+- **The cards are cut.** A card is a whole tile of the atlas in `trees.bin`; `TreeKit` gives it a few corners round the
+  painted clump instead (`FIGURE`: `eye` for mid, far and speck, `leaves` and `solid` for the shades). The eye's have four
+  corners like the whole tile: with a fifth on the firs' long boughs the far trees cost more than uncut ones, for all the
+  clear pixels it saved (0.2-2.4 ms, the medians of five views). Nothing that is painted lies outside, on any mip level. In the common crown a fir's bough is
+  two strips of half a tile each: they are cut by their left and right edge at the foot, at the bend and at the tip (`bend`),
+  so the two halves stay one bough. A cut card keeps the winding it had, for the engine turns the normal of a card that shows
+  its back. It takes 5 to 12 ms a species, so the thread that reads the plants does it (`TreeKit.prepare`, called by
+  `grove.pack`).
+- **Past the sun's shadow maps the light is worked out at the corners** (`crown_out.gdshader`, `unshaded`). There is no
+  shadow to look up any more, and the engine's loops over lamps, probes and shadow splits are what a crown's pixel mostly
+  pays for. The light itself is one function, `crown_light`, for both. The specks keep the full shader: they cover so few
+  pixels that it makes no difference. So does all of ultra, because its bounce light reaches that far.
+- **Outside in.** The triangles of a crown go from its rim inwards, and the cells of the wood from near to far, so what is
+  hidden is found hidden.
+- **The shades look at no picture** where they fall farther than 45 m from the camera: figures as large as the leaves are
+  throw the same light, and the crowns' cells go into the shadow map from the sun's side.
 
 ## The grove
 

@@ -841,9 +841,12 @@ func _hatch_tick(dt: float) -> void:
 	var C = G.sys("cast")
 	var P = X.player()
 	var ph := str(_hatch.get("phase", "gone"))
-	if C == null or P == null or ph == "gone" or _hatch_top == Vector3.ZERO:
+	if C == null or P == null or _hatch_top == Vector3.ZERO:
 		return
 	var npc = C.get_npc(HATCH_MAN)
+	if ph == "gone":
+		_hatch_hide(npc, true)     # also when his model has been built again (she had been far away meanwhile)
+		return
 	var lid := _hatch_lid if is_instance_valid(_hatch_lid) else null
 	if ph == "":
 		C.air_pose(HATCH_MAN, _hatch_top + Vector3(0, -2.4, 0), 0.0, false)

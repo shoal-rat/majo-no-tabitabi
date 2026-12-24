@@ -347,7 +347,8 @@ static func ready_now() -> bool:
 
 ## a place name: warm white serif with a soft dark shadow, centred on its point. tier 0 = a region (larger, a line
 ## under it: how much of it she has explored), 1 = a place, 2 = a district of the city (shown close up); of the open
-## country (chart_names.gd) 3 = a land (straw-coloured), 4 = a small place or a hut (a ring on the spot, the name under it)
+## country (chart_names.gd), in the hand she writes with, 3 = a land (straw-coloured), 4 = a small place or a hut (a ring on
+## the spot, the name under it)
 class Place extends Control:
 	var lab: Label
 	var sub: Label
@@ -363,8 +364,8 @@ class Place extends Control:
 		lab = Label.new()
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(lab)
-		var sz: float = [17.0, 14.0, 12.0, 13.0, 12.0][t]
-		D_.style_label(lab, "display", sz, LAND_C if t == Names.LAND else LABEL_C, 700 if t == 0 else 600, 0.08 if t == 0 else 0.04, false, 1.15)
+		var sz: float = [17.0, 14.0, 12.0, 14.5, 13.0][t]
+		D_.style_label(lab, "body" if t >= Names.LAND else "display", sz, LAND_C if t == Names.LAND else LABEL_C, 700 if t == 0 else 600, 0.08 if t == 0 else 0.04, false, 1.15)
 		_shadow(lab, 6 if t == 0 else 5)
 		lab.text = text
 		var s := lab.get_minimum_size()
@@ -1597,7 +1598,7 @@ func _declutter() -> void:
 			_taken.append(box)
 			if mk.tx and (mk.kind=="quest" or (mk.kind=="windbell" and z>=1.55) or (mk.site!="" and z>=2.1)):
 				var label: Rect2 = mk.label_rect()
-				mk.tx.visible = not _hit(label) and Rect2(Vector2.ZERO,vw.size).encloses(label)
+				mk.tx.visible = (mk.quiet or not _hit(label)) and Rect2(Vector2.ZERO,vw.size).encloses(label)      # a quiet one is only its name: it has found room above
 				if mk.tx.visible:
 					_taken.append(label)
 	for tier: int in SHOWN:

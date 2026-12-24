@@ -133,13 +133,17 @@ done and won). Written at every node and every finished objective, restored ther
 (`o`). A journey without the field starts with none; a quest or node that is no longer in the data lapses and may be
 offered again.
 
+`start()` runs before the journey is on, under a sky that does not know its hour yet. So what is under way goes on one
+frame of the journey later (`_go_on()`): first everybody stands where their story has them, whoever is in sight included,
+then the nodes are set up again. What had been begun stays begun, whatever its `when` says by then.
+
 ## Writing one
 
 A row in a pack of `data/byways/index.json`:
 
 ```
 { "id", "giver", "offer": {"when": cond, "start": node | "starts": {answer: node}, "dlg"?}, "vars"?, "keeps"?: [{"nodes", "timber"}],
-  "nodes": { id: { "when"?: cond, "music"?: mood, "enter"?: effects, "all" | "any": [objective rows], "done"?: effects,
+  "nodes": { id: { "when"?: cond, "holds"?: true, "music"?: mood, "enter"?: effects, "all" | "any": [objective rows], "done"?: effects,
                    "next": [{"if"?: "var>=n" | [..], "to": node | "end:id"}], "fail"?: {"do", "to", "after_h"?}, "timeout"?: {"s", "to"} } },
   "ends":  { id: { "reward": {"dust", "items"}, "effects"?, "unlock"?: [ids], "rest"?: game hours } } }
 ```
@@ -147,6 +151,12 @@ A row in a pack of `data/byways/index.json`:
 An objective row has `k` (its kind; the script's header lists its fields) and may have `as` (its name, for its line in the
 tracker), `if` / `only` (when there is nothing to do this time), `else` (what to do instead once it failed), `got` and
 `do` (a line and effects when it is done). Kinds that can fail need an `else`, a `fail` of their node, or `safe`.
+
+`holds`: the node's `when` is asked all the time, not only at its beginning. When it is over (the sun has left the
+mirror) the node waits for the next time, as it does before the first.
+
+An objective is near, and moves, within 220 m of what it has pins or a circle for, and everywhere while its byway is the
+followed one. Whatever goes along with her (a swarm, a string of lanterns) says where it is in `along()`: it is always near.
 
 `keeps` says what she has built and still needs: loaded in one of its nodes, or taken up again there, the bridge lies as
 she left it, with one beam or two.
@@ -183,6 +193,10 @@ lies still), `gem.gdshader` (cut stones), `picture.gdshader` (the framed drawing
 not quite there) are the five of this folder.
 
 ## Tests
+
+`tests/test_byways_load.gd`: a journey left in the middle and gone on with through the real Continue: the hour, whoever stood
+beside her, the postman on his road, the barrow, the ovens. `tests/test_byways_hands.gd`: what no plan of the lanes does:
+another byway followed on the way, a step while she listens, an hour that passes, ice that begins a step off the rock.
 
 `tests/test_byways.gd`: the data, the places against ground, water, colliders and the wind's passes, the air from ring to
 ring of every race (hers as wide as she is, and the other one's curve), every lasting change

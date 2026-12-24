@@ -104,6 +104,13 @@ static func set_solid(b: StaticBody3D, on: bool) -> void:
 		b.collision_layer = WORLD_LAYER if on else 0
 
 
+## A set piece is there or it is not: seen, and in the way (a body goes on stopping her when only its picture is hidden).
+static func stand(n: Node3D, on: bool) -> void:
+	n.visible = on
+	for b in n.find_children("*", "StaticBody3D", true, false):
+		set_solid(b, on)
+
+
 func ground(parent: Node3D, x: float, z: float) -> float:
 	return stage.height(x, z) - parent.global_position.y
 

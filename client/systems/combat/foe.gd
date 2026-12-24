@@ -215,6 +215,9 @@ func stop_attack() -> void:
 		data["dive"] = 0.0
 		data["dy"] = 0.0
 		move = Vector3.ZERO
+	if float(data.get("swoop", 0.0)) > 0.0:
+		data.swoop = 0.0
+		move = Vector3.ZERO
 	if atk != null:
 		var c = atk.get("cancel")
 		atk = null

@@ -29,7 +29,7 @@
   "ui.settings.key.heal": "吃点东西",
   "ui.touch.btn.heal": "点心",
   "ui.touch.key.heal": "「点心」",
-  "ui.touch.guide.heal": "点心：吃一份，恢复生命或魔力。按钮上画的就是下一份。",
+  "ui.touch.guide.heal": "点心：吃一份，恢复生命或魔力。按钮上画着下一份。",
   "client.shop.nextBite": "{key} 下一份就是它",
   "ui.ending.stats.way": "行程 {n} 公里",
   "ui.ending.stats.falls": "倒下过 {n} 回",

@@ -438,7 +438,7 @@ stays where it was left while it is still `during`.
 | `rewind` | `prop` \| `anchor`, `r` 3 m; `offer` (true \| a kind), `npc`, `offer_r` 0.8 m, `offer_h` 1.7 m | 「溯光」 restores something within `r` (`craft:restored`); with `offer` or no prop: its own target (craft `rewind.offer`, at the npc or the anchor, withdrawn when the step ends), only that one | a rewind run whose target is elsewhere | `r` × widen |
 | `choose` | `npc`?, `anchor`, `prompt`?, `dlg`, `var`, `values`? | interact (a talk with `npc`, else an object) → the script; the choice taken last writes `values[choice]` to `var` (a `do: "set:…"` in the script does the same) | — (a choice is never wrong) | — |
 | `lead` | `npc`, `anchor`, `r` 6 m, `broom` false, `points`? [anchor], `delay` 2.5 s, `gap` 2.5 m, `bumps`? [anchor], `bump_r` 1.6 m | she passed each of `points` (in order, `r`) and she and the npc are within `r` of `anchor` | a bump (her line within `bump_r` of a `bumps` anchor: the follower bumps there) | `bump_r` ÷ widen |
-| `follow_trail` | `points` [anchor \| {at, stop?: s, speed?: m/s}], `r` 4 m, `npc`? id \| [ids], `broom` false, `trail` "steps" \| "glints" \| "none", `lost` 30 m, `wait` 22 m, `race` false, `var`? | she reaches the last point (reaching a later point counts the ones before it) | going `lost` m from the next point (once per excursion) | `r`, `lost` × widen |
+| `follow_trail` | `points` [anchor \| {at, stop?: s, speed?: m/s}], `r` 4 m, `npc`? id \| [ids], `broom` false, `trail` "steps" \| "glints" \| "none", `lost` 30 m, `wait` 22 m, `race` false, `var`? | she reaches the last point (reaching a later point counts the ones before it; a point at a place the way has been before, within 2 `r`, counts in its turn or once the leader has passed it) | going `lost` m from the next point (once per excursion) | `r`, `lost` × widen |
 | `listen` | `anchor` \| `npcs: [a, b]`, `r` 7 m, `dlg` | every line of the script was heard | interrupting them (a cast, landing the broom, or running within 2 m of a speaker) | `r` × widen; interrupts only pause |
 | `deduce` | `board`, `anchor`?, `prompt`? | every slot of the board holds its card | a wrong card | the right card for the chosen slot is marked; the slot's hint shows from `hint_after` |
 
@@ -671,7 +671,7 @@ not from the broom unless `broom`. The HUD prompt reads `"<key>  <verb>"`. Runs 
 `pos_of(id)`, `name_of(id)` (roadside travellers via `errands`), `stage(force)`, `air_pose(id, pos, yaw, airborne)`,
 `stand_point(id, anchor)`, `gesture(id, state)`, `accessories()`, `homes(step)`; static `set_accessory(actor,
 joint, on)` / `accessory_scale(actor, joint)`; round 4: `walk_pose(id, pos, yaw)` (moved by a beat, faces where it
-walks), `set_pose(id, pose)` (a full-body loop: sit, sit_ground, carry, kneel …), `respawn(id)`, `saya_hat()`,
+walks; the legs go with it only while the row's `pose` is `walk`: `set_pose(id, "walk")` for the way, null at its end), `set_pose(id, pose)` (a full-body loop: sit, sit_ground, carry, kneel …), `respawn(id)`, `saya_hat()`,
 `end_talk()`, static `set_colour(actor, material_regex, hex)` (per-actor material copies). The roster is the web's
 `journey-cast` (CAST_ASSETS, CAST_TINT multiply, CAST_HAIR / CAST_SET set outright, CAST_FLYERS on brooms) plus
 `data/story/cast.json`: episode one's family, Fran and the examiner; episode two's Saya, the guards, the clerk, the
@@ -742,6 +742,9 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
   the calendar cards and seasons), fail-forward hints and widening, a save and continue mid-step, the chapter-module hook
   on `systems/story/client/kit_sample_stage.gd`; then the route driver: `c_kitWays` and the whole sample again from a new
   journey, every step by `tests/story/kit_route.gd` alone, no misses. `user://test_story_kit/`.
+- `tests/test_story_hands.gd` — what no route does: a scene left in the middle and gone on with (a breakfast, the crown, the
+  brazier), an hour away from the lesson, the way of a flight that leads back over its own marks, a gust that arrives twice,
+  a flower brought on the broom, ice before anybody has asked for it, bodies of what is hidden. Nothing is written.
 - `tests/test_story_clock.gd` — counts in play, not idle / menus / credits / paused / title; chapter ends; saved.
 - `tests/test_story_assets.gd` — every speaker's portrait and name, cast models, `do` hooks, gestures, step places,
   client places, weather cues, sound ids and scene scripts named by the story resolve.

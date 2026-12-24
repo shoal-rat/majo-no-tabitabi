@@ -233,6 +233,9 @@ func _crown(P, dt: float) -> void:
 	_glow(want)
 	if X.S.busy:
 		return
+	if want.is_empty():        # all three in her hand: the journey was left in the middle of the last words
+		_crown_done()
+		return
 	var b := _pick(P, dt, want)
 	if b < 0:
 		return
@@ -273,7 +276,7 @@ func _fav(P, dt: float) -> void:
 	var v: Dictionary = X.vars()
 	var holding := int(v.get("e3_holding", -1))
 	var g: Vector3 = X.npc_pos("flowerGirl")
-	if holding >= 0 and X.flat(P.pos, g) < 3.2:
+	if holding >= 0 and X.flat(P.pos, g) < 3.2 and P.pos.y - g.y < 4.0:
 		_try(holding)
 		return
 	# holding one already: another only when she stops for it (walking back through the bands keeps the one in hand)

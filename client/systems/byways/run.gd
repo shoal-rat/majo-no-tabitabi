@@ -71,7 +71,8 @@ func enter(to: String, restore := false, hold := 0.0) -> void:
 		for row in q.get("keeps", []):
 			if (row.nodes as Array).has(to):
 				Timber.again(self, row.timber)
-	waiting = Cond.first_unmet(_when(), self)
+	# what had been begun before the journey was saved goes on, unless its condition `holds` it
+	waiting = "" if restore and not (rec.o as Dictionary).is_empty() and not def.get("holds", false) else Cond.first_unmet(_when(), self)
 	if waiting == "":
 		_begin(restore)
 	B.dirty()
@@ -126,17 +127,20 @@ func _instead(o) -> void:
 func tick(dt: float, near: bool) -> void:
 	if closed:
 		return
-	if waiting != "":
+	if waiting != "" or def.get("holds", false):
 		_wait_t -= dt
 		if _wait_t <= 0.0:
 			_wait_t = 0.5
 			var w := Cond.first_unmet(_when(), self)
-			if w != waiting:
+			if w != waiting and not (waiting == "" and live()):
 				waiting = w
 				if w == "":
 					_begin(false)
+				else:
+					_drop("left")          # its hour is over: it waits for the next one
 				B.dirty()
-		return
+		if waiting != "":
+			return
 	rec["nt"] = float(rec.get("nt", 0.0)) + dt
 	var here := node
 	for i in objs.size():
@@ -228,7 +232,7 @@ func hours_to_go() -> float:
 				w = row.when
 	if w.has("since"):
 		return maxf(0.0, Cond.hours_left(float(w.since), self)) + 0.02
-	return fposmod(float(w.hour[0]) + 0.1 - B.hour(), 24.0) if w.has("hour") else 0.0
+	return fposmod(float(w.hour[0]) + 0.1 - B.hour(), 24.0) if w.has("hour") and not Cond.test({"hour": w.hour}) else 0.0
 
 
 func hint(_why := "") -> void:
@@ -309,10 +313,14 @@ func live() -> bool:
 	return o != null and o.live()
 
 
-## Distance to the nearest of its places (INF when it has none).
+## Distance to the nearest of its places, or to what goes along with her (INF when it has none).
 func distance(p: Vector3) -> float:
 	var best := INF
-	for t in targets():
+	var all := targets()
+	for o in objs:
+		if not o.over:
+			all.append_array(o.along())
+	for t in all:
 		best = minf(best, Vector2(t.x - p.x, t.z - p.z).length())
 	for a in areas():
 		best = minf(best, maxf(0.0, Vector2(a.p.x - p.x, a.p.z - p.z).length() - float(a.r)))

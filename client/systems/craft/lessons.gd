@@ -15,7 +15,7 @@ var _site_t := 0.0
 var _beats_added := false
 var _resynced := false
 var near := {"part": false, "sail": false, "damage": false}
-var _spawned := {}
+var _spawned := {}                # woodpile id -> the parts it has laid out
 var _broken := {}
 var _told := {}
 var _local := {"sites": {}}       # craft state when no story state exists (tests, free runs)
@@ -150,14 +150,19 @@ func _update_sites(dt: float) -> void:
 				_block = null
 			# the parts appear while she is near and the thread is hers (nothing is saved: logs are physics)
 			if d < 70.0 and C.knows("thread") and not _spawned.has(id):
-				_spawned[id] = true
+				var laid: Array = []
+				_spawned[id] = laid
 				var at := _spot(s)
 				var W = G.sys("world")
 				for row in s.parts:
 					var x: float = at.x + float(row[1])
 					var z: float = at.z + float(row[2])
-					C.spawn(str(row[0]), Vector3(x, (W.height_at(x, z) if W else at.y) + 0.45, z), {"yaw": float(row[3]), "sleep": true})
-			elif d > 160.0:
+					laid.append(C.spawn(str(row[0]), Vector3(x, (W.height_at(x, z) if W else at.y) + 0.45, z), {"yaw": float(row[3]), "sleep": true}))
+			elif d > 160.0 and _spawned.has(id):
+				# The next visit lays out new ones. These go, except what she carries, has tied to something or has put down near her.
+				for p in _spawned[id]:
+					if is_instance_valid(p) and not p.held and C.assembly_of(p).size() == 1 and p.global_position.distance_to(P.pos) > 100.0:
+						C.remove_part(p)
 				_spawned.erase(id)
 		elif s.kind == "mend":
 			if done.has(id):

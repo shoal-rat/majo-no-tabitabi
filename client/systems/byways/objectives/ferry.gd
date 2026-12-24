@@ -6,6 +6,7 @@ extends "res://systems/byways/objective.gd"
 ## holds, and what freezes on their way holds three times as long.
 ## A raft: they step on whatever log comes near and off it at the other side. Whoever gets wet is back at the start.
 
+const ROOM := 1.5              # m round `from`: what they stand on there carries them (a rock of a mark: _top() looks through it)
 var _n                          # the traveller
 var _how := ""                  # "" standing | "broom" | "ice" | "raft"
 var _log = null                 # the piece of timber they stand on
@@ -49,7 +50,7 @@ func _ride() -> void:
 func _solid(p: Vector3) -> bool:
 	var W = G.sys("world")
 	var el = G.sys("elements")
-	if W == null or W.height_at(p.x, p.z) > W.water_level_at(p.x, p.z) - 0.15 or _top(p) > W.water_level_at(p.x, p.z) - 0.1:
+	if W == null or Places.flat(p, place("from")) < ROOM or W.height_at(p.x, p.z) > W.water_level_at(p.x, p.z) - 0.15 or _top(p) > W.water_level_at(p.x, p.z) - 0.1:
 		return true
 	var f = el.floe_at(p) if el and el.has_method("floe_at") else null
 	return f is Dictionary and not f.is_empty()
@@ -114,10 +115,14 @@ func tick(dt: float, near: bool) -> int:
 				var p: Vector3 = _n.pos + _u * s
 				var W = G.sys("world")
 				p.y = maxf(maxf(W.height_at(p.x, p.z), _top(p)), W.water_level_at(p.x, p.z) + 0.18)
+				if Places.flat(p, place("from")) < ROOM:
+					p.y = maxf(p.y, place("from").y)
 				_n.pos = p
 				_n.face = atan2(_u.x, _u.z)
 				if _n.actor:
 					_n.actor.move(1.25)
+			elif Places.flat(_n.pos, place("from")) < ROOM:
+				_stand()                      # it has melted before they were on it
 			elif _n.actor:
 				_n.actor.play("idle")
 		"raft":
@@ -135,9 +140,9 @@ func tick(dt: float, near: bool) -> int:
 	return 0
 
 
-## Standing: is there ice before their feet, or timber?
+## Standing: is there ice before their feet, without a gap, or timber?
 func _look_round() -> void:
-	if _solid(_n.pos + _u * 3.4) and _solid(_n.pos + _u * 4.4):
+	if _solid(_n.pos + _u * 1.6) and _solid(_n.pos + _u * 2.4) and _solid(_n.pos + _u * 3.4) and _solid(_n.pos + _u * 4.4):
 		_how = "ice"
 		return
 	var C = G.sys("craft")

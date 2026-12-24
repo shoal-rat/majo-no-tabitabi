@@ -274,7 +274,7 @@ func _milestone(t, g, R, four: Array) -> void:
 	t.eq(four[1]._mail(), 0, "the eldest's word is for the second")
 	var greeted: Array = four[1].talk()
 	t.ok(str(greeted[0].who) == "elaina" and str(greeted[1].text) == g.t("regions.milestone.got0"), "she passes it on before she asks")
-	one.state()["asked"] = one._today()
+	one.state()["asked"] = one.today()
 	t.ok(one.talk().is_empty(), "one answer a day")
-	one.state()["asked"] = one._today() - 1
+	one.state()["asked"] = one.today() - 1
 	t.ok(one.talk().size() > 5, "and another the next")

@@ -184,11 +184,12 @@ func _slab(k, xf: Transform3D, col: Color, wide: float, high: float, seed: int) 
 
 
 func _fitted() -> Array:
-	var st := state()
-	if not (st.get("set") is Array):
-		st["set"] = []
-		st["got"] = []
-	return st["set"]
+	return numbers("set")
+
+
+## In her bag, not yet in the frame.
+func _got() -> Array:
+	return numbers("got")
 
 
 func wake() -> void:
@@ -196,12 +197,11 @@ func wake() -> void:
 	solid_box(frame * Transform3D(Basis(), Vector3(0, 1.4, 0)), Vector3(1.5, 2.8, 0.16))
 	var at := beach(CONE.x, CONE.y)
 	solid_cylinder(at - U_, 5.3, 9.0)
-	_fitted()
 	for i in 6:
 		var p := beach(PANES[i][2], PANES[i][3])
-		hotspot(p + U_ * 0.2, 1.6, "regions.west_cove.take", _take.bind(i), func(): return not _fitted().has(i) and not state().got.has(i))
-	hotspot(frame * Vector3(0, 1.1, 0), 2.6, "regions.west_cove.set", _fit, func(): return not state().got.is_empty())
-	hotspot(frame * Vector3(0, 1.1, 0), 2.6, "regions.west_cove.look", _look, func(): return state().got.is_empty())
+		hotspot(p + U_ * 0.2, 1.6, "regions.west_cove.take", _take.bind(i), func(): return not _fitted().has(i) and not _got().has(i))
+	hotspot(frame * Vector3(0, 1.1, 0), 2.6, "regions.west_cove.set", _fit, func(): return not _got().is_empty())
+	hotspot(frame * Vector3(0, 1.1, 0), 2.6, "regions.west_cove.look", _look, func(): return _got().is_empty())
 	var mi := MeshInstance3D.new()
 	mi.name = "light"
 	_patch = ArrayMesh.new()
@@ -228,14 +228,14 @@ func _show() -> void:
 		if there:
 			there.visible = done_.has(i)
 		if here:
-			here.visible = not done_.has(i) and not state().got.has(i)
+			here.visible = not done_.has(i) and not _got().has(i)
 			var p := beach(PANES[i][2], PANES[i][3])
 			var b := lie(p, i * 1.9)
 			here.transform = Transform3D(b * Basis(Vector3.RIGHT, -1.15), p + b.y * 0.10)
 
 
 func _take(i: int) -> void:
-	state().got.append(i)
+	_got().append(i)
 	var P = G.sys("player")
 	if P:
 		P.act("pickup")
@@ -245,10 +245,8 @@ func _take(i: int) -> void:
 
 
 func _fit() -> void:
-	var st := state()
-	for i in st.got:
-		_fitted().append(i)
-	st.got = []
+	_fitted().append_array(_got())
+	_got().clear()
 	var P = G.sys("player")
 	if P:
 		P.act("interact")
@@ -281,7 +279,7 @@ func tick(dt: float, her: Vector3) -> void:
 	var glint: Node3D = near_root.get_node_or_null("glint")
 	if glint:                                                # one at a time, the pieces not yet found catch the light
 		var i := int(_t / 2.6) % 6
-		glint.visible = not _fitted().has(i) and not state().got.has(i)
+		glint.visible = not _fitted().has(i) and not _got().has(i)
 		glint.position = beach(PANES[i][2], PANES[i][3], 0.30)
 	_wait -= dt
 	if _wait > 0.0:

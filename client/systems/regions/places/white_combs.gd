@@ -38,6 +38,7 @@ var _strands: ShaderMaterial
 var _canvas: ShaderMaterial
 var _wood: Material
 var _sheet: MeshInstance3D
+var _wet := PackedByteArray()     # wet_cells(), found out once
 var _plait := 0.0                 # what the strands show, 0..1
 var _woven := 0                   # gaps gone through
 var _gap := -1                    # the last one, and which way she went
@@ -205,6 +206,8 @@ func _far_strands() -> void:
 
 # ---- up close --------------------------------------------------------------------------------------------------------
 func near() -> void:
+	if _wet.is_empty():
+		_wet = wet_cells()
 	var faces := PackedVector3Array()
 	var solid_acc := _acc()
 	for i in _fins.size():
@@ -418,7 +421,7 @@ func _rain_water() -> void:
 	var ws = G.sys("water")
 	if ws == null or not ws.has_method("add_sheet"):
 		return
-	_sheet = ws.add_sheet(X0, Z0, LEVEL, CELL, NX, wet_cells())
+	_sheet = ws.add_sheet(X0, Z0, LEVEL, CELL, NX, _wet)
 	if _sheet:
 		_sheet.visibility_range_end = 1500.0
 
@@ -478,15 +481,10 @@ func wet_cells() -> PackedByteArray:
 
 func begin() -> void:
 	var st := state()
-	_plait = 1.0 if _today() == int(st.get("plaited", -9)) else 0.0
+	_plait = 1.0 if today() == int(st.get("plaited", -9)) else 0.0
 	_woven = 6 if _plait > 0.5 else 0
 	if _strands:
 		_strands.set_shader_parameter("plait", _plait)
-
-
-static func _today() -> int:
-	var save = G.sys("save")
-	return int(float(save.state.get("playTime", 0.0)) / 1440.0) if save else 0
 
 
 # ---- the sledge ------------------------------------------------------------------------------------------------------
@@ -670,7 +668,7 @@ func _went_through(i: int, way: int, at: Vector3) -> void:
 	if _woven < 6:
 		return
 	var st := state()
-	st["plaited"] = _today()
+	st["plaited"] = today()
 	st["plaits"] = int(st.get("plaits", 0)) + 1
 	say("plaited" if int(st.plaits) == 1 else "plaited_again", {}, 7.0)
 	sound("chime", at, 0.8, 0.75)
@@ -700,7 +698,7 @@ func tick(dt: float, her: Vector3) -> void:
 	if _hum <= 0.0:
 		_hum = 9.0
 		var st := state()
-		if int(st.get("plaited", -9)) != -9 and int(st.plaited) != _today() and _woven >= 6:
+		if int(st.get("plaited", -9)) != -9 and int(st.plaited) != today() and _woven >= 6:
 			_woven = 0                                                # a new day: the wind has shaken it loose
 		if not _seen and not bool(st.get("told", false)) and her.z > 820.0 and Vector2(her.x - 571.0, her.z - 1010.0).length() < 260.0:
 			_seen = true

@@ -19,9 +19,11 @@ A cup is ready when she sits down: 35 % of health and mana, once in eight minute
 |---|---|
 | `wayside` | eight shelters beside the roads and paths (`systems/regions/places/fireside.gd`, rows `fireside_1` … in `data/regions.json`): a pennant and smoke by day, a lantern and the fire by night, earth trodden bare round the ring (one of them stands on a beach), marked on the map once she has been there (路边的火). Beside the even ones grow glowshrooms (after dark), beside the odd ones sunflowers (by day), two a day: the only place where these two are found. Inside each lid somebody has scratched what is good together, two of them jokes |
 | `camp` | every camp she has settled, as long as it is quiet ([combat](combat.md)) |
-| `own` | wherever a flame of hers strikes level open ground (0.22 m in 1.7 m) that is dry, at least 24 m from another fire and away from houses: for 9 s a small flame stays and she may keep it (`把火留住`, from 6 m). Stones and a tripod come up in 0.45 s, the grass fire round it goes down. One at a time; it goes out when she is 90 m away, in no save |
+| `own` | wherever a flame of hers strikes level open ground (0.22 m in 1.7 m) that is dry (nor a paddy), at least 24 m from another fire and away from houses: for 9 s a small flame stays and she may keep it (`把火留住`, from 9 m, unless anything else is in reach). Stones and a tripod come up in 0.45 s, the grass fire round it goes down. One at a time; it goes out when she is 90 m away or after 16 s of rain, in no save |
 
-Nobody sits down in a fight, in a talk or scene, or under the eclipse.
+Nobody sits down in a fight, in a talk or scene, or under the eclipse. By the lake of the second story, where the sun stands still
+until she has flown over it (`byways.sun_stands()`), the fire does not offer to let the hours go by. No roadside foe keeps within
+55 m of a wayside fire (`encounters.FIRE_CALM`): whoever sleeps there does not wake up among wolves.
 
 ## What comes out of the kettle
 
@@ -38,7 +40,8 @@ a number of a blow. The name and a ring that runs out stand under her health.
 | 讲和糊 `feed` | rice, berry | wolves, stags and ember snakes let her be until she strikes at one (named and strong ones do not care) |
 | 杂烩 `plain` | anything else | 20 health |
 
-The page says what a pair is once she has cooked it, before that only that it has not been tried.
+The page says what a pair is once she has cooked it, before that only that it has not been tried. On a touchscreen it is 1.28
+times as large, with rimmed buttons for a thumb; the knots' page likewise.
 
 ## The scene
 
@@ -46,7 +49,8 @@ The page says what a pair is once she has cooked it, before that only that it ha
 stands behind her shoulder at 43°: she on the left, the fire in the middle, the land above it. A wayside says where its
 view is (`yaw`); elsewhere it is the widest of 24 directions (`widest()`: the horizon to 500 m, what stands within 30 m,
 the sun or the moon as a small extra), and seat and camera move round the fire until both have room. Only what is drawn
-of her sits (`player.stage_seat`), her body stays where she stood. While the hours go by the camera sinks and looks up,
+of her sits (`player.stage_seat`), her body stays where she stood (whoever came in over the shelter's roof gets up on the ground
+beside the fire). While the hours go by the camera sinks and looks up,
 and what it is that passes stands in the lower dark bar. Everything is undone in one function, whether she gets up, the
 save is left or the fire is taken away.
 

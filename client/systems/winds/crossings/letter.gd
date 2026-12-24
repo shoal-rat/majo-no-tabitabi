@@ -10,6 +10,7 @@ const N := 4
 const NEAR := 5.0
 const FALL := 1.5
 const MISSES := 3              # pieces that may get past her
+const GOES := 1.6              # s in which the wind takes the rest of it away
 const OWN := 5                 # letters of nobody in particular, for when there is nothing left to hear
 const SIZE := 2.3
 const READ := 0.038            # and never smaller than this share of its distance (m of paper a metre)
@@ -31,6 +32,7 @@ var _spin := 0.0
 var _flutter := 0.0
 var _strip
 var _after := -1.0
+var _away := -1.0              # s since the wind has taken the rest of it
 var _floor := 0.0              # the ground under it, asked five times a second
 var _look := 0.0
 
@@ -112,6 +114,14 @@ func tick(dt: float, p: Vector3) -> bool:
 			return true
 		return false
 	_spin += dt
+	if _away >= 0.0:
+		_away += dt
+		_p.y += 7.0 * _away * dt
+		_whirl()
+		if _away > GOES:
+			leave()
+			return true
+		return false
 	var E = G.sys("elements")
 	var b: Vector3 = E.breeze() if E else Vector3.ZERO
 	_p += Vector3(b.x * 0.35 + 1.6 * cos(_spin * 1.1), -FALL + 1.1 * sin(_spin * 2.2), b.z * 0.35 + 1.6 * sin(_spin * 0.9)) * dt
@@ -135,8 +145,8 @@ func tick(dt: float, p: Vector3) -> bool:
 	elif _p.y < _floor + 1.0 or d > 125.0:
 		_miss += 1
 		if _miss > MISSES:
-			leave()
-			return true
+			part()
+			return false
 		_put(p)
 	return false
 
@@ -145,7 +155,7 @@ func tick(dt: float, p: Vector3) -> bool:
 func _whirl() -> void:
 	var cam = G.sys("camera")
 	var off: float = _p.distance_to(cam.cam.global_position) if cam and cam.cam else 0.0
-	var big := clampf(off * READ / 0.4, SIZE, SIZE * 2.2)
+	var big := clampf(off * READ / 0.4, SIZE, SIZE * 2.2) * (1.0 - smoothstep(0.0, GOES, _away))
 	_node.global_position = _p
 	var mm := _node.multimesh
 	mm.set_instance_transform(0, Transform3D(Basis.from_euler(Vector3(0.9 * sin(_spin * 1.7), _spin * 1.3, 0.8 * cos(_spin * 1.3))).scaled(Vector3.ONE * big), Vector3.ZERO))
@@ -179,6 +189,14 @@ func _caught(p: Vector3) -> void:
 	D.sfx("book_close", {"vol": 0.7})
 	if not _tale.is_empty():
 		D.tell(_tale, "winds.letter.whole")
+
+
+## The wind has the rest of it.
+func part() -> void:
+	if _after < 0.0 and _away < 0.0:
+		_away = 0.0
+		if _tail:
+			_tail.stop()
 
 
 func leave() -> void:
