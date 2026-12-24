@@ -5,7 +5,8 @@ extends SceneTree
 ##
 ##   tools/godot.sh --headless --fixed-fps 30 --path . -s res://tools/audit/props.gd -- --nosave --god [--out=<rows.txt>]
 ##
-## By design in the air: the practice's stars and hoops, lifted roof tiles, the glints of the search, what somebody holds.
+## By design in the air: the practice's stars and hoops, lifted roof tiles, the glints of the search, what somebody holds; what
+## hangs from a ceiling. The ledges of the gorge's lookout are listed because the rock they are in is one mesh with the whole gorge.
 
 const Stands := preload("res://tools/audit/stands.gd")
 const ROOTS := ["story", "ep1_", "ep2_", "ep3_", "beats"]
