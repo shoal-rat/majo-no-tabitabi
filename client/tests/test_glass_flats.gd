@@ -35,7 +35,7 @@ func run(t) -> void:
 		await _boards(t, W, p)
 		_layers(t, p)
 		await _night(t, g, W, p)
-		await _hut(t, g, p)
+		_hut(t, g, p)
 		p.state().clear()
 		p.state().merge(kept)
 		p.begin()
@@ -225,12 +225,10 @@ func _hut(t, g, p) -> void:
 	t.ok(p._hot.size() == 3, "three things to do at the hut")
 	var sky = g.sys("sky")
 	var hour: float = sky.hour()
+	var flags: Dictionary = g.sys("save").flags()
 	sky.set_hour(15.0)
-	p._sit()                                                 # the one way of waiting (byways.rest_until)
-	t.ok(p._waiting, "she sits down")
-	for i in 1800:
-		if not p._waiting:
-			break
-		await t.process_frame
-	t.ok(not p._waiting and p._dark(), "and it gets dark (%.1f h)" % sky.hour())
+	flags["journey_sun_offset"] = float(sky.clock_offset)
+	p._sit()                                                 # the one way of waiting (byways.rest_until); at once without a screen
+	t.ok(not p._waiting and p._dark(), "she sits and it gets dark (%.1f h)" % sky.hour())
 	sky.set_hour(hour)
+	flags["journey_sun_offset"] = float(sky.clock_offset)
