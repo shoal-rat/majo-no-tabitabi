@@ -10,11 +10,15 @@ extends "res://tools/audit/sweep/probe.gd"
 ##       bend, climb    degrees a second she turns to the right, m/s she climbs, during the last seconds before the frame
 ##       secs           seconds of that flight (default 2.6)
 ##       outfit
+##   lamp [r, u, t, e]  a small cool lamp that goes with her: metres to the right, up and toward the lens from her head,
+##                      and its energy (by night she is dark cloth over dark water)
 ##   clear [m]          no other rider that near to the lens (default 25)
 ##   more [n, …]        more frames, n sixtieths after the first (the same flight goes on)
 
 var _glow := 0.0         # how strong the northern lights stand in this view
 var _clear := 25.0
+var _lamp: OmniLight3D
+var _lamp_at := Vector3.ZERO
 
 
 func _init() -> void:
@@ -87,6 +91,15 @@ func _still(R, row: Dictionary, path: String) -> void:
 		places.settle(R.P.pos)
 	await _tick(R, h, 110)
 	R.settle(cam)
+	if row.has("lamp"):
+		var l: Array = row.lamp
+		_lamp = OmniLight3D.new()
+		_lamp.light_color = Color(0.80, 0.90, 1.0)
+		_lamp.light_energy = float(l[3])
+		_lamp.omni_range = 7.0
+		_lamp.shadow_enabled = false
+		G.world_root.add_child(_lamp)
+		_lamp_at = b.x * float(l[0]) + Vector3.UP * (1.2 + float(l[1])) + b.z * float(l[2])
 	var more: Array = row.get("more", [])
 	var last := 0
 	for m in more:
@@ -125,13 +138,20 @@ func _still(R, row: Dictionary, path: String) -> void:
 			R.P.body.global_position = track[i][0]
 			_sun(R, h)
 			_tidy(cam)
+			if _lamp:
+				_lamp.global_position = track[i][0] + _lamp_at
 			await R.frames(1)
 			if i == n - 1:
 				_shoot(R, path)
 			elif more.has(float(i - n + 1)):
 				_shoot(R, "%s_%d" % [path, i - n + 1])
 		R.move(0.0, 0.0)
-		print("[title] %s: she is at %s, wanted %s; on the broom %s" % [row.name, R.P.visual_pos, at, R.P.on_broom])
+		if _lamp:
+			_lamp.queue_free()
+			_lamp = null
+		# her eyes are 1.2 m over her place when she rides: the lens stands level with them or higher
+		print("[title] %s: she is at %s, wanted %s; on the broom %s; the lens %.2f m over her eyes" % [row.name, R.P.visual_pos, at,
+			R.P.on_broom, cam.y - R.P.visual_pos.y - 1.2])
 	else:
 		await _tick(R, h, 60)
 		_shoot(R, path)
