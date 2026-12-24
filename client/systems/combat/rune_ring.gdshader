@@ -18,7 +18,7 @@ float line(float d, float w) {
 // stays on the grass and nothing seems to move.
 void vertex() {
 	vec3 eye = CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz - VERTEX;
-	VERTEX += normalize(eye) * clamp((length(eye) - 7.0) * 0.05, 0.0, 1.1);
+	VERTEX += normalize(eye) * clamp((length(eye) - 5.0) * 0.05, 0.10, 1.1);
 }
 
 float hash(float n) { return fract(sin(n * 91.7) * 43758.5); }

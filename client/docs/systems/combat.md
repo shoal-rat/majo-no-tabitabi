@@ -293,7 +293,7 @@ has fallen, and the camp does not count as beaten before (`goals.owes(id)`).
 
 | goal | what stands there | how |
 |---|---|---|
-| 烧 `burn` | three nests of torn pages | fire takes them, and the fire runs through the grass from one to the next; a nest still standing when a page has fallen hatches one more. Half a minute later the meadow is green again, the ash stays |
+| 烧 `burn` | three nests of torn pages | fire takes them, and the fire runs through the grass from one to the next; a nest still standing when a page has fallen hatches one more. Burning trees go out with the last nest; half a minute later meadow and crowns are green again, the ash stays |
 | 放 `free` | two cages, foxes or lambs | 2.2 s with both hands at the lock (a blow, a step, a guard breaks it off); ice and then any blow; 60 of heavy blows |
 | 拿 `steal` | the dealers' crate | 1.1 s; with nobody the wiser it pays half as much again and nobody runs |
 | 守 `hold` | five stones round a ring of 4 m | 22 s inside it while they come in waves; the runes light up in gold one stone after another; outside it sinks, a stone once lit stays lit; full, it throws them all down |
