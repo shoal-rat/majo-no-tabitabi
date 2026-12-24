@@ -86,6 +86,13 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 		for k in source.get_blend_shape_count():
 			mesh.add_blend_shape(source.get_blend_shape_name(k))
 		mesh.add_blend_shape(Fit.TUCK)
+		var pleats := []
+		if not festival:
+			var a := source.surface_get_arrays(1)
+			var shape := a.duplicate(true)
+			_rebind(a, skin, start, hp.origin)
+			_ride(a, shape, hp.origin, 8)
+			pleats = [a, shape]
 		for s in source.get_surface_count():
 			var a := source.surface_get_arrays(s)
 			var keys: Array[Array] = []
@@ -102,6 +109,8 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 					_cut(a, shape, hp.origin.y, 6)
 				else:
 					_ride(a, shape, hp.origin, 8 if s == 1 else 4)
+			elif s == 0 and not festival:
+				_lining(sk, skin, a, shape, pleats)
 			keys.append(shape)
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, keys)
 			mesh.surface_set_name(s, source.surface_get_name(s))
@@ -143,6 +152,100 @@ func _rebind(a: Array, skin: Skin, start: int, centre: Vector3) -> void:
 		for h in range(k+2,4):
 			b[base+h] = 0
 			w[base+h] = 0.0
+
+
+## The lining closes her skirt from below: a sheet from the inside of the pleats, a hand above the hem, to each of her thighs and
+## between them. Outside it hangs on the pleats, inside it goes with the legs, so it is shut in every pose and from everywhere.
+## Drawn with the waistband (surface 0), in the colour the pleats have in their folds.
+const LINED := 0.185                      # m down the thigh
+const AROUND := 16                        # points round one thigh; the first and the last lie between the legs
+const DARK := Vector2(0.004, 0.094)       # the silk sheet's swatch of the skirt: u from the fold to the crest
+static func _lining(sk: Skeleton3D, skin: Skin, a: Array, shape: Array, pleats: Array) -> void:
+	var rows := Fit._chart(pleats[0], 8)
+	if rows.is_empty():
+		return
+	var legs := [_slot(sk, skin, "J_Bip_L_UpperLeg"), _slot(sk, skin, "J_Bip_R_UpperLeg")]
+	var p := PackedVector3Array()
+	var tuck := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var b := PackedInt32Array()
+	var w := PackedFloat32Array()
+	var hem: Array = rows[-1]
+	var over: Array = rows[-2]
+	for j in hem.size():
+		p.append(_inside(pleats[0], over[j], hem[j]))
+		tuck.append(_inside(pleats[1], over[j], hem[j]))
+		uv.append(DARK + Vector2(0.034 * (j % 2), 0.0))
+		for k in 4:
+			b.append(pleats[0][Mesh.ARRAY_BONES][4 * hem[j] + k])
+			w.append(pleats[0][Mesh.ARRAY_WEIGHTS][4 * hem[j] + k])
+	# her thighs there: a point between the legs that goes with both, then round the leg from the inside in front to the inside behind
+	var joint := sk.get_bone_global_rest(sk.find_bone("J_Bip_L_UpperLeg")).origin
+	var y := joint.y - LINED
+	for side in 2:
+		var hand := 1.0 if side == 0 else -1.0
+		for k in AROUND + 2:
+			var turn := deg_to_rad(lerpf(-50.0, 230.0, (k - 1.0) / (AROUND - 2.0)))
+			var at := Vector3(hand * (0.0665 + 0.044 * sin(turn)), y, 0.051 * cos(turn))
+			var between := k == 0 or k == AROUND
+			if between:
+				at = Vector3(0.0, y, 0.0)
+			elif k == AROUND + 1:                # the middle of the leg
+				at = Vector3(hand * 0.0665, y, 0.0)
+			p.append(at)
+			tuck.append(at)
+			uv.append(DARK)
+			b.append_array([legs[side], legs[1 - side], 0, 0])
+			w.append_array([0.5, 0.5, 0.0, 0.0] if between else [1.0, 0.0, 0.0, 0.0])
+	var first := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var ring := func(j: int) -> int:             # which point of the legs a column of the hem runs to
+		var at := roundi(atan2(p[j].x, p[j].z) / PI * AROUND)
+		return hem.size() + (at if at >= 0 else AROUND + 2 - at)
+	var flat := func(i: int, j: int, k: int) -> void:
+		var down := (p[k] - p[i]).cross(p[j] - p[i]).y
+		if i != j and j != k and k != i:
+			index.append_array([first + i, first + j, first + k] if down < 0.0 else [first + i, first + k, first + j])
+	for j in hem.size() - 1:
+		var q: int = ring.call(j)
+		var r: int = ring.call(j + 1)
+		flat.call(j, j + 1, q)
+		if q != r and p[q] != p[r]:
+			flat.call(j + 1, r, q)
+	for side in 2:
+		var of: int = hem.size() + side * (AROUND + 2)
+		for k in AROUND:
+			flat.call(of + AROUND + 1, of + k, of + k + 1)
+	var down := PackedVector3Array()
+	down.resize(p.size())
+	down.fill(Vector3.DOWN)
+	a[Mesh.ARRAY_VERTEX] += p
+	a[Mesh.ARRAY_NORMAL] += down
+	a[Mesh.ARRAY_TEX_UV] += uv
+	a[Mesh.ARRAY_BONES] += b
+	a[Mesh.ARRAY_WEIGHTS] += w
+	a[Mesh.ARRAY_INDEX] = index
+	shape[Mesh.ARRAY_VERTEX] += tuck
+	shape[Mesh.ARRAY_NORMAL] += down
+	if a[Mesh.ARRAY_TANGENT] != null:
+		var along := PackedFloat32Array()
+		for i in p.size():
+			along.append_array([1.0, 0.0, 0.0, 1.0])
+		a[Mesh.ARRAY_TANGENT] += along
+		shape[Mesh.ARRAY_TANGENT] += along
+
+
+## A point on the inside of a pleat, halfway between its last two rows.
+static func _inside(a: Array, over: int, hem: int) -> Vector3:
+	return (a[Mesh.ARRAY_VERTEX][over] as Vector3).lerp(a[Mesh.ARRAY_VERTEX][hem], 0.55) - a[Mesh.ARRAY_NORMAL][hem] * 0.002
+
+
+static func _slot(sk: Skeleton3D, skin: Skin, bone: String) -> int:
+	for k in skin.get_bind_count():
+		if skin.get_bind_name(k) == bone:
+			return k
+	skin.add_named_bind(bone, sk.get_bone_global_rest(sk.find_bone(bone)).affine_inverse())
+	return skin.get_bind_count() - 1
 
 
 ## Leave the waistband with the torso. Fan the front over the two thighs,
@@ -344,8 +447,8 @@ func _close(sk: Skeleton3D) -> void:
 		var d := _directions[j]
 		var bend := lerpf(right, left, smoothstep(-0.49, 0.54, d.x))
 		var front := smoothstep(-0.30, 0.55, d.y)
-		# in front it lies in her lap; behind it is drawn tight over the seat and along under the thighs
-		var turn := lerpf(clampf(bend, -0.6, 0.9), lerpf(clampf(bend, -0.6, 1.45), maxf(0.0, bend - 1.38), front), weight)
+		# in front it lies in her lap; behind it goes less with a rising leg, or it would cut through her seat
+		var turn := lerpf(clampf(bend, -0.6, 0.9 if d.y > 0.0 else 0.9 * (0.35 + 0.65 * front)), lerpf(clampf(bend, -0.6, 1.45), maxf(0.0, bend - 1.38), front), weight)
 		var basis := Basis(Vector3.RIGHT, -turn) * Basis(Vector3(-d.y, 0.0, d.x), -0.31 * (1.0 - weight * front) * (0.35 + 0.65 * absf(d.y)))
 		var hinge := Vector3(0.0, -0.038, -0.003)
 		sk.set_bone_pose(_bones[j], sk.get_bone_pose(_bones[j]).interpolate_with(Transform3D(basis, hinge - basis * hinge), much))

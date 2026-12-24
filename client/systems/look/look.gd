@@ -57,8 +57,8 @@ const SHEETS := {"cloth_traveller_wool": "res://render/tex/traveller_silks.webp"
 	"cloth_traveller_leather": "res://render/tex/traveller_silks.webp", "cloth_traveller_brass": "res://render/tex/traveller_silks.webp",
 	"cloth_traveller_glass": "res://render/tex/traveller_silks.webp", "cloth_witch_hat": "res://render/tex/witch_hat.webp"}
 ## ... and her parts of one plain colour, in the same plum and rose.
-const DYES := {"cloth_elaina_overcoat": Color("523850"), "cloth_elaina_turnback": Color("cba3ba"), "cloth_elaina_hemWelt": Color("a5728f"),
-	"cloth_elaina_ankle": Color("573544"), "cloth_elaina_outsole": Color("b07a92"), "cloth_elaina_roseToe": Color("c08aa5")}
+const DYES := {"cloth_elaina_overcoat": Color("442f46"), "cloth_elaina_turnback": Color("d9a7bf"), "cloth_elaina_hemWelt": Color("a5728f"),
+	"cloth_elaina_ankle": Color("3e2742"), "cloth_elaina_outsole": Color("b07a92"), "cloth_elaina_roseToe": Color("c08aa5")}
 ## round 19: the ink width of skin and clothes (x the face / hair weights' base 1)
 const BODY_INK := 1.0
 const KINDS := {"cloth": 0, "skin": 1, "face": 2, "hair": 3, "eye": 4, "line": 5, "fur": 6}
