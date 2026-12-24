@@ -210,7 +210,8 @@ func _holds(v) -> bool:
 func _held() -> Array:
 	var seen := {}
 	var out := []
-	var todo: Array = g.get_children()
+	var todo: Array = []
+	todo.append_array(g.get_children())      # an array of its own: get_children() takes nothing but nodes
 	while not todo.is_empty():
 		var o = todo.pop_back()
 		if o is Array:
