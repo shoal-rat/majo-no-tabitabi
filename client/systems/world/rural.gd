@@ -100,11 +100,15 @@ func _house(w: float, d: float, h: float, tone: Color) -> void:
 		var mid := Vector3(sd * w * 0.25, floor_y + h * 0.58, -0.5 * d - 0.185)
 		block(mid - U * 0.62, Vector3(1.17, 0.26, 0.29), tone)
 		flowers(mid - U * 0.54, 1.5, sd, HONEY)
-	for j in 3:
-		var q := foot(door.x, door.z + 0.34 + 0.44 * j)
-		var top := lerpf(door.y, q.y, 0.1 + j * 0.37)
-		if top > q.y:
-			block(q + U * ((top - q.y) * 0.5 - 0.05), Vector3(1.73 + 0.12 * j, top - q.y + 0.1, 0.48), FELSIC)
+	# steps she can walk, from the sill down to where they meet the ground; a door as high as the cove's opens on a deck
+	var rise := door.y - foot(door.x, door.z + 0.34).y
+	var run := 0.44 if rise < 1.6 else 0.32
+	for j in ceili(rise / 0.36) + 2 if rise < 3.2 else 0:
+		var q := foot(door.x, door.z + 0.34 + run * j)
+		var top := door.y - rise / ceilf(rise / 0.36) * (j + 0.3)
+		if top < q.y + 0.03:
+			break
+		block(q + U * ((top - q.y) * 0.5 - 0.05), Vector3(1.73 + 0.06 * j, top - q.y + 0.1, run + 0.04), FELSIC)
 	for j in 2:
 		_basket(foot(w * 0.34 + j * 0.83, d * 0.5 + 0.79), 1.24, PINK if j else HONEY)
 

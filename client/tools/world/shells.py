@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Bakes data/shells/<chunk>.bin: the solid of what the country's landmarks draw and the web's boxes and cylinders leave
-   open (rocks of the wind altar, dry walls, fences, haystacks, roofs, ruins). She walked through all of it.
-   Read by systems/world/bake_fixes.gd: 4 bytes with the size, then zlib over the corners (float32 x, y, z in world metres,
-   three to a triangle, wound as Godot wants them).
+   open (rocks of the wind altar, dry walls, fences, haystacks, roofs, ruins, and what the client adds to them: trestles,
+   piles, hives). She walked through all of it. Read by systems/world/bake_fixes.gd: 4 bytes with the size, then zlib over
+   the corners (float32 x, y, z in world metres, three to a triangle, wound as Godot wants them). <chunk>_more.bin is what the
+   client draws from the second quality tier on.
      hard        materials of stone, wood, tile ...; no leaves, no cloth, nothing one sees through
      bare        outside every solid of the chunk (colliders/<chunk>.json with the roofs of data/world_fixes.json)
      in her way  the piece reaches 0.45 m over the land; what begins above her head counts from 2 m2 on (roofs, decks)
    A piece of many triangles that is full (a haystack, a barrel, a pier) becomes its hull. The towns have shells of their own
    (tools/bake/contacts.mjs) and are left out; the flooded chunks draw the same landmarks.
+     tools/godot.sh --headless --path . -s res://tools/world/country_faces.gd -- --nosave
      uv run --with numpy==2.5.5 --with scipy==1.18.1 python tools/world/shells.py [--list=<chunk>,...]"""
 import json
 import sys
@@ -23,6 +25,8 @@ import glb
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data/shells"
+FACES = ROOT / ".tmp/shells"                              # from tools/world/country_faces.gd
+ALWAYS = {"cragFalls", "quarry", "tor", "beaconKeep", "watchtower"}   # countryside.gd draws these at the lowest quality too
 TOWNS = {"0_7", "0_8", "1_7", "1_8", "2_7", "2_8", "5_11", "18_9", "18_10"}
 HARD = {"wood", "tile", "stone", "rock", "plaster", "paint", "metal", "thatch", "bark", "earth"}
 MATS = glb.rows("materials.json")["materials"]
@@ -134,23 +138,17 @@ def hull(tri):
     return t
 
 
-def shell(key, row, tell=False):
-    tris, mats = [], []
-    for s in glb.surfaces(row):
-        kind = surface(s["mat"])
-        if kind in HARD or kind == "none":
-            tris.append(s["pos"][s["idx"]].astype("f8"))
-            mats.append(np.full(len(s["idx"]), kind != "none"))
-    if not tris:
-        return None
-    tri, firm = np.concatenate(tris), np.concatenate(mats)
+def solid(tri, firm, key, tell=False):
+    """What of these triangles she should bump into or stand on; firm: which of them have a hard material of their own."""
+    if not len(tri):
+        return np.zeros((0, 3, 3))
     area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) / 2
     over = tri[:, :, 1].max(1) - land(tri[:, :, 0].mean(1), tri[:, :, 2].mean(1))
     keep = (area > 1e-4) & (over > 0.05) & ~covered(tri, solids(key), key)
     tri, firm, area = tri[keep], firm[keep], area[keep]
     if not len(tri):
-        return None
-    of, out = pieces(tri), []
+        return tri
+    of, out = pieces(tri), [tri[:0]]
     order = np.argsort(of, kind="stable")
     for part in np.split(order, np.nonzero(np.diff(of[order]))[0] + 1):
         t, a = tri[part], area[part]
@@ -167,28 +165,49 @@ def shell(key, row, tell=False):
             e = np.stack([t[:, 1] - t[:, 0], t[:, 2] - t[:, 1], t[:, 0] - t[:, 2]], 1)
             wide = 2 * a / np.sqrt((e ** 2).sum(2)).max(1)
             new = t[(wide > 0.045) & (a > (0.004 if len(t) < 2500 else 0.03))]
-        if len(new):
-            out.append(new)
-            if tell:
-                print(f"    {len(t):6d} -> {len(new):5d}  {total:7.1f} m2, {up:5.1f} m up, at {np.round((lo + hi) / 2, 1)}, size {np.round(size, 1)}")
-    return np.concatenate(out) if out else None
+        out.append(new)
+        if tell:
+            print(f"    {len(t):6d} -> {len(new):5d}  {total:7.1f} m2, {up:5.1f} m up, at {np.round((lo + hi) / 2, 1)}, size {np.round(size, 1)}")
+    return np.concatenate(out)
+
+
+def baked(row):
+    """The hard triangles of a chunk of the bake."""
+    tris, firm = [np.zeros((0, 3, 3))], [np.zeros(0, bool)]
+    for s in glb.surfaces(row):
+        kind = surface(s["mat"])
+        if kind in HARD or kind == "none":
+            tris.append(s["pos"][s["idx"]].astype("f8"))
+            firm.append(np.full(len(s["idx"]), kind != "none"))
+    return np.concatenate(tris), np.concatenate(firm)
+
+
+def write(name, tri):
+    file = OUT / (name + ".bin")
+    if not len(tri):
+        file.unlink(missing_ok=True)
+        return np.zeros(2, int)
+    raw = np.round(tri[:, [0, 2, 1]] * 128).astype("<f4") / 128
+    blob = len(raw).to_bytes(4, "little") + zlib.compress(raw.astype("<f4").tobytes(), 9)
+    file.write_bytes(blob)
+    print(name, len(raw), "triangles", len(blob) // 1024, "kB")
+    return np.array([len(raw), len(blob)])
 
 
 if __name__ == "__main__":
     ask = next((a[7:].split(",") for a in sys.argv if a.startswith("--list=")), [])
+    faces = np.fromfile(FACES / "country.bin", "<f4").reshape(-1, 3, 3).astype("f8")
+    added = {}
+    for r in json.loads((FACES / "country.json").read_text()):
+        added.setdefault(r["key"], []).append((r["kind"] in ALWAYS, faces[r["first"]:r["first"] + r["count"]]))
     OUT.mkdir(exist_ok=True)
-    count = size = 0
-    for key, row in sorted(glb.chunks().items()):
-        if key in TOWNS:
-            continue
-        t = shell(key, row, key in ask)
-        file = OUT / (key + ".bin")
-        if t is None:
-            file.unlink(missing_ok=True)
-            continue
-        raw = np.round(t[:, [0, 2, 1]] * 128).astype("<f4") / 128
-        blob = len(raw).to_bytes(4, "little") + zlib.compress(raw.astype("<f4").tobytes(), 9)
-        file.write_bytes(blob)
-        count, size = count + len(raw), size + len(blob)
-        print(key, len(raw), "triangles", len(blob) // 1024, "kB")
-    print("all", count, "triangles", size // 1024, "kB")
+    sums = np.zeros(2, int)
+    chunks = glb.chunks()
+    for key in sorted(chunks | added):
+        tri, firm = baked(chunks[key]) if key in chunks and key not in TOWNS else (np.zeros((0, 3, 3)), np.zeros(0, bool))
+        mine = added.get(key, [])
+        first = solid(tri, firm, key, key in ask)
+        first = np.concatenate([first] + [solid(t, np.ones(len(t), bool), key, key in ask) for always, t in mine if always])
+        more = np.concatenate([tri[:0]] + [solid(t, np.ones(len(t), bool), key, key in ask) for always, t in mine if not always])
+        sums += write(key, first) + write(key + "_more", more)
+    print("all", sums[0], "triangles", sums[1] // 1024, "kB")
