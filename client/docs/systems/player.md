@@ -121,6 +121,11 @@ also sweep into overhangs. The hair and coat still have their own spring contact
 - Mode: the title flow (`ui.show_title`, called by the story) moves `G.mode` from boot to play. With no ui system, or
   with `--play`, she starts straight in play.
 
+**Field walls and fences** ([low walls](world.md)) she hops over: at a run 0.17 s before she would touch one, in stride and
+without losing pace; leaning on one from standing, after 0.15 s. It is the usual jump at its full height, whatever the key
+does, and sends no `player:jump`. Coming down on one, from a jump or off the broom, she stands on its top. Guarding, wading or
+in the middle of a dodge she does not hop.
+
 Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed}`, `player:step {surface, speed, left}`,
 `player:dodge {dir, air}`, `player:glide {on}`, `player:climb {on, kind?, how?, why?}`, `player:mantle {from, rise}`,
 `player:eave {col}`, `player:slide {on}`, `player:dive {speed, from}`, `player:stroke`, `player:swim_wake {pos, …}`,

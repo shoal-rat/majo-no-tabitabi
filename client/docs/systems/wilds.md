@@ -109,8 +109,9 @@ returns its key, `drop_stock` takes it away again. Such rows are saved.
 `state.shop = {day, sold: {"shop.key": n}, extra: {shop: {key: row}}, city, met, fed, treated, talked, told}`, every field
 optional; old saves start without it.
 
-Everything that is paid once (the table below, the errands, 30 at each of the seven places of the [arts](arts.md)) comes to
-about 3,300 stardust; the four upgrades cost 5,940 up to level 5. So the order in which she buys them is a choice.
+Everything that is paid once (the table below, the errands, the regions' own tasks, 30 at each of the seven places of the
+[arts](arts.md)) comes to about 4,400 stardust; the four upgrades cost 5,940 up to level 5. So the order in which she buys
+them is a choice.
 
 ## The exploration economy
 
@@ -127,12 +128,16 @@ Stardust a full exploration pays, from the web's own tables (`tests/test_wilds.g
 | ring courses at gold (gd-trials) | 300 |
 | **total** | **2489** (the web's "about 2400") |
 
+[Regions](regions.md) pay for their own tasks beside that, once each: 40 for a shaped land's, 20 for a site's with a name, 6
+for a small thing beside a path (`regions.gd PAY`), about 1,090 in all (`tests/test_regions.gd` adds them up).
+
 Free growth levels: broom 2 (12 stars, the beacon keep's chest), charm 2 (24 stars, the lighthouse chest), mana 1
 (36 stars), hp 1 (48 stars) = 6. Stamina levels come from the craft sites. The rest is [bought](#shops).
 
 The chests also pay food: all 12 food kinds the journey has (dango, apple, roasted apple, carrot, berry, mushroom,
-fish, grilled fish, rice, pumpkin, sun tea, moon mochi). The other `ITEMS` ids (moon tears, glowshrooms, sunseeds,
-fireflies, kite, fox kits) belong to the Moonveil engine leftovers the web never creates in the journey.
+fish, grilled fish, rice, pumpkin, sun tea, moon mochi). Glowshrooms and sunseeds grow beside the wayside fires
+([campfire](campfire.md)). The other `ITEMS` ids (moon tears, fireflies, kite, fox kits) belong to the Moonveil engine
+leftovers the web never creates in the journey.
 
 ## How it works
 

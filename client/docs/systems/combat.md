@@ -303,10 +303,15 @@ has fallen, and the camp does not count as beaten before (`goals.owes(id)`).
 | 暖 `calm` | three cold braziers | once all three burn, the frost-mad stags are deer again; water puts one out |
 | 放 `cub` | a cage with a cub | the pack goes home with it |
 
-Afterwards (`state.combat.goals {id: {t, n, tea}}`, absent in older saves): for three days of play the place is quiet.
+A camp is got ready while she is still far off: from 176 m on its bodies and the pieces that stand in it are loaded on
+worker threads and set up one a frame (`encounters._make_ready`, `goals.prepare`, `foe_body.stock`), hidden until all of it is
+there; at the distance where a camp comes it is only shown. Where she turns up at once (a save, a teleport) it is made on
+the spot. A band whose time comes while she is within 48 m and looks that way waits until she looks away.
+
+Afterwards (`state.combat.goals {id: {t, n}}`, absent in older saves): for three days of play the place is quiet.
 What she did stays to be seen (ash with green in it, open cages, lit stones, a bell in the grass, the column where it
-fell), the camp's own fire burns with a kettle on it (a cup gives 35 % of health and mana, once in eight hours of the
-day) and animals graze near it. Then somebody moves in again, and in 17 of the camps the trouble is another one
+fell), the camp's own fire burns with a kettle on it, she can sit down there ([campfire](campfire.md)), and animals graze
+near it. Then somebody moves in again, and in 17 of the camps the trouble is another one
 (`then` in the row): the nests of the moor become a ring to hold, the cages at the brook become nests. Settled again
 within a day of that it pays half. Inside a camp the grass is trodden down, and the things stand clear of field walls,
 fences, bushes and crops (`world.loose`) and out from under the trees where there is room. Events `camp:goal {id, goal, how, pay, x, z}`, `camp:step {id, have, need}`; her map shows

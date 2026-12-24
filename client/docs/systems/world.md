@@ -164,6 +164,11 @@ Putting something up in the country: `fit` sees what is solid; `loose(x, z, r)` 
 (field walls, fences, hedges, bales, crops, bushes, logs) round a place, `off(things, x, z)` the distance to the nearest.
 They are read from the chunk files: once per place, not per frame.
 
+**Low walls** (`systems/world/low_walls.gd`): the field walls and rail fences of the bake (3,148 pieces in 34 chunks, at most
+320 in one) have a box each in a body of their own per collider chunk, on physics layer 8 and nowhere else. Only her own
+feet ask for that layer ([player](player.md)): foes, herds, the broom, thrown things, the camera and every ray of the world
+go on as if nothing stood there, so nobody is caught behind a fence. Hedges, bales and crops stay without a body.
+
 Look hook: set `material_factory = func(row: Dictionary) -> Material` (systems/look does it in its setup() with
 `Look.world_material`). Setting it after chunks loaded re-resolves the materials of everything loaded. `row` is a `materials.json` row; for instance parts it also has `"instanced": true`, `"card": bool` and
 the part's texture id in `"map"`. Return null to keep the placeholder. Nothing needs re-baking for new materials.

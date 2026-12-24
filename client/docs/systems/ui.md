@@ -156,7 +156,9 @@ max 560u, centred 66u from the bottom on desktop. Ambient conversations set `sub
 name and 18u line (18u and 21u on touch). On handhelds, the caption sits 25u above the bottom.
 The layout reserves the joystick and the leftmost active lower button with its current radius,
 including changes in control size and the extra actions while moving a craft part. It reflows
-an existing message only on a change of that space. See `tests/test_touch.gd`.
+an existing message only on a change of that space. The interaction prompt asks for the same band
+(`touch.prompt_band()`) and centres itself between the stick and the lowest button beside it, so a
+long prompt never runs under a thumb button. See `tests/test_touch.gd`.
 
 - **Content.** The speaker's name in wine (display 700 12u), then the line (13.5u). Under it the task follows a
   brass ✦, which turns into a green ✓ (#6a7d3a) when done. "n / of" sits in the corner, and the line keeps clear
@@ -604,6 +606,11 @@ On the base:
   win, then regions, places, districts. A name blocked by a badge or her arrow moves just above or below it (at most
   70 px), else it hides. While playing, the names are shaped one per frame ahead of time, so the first opening does
   not pay for the glyphs.
+- The country (`menu/chart_names.gd`): the lands of `lands.json`, the shaped regions, the towns, the coves and isles, the
+  wayside huts and the travel notes' places, five tiers that come in one after the other as she zooms in. A name is there
+  as soon as her eyes have been where it stands (`MapFog.seen_at`, which does not take open sea for seen), so nothing
+  that lies under the veil is told. None overlaps another; the smaller tier gives way.
+- The footpaths (`data/map/trails.json`) are dotted from zoom 1.35 on, piece by piece where the veil has gone.
 - Badges: teardrop pins with a white rim and a glyph. Quests are gold, places teal, races blue, finds amber. Quest
   badges carry their name in a dark pill below. Loose finds (chests, lanterns) are small diamonds. Every badge bobs
   gently.

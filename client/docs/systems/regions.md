@@ -119,7 +119,7 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
     var R = G.sys("regions")
     R.at(x, z)       the region whose ground it is, "" outside        R.share(id)   how much she stands in it, 0..1, eased
     R.place(id)      its script                                       R.state(id)   what is saved for it: {seen, done, …}
-    events: region:arrive {id, first} · region:done {id}
+    events: region:arrive {id, first} · region:done {id, pay}
 
 | in a place script | use |
 |---|---|
@@ -130,7 +130,7 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `pool(x, z, r, level)` | still water at its own height |
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
 | `guests(kind, spots, from, to)` | small life that belongs here: cranes, dragonflies, frogs, glowmoths, gulls … by the clock |
-| `state()`, `done()` | the save's row; done() tells the quest and reward layer once |
+| `state()`, `done()` | the save's row; done() is the end of the place's own task, once: it pays her (`regions.gd PAY`: 40 for a shaped land, 20 for a site with a name, 6 for a small thing beside a path; `pay` in the row for another sum) and sends `region:done {id, pay}` |
 
 Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 22 straw thatch (`render/thatch.gdshaderinc`), 30 dry
 stone (`render/drystone.gdshaderinc`), 31 a painted board under a roof, with a little light of its own. Budget: at most 6 draws and 60 k triangles from afar, 20 draws and 150 k triangles
@@ -306,7 +306,7 @@ vertex alpha says how much sand lies there, thinning out in grains.
 
 ### Waysides
 
-Six kinds of small things beside the paths and roads, four of each: rows with a `script` and `k` (0 to 3, which of the four).
+Small things beside the paths and roads: six kinds, four of each, and eight fires. Rows with a `script` and `k` (which of its kind).
 They extend `wayside.gd`, greet nobody and stand on no chart. The first time she comes close one line says what she sees
 (`regions.<kind>.meet`); each can be done once and keeps its state, the fourth of a kind has a line for all four (`all`).
 
@@ -318,6 +318,7 @@ They extend `wayside.gd`, greet nobody and stand on no chart. The first time she
 | old_sky | a round water in a ring of stones that is a day behind | by day it shows the stars, by night a blue sky (`render/old_sky.gdshader`); a hand in the water brings up one star | the dew ponds of Sussex, the mirror basins of Kyoto |
 | hum_stone | a holed stone | a gust through the hole makes it sing one of four lines of a tune (`systems/audio/stone_song.gd`), its carved notes light up in turn; when all four are awake each sings all of it. The holes frame the crater, the table mountain, the western sea and the lake | Mên-an-Tol, the Blowing Stone |
 | milestone | an old stone with a face | one question a day, answered truthfully: the nearest place she has not seen, where the next post's paths lead, or its own story. Each has a word for one of the others | the ichirizuka of the Tōkaidō, dōsojin |
+| fireside | a shelter under turf, open to a fire with a kettle, a rack of split wood, a striped pennant 5.6 m up | sits down at it ([campfire](campfire.md)); reads what is scratched into the lid; picks glowshrooms after dark at the even ones, sunflower seeds by day at the odd ones, two a day. Eight of them; on her map once she has been near | the laavu of the Finnish hiking paths |
 
 A new one is a row and nothing else, unless it is a new kind. The site has to be even ground (0.9 m in 2 m at most). Keys of a
 row beside `site`, `script` and `k`: `yaw`, `trees`, `ways`, `open` (no trunk within so many metres), `glades` (`[x, z, r]`, the same elsewhere), `clear` (a floor:
