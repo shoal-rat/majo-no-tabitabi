@@ -730,12 +730,14 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   `map_tint_style`): x dark stains below the ledges where water seeps out, y a bed of dark flint just under a chalk
   ledge's height, z how deep the joints are, w how green the ledges.
 - **What lies on it.** Grass and moss on ledges and flat tops up to the tree line, within ~50 m with the lawn's own leaves in
-  it, within ~20 m torn by single tufts, its lip in the light and a little of its shade on the stone (the lawn's rim over
-  bare rock likewise), here and there a garden hanging a few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (about
-  40°; on a talus close together, in grit), a dark wet foot with weed at the sea, a hand's breadth to a metre of wet stone where a wall stands in a river and moss in
+  it, within ~20 m torn by single tufts (in round cushions where one can stand; on a steep wall and from afar by the wall's own
+  strokes, which run down it), its lip in the light and a little of its shade on the stone (the lawn's rim over
+  bare rock likewise), here and there a garden hanging a few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (up to
+  about 50°, drawn in the face's own plane; on a talus close together, in grit), a dark wet foot with weed at the sea, a hand's breadth to a metre of wet stone where a wall stands in a river and moss in
   its joints above that, wet rock where a fall runs. On the fire mountain rain has cut gullies straight down the flanks and the
   last lava lies in dark tongues on some ribs between them (the same gullies as in `systems/world/dykes.gd`: trees hold
-  there and nowhere else on the steep), and no joint opens in its cinder; its dykes and their blocks are black basalt. The
+  there and nowhere else on the steep), and no joint opens in its cinder; its dykes and their blocks are black basalt in
+  columns a pace wide, cracked across. The
   Frostwatch's snow lies on ledges, heads and
   gullies in drifts some 100 m long, and up the crown on ever steeper faces; the bare stone between is colder there, and
   nothing in the pattern is small enough to turn the wall to cloth from afar. A round hill turns to stone only from about

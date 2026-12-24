@@ -122,6 +122,16 @@ vec4 tr_noise(sampler2D t, vec2 p, float m, float shift, float mip) {
 float tr_fbm(vec2 p, float m, float shift, float mip) {   // mv_fbm4 of the look's noise
 	return dot(tr_noise(look_noise, p, m, shift, mip), vec4(0.533333, 0.266667, 0.133333, 0.0666667));
 }
+// The slow bend of a wall's joints and beds (r, g: the bake's noise at its 16 x 16 mip). A sampler blends in steps of 1/256,
+// 8 cm here, and near by every joint would be a stair: there it is blended by hand.
+vec2 tr_bend(vec2 p, bool fine) {
+	if (!fine) return textureLod(ground_noise, p, 4.0).rg;
+	ivec2 n = textureSize(ground_noise, 4);
+	vec2 t = fract(p) * vec2(n) - 0.5, f = fract(t);
+	ivec2 i = ivec2(floor(t)) + n;
+	return mix(mix(texelFetch(ground_noise, i % n, 4).rg, texelFetch(ground_noise, (i + ivec2(1, 0)) % n, 4).rg, f.x),
+		mix(texelFetch(ground_noise, (i + ivec2(0, 1)) % n, 4).rg, texelFetch(ground_noise, (i + ivec2(1, 1)) % n, 4).rg, f.x), f.y);
+}
 float tr_mip(vec2 a, vec2 b) { return 0.5 * log2(max(max(dot(a, a), dot(b, b)), 1e-8)); }   // a, b: texels a pixel covers, across and down
 float tr_h21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -838,7 +848,7 @@ void fragment() {
 		// ledges: one every 30 m or so (x big), at uneven heights, each on its own stretch of the wall, and a buttress carries
 		// its own higher or lower than the next: never a course that runs round the mountain. Between them the stone is bedded,
 		// 3-8 m a bed, a shade paler or deeper than its neighbours, gone here and there.
-		vec2 at = q + (textureLod(ground_noise, q / 340.0 + 0.37, 4.0).rg - vec2(0.5, 0.42)) * vec2(6.0, 4.5) * big;
+		vec2 at = q + (tr_bend(q / 340.0 + 0.37, close_by && aa < 0.02) - vec2(0.5, 0.42)) * vec2(6.0, 4.5) * big;
 		float hewn = (1.0 - on_ground) * (1.0 - outcrop);
 		MvRock fr = mv_rock(at, aa, big, hewn, close_by);
 		fr.joint *= smoothstep(0.36, 0.5, 0.7 * zA.g + 0.3 * zA.r) * (1.0 - max(talus, 0.9 * cinder * (1.0 - basalt)));   // (they open here and close there: never a net)
@@ -950,10 +960,13 @@ void fragment() {
 		// (here and there a garden hangs a few metres down from a ledge)
 		green = max(green, 0.7 * wide * smoothstep(0.5, 0.62, zA.b + 0.12 * sty.w) * (1.0 - smoothstep(1.0, 6.5, head + 5.0 * (0.5 - zB.g))));
 		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus);
-		if (green + 0.9 * stroke_k > 0.42) {
+		// (what tears its rim: the wall's own strokes, which run down it; near by, on a slope one can stand on, round cushions,
+		// or the slope looks smeared)
+		float fray = mix(stroke_k, dot(zB - 0.5, vec4(0.25, 0.55, 0.5, 0.3)), near * (1.0 - steep));
+		if (green + 0.9 * fray > 0.42) {
 			vec4 land_b = tr_land(lu, 2.0, home);
 			// (none on ash; near by its rim is an edge, not a mist, and it throws a little shade on the stone)
-			float ge = mix(0.015, 0.08, smoothstep(0.004, 0.05, aa)), gk = green * smoothstep(0.5, 0.66, land_b.a) + 0.9 * stroke_k;
+			float ge = mix(0.015, 0.08, smoothstep(0.004, 0.05, aa)), gk = green * smoothstep(0.5, 0.66, land_b.a) + 0.9 * fray;
 			if (close_by && aa < 0.035)     // (single tufts)
 				gk += 0.34 * (1.0 - smoothstep(0.012, 0.035, aa)) * dot(textureLod(look_noise, q / 0.8, amip - log2(0.8)) - 0.5, vec4(0.5, 0.7, 0.6, 0.4));
 			green = smoothstep(0.5 - ge, 0.5 + ge, gk);
@@ -969,7 +982,7 @@ void fragment() {
 			vec3 leaves = vec3(1.0);
 			if (has_lawn_tex && green * near > 0.01)
 				leaves = mix(leaves, textureGrad(lawn_tiles, vec3(q / 2.4, 4.0), vec2(aa / 2.4, 0.0), vec2(0.0, aa / 2.4)).rgb * 2.0, near);
-			rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), turf * 0.85, 0.35 + 0.4 * lay.y) * leaves * lip * (0.8 + 0.4 * zB.r + 1.4 * stroke_k * (1.0 - 0.6 * near)), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
+			rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), turf * 0.85, 0.35 + 0.4 * lay.y) * leaves * lip * (0.8 + 0.4 * zB.r + 1.4 * fray * (1.0 - 0.6 * near)), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
 		} else {
 			green = 0.0;
 		}
@@ -996,14 +1009,14 @@ void fragment() {
 		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.42, 0.58, zf)), 1.0 - kind.r);
 		rc *= mix(1.0, 0.62 + 0.47 * kind.a, outcrop);
 		// loose stones where it lies no steeper than they do
-		float loose = on_ground * (1.0 - smoothstep(0.24, 0.34, slope)) * (1.0 - 0.9 * green);
+		float loose = on_ground * (1.0 - smoothstep(0.28, 0.42, slope)) * (1.0 - 0.9 * green);
 		if (loose > 0.02) {
 			vec4 of = vec4(rc * mix(1.45, 1.3, scr), 1.0);   // (on a talus they lie close, all sizes of them, in grit)
 			rc *= 1.0 - 0.14 * scr * loose;
 			if (close_by) rc *= 1.0 + 0.9 * loose * (1.0 - smoothstep(0.05, 0.16, px)) * dot(textureLod(look_noise, xz / 1.7, amip - log2(1.7)) - 0.5, vec4(0.2, 0.4, 0.5, 0.5));
-			if (close_by) rc = tr_shingle(rc, xz + 5.7, 3.3, 0.2 + 0.4 * scr, loose, px, mip, of);
-			rc = tr_shingle(rc, xz + 3.1, 1.3, 0.45 + 0.35 * scr, loose, px, mip, of);
-			rc = tr_shingle(rc, xz, 0.5, 0.3 + 0.2 * scr, loose, px, mip, of);
+			if (close_by) rc = tr_shingle(rc, q + 5.7, 3.3, 0.2 + 0.4 * scr, loose, px, mip, of);
+			rc = tr_shingle(rc, q + 3.1, 1.3, 0.45 + 0.35 * scr, loose, px, mip, of);
+			rc = tr_shingle(rc, q, 0.5, 0.3 + 0.2 * scr, loose, px, mip, of);
 		}
 		rock_ao = (1.0 - 0.45 * fr.joint) * (1.0 - 0.4 * foot) * (1.0 - 0.3 * smoothstep(0.0, -0.5, rn.y));
 		rock_n = (rn - v_wn) * rock;
