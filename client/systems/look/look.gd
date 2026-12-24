@@ -2006,8 +2006,8 @@ static func lawn_tiles() -> Texture2DArray:
 
 ## The terrain look for the baked island: render/terrain.gdshader over the bake's data texture (terrain/
 ## data_rgba16f.bin: height, footpath m, river m, wall shade) covering rect (x0, z0, w, d).
-## A world toon material weathers by its surface kind (WEATHER; data/quality.json "weathering", off on low: two more
-## reads per wall pixel);
+## A world toon material weathers by its surface kind (WEATHER; data/quality.json "weathering", off on phones: the
+## brush of the painted walls, half a dozen reads per wall pixel);
 ## the painted kind also finds its window glass (render/toon.gdshader glass_k).
 static func _weather(m: ShaderMaterial, kind: String) -> void:
 	var wk := float(WEATHER.get(kind, 0.0))

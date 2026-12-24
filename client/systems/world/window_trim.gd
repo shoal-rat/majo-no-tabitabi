@@ -186,8 +186,8 @@ func attach(n: Node3D, chunk: Dictionary, factory: Callable, relief: Material = 
 		_then(local, _books.bind(local, row.book_carts, relief))
 	if G.quality.get("name") != "low":
 		_then(local, _gardens.bind(local, row.panes, key))
-		if relief:
-			_then(local, street.attach.bind(local, key, row.panes, relief))
+	if relief:
+		_then(local, street.attach.bind(local, key, row.panes, relief))
 
 
 ## The painted fronts take as many frames as they need.

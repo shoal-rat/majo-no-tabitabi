@@ -6,7 +6,7 @@ const Fire := preload("res://systems/fx/flames.gd")
 
 func _places(t, g) -> void:
 	var world = g.sys("world")
-	var low: bool = g.quality.get("name") == "low"
+	var phone: bool = g.quality.get("compact_world", false)
 	var sea := 0
 	var stack_ok := true
 	for item in world.root.get_children():
@@ -15,7 +15,7 @@ func _places(t, g) -> void:
 			stack_ok = stack_ok and (box.position.x > PlayerSystem.EDGE or box.end.x < -PlayerSystem.EDGE
 				or box.position.z > PlayerSystem.EDGE or box.end.z < -PlayerSystem.EDGE)
 			sea += 1
-	t.ok(stack_ok and sea == (0 if low else 10), "distant coasts beyond the last accessible metre")
+	t.ok(stack_ok and sea == (0 if phone else 10), "distant coasts beyond the last accessible metre")
 	world.settle(world.anchor("home"))
 	var grove_count := 0
 	var tree_count := 0
@@ -29,7 +29,7 @@ func _places(t, g) -> void:
 		good = good and node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		good = good and node.visibility_range_end > world.R.tree
 	print("[skyline] home ", grove_count, " batches, ", tree_count, " crowns")
-	t.ok(good and (grove_count == 0 if low else grove_count > 0), "18 triangles per outer tree, culled separately")
+	t.ok(good and (grove_count == 0 if phone else grove_count > 0), "18 triangles per outer tree, culled separately")
 	var instances := 0
 	var vertices := 0
 	for key in world.details.LAYOUT:
@@ -41,7 +41,7 @@ func _places(t, g) -> void:
 		parent.add_child(holder)
 		world.details.attach(parent, row, world.height_at)
 		var drawn := holder.get_children().filter(func(n): return not (n is StaticBody3D))   # pots and poles stop a walker too
-		t.eq(drawn.size(), 0 if low else world.details.LAYOUT[key].size(), key + " batches")
+		t.eq(drawn.size(), 0 if phone else world.details.LAYOUT[key].size(), key + " batches")
 		for mi in drawn:
 			var array: Array = mi.mesh.surface_get_arrays(0)
 			var pos: PackedVector3Array = array[Mesh.ARRAY_VERTEX]

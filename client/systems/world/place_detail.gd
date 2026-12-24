@@ -27,6 +27,7 @@ const IRIS := Color("bb92e8")
 const GLAZE := Color("3b9aaa")
 const FIELD := Color("a39b8a")       # a stone from the fields round about
 const BED := 7                       # .. painted as the country's rock is (render/country_rock.gdshaderinc)
+const NEARER := {"low": 0.5, "med": 0.76}        # the share of its range a landmark's detail keeps
 const VERTICAL := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
 var _cache := {}
 var _stops := {}           # like _cache: [feet, radius, height] of what stops a walker
@@ -63,7 +64,7 @@ func _kit(row: Array, height: Callable):
 
 ## The landmarks of a chunk whose meshes are not made yet (main thread) …
 func missing(key: String) -> Array:
-	if G.quality.get("name") == "low":
+	if G.quality.get("compact_world", false):
 		return []
 	return LAYOUT.get(key, []).filter(func(row): return not _cache.has(row[0] + key))
 
@@ -78,7 +79,7 @@ func fill(rows: Array, key: String, height: Callable) -> Dictionary:
 
 func attach(n: Node3D, chunk: Dictionary, height: Callable, kits := {}) -> void:
 	var key: String = chunk.get("key", "")
-	if not LAYOUT.has(key) or G.quality.get("name") == "low":
+	if not LAYOUT.has(key) or G.quality.get("compact_world", false):
 		return
 	var holder := n.get_node_or_null("chunk_" + key) as Node3D
 	if not holder:
@@ -100,7 +101,7 @@ func attach(n: Node3D, chunk: Dictionary, height: Callable, kits := {}) -> void:
 		m.transform = holder.transform.affine_inverse() * xf
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var reach := 440.0 if tag in ["gate", "cathedral", "lighthouse", "mills", "crown"] else 172.0
-		m.visibility_range_end = reach * (0.76 if G.quality.get("name") == "med" else 1.0)
+		m.visibility_range_end = reach * float(NEARER.get(G.quality.get("name"), 1.0))
 		m.visibility_range_end_margin = 18.0
 		m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		m.extra_cull_margin = 0.55

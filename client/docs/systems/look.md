@@ -158,7 +158,7 @@ frame (Rec.709), main → round 17: see the table in the round's report; the cau
   texture (r = ground height, 2 m cells), which `Look.terrain_material` keeps and hands to every weathered material
   (also those made before it). Plaster, stone, timber, tiles and thatch of the baked houses then go to the brush of
   "Painted walls" below; paint and metal keep a ragged splash at the foot and faint rain streaks from 0.8 m up.
-  `data/quality.json` `weathering` (off on low). Hand-built props (`Look.toon`) keep their plain look.
+  `data/quality.json` `weathering` (off on phones and touch browsers). Hand-built props (`Look.toon`) keep their plain look.
 - **Window glass** (`render/toon.gdshader` `glass_k`, on the weathered "paint" materials): the bake merges every
   painted part of a building into one vertex-coloured material, so the panes are found by colour (blue / red ≥ 1.2-1.55,
   blue ≥ green, linear blue ≥ 0.06-0.14: not the near-black navy of iron lamp posts, which also leaves the cottage's
