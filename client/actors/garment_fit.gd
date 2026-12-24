@@ -2,14 +2,19 @@
 extends RefCounted
 ## Cut in bind space. Imported vertex numbers can change on reimport, so match
 ## the pieces by their actual UV charts. No work on the per-frame skinning path.
+const Grid := preload("res://actors/cloth_grid.gd")
 const TUCK := &"seatTuck"
+const CLOAK := ["elaina_overcoat", "elaina_turnback", "elaina_hemWelt"]
+const SATCHEL := Vector3(-0.83, 0.0, 0.557)              # the way the satchel's front looks
+const ON_COLLAR := [0.0074, 0.0071, 0.0242, 0.0144, 0.0060, 0.0020]     # how much further out the strap's first sections lie
 
 
 static func fit(root: Node, id: String) -> void:
 	if id in ["char_elaina", "char_elaina_apprentice"]:
 		_fit_panel(root, "elaina_ankle")
 		if id == "char_elaina":
-			_fit_panel(root, "traveller_coat")
+			for part in ["traveller_coat", "traveller_sleeves", "traveller_satchel", "elaina_book", "elaina_paper"] + CLOAK:
+				_fit_panel(root, part)
 	elif id == "char_saya":
 		_fit_panel(root, "akari_body")
 	elif id == "char_elaina_swim_a":
@@ -28,17 +33,19 @@ static func _fit_panel(root: Node, label: String) -> void:
 	if src.has_meta(&"fitted_panel"):
 		mi.mesh = src.get_meta(&"fitted_panel")
 		return
-	var count := 6 if shirt else (1 if label == "elaina_ankle" else 2)
-	if src.get_surface_count() < count or src.get_blend_shape_count() != (1 if shirt else 0):
+	var cloak := label in CLOAK
+	var count := 6 if shirt else (8 if label == "traveller_sleeves" else (1 if label.begins_with("elaina_") else 2))
+	if src.get_surface_count() < count or src.get_blend_shape_count() != (1 if shirt or cloak else 0):
 		return
 	if label == "akari_body" and (not src.surface_get_material(1) or src.surface_get_material(1).resource_name != "cloth_saya_stockings"):
 		return
 	var out := ArrayMesh.new()
-	if shirt:
+	if shirt or cloak:
 		if src.blend_shape_mode != Mesh.BLEND_SHAPE_MODE_NORMALIZED:
 			return
 		out.blend_shape_mode = src.blend_shape_mode
 		out.add_blend_shape(src.get_blend_shape_name(0))
+	if shirt:
 		out.add_blend_shape(TUCK)
 	var inner: Array
 	for s in src.get_surface_count():
@@ -51,8 +58,26 @@ static func _fit_panel(root: Node, label: String) -> void:
 			_saya_lining(a, s)
 		elif label == "traveller_coat":
 			_jacket(a)
+			_swing(a, 12 if s < 2 else 0)
+		elif cloak:
+			morphs = src.surface_get_blend_shape_arrays(s)
+			_swing(a, 8 if label != "elaina_hemWelt" else 0, morphs)
+		elif label == "traveller_sleeves":
+			if s % 4 == 0:
+				inner = _sleeve_cut(a)
+			var limb := "L" if s < 4 else "R"
+			_sleeve(a, s % 4, inner, _bind_like(mi.skin, "J_Sec_Sleeve%s_2_01" % limb))
+			_cap(a, _bind_like(mi.skin, "J_Bip_%s_Shoulder" % limb), _bind_like(mi.skin, "J_Bip_C_UpperChest"))
+		elif label == "traveller_satchel":
+			if s < 2:
+				_crossing(a, inner)
+				inner = a
+			elif s == 4:
+				_strap(a)
 		elif label == "elaina_ankle":
 			_boot(a)
+		elif label == "elaina_book" or label == "elaina_paper":
+			_book(a)
 		elif s == 0:
 			inner = a
 		elif s == 1:
@@ -60,8 +85,78 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out.add_surface_from_arrays(src.surface_get_primitive_type(s), a, morphs)
 		out.surface_set_name(s, src.surface_get_name(s))
 		out.surface_set_material(s, src.surface_get_material(s))
+	if label == "traveller_satchel":
+		out = Grid.few(out, [[0, 1, 2, 3, 4, 6, 7, 8, 9, 11], [5], [10, 12, 13]])      # leather, the bag with its stitched lines, brass
+	elif label == "traveller_sleeves":
+		out = Grid.few(out, [[0, 2, 3, 4, 6, 7], [1], [5]])      # the turned-back hems keep a surface each, for the cords along them
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
+
+
+## How far a point of the jacket goes in to lie under the satchel, which hangs over it at her right hip. The cloak below it,
+## 4 cm further in, goes along by less.
+static func _under_satchel(p: Vector3) -> Vector3:
+	var side := absf(p.x * SATCHEL.z - p.z * SATCHEL.x + 0.080)
+	if side > 0.150:
+		return Vector3.ZERO
+	var low := 0.33 * maxf(0.845 - p.y, 0.0)                     # the jacket stands out more the lower it hangs
+	var outer := smoothstep(0.148, 0.206, SATCHEL.dot(p) - low)     # slow enough that no layer overtakes another
+	return SATCHEL * (-(low + 0.012) * outer * smoothstep(0.150, 0.085, side) * smoothstep(0.68, 0.76, p.y) * smoothstep(0.95, 0.88, p.y))
+
+
+## The book behind the satchel narrows towards its foot, or its corner comes through the jacket to the pale lining.
+static func _book(a: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		v[i].x = -0.234 + (v[i].x + 0.228) * lerpf(0.4, 1.0, smoothstep(0.87, 0.98, v[i].y))
+	a[Mesh.ARRAY_VERTEX] = v
+
+
+## The satchel's broad strap follows the shoulder, over the turned collar and the cap of the sleeve, instead of standing out before it.
+static func _strap(a: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i in v.size():
+		var p := v[i]
+		var out := 1.0 if n[i].y * (p.y - 1.2) + n[i].z * p.z > 0.0 else -1.0
+		var z := p.z * 0.80
+		var arch := 10.2
+		var slope := 0.4 * smoothstep(0.035, 0.060, absf(z))
+		n[i] = Vector3(slope, 1.0, 2.0 * arch * z).normalized() * out
+		v[i] = Vector3(p.x, 1.3145 - arch * z * z - slope * (p.x - 0.097), z) + n[i] * 0.0011
+		n[i] = (n[i] + Vector3(out * (0.75 + 0.45 * signf(p.x - 0.1025 + 1.7 * z * z)), 0.0, 0.0)).normalized()      # leans outward like the shoulder, or it shines all over
+
+
+## From the shoulder the strap crosses the turned collar on the way to the blouse: its first six sections lie on it, not in it. The
+## line sewn along its middle (`strap` is known by then) keeps just in front of it, down to the hip.
+static func _crossing(a: Array, strap: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	if v.size() != 168:
+		return
+	if strap:
+		var on := _front(strap[Mesh.ARRAY_VERTEX])
+		var own := _front(v)
+		for i in 132:
+			var k := _section(i)
+			v[i].z += lerpf(on[maxi(k - 1, 0)], on[k], 0.42) + 0.0020 - own[k]      # its sections lie between the strap's
+	else:
+		for i in 24:
+			v[i].z += ON_COLLAR[_section(i)]
+	a[Mesh.ARRAY_VERTEX] = v
+
+
+## How far forward each of the 33 sections from the shoulder to the hip reaches.
+static func _front(v: PackedVector3Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(33)
+	for i in 132:
+		out[_section(i)] = maxf(out[_section(i)], v[i].z)
+	return out
+
+
+## Strap and line have four points a section, the first two sections in mixed order.
+static func _section(i: int) -> int:
+	return i / 4 if i > 7 else int(i in [1, 5, 6, 7])
 
 
 ## The apprentice's dark knit runs all the way to the toes, under a
@@ -94,6 +189,221 @@ static func _jacket(a: Array) -> void:
 		v[i] += Vector3(p.x, 0, p.z).normalized() * (rear * lower * 0.029)
 		var flap := smoothstep(0.012, 0.103, p.z) * smoothstep(0.085, 0.161, absf(p.x))
 		v[i].x -= signf(p.x) * flap * (1.0 - smoothstep(0.905, 0.985, p.y)) * 0.027
+
+
+## Long folds in the skirts of the travelling coat, 0 at the belt, 2 cm deep at the hem. They depend only on the angle round her and
+## the height, so the jacket, the cloak below it, their linings and welts keep their distances. `rows` of a chart get new normals;
+## the morphs (absolute positions) take the same step as the cloth at rest.
+static func _swing(a: Array, rows: int, morphs: Array[Array] = []) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var step := PackedVector3Array()
+	step.resize(v.size())
+	for i in v.size():
+		var p := v[i]
+		var th := atan2(p.x, p.z)
+		var amp := 0.0045 * smoothstep(1.03, 0.90, p.y) + 0.0165 * smoothstep(0.90, 0.33, p.y)
+		var turn := th + 0.20 * sin(2.0 * th + 0.6) + 0.06 * sin(5.0 * th)
+		var out := pow(0.5 + 0.5 * cos(13.0 * turn + 0.8), 1.25) - 0.18
+		# beside the hanging hands the folds go in instead of out
+		out -= 0.95 * smoothstep(0.62, 0.72, p.y) * smoothstep(0.7, 1.0, absf(th)) * smoothstep(2.4, 1.9, absf(th))
+		step[i] = Vector3(sin(th), 0.0, cos(th)) * (amp * out * smoothstep(0.49, 0.91, absf(th)))
+		if not morphs.is_empty():
+			# the cloak's top goes in under the jacket's waist, and its front edge comes out of the skirt (on her right the satchel is in the way)
+			step[i] -= Vector3(p.x, 0.0, p.z) * (0.09 * smoothstep(0.945, 0.985, p.y))
+			if th > 0.0:
+				step[i] += Vector3(sin(th), 0.0, cos(th)) * (0.024 * smoothstep(1.75, 1.15, th) * smoothstep(0.56, 0.70, p.y) * smoothstep(0.955, 0.86, p.y))
+		step[i] += _under_satchel(p + step[i])
+		v[i] = p + step[i]
+	var was: PackedVector3Array = a[Mesh.ARRAY_NORMAL].duplicate()
+	var chart := _chart(a, rows) if rows else []
+	if not chart.is_empty():
+		_refresh_frame(a, chart)
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for m in morphs:
+		var u: PackedVector3Array = m[Mesh.ARRAY_VERTEX]
+		var bent: PackedVector3Array = m[Mesh.ARRAY_NORMAL]
+		for i in u.size():
+			u[i] += step[i]
+			bent[i] = Quaternion(was[i].normalized(), n[i].normalized()) * bent[i]
+		m[Mesh.ARRAY_VERTEX] = u
+		m[Mesh.ARRAY_NORMAL] = bent
+
+
+## Her travelling sleeve along the arm (m from the middle): half height, half depth, centre height, centre depth. Slim to the elbow,
+## then a soft bell 16 cm wide.
+const SLEEVE := [[0.060, 0.0440, 0.0400, 1.2520, -0.0040], [0.086, 0.0535, 0.0485, 1.2475, -0.0030], [0.113, 0.0665, 0.0605, 1.2425, -0.0025],
+	[0.139, 0.0625, 0.0570, 1.2375, -0.0020], [0.165, 0.0550, 0.0510, 1.2325, -0.0015], [0.191, 0.0495, 0.0470, 1.2290, -0.0010],
+	[0.218, 0.0465, 0.0450, 1.2262, -0.0005], [0.244, 0.0450, 0.0440, 1.2242, 0.0000], [0.270, 0.0448, 0.0442, 1.2228, 0.0002],
+	[0.297, 0.0458, 0.0452, 1.2218, 0.0005], [0.323, 0.0472, 0.0465, 1.2210, 0.0010], [0.349, 0.0495, 0.0485, 1.2200, 0.0015],
+	[0.376, 0.0535, 0.0518, 1.2187, 0.0020], [0.402, 0.0592, 0.0565, 1.2172, 0.0025], [0.428, 0.0655, 0.0620, 1.2155, 0.0030],
+	[0.454, 0.0720, 0.0675, 1.2138, 0.0035], [0.481, 0.0775, 0.0720, 1.2122, 0.0038], [0.507, 0.0815, 0.0750, 1.2110, 0.0040]]
+## Where the 18 rows of the sleeve's cloth go: 14 along the outside until they are under the turned cuff, then round the hem and back
+## inside as the pale lining (distance along the arm, how far under the outer cloth).
+const SLEEVE_ROWS := [[0.0600, 0.0], [0.0915, 0.0], [0.1231, 0.0], [0.1546, 0.0], [0.1862, 0.0], [0.2177, 0.0], [0.2492, 0.0], [0.2808, 0.0],
+	[0.3123, 0.0], [0.3438, 0.0], [0.3754, 0.0], [0.4069, 0.0], [0.4385, 0.0], [0.4700, 0.0],
+	[0.5055, -0.0024], [0.4550, -0.0062], [0.4000, -0.0070], [0.3450, -0.0075]]
+
+
+static func _cut_at(table: Array, x: float) -> PackedFloat32Array:
+	var k := 0
+	while k < table.size() - 2 and x > table[k + 1][0]:
+		k += 1
+	var f := clampf((x - table[k][0]) / maxf(table[k + 1][0] - table[k][0], 0.0001), 0.0, 1.0)
+	var out := PackedFloat32Array()
+	for j in range(1, 5):
+		out.append(lerpf(table[k][j], table[k + 1][j], f))
+	return out
+
+
+## The model's own sleeve in the same terms, row by row.
+static func _sleeve_cut(a: Array) -> Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var out := []
+	for row: Array in _chart(a, 18):
+		var box := AABB(v[row[0]], Vector3.ZERO)
+		for i: int in row:
+			box = box.expand(v[i])
+		var c := box.get_center()
+		out.append([absf(c.x), box.size.y * 0.5, box.size.z * 0.5, c.y, c.z])
+	return out
+
+
+## The new sleeve's surface at an angle round the arm (0 in front, a quarter turn on top), `off` metres over the cloth. Seven uneven
+## folds deepen towards the hem, which hangs a centimetre lower under the arm.
+static func _sleeve_at(angle: float, x: float, off: float) -> Vector3:
+	var c := _cut_at(SLEEVE, x)
+	var fold := 0.62 * cos(7.0 * angle + 0.9 * sin(angle + 0.4) + 1.2 - 5.0 * (x - 0.4)) + 0.38 * cos(4.0 * angle - 0.7 + 3.0 * (x - 0.4))
+	var r := off + 0.0062 * smoothstep(0.30, 0.50, x) * fold
+	var hem := smoothstep(0.40, 0.507, x) * (0.002 - 0.010 * sin(angle) + 0.003 * cos(angle))
+	return Vector3(x + hem, c[2] + sin(angle) * (c[0] + r), c[3] + cos(angle) * (c[1] + r))
+
+
+## Lay a piece of the old sleeve (0 its cloth, 1 the turned cuff, 2 the hem's rose facing, 3 the cuff's cord) on the new cut and let
+## its hem swing from the wrist: the wide end follows the sleeve chain, more under the arm than on top.
+static func _sleeve(a: Array, piece: int, old: Array, chain: int) -> void:
+	if old.size() != 18:
+		return
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var side := signf(v[0].x)
+	var mirror := Vector3(side, 1, 1)
+	var at := PackedVector3Array()       # angle, distance along the arm, offset
+	at.resize(v.size())
+	var chart := _chart(a, 18) if piece == 0 else []
+	for r in chart.size():
+		for j in chart[r].size():
+			at[chart[r][j]] = Vector3(TAU * j / (chart[r].size() - 1), SLEEVE_ROWS[r][0], SLEEVE_ROWS[r][1])
+			if r > 13:
+				uv[chart[r][j]] = Vector2(0.51 + 0.47 * j / (chart[r].size() - 1), 0.62 + 0.06 * (17 - r))
+	if not chart.is_empty():
+		_reweigh(a, chart, old)
+		b = a[Mesh.ARRAY_BONES]
+		w = a[Mesh.ARRAY_WEIGHTS]
+	for i in v.size():
+		if piece:
+			var x := absf(v[i].x)
+			var c := _cut_at(old, x)
+			var y := (v[i].y - c[2]) / c[0]
+			var z := (v[i].z - c[3]) / c[1]
+			at[i] = Vector3(atan2(y, z), x, (Vector2(y, z).length() - 1.0) * (c[0] + c[1]) * 0.5)
+			if piece == 2 and at[i].z < -0.001:      # behind its rim the facing goes in between cloth and lining
+				at[i].z = -0.0040 if x > 0.5 else -0.0015
+		var q := at[i]
+		v[i] = _sleeve_at(q.x, q.y, q.z) * mirror
+		if piece:
+			var along := (_sleeve_at(q.x, q.y + 0.001, q.z) - _sleeve_at(q.x, q.y - 0.001, q.z)).normalized()
+			var up := along.cross(_sleeve_at(q.x + 0.01, q.y, q.z) - _sleeve_at(q.x - 0.01, q.y, q.z)).normalized()
+			var radial := Vector3(0.0, sin(q.x), cos(q.x))
+			if up.dot(radial) < 0.0:
+				up = -up
+			# each strip keeps the way it faced: out, in, or along the arm
+			n[i] = ((up * n[i].dot(radial) + along * n[i].x * side) * mirror).normalized()
+		if chain >= 0:
+			var hang := 0.40 * smoothstep(0.37, 0.507, q.y) * (0.12 + 0.88 * smoothstep(0.7, -0.8, sin(q.x)))
+			if hang > 0.004:
+				# the lightest of the four bones makes room for the chain
+				var least := 3
+				for k in 3:
+					if w[4 * i + k] < w[4 * i + least]:
+						least = k
+				var keep := (1.0 - hang) / maxf(1.0 - w[4 * i + least], 0.001)
+				for k in 4:
+					w[4 * i + k] *= keep
+				b[4 * i + least] = chain
+				w[4 * i + least] = hang
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_BONES] = b
+	a[Mesh.ARRAY_WEIGHTS] = w
+	if piece == 0 and not chart.is_empty():
+		# the threads run on round the hem, so the lining's rows come to face the arm by themselves
+		_refresh_frame(a, chart, true)
+
+
+## The rows have moved along the arm: each takes the bone weights the cloth had where it lies now, so sleeve, lining and cuff bend at
+## the same elbow.
+static func _reweigh(a: Array, chart: Array, old: Array) -> void:
+	var cols: int = chart[0].size()
+	var s := Grid.Sheet.plain(chart.size(), cols, 0)
+	for r in chart.size():
+		var x: float = SLEEVE_ROWS[r][0]
+		var k := 0
+		while k < old.size() - 2 and x > old[k + 1][0]:
+			k += 1
+		var f := clampf((x - old[k][0]) / maxf(old[k + 1][0] - old[k][0], 0.0001), 0.0, 1.0)
+		for j in cols:
+			for d in 4:
+				s.w[4 * (r * cols + j) + d] = 0.0
+			Grid._blend(a, s, r * cols + j, [chart[k][j], chart[k + 1][j], 0, 0], [1.0 - f, f, 0.0, 0.0])
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	for r in chart.size():
+		for j in cols:
+			for d in 4:
+				b[4 * chart[r][j] + d] = s.b[4 * (r * cols + j) + d]
+				w[4 * chart[r][j] + d] = s.w[4 * (r * cols + j) + d]
+	a[Mesh.ARRAY_BONES] = b
+	a[Mesh.ARRAY_WEIGHTS] = w
+
+
+## The cap of the sleeve lies under the turned collar and the strap, which follow the chest. It goes with them too and only lets go of
+## the chest towards the arm, or it would come through them whenever she lifts a shoulder.
+static func _cap(a: Array, shoulder: int, chest: int) -> void:
+	if shoulder < 0 or chest < 0:
+		return
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	for i in v.size():
+		var share := smoothstep(0.160, 0.085, absf(v[i].x))
+		v[i].y -= 0.006 * share * smoothstep(1.24, 1.28, v[i].y)
+		var from := -1
+		var free := -1
+		for k in 4:
+			if w[4 * i + k] <= 0.0:
+				free = k
+			elif b[4 * i + k] == shoulder:
+				from = k
+		if share <= 0.0 or from < 0 or free < 0:
+			continue
+		b[4 * i + free] = chest
+		w[4 * i + free] = w[4 * i + from] * share
+		w[4 * i + from] *= 1.0 - share
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_BONES] = b
+	a[Mesh.ARRAY_WEIGHTS] = w
+
+
+static func _bind_like(skin: Skin, bone: String) -> int:
+	if skin:
+		for i in skin.get_bind_count():
+			if skin.get_bind_name(i) == bone:
+				return i
+	return -1
 
 
 ## The boot went directly from 100% foot to 100% shin at the ankle.
@@ -286,22 +596,32 @@ static func underskirt(outer: Array, lace: Array) -> void:
 	_refresh_frame(lace, frill)
 
 
-static func _refresh_frame(a: Array, rows: Array) -> void:
+## New normals (and tangents) for a chart's rows. A chart whose first and last columns meet is smooth across them. Each normal keeps
+## the side its old one had, or, `run_on`, the side of the first row's, for cloth that turns back on itself.
+static func _refresh_frame(a: Array, rows: Array, run_on := false) -> void:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT] if a[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
 	var last: int = rows[0].size() - 1
+	var shut := v[rows[0][0]].distance_squared_to(v[rows[0][last]]) < 1e-6 and v[rows[-1][0]].distance_squared_to(v[rows[-1][last]]) < 1e-6
+	var side := 0.0
 	for r in rows.size():
 		var row: Array = rows[r]
 		for j in row.size():
 			var i: int = row[j]
-			var along := v[row[(j + 1) % last]] - v[row[posmod(j - 1, last)]]
+			var along := v[row[(j + 1) % last if shut else mini(j + 1, last)]] - v[row[posmod(j - 1, last) if shut else maxi(j - 1, 0)]]
 			var down := v[rows[mini(r + 1, rows.size() - 1)][j]] - v[rows[maxi(r - 1, 0)][j]]
 			var normal := along.cross(down).normalized()
 			if normal.is_zero_approx():
 				continue
-			n[i] = normal if normal.dot(n[i]) > 0 else -normal
+			if run_on:
+				if side == 0.0:
+					side = signf(normal.dot(n[i]))
+				n[i] = normal * side
+			else:
+				n[i] = normal if normal.dot(n[i]) > 0 else -normal
 			if not t.is_empty():
 				var tangent := Vector3(t[4 * i], t[4 * i + 1], t[4 * i + 2]).slide(n[i]).normalized()
 				for k in 3:
 					t[4 * i + k] = tangent[k]
+	a[Mesh.ARRAY_NORMAL] = n

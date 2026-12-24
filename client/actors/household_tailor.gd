@@ -4,7 +4,11 @@ extends RefCounted
 ## Cut the garments in their shared bind space so that their creases,
 ## contact envelope, crowd LODs and visible actors get the same fit.
 const KEY := &"household_cut"
+const NEAR := &"household_fine"      # the same cut woven finer, for every tier but low
+const Folds := preload("res://actors/cloth_folds.gd")
+const Neckwear := preload("res://actors/neckwear.gd")
 const Mantle := preload("res://actors/mantle_fit.gd")
+const Waistcoat := preload("res://actors/waistcoat.gd")
 const Hair := preload("res://actors/cast_hair.gd")
 const Hat := preload("res://actors/cast_hat.gd")
 const LOCKS := [
@@ -20,11 +24,11 @@ const PALETTE := {
 	&"mother_hair": Color("ada7c1"), &"mother_hairShade": Color("c4bed0"),
 	&"mother_hairGlint": Color("ffe4cf"), &"mother_blouse": Color("ae7c8b"),
 	&"mother_collar": Color("ffedcb"), &"mother_skirt": Color("523662"),
-	&"mother_sash": Color("ebc9a9"), &"mother_metal": Color("d19d43"),
+	&"mother_sash": Color("ebc9a9"), &"mother_metal": Color("eedcc0"),
 	&"innkeeper_hair": Color("663e33"), &"innkeeper_hairShade": Color("7b5347"),
 	&"innkeeper_hairGlint": Color("c49164"), &"innkeeper_blouse": Color("c28a57"),
 	&"innkeeper_collar": Color("ffe2b4"), &"innkeeper_skirt": Color("245057"),
-	&"innkeeper_sash": Color("eadab9"), &"innkeeper_metal": Color("ac7548"),
+	&"innkeeper_sash": Color("eadab9"), &"innkeeper_metal": Color("e2bf62"),
 	&"exam_collar": Color("e3d3c0"), &"exam_edge": Color("bf986b"),
 	&"fran_collar": Color("b5c4de"), &"fran_edge": Color("d4b575"),
 	&"saya_blouse": Color("fde6c6"), &"saya_collar": Color("637294"),
@@ -33,24 +37,25 @@ const PALETTE := {
 }
 
 
-static func fit(root: Node) -> void:
+static func fit(root: Node, fine := false) -> void:
 	var layers := {}
+	var key := NEAR if fine else KEY
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
-		var hat := part.name.ends_with("_hat") or part.name.ends_with("_hatRibbon")
-		if not hat and not PALETTE.has(part.name) and not LOCKS.has(part.name):
+		var hat := str(part.name).get_slice("_", 1) in ["hat", "hatRibbon", "hatUnder", "starDust"]
+		if not hat and not PALETTE.has(part.name) and not LOCKS.has(part.name) and not Folds.takes(part.name):
 			continue
 		var src := part.mesh as ArrayMesh
 		if not src or src.get_surface_count() != 1 or src.get_blend_shape_count():
 			continue
-		if not src.has_meta(KEY):
+		if not src.has_meta(key):
 			if hat and layers.is_empty():
 				layers = Hat.layers(part)
-			src.set_meta(KEY, _panel(src, part, layers))
-		part.mesh = src.get_meta(KEY)
+			src.set_meta(key, _panel(src, part, layers, fine))
+		part.mesh = src.get_meta(key)
 
 
-static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary) -> ArrayMesh:
+static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fine: bool) -> ArrayMesh:
 	var piece := part.name
 	var source := src.surface_get_material(0) as StandardMaterial3D
 	if not source:
@@ -59,12 +64,33 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary) -> 
 	mat.resource_name = source.resource_name
 	mat.albedo_color = PALETTE.get(piece, source.albedo_color)
 	var a := src.surface_get_arrays(0)
+	if piece in [&"mother_collar", &"innkeeper_collar"]:
+		a = Neckwear.yoke(a, part.skin, fine)
+	elif piece == &"father_collar":
+		a = Neckwear.points(a, part.skin)
+	elif piece in [&"fran_accent", &"exam_accent"]:
+		var before: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
+		Folds.lay(piece, a)               # its bands go with the sleeves
+		_normals(a, before, true)
+		mat.vertex_color_use_as_albedo = true
+		return _mesh(src, Neckwear.ribbon(a, part.skin, Neckwear.OVER_BLOUSE if piece == &"fran_accent" else Neckwear.OVER_JABOT, fine), mat)
+	elif piece in [&"mother_metal", &"innkeeper_metal"]:
+		a = Neckwear.arrays(part.skin, fine, -1.0 if piece == &"innkeeper_metal" else 1.0)
+		if a.is_empty():
+			return src
+		mat.resource_name = "cloth_shawl_wool"
+		mat.set_meta(&"extras", {"finish": "wool"})      # the row of beads it stands for was brass
+		mat.vertex_color_use_as_albedo = true
+		return _mesh(src, a, mat)
 	var original: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
 	if layers.has(piece):
 		a = layers[piece]
 	if piece == &"saya_blouse":
 		if not preload("res://actors/blouse_neck.gd").close(a):
 			return src
+		if fine:
+			a = Neckwear.shirt(a, part.skin)
+			mat.vertex_color_use_as_albedo = true
 		original = a[Mesh.ARRAY_VERTEX].duplicate()
 	var hair := LOCKS.has(piece)
 	if hair and not Hair.fit(part, a):
@@ -72,11 +98,40 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary) -> 
 	var cape := piece in [&"exam_collar", &"exam_edge", &"fran_collar", &"fran_edge"]
 	if cape and not Mantle.lay(part, a, piece.ends_with("_edge")):
 		return src
+	if cape and fine:                     # the band on the skirt's hem goes with its finer cloth
+		a = Folds.finer(piece, a)
+		var q: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for i in q.size():                # a little lower at the neck, for the stand collar
+			q[i].y -= 0.006 * smoothstep(0.110, 0.060, Vector2(q[i].x, q[i].z + 0.008).length())
+		a[Mesh.ARRAY_VERTEX] = q
+		original = a[Mesh.ARRAY_VERTEX].duplicate()
 	var shaped := cape or hair or layers.has(piece)
 	if not shaped:
+		if fine and Folds.takes(piece):
+			a = Folds.finer(piece, a)
+			if piece == &"saya_edge":
+				a = Folds.piped(a, part.get_node_or_null("../saya_collar"))
+		if piece == &"exam_blouse":
+			a = Neckwear.jabot(a, part.skin, fine)
+		if fine and piece in [&"exam_blouse", &"fran_blouse"]:
+			a = Neckwear.stand(a, part.skin)
+		original = a[Mesh.ARRAY_VERTEX].duplicate()
 		shaped = _shape(piece, a, mat) or piece == &"saya_blouse"
+	if Folds.takes(piece):
+		shaped = true
+		Folds.lay(piece, a)
+		if a[Mesh.ARRAY_COLOR] != null:
+			mat.vertex_color_use_as_albedo = true
 	if shaped:
-		_normals(a, original)
+		_normals(a, original, Folds.takes(piece))
+	if fine and piece == &"father_coat":
+		a = Waistcoat.cut(a)
+	elif fine and piece == &"father_skirt":
+		a = Waistcoat.trousers(a)
+	return _mesh(src, a, mat)
+
+
+static func _mesh(src: ArrayMesh, a: Array, mat: Material) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.resource_name = src.resource_name
 	mesh.add_surface_from_arrays(src.surface_get_primitive_type(0), a)
@@ -112,7 +167,7 @@ static func _shape(piece: StringName, a: Array, mat: StandardMaterial3D) -> bool
 		elif piece == &"mother_sash":
 			var low := 1.0 - smoothstep(0.438, 0.57, point.y)
 			var edge := 1.0 - smoothstep(0.0, 0.036, minf(uv[i].x, 1.0 - uv[i].x))
-			colors[i] = Color.WHITE.lerp((Color("9ea99a") if inn else Color("de958c")).srgb_to_linear(), maxf(low * 0.83, edge * 0.71))
+			colors[i] = Color.WHITE.lerp((Color("9ea99a") if inn else Color("de958c")).srgb_to_linear(), maxf(low * 0.45, edge * 0.71))
 	if not colors.is_empty():
 		mat.vertex_color_use_as_albedo = true
 		a[Mesh.ARRAY_COLOR] = colors
@@ -132,6 +187,30 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 				p.z += 0.102 * (p.z + 0.006) * belt
 				# The inner tail drapes over the gathered skirt.
 				p.z += 0.006 * (1.0 - smoothstep(0.90, 0.99, p.y))
+			elif x < 0.004 and p.y > 1.15:                   # two buttons, on the waistcoat below its opening
+				var high := p.y > 1.17
+				p = Vector3(0.0, 1.137, 0.1085) + 1.5 * (p - Vector3(0.0, 1.187, 0.111)) if high else Vector3(0.0, 1.106, 0.0955) + 1.5 * (p - Vector3(0.0, 1.157, 0.111))
+			elif x < 0.12 and p.y > 1.08 and p.z > 0.0:
+				p.z -= _lapel(p.y) + 0.014 * smoothstep(1.256, 1.272, p.y)      # at the neck it goes in under the shirt's collar
+		&"saya_collar":
+			if p.z > 0.0 and x < 0.12:
+				# ... and broad enough to reach the jacket's front edge.
+				var wide := maxf(x - minf(0.010 + 0.35 * (p.y - 1.088), 0.058), 0.0) * 1.55
+				p.x += signf(p.x) * wide * 0.355 * smoothstep(1.09, 1.13, p.y) * smoothstep(1.240, 1.195, p.y)
+				p.z -= _lapel(p.y) + 0.35 * maxf(wide - 0.020, 0.0) * smoothstep(1.240, 1.195, p.y)
+		&"saya_blouse", &"fran_blouse", &"exam_blouse":
+			# Flat under the jacket's fronts, and Saya's tucked into her skirt.
+			if p.z > 0.0:
+				p.z -= (0.013 if piece == &"saya_blouse" else 0.007) * smoothstep(0.044, 0.074, x) * smoothstep(1.03, 1.08, p.y) * smoothstep(1.25, 1.21, p.y)
+			if piece == &"saya_blouse":
+				var tuck := smoothstep(1.000, 0.935, p.y)
+				p.x *= 1.0 - 0.13 * tuck
+				p.z *= 1.0 - 0.15 * tuck
+		&"saya_skirt":
+			var band := smoothstep(0.930, 0.985, p.y)         # its band goes up under the belt
+			p.y += 0.026 * band
+			p.x *= 1.0 - 0.10 * band
+			p.z *= 1.0 - 0.10 * band
 		&"father_coat":
 			# Rows run from hem to neckline. The top now goes over the
 			# shoulder instead of ending in the middle of the shirt.
@@ -159,20 +238,31 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			if p.z > 0.0 and row > 2:
 				var facing := 1.0 - smoothstep(0.0, 0.076, minf(uv.x, 1.0 - uv.x))
 				p.z += 0.009 * facing
+			# Behind, its hem stands off the seat of the trousers.
+			var flare := smoothstep(1.06, 0.95, p.y) * smoothstep(0.02, -0.04, p.z)
+			p.z -= 0.014 * flare
+			p.x *= 1.0 + 0.05 * flare
 		&"father_blouse":
 			var inset := 1.0 - smoothstep(0.134, 0.179, x)
 			var yoke := smoothstep(1.079, 1.194, p.y)
 			p.z *= 1.0 - 0.30 * yoke * inset * smoothstep(0.055, 0.101, x)
-			p.y -= yoke * inset * smoothstep(0.065, 0.1, x) * 0.017
+			p.y -= yoke * inset * smoothstep(0.065, 0.1, x) * 0.005
 			if p.y < 0.991:
 				p.x *= 0.90
 				p.z *= 0.947
+			# It stands open round the neck, lowest in front, instead of closing under the chin.
+			if x < 0.12:
+				var open := smoothstep(1.258, 1.300, p.y)
+				p.y -= (0.019 + 0.014 * smoothstep(-0.010, 0.035, p.z)) * open
+				p.x *= 1.0 + 0.27 * open
+				p.z += (0.27 * (p.z + 0.010) + 0.006 * signf(p.z)) * open
 		&"father_skirt":
+			var seat := smoothstep(0.72, 0.86, p.y)
 			if p.y > 0.929:
 				p.x *= 0.915
 				p.z *= 0.86
-		&"father_collar":
-			p.z += (1.0 - smoothstep(1.208, 1.291, p.y)) * 0.011
+			if p.z < 0.0:
+				p.z *= 1.0 - 0.10 * seat
 		&"father_hair", &"father_hairShade":
 			var top := smoothstep(1.45, 1.52, p.y)
 			var curl := smoothstep(0.050, 0.079, p.z)
@@ -196,23 +286,23 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			var shoulder := smoothstep(0.079, 0.126, x) * (1.0 - smoothstep(0.126, 0.217, x))
 			p.y -= shoulder * smoothstep(1.238, 1.311, p.y) * 0.022
 			p.z *= 1.0 - 0.049 * shoulder
-		&"mother_collar":
-			if x < 0.12:
-				p.x *= 1.045
-				p.z += 0.012 * (1.0 - smoothstep(1.24, 1.293, p.y))
 		&"mother_sash":
 			# The bib and the short belt have independent UV charts.
 			if p.z > 0.02 and p.y > 0.848:
-				p.z += (0.005 + 0.010 * smoothstep(1.096, 1.134, p.y)) * smoothstep(0.848, 0.976, p.y)
+				p.z += 0.005 * smoothstep(0.848, 0.976, p.y)
+				p.y -= 0.72 * maxf(p.y - 1.10, 0.0)        # the bib ends under the shawl
+				p.z -= 0.010 * smoothstep(1.06, 1.12, p.y)
 			if p.y > 1.02 and p.y < 1.06 and absf(p.z) < 0.1 and x > 0.067:
 				p.x *= 1.06
-		&"mother_metal":
-			p.z += 0.018
-			p.x *= 1.35
 	return p
 
 
-static func _normals(a: Array, original: PackedVector3Array) -> void:
+## How far Saya's lapels go back at a height, to lie on her blouse and jacket instead of standing out before them.
+static func _lapel(y: float) -> float:
+	return 0.016 * smoothstep(1.297, 1.262, y) + 0.006 * exp(-pow((y - 1.225) / 0.025, 2.0))
+
+
+static func _normals(a: Array, original: PackedVector3Array, closed := false) -> void:
 	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var indices: PackedInt32Array = a[Mesh.ARRAY_INDEX]
@@ -229,6 +319,16 @@ static func _normals(a: Array, original: PackedVector3Array) -> void:
 		summed[i] += face
 		summed[b] += face
 		summed[c] += face
+	# the first and last thread of a closed panel lie on each other: one normal for both
+	var seam := {}
+	for i in n.size() if closed else 0:
+		var at := Vector3i((p[i] * 20000.0).round())
+		if not seam.has(at):
+			seam[at] = i
+		elif summed[seam[at]].dot(summed[i]) > 0.0 and n[seam[at]].dot(n[i]) > 0.5:
+			var both := summed[seam[at]] + summed[i]
+			summed[i] = both
+			summed[seam[at]] = both
 	for i in n.size():
 		if summed[i].length_squared() > 1e-13:
 			n[i] = n[i].lerp(summed[i].normalized(), 0.85).normalized()

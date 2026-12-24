@@ -188,17 +188,69 @@ func _value(v) -> Variant:
 	return v
 
 
+var _line: Node3D            # the people of a line-up
+
+
+## "people": {"ids": ["fran", "saya", "her:elaina"], "at": [x, z], "yaw", "gap", "pose", "face": [name, weight], "view", "d", "h",
+## "lh"}: people of systems/cast (or her in an outfit) side by side on one spot, in their own colours, wherever the story is.
+func _line_up(o: Dictionary, mid: Vector3, yaw: float) -> void:
+	var C = G.sys("cast")
+	var Cast = C.get_script()
+	_line = Node3D.new()
+	G.sys("world").root.add_child(_line)
+	var side := Vector3(cos(yaw), 0.0, -sin(yaw)) * float(o.get("gap", 0.8))
+	for i in o.ids.size():
+		var id := str(o.ids[i])
+		var asset := ""
+		var path := ""
+		if id.begins_with("her:"):
+			for w: Dictionary in load("res://systems/player/wardrobe.gd").OUTFITS:
+				if w.id == id.substr(4):
+					asset = w.asset
+					path = "res://assets/web/models/" + w.file
+		else:
+			for n in C.list:
+				if n.id == id:
+					asset = n.asset
+					path = n.path
+		var a = load("res://actors/actor.gd").create(asset, path, load("res://actors/groom.gd").OWN.get(id, "")) if path else null
+		if a == null:
+			continue
+		load("res://actors/faces.gd").wear(a, id)
+		a.use_pose_palette()
+		var stand := Node3D.new()
+		_line.add_child(stand)
+		stand.add_child(a)
+		stand.position = mid + side * (i - (o.ids.size() - 1) * 0.5)
+		stand.position.y = G.sys("world").height_at(stand.position.x, stand.position.z)
+		stand.rotation.y = yaw
+		a.blink_enabled = false
+		a.fidgets = false
+		a.play(str(o.get("pose", "idle")))
+		if o.has("face"):
+			a.set_expression(str(o.face[0]), float(o.face[1]), 30.0)
+		if C.tint.has(id):
+			C.Travellers.paint(a, C.tint[id])
+		if C.hair.get(id) != null:
+			Cast.set_colour(a, "Hair", int(C.hair[id]))
+		for r in C.paint_set.get(id, []):
+			Cast.set_colour(a, str(r[0]), int(r[1]))
+
+
 var _at := ""
 
 func _view(R, row: Dictionary, fast: bool) -> void:
 	var h := float(row.get("hour", 12.0))
-	var here := JSON.stringify([row.get("cam"), row.get("look"), row.get("rel"), row.get("her"), row.get("npc")])
+	var here := JSON.stringify([row.get("cam"), row.get("look"), row.get("rel"), row.get("her"), row.get("npc"), row.get("people")])
 	_wx = row.get("weather", null)
 	_hold_water(float(row.wtime) if row.has("wtime") else -1.0)
 	if here == _at:   # the same stand: only the light may have changed
 		await _tick(R, h, 4 if fast else 12)
 		return
 	_cur = {}
+	if _line:
+		_line.queue_free()
+		_line = null
 	_clean(R)
 	R.weather({"cover": float(_wx.cover), "rain": float(_wx.rain)} if _wx is Dictionary else {"cover": 0.3, "rain": 0.0})
 	var cam := Vector3.ZERO
@@ -219,6 +271,18 @@ func _view(R, row: Dictionary, fast: bool) -> void:
 		var q: Vector3 = C.pos_of(str(n.id))
 		cam = q + d * float(n.get("d", 1.9)) + Vector3(d.z, 0, -d.x) * float(n.get("side", 0.0)) + Vector3(0, float(n.get("h", 1.5)), 0)
 		look = q + Vector3(0, float(n.get("lh", 1.35)), 0)
+	elif row.has("people"):
+		var o: Dictionary = row.people
+		await _tick(R, h, 10)
+		var yaw := float(o.get("yaw", 0.0))
+		var d := yaw + float(o.get("view", 0.0))
+		var mid := Vector3(float(o.at[0]), 0.0, float(o.at[1]))
+		await R.place(mid - Vector3(sin(d), 0.0, cos(d)) * 14.0, yaw)
+		mid.y = R.ground(mid.x, mid.z)
+		_line_up(o, mid, yaw)
+		await _tick(R, h, 60)
+		cam = mid + Vector3(sin(d), 0.0, cos(d)) * float(o.get("d", 5.0)) + Vector3.UP * float(o.get("h", 1.3))
+		look = mid + Vector3.UP * float(o.get("lh", 0.85))
 	elif row.has("her"):
 		var hr: Dictionary = row.her
 		await _tick(R, h, 10)
