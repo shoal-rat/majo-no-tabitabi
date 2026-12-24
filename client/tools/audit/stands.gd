@@ -89,9 +89,10 @@ static func name_of(g, h: Dictionary) -> String:
 	var rid = h.get("rid")
 	if rid is RID and rid.is_valid():
 		if s == "":
-			for table in [["bake ", W._bodies], ["shell ", W._city_shells]]:
+			for table in [["bake ", W._bodies], ["low walls ", W._low], ["shell ", W._city_shells]]:
 				for k in table[1]:
-					if table[1][k] == rid:
+					var own = table[1][k]                    # one body, or the pieces of a town's shell
+					if rid in own if own is Array else own == rid:
 						s = table[0] + str(k)
 			for k in W._tiles:
 				if W._tiles[k].body == rid:
