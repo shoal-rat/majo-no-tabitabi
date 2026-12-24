@@ -40,6 +40,7 @@ MV_LOCAL vec4 head_z = vec4(0.0, 0.0, 1.0, 0.0);
 // How much of the ink a line carries. Round a face it is thinner than a pixel from two metres on, and such a line breaks
 // into dots (a dotted profile): there it is drawn a pixel wide and as much paler.
 varying float v_ink;
+varying float v_line;
 
 void vertex() {
 	v_ink = 1.0;
@@ -50,6 +51,7 @@ void vertex() {
 	mv_draw_skin(VERTEX, NORMAL, ivec4(BONE_INDICES), BONE_WEIGHTS);
 #endif
 	float calm = 1.0;
+	v_line = ink_k > 0.5 ? COLOR.a : 1.0;   // clothes may tell where they want no line (actors/neckwear.gd)
 	if (face_part > 0) {
 		vec3 pb = vec3(dot(head_x.xyz, VERTEX) + head_x.w, dot(head_y.xyz, VERTEX) + head_y.w, dot(head_z.xyz, VERTEX) + head_z.w);
 		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, shape_grow, 0.0) - pb;
@@ -70,7 +72,7 @@ void vertex() {
 		float px_world = 2.0 * depth / (abs(PROJECTION_MATRIX[1][1]) * vh);
 		float px = mv_look.x * (vh / 900.0) * mix(1.0, 0.5, smoothstep(2.0, 14.0, depth));
 		float t = min(px * px_world, 0.0055) * abs(weight);
-		t *= calm * (1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth));
+		t *= calm * v_line * (1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth));
 		if (face_part > 0) {
 			float drawn = t / px_world, whole = max(drawn, min(1.1, drawn * 3.0));
 			v_ink = drawn / max(whole, 1e-4);
@@ -98,6 +100,7 @@ vec3 hsl2rgb(vec3 h) {
 }
 
 void fragment() {
+	if (v_line < 0.3) discard;
 	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], false)) discard;
 	// the web samples a 64 px copy of the map per vertex: a coarse mip keeps the ink free of texel noise
 	float lod = max(0.0, log2(float(textureSize(albedo_tex, 0).y) / 64.0));

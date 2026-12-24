@@ -590,6 +590,13 @@ function her(hat) {
     const m = S.j(0.94, 1.06); long(s > 0 ? d : 360 - d, s * xe * m, low + S.j(-0.02, 0.02), { lift: 15, w, back, tile: 2, v: [0, 0.45], cols: 3, tone: S.j(0.6, 0.95), taper: [0.40, 1], tip: 0.03, amp: 0.026, turns: S.j(0.95, 1.15), ph: s > 0 ? 0.40 : 0.90, roll: roll * m, free: 1 });
   }
 
+  // behind the ear, under them: when her head bows and the long hair swings away from it, a seam opens there. These follow
+  // both by halves and close it with hair instead of shade
+  for (const s of [-1, 1]) for (const [d, hold, low] of [[104, 0.75, 1.262], [119, 0.55, 1.246], [134, 0.38, 1.240], [149, 0.22, 1.236]]) {
+    const T = s > 0 ? d : 360 - d, x = 0.110 * Math.sin(d * RAD), z = 0.112 * Math.cos(d * RAD) - 0.016;
+    L([body.over(T, 40, 9), body.over(T, 62, 12), body.over(T, 86, 12), [s * x, 1.352, z], [s * x, 1.300, z - 0.012], [s * x * 0.98, low, z - 0.020]], { kind: 'back', chain: s > 0 ? 4 : 5, hold, w: 26, tile: any(S, [0, 1, 5]), tone: S.j(0.45, 0.62), depth: 0.72, cols: 4, taper: [0.8, 1], tip: 0.15, step: 0.020, free: 0.2 });
+  }
+
   // ---- the sides of the head: from the whorl over the ear, the ends flicked out at jaw and shoulder height
   for (const s of [-1, 1]) {
     const T = (d) => (s > 0 ? d : 360 - d);
@@ -734,10 +741,9 @@ function fran() {
   tress([[-60, 24, 14], [-68, 46, 21], [-78, 68, 23]], [[-0.106, 1.380, 0.022], [-0.114, 1.326, 0.038], [-0.120, 1.270, 0.070], [-0.122, 1.196, 0.097], [-0.131, 1.092, 0.100]], { wide: 14, tone: 0.72 });
   tress([[-72, 24, 15], [-82, 46, 21], [-90, 66, 23]], [[-0.112, 1.384, -0.006], [-0.121, 1.326, -0.036], [-0.134, 1.250, -0.094], [-0.142, 1.150, -0.118], [-0.140, 1.028, -0.114]], { wide: 17, tone: 0.5 });
 
-  // single hairs, light on the locks and loose beside them
+  // single hairs loose beside the long ones; laid over the sweep they read as scratches
   const H = (pts, o) => S.hair(pts, { cut, kind: 'long', w: 0.6, root: 0.8, taper: [0.7, 1], tip: 0.35, ...o });
   for (let i = 0; i < 7; i++) { const th = S.j(70, 290), sd = Math.sin(th * RAD), y1 = S.j(1.02, 1.24), k = S.j(1.0, 1.05); H([body.over(th, 88, 20), [sd * 0.120 * k, 1.32, -0.150 + 0.09 * (1 - Math.abs(Math.cos(th * RAD)))], [sd * 0.142 * k, mix(1.32, y1, 0.6), -0.178 + 0.10 * (1 - Math.abs(Math.cos(th * RAD)))], [sd * 0.150 * k, y1, -0.186 + 0.10 * (1 - Math.abs(Math.cos(th * RAD)))]], { w: 0.7, free: 0.5 }); }
-  for (const k of [0, 6, 12]) H([body.over(-24 + k, 40, 22), [0.012 + k / 1000, 1.462, 0.109], [0.034 + k / 1000, 1.412, 0.104], [0.060 + k / 800, 1.352, 0.088], [0.090 + k / 900, 1.296, 0.062]], { kind: 'head', w: 0.7, free: 0.2 });
   // two slim locks a side leave the mass below the shoulder and hang free in a bow
   for (const s of [-1, 1]) for (const [x, out, y1, z, w, tone] of [[0.112, 0.034, 1.10, -0.012, 3.6, 0.8], [0.116, 0.052, 0.99, -0.050, 4.4, 0.5]]) {
     S.lock([[s * 0.094, 1.43, z], [s * x, 1.37, z], [s * (x + 0.004), 1.29, z - 0.006], [s * (x + out * 0.62), 1.29 - (1.29 - y1) * 0.45, z - 0.014], [s * (x + out), 1.29 - (1.29 - y1) * 0.8, z - 0.018], [s * (x + out * 0.72), y1, z - 0.016]],
@@ -767,7 +773,7 @@ function saya() {
   // fringe: seven bold locks swept to her left, each closing to one long point, uneven lengths; a dark layer between them
   // ends above the brows
   for (const [th, x, y, z] of [[-62, -0.064, 1.404, 0.056], [-45, -0.050, 1.428, 0.073], [-27, -0.033, 1.442, 0.085], [-9, -0.012, 1.432, 0.094], [9, 0.010, 1.436, 0.094], [27, 0.035, 1.440, 0.086], [46, 0.055, 1.424, 0.070]]) {
-    L([[th - 8, 9, 8], [th - 5, 34, 7], [th, 56, 11], [th + 3, 70, 11]], [[x, y, z]], { w: 17, tile: 2, v: [0, 0.6], depth: 0.6, tone: S.j(0.4, 0.55), taper: [0.62, 1], tip: 0.04, batch: S.under });
+    L([[th - 8, 9, 8], [th - 5, 34, 7], [th, 56, 11], [th + 3, 70, 11]], [[x, y, z]], { w: 15, tile: 2, v: [0, 0.6], depth: 0.6, tone: S.j(0.4, 0.55), taper: [0.40, 1], tip: 0.02, batch: S.under });
   }
   const T = (way, ends, n, o) => S.tuft([...way.map(([th, ph, lift]) => body.over(th, ph, band(th, ph, lift))), ...ends], n, { kind: 'head', gap: 4, step: 0.0125, free: 0.25, taper: [0.45, 1], ...o });
   // pointed strands from the crown, nearly straight, in six loose tufts of two or three: [x, y of the point (m), half width
