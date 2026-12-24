@@ -197,7 +197,7 @@ func _build() -> void:
 	_herbs.position = Wares.SOIL
 	_herbs.visible = false
 	_bud = Wares.stand(box, Wares.herb_bud(), "bud")
-	_bud.position = Vector3(0.06, 1.24, 0.23)
+	_bud.position = Wares.SOIL + Vector3(0.06, 0.15, 0.24)
 	_bud.visible = false
 
 

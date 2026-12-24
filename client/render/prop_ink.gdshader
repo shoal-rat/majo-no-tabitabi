@@ -1,16 +1,21 @@
 // The ink line of a thing made for a story (systems/story/kit/handwork.gd), the next_pass of its material. The piece again,
 // one line wider and a few millimetres farther from the eye, in a dark tone of its own colours: what shows of it is the
-// outline of every layer, petal before petal. CUSTOM0 says which way "wider" is: out of a solid piece, out over the free
-// edge of a petal or a page (an inverted hull has no line round a sheet). Width and reach: the people's (outline.gdshader).
+// outline of every layer, petal before petal. CUSTOM0 says which way "wider" is: out of a solid piece (w 1; there only the
+// side that is turned away is drawn, as in every inverted hull), out over the free edge of a petal or a page (w 0), which
+// has no far side. Width and reach: the people's (outline.gdshader).
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 #include "res://render/look.gdshaderinc"
 
 varying vec3 v_tone;
+varying float v_solid;
+varying float v_facing;
 
 void vertex() {
 	v_tone = COLOR.rgb;
 	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	v_solid = CUSTOM0.w;
+	v_facing = dot((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, -seen.xyz);
 	float away = -seen.z;
 	vec3 wide = (MODELVIEW_MATRIX * vec4(CUSTOM0.xyz, 0.0)).xyz;
 	float size = length(wide);
@@ -25,6 +30,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (v_solid > 0.2 && v_facing > 0.0) discard;
 	if (PROJECTION_MATRIX[3][3] < 0.5 && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u && mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.z)) discard;
 	float bright = max(v_tone.r, max(v_tone.g, v_tone.b));
 	vec3 hue = v_tone / max(bright, 1e-3);

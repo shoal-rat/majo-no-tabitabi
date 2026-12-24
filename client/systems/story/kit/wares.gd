@@ -3,11 +3,12 @@ extends "res://systems/story/kit/posy.gd"
 ## taken off travellers and the table their bags are opened on, the child's window and stall, the belfry's notice, the inn's
 ## desk. Built on the main thread by systems/story/client/ep3_town.gd; one mesh a piece, in metres round the piece's own foot.
 
-const IRON_LOW := Color("35343c")
-const IRON_MID := Color("55555f")
-const IRON_LIT := Color("8a8b96")
-const RUST := Color("8c5636")
-const ASHES := [Color("49454b"), Color("6f6a6e"), Color("979290")]
+const IRON_LOW := Color("44434c")
+const IRON_MID := Color("666671")
+const IRON_LIT := Color("9c9da8")
+const RUST := Color("9a6240")
+const ASHES := [Color("5c5760"), Color("8a8486"), Color("b0aaa4")]
+const FLAGS := [Color("8d877d"), Color("a49c8e"), Color("7c7a78"), Color("b0a692")]
 const CHAR := Color("2b2428")
 const WICKER := [Color("7d5a34"), Color("b58b54"), Color("d6b078")]
 const PLANK := Color("94694a")
@@ -18,7 +19,7 @@ const LEATHER := [Color("5a3222"), Color("8a5232"), Color("b4763f")]
 const WILT := Color("8d7b63")
 const PAPERS := [Color("dc4338"), Color("f3b62a"), Color("3f74cf")]       # the three colours one may see in the town
 
-const SOIL := Vector3(0, 1.092, 0)
+const SOIL := Vector3(0, 1.017, 0.125)
 
 static var _ice: StandardMaterial3D
 
@@ -81,6 +82,14 @@ func _brazier() -> ArrayMesh:
 		bead(Vector3(s * 0.612, 1.050, 0), 0.020, 0.018, IRON_MID)
 	shade(0, func(p: Vector3): return 0.55 + 0.45 * smoothstep(0.0, 0.9, p.y))
 	_ashes()
+	var first := _p.size()
+	for ring_: Array in [[0.0, 1, 0.52, 0.50], [0.545, 7, 0.44, 0.40], [0.985, 12, 0.47, 0.40]]:       # sooty flagstones, no grass near a fire
+		for i in int(ring_[1]):
+			var a := TAU * (i + 0.3 * float(ring_[0])) / int(ring_[1])
+			var at := radial(a) * (float(ring_[0]) + 0.03 * sin(i * 3.7)) + U * (-0.055 + 0.012 * sin(i * 2.3))
+			board(at, Vector3(float(ring_[2]) * (1.0 + 0.10 * sin(i * 1.9)), 0.17, float(ring_[3]) * (1.0 + 0.08 * sin(i * 2.9))),
+				(FLAGS[(i * 3 + int(ring_[1])) % 4] as Color).darkened(0.05 * (i % 3)), Basis(U, a + 0.09 * sin(i * 5.0)) * Basis(R, 0.02 * sin(i * 4.0)), 0.022, BRUSH)
+	shade(first, func(p: Vector3): return (0.45 + 0.55 * smoothstep(0.15, 1.0, Vector2(p.x, p.z).length())) * (0.6 + 0.4 * smoothstep(-0.02, 0.022, p.y)))
 	return build()
 
 
@@ -536,8 +545,7 @@ func _sewn(c: Vector3, n: Vector3, r: float, ink: Color, heart := Color("f3c64a"
 		face(m, m + d * 1.02 + x * 0.45, m + d * 0.62 + x, m, ink.lightened(0.12))
 	var q := r * 0.24
 	face(c + n * 0.0012 - side * q, c + n * 0.0012 - up * q, c + n * 0.0012 + side * q, c + n * 0.0012 + up * q, heart)
-	for i in range(first, _o.size()):
-		_o[i] = Vector3.ZERO
+	unlined(first)
 
 
 ## The child's window, foot at the street: a frame with two lights, half-drawn curtains behind the glass, a deep sill, two
@@ -564,21 +572,22 @@ func _window() -> ArrayMesh:
 			rows.append(row)
 			cols.append(tone)
 		sheet(rows, cols)
-	for i in range(0, _o.size()):
-		_o[i] = Vector3.ZERO
+	unlined(0)
 	for y: float in [1.225, 2.275]:
 		board(Vector3(0, y, 0.040), Vector3(1.05, 0.075, 0.075), wood)
 	for x: float in [-0.49, 0.0, 0.49]:
 		board(Vector3(x, 1.75, 0.036), Vector3(0.065 if x else 0.05, 1.0, 0.066), wood)
 	for s: float in [-1.0, 1.0]:
 		board(Vector3(s * 0.245, 1.92, 0.030), Vector3(0.43, 0.030, 0.034), wood.lightened(0.05))
-	board(Vector3(0, 1.172, 0.135), Vector3(1.22, 0.050, 0.29), wood.lightened(0.16))
-	board(Vector3(0, 1.135, 0.10), Vector3(1.06, 0.030, 0.16), wood)
+	board(Vector3(0, 1.172, 0.120), Vector3(1.22, 0.050, 0.255), wood.lightened(0.16))
+	board(Vector3(0, 1.135, 0.09), Vector3(1.06, 0.030, 0.14), wood)
 	for s: float in [-1.0, 1.0]:
 		var first := _p.size()
 		_shutter(s)
 		place(first, Transform3D(Basis(U, 0.12 * s), Vector3(s * 0.745, 1.75, 0.052)))
+	var box := _p.size()
 	_herb_box()
+	place(box, Transform3D(Basis.IDENTITY, Vector3(0, -0.075, 0.125)))              # clear of the sill, so that the leaves see the sky
 	return build()
 
 
@@ -608,8 +617,7 @@ func _shutter(s: float) -> void:
 			var x := Vector3(-d.y, d.x, 0) * 0.30
 			face(p, p + d * 0.5 - x, p + d, p + d * 0.5, Color("9fc27c"))
 			face(p, p + d * 0.5, p + d, p + d * 0.5 + x, Color("7fae72"))
-	for i in range(first, _o.size()):
-		_o[i] = Vector3.ZERO
+	unlined(first)
 	var inks := [Color("e2523f"), Color("f4c23c"), Color("f6efe0"), Color("a57ed2")]
 	var spots := [Vector3(0.02, 0.28, 0.066), Vector3(-0.115, 0.115, 0.052), Vector3(0.115, 0.03, 0.050), Vector3(-0.095, -0.135, 0.044), Vector3(0.105, -0.225, 0.040)]
 	for i in spots.size():
@@ -624,9 +632,9 @@ func _herb_box() -> void:
 		for s: float in [-1.0, 1.0]:
 			board(Vector3(s * 0.490, 0.970 + 0.098 * k, 0.205), Vector3(0.020, 0.094, 0.20), wood.darkened(0.05), Basis.IDENTITY, 0.005)
 	board(Vector3(0, 1.122, 0.312), Vector3(1.03, 0.016, 0.034), wood.lightened(0.18), Basis.IDENTITY, 0.004)
-	for s: float in [-0.36, 0.36]:                                                  # what it stands on
-		board(Vector3(s, 0.905, 0.21), Vector3(0.040, 0.034, 0.24), PLANK_OLD, Basis.IDENTITY, 0.005)
-		board(Vector3(s, 0.80, 0.115), Vector3(0.034, 0.24, 0.034), PLANK_OLD, Basis(R, 0.72), 0.005)
+	for s: float in [-0.36, 0.36]:                                                  # two brackets out of the wall carry it
+		board(Vector3(s, 0.905, 0.10), Vector3(0.040, 0.034, 0.46), PLANK_OLD, Basis.IDENTITY, 0.005)
+		board(Vector3(s, 0.79, 0.04), Vector3(0.034, 0.34, 0.034), PLANK_OLD, Basis(R, 0.78), 0.005)
 	face(Vector3(-0.48, 1.095, 0.105), Vector3(-0.48, 1.095, 0.302), Vector3(0.48, 1.095, 0.302), Vector3(0.48, 1.095, 0.105), Color("4a3326"))
 	for i in 9:
 		_sewn(Vector3(-0.40 + i * 0.10, 1.018, 0.3235), F, 0.021, [Color("f4e8cc"), Color("e7b13c")][i % 2], Color("c4643a"), Color("c9d3a0"))
@@ -849,8 +857,7 @@ func _stroke(x: float, y: float, long: float, thick: float, ink: Color, seed: in
 		face(Vector3(at, y - up * 0.7, 0.0085), Vector3(e, y - up * 0.35, 0.0085), Vector3(e, y + up * 0.35, 0.0085), Vector3(at, y + up, 0.0085), ink.lightened(0.25 * _mark(Vector3(seed, k, 3))))
 		at = e + 0.012
 		k += 1
-	for i in range(first, _o.size()):
-		_o[i] = Vector3.ZERO
+	unlined(first)
 
 
 ## The drawing: the shawl hung up by two corners, coloured with thin blue, a white flower at every fold's foot.
@@ -877,8 +884,7 @@ func _drawn_shawl(c: Vector3) -> void:
 	line.call(top[n], low[n], 0.0026)
 	for i in range(1, n):
 		line.call(low[i], low[i].lerp(top[i], 0.35 + 0.3 * _mark(Vector3(i, 2, 5))), 0.0018)
-	for i in range(first, _o.size()):
-		_o[i] = Vector3.ZERO
+	unlined(first)
 	for i in n:
 		_sewn((low[i] + low[i + 1]) * 0.5 + U * 0.022 + F * 0.0014, F, 0.0125, Color("ffffff"), Color("e8b84c"), Color("6f9a86"))
 

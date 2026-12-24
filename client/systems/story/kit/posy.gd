@@ -329,8 +329,7 @@ func _stitch(c: Vector3, up: Vector3, side: Vector3, r: float, seed: int) -> voi
 	for k: float in [-1.0, 1.0]:
 		var d := side * k * r
 		face(at + d * 1.05 - up * r * 0.35, at + d * 1.45 - up * r * 0.55, at + d * 1.75 - up * r * 0.10, at + d * 1.35, Color("6fa08c"))
-	for i in range(first, _o.size()):                                              # thread lies flat: no ink of its own
-		_o[i] = Vector3.ZERO
+	unlined(first)
 
 
 ## The stems under the knot, cut at a slant, no two alike.

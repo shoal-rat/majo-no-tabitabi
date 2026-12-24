@@ -16,6 +16,8 @@ var built4 := false
 var g4: Node3D
 var basket: Node3D
 var brazier: Node3D             # the iron bowl on its legs (its fire, fire_fx, is a child of it)
+var heap: Node3D                # the day's flowers in it at dusk
+var shawled: Node3D             # the girl's bunch on top of them, when it was given up
 
 # the queue
 var q_state := ""               # "" | "arrive" | "line" | "drift" | "pull" | "done"
@@ -117,7 +119,11 @@ func _build4() -> void:
 	Wares.stand(br, Wares.brazier(), "bowl")
 	Pr.solid(br, Vector3(0.8, 1.1, 0.8), Vector3(0, 0.55, 0))
 	basket = Wares.stand(br, Wares.basket(), "basket")
-	basket.position = Vector3(0.85, 0, 0.35)
+	basket.position = Vector3(0.86, 0.035, 0.36)
+	heap = Wares.stand(br, Wares.pyre(), "heap")
+	heap.visible = false
+	shawled = Wares.stand(heap, Wares.bouquet(), "shawled")
+	shawled.transform = Transform3D(Basis(Vector3.UP, -2.2) * Basis(Vector3.RIGHT, PI * 0.5 - 0.30) * Basis(Vector3.UP, PI), Vector3(0.03, 1.27, -0.02))
 
 
 # ---- people moved by hand (the queue) -------------------------------------------------------------------------------
@@ -412,7 +418,7 @@ func _build5() -> void:
 	ice_flower = Wares.stand(win, Wares.ice_flower(), "ice_flower", false)
 	puddle = Wares.stand(win, Wares.puddle(), "puddle", false)
 	for wet: MeshInstance3D in [ice_flower, puddle]:
-		wet.position = Vector3(0.25, 1.198, 0.17)
+		wet.position = Vector3(0.25, 1.198, 0.15)
 		wet.material_override = Wares.ice_paint()
 		wet.visible = false
 	# the stall: a table in a cloth, two wooden buckets of paper flowers
@@ -567,7 +573,9 @@ func reset8(k: String, restore: bool) -> void:
 	var burning: bool = (k == "c_e3_dusk" and X.done("e3_duskLit")) or k in ["c_e3_lamps", "c_e3_south"] or l == "inn"
 	_brazier(burning)
 	if basket:
-		basket.visible = k in GATE or k in TOWN_DAY or k == "c_e3_dusk"
+		basket.visible = k in GATE or k in TOWN_DAY
+		heap.visible = k == "c_e3_dusk"
+		shawled.visible = not X.led("kept", false)
 	d_state = ""
 	if k == "c_e3_dusk" and not X.done("e3_dusk"):
 		d_state = "burns" if X.done("e3_duskLit") else "wait"

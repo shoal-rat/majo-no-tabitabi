@@ -1,8 +1,8 @@
 extends "res://systems/world/atelier_mesh.gd"
 ## What the stories hold up to the camera (flowers, cloth, paper, books, ironwork), modelled with the atelier's shapes and
 ## three more: a curved sheet with soft normals, a turned piece with rounded shoulders, a board with planed edges. Shade is
-## painted into the corners (COLOR). Every point also knows which way "out" is (CUSTOM0), so that the ink line
-## (render/prop_ink.gdshader) follows the free edge of a petal or a page as well as the outline of a solid piece.
+## painted into the corners (COLOR). Every point also knows which way "out" is (CUSTOM0: a direction, and 1 for a solid piece
+## or 0 for a free edge), so that the ink line (render/prop_ink.gdshader) follows a petal or a page as well as a jug.
 ##   var k := Handwork.new() · k.sheet(…) · k.put(parent, "Name") → MeshInstance3D      one surface: its paint and its ink
 ##   (parent null: for a hand or a head, Actor.attach() hangs it there)
 ## Models are built once on the main thread; share the mesh (build()) and stand() it as often as it is needed.
@@ -11,7 +11,7 @@ const INK := preload("res://render/prop_ink.gdshader")
 const SHADE := Color(0.40, 0.37, 0.56)      # what a corner's shade does to a colour (linear)
 
 static var _ink: ShaderMaterial
-var _o := PackedVector3Array()
+var _o := PackedVector4Array()
 
 
 static func ink() -> ShaderMaterial:
@@ -38,7 +38,7 @@ func build() -> ArrayMesh:
 	a[Mesh.ARRAY_CUSTOM0] = _o.to_byte_array().to_float32_array()
 	a[Mesh.ARRAY_INDEX] = _tri
 	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return out
 
 
@@ -60,7 +60,17 @@ static func stand(parent: Node3D, mesh: Mesh, title: String, inked := true) -> M
 
 func point(p: Vector3, n: Vector3, color: Color, kind: int, v: float) -> void:
 	super.point(p, n, color, kind, v)
-	_o.append(n)
+	_o.append(Vector4(n.x, n.y, n.z, 1.0))
+
+
+func _out(i: int, d: Vector3, solid: float) -> void:
+	_o[i] = Vector4(d.x, d.y, d.z, solid)
+
+
+## Paint on a board, thread on cloth: no line round what was made since point `first`.
+func unlined(first: int) -> void:
+	for i in range(first, _o.size()):
+		_o[i] = Vector4.ZERO
 
 
 func face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, kind := BASE, v0 := 0.0, v1 := 0.0) -> void:
@@ -77,7 +87,7 @@ func _corners(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	var mid := (a + b + c + d) * 0.25
 	var i := _p.size() - 4
 	for q: Vector3 in [a, b, c, d]:
-		_o[i] = (q - mid).normalized()
+		_out(i, (q - mid).normalized(), 0.0)
 		i += 1
 
 
@@ -87,7 +97,7 @@ func block(p: Vector3, size: Vector3, col: Color, frame := Basis.IDENTITY, kind 
 	super.block(p, size, col, frame, kind, v)
 	for i in range(first, _p.size()):
 		var at := frame.inverse() * (_p[i] - p)
-		_o[i] = (frame * Vector3(signf(at.x), signf(at.y), signf(at.z))).normalized()
+		_out(i, (frame * Vector3(signf(at.x), signf(at.y), signf(at.z))).normalized(), 1.0)
 
 
 ## A sawn and planed board: its long edges broken and lighter where the hand goes over them, its grain along the long side.
@@ -132,7 +142,7 @@ func board(p: Vector3, size: Vector3, col: Color, frame := Basis.IDENTITY, bevel
 				_tri.append_array(PackedInt32Array([i, i + 2, i + 1] if sx * sy * sz > 0.0 else [i, i + 1, i + 2]))
 	for i in range(first, _p.size()):
 		var at := frame.inverse() * (_p[i] - p)
-		_o[i] = (frame * Vector3(signf(at.x), signf(at.y), signf(at.z))).normalized()
+		_out(i, (frame * Vector3(signf(at.x), signf(at.y), signf(at.z))).normalized(), 1.0)
 	if kind == TIMBER:
 		var long := Vector3.ZERO
 		long[size.max_axis_index()] = 1.0
@@ -170,7 +180,7 @@ func sheet(rows: Array, tones: Array, kind := BASE, closed := false) -> void:
 			if j == high - 1:
 				out += (row[i] - low[i]).normalized()
 			if out != Vector3.ZERO:
-				_o[_o.size() - 1] = out.normalized()
+				_out(_o.size() - 1, out.normalized(), 0.0)
 	for j in high - 1:
 		for i in wide - 1:
 			var a := first + j * wide + i
@@ -203,7 +213,7 @@ func turn(p: Vector3, profile: PackedVector2Array, tones, n := 16, frame := Basi
 				var w := out_a if e == 0 else out_b
 				point(p + frame * (dir * q.x + U * q.y), frame * (dir * m.x + U * m.y),
 					tones if tones is Color else tones[j + e], kind, 0.0)
-				_o[_o.size() - 1] = frame * (dir * w.x + U * w.y)
+				_out(_o.size() - 1, frame * (dir * w.x + U * w.y), 1.0)
 		for i in n:
 			var a := start + 2 * i
 			var b := start + 2 * ((i + 1) % n)
@@ -223,4 +233,5 @@ func place(first: int, at: Transform3D) -> void:
 	for i in range(first, _p.size()):
 		_p[i] = at * _p[i]
 		_n[i] = (at.basis * _n[i]).normalized()
-		_o[i] = (at.basis * _o[i]).normalized()
+		var d := at.basis * Vector3(_o[i].x, _o[i].y, _o[i].z)
+		_out(i, d.normalized(), _o[i].w)
