@@ -74,6 +74,7 @@ var _dg := -1
 var _food_ic := ""
 var _food_hop := 1.0
 var _slot_frame := -100
+var _held := 0                            # which keys must be held (bit 0 the gauge's, bit 1 the birds'): a new craft changes that
 var slots: Array = []
 
 
@@ -203,6 +204,10 @@ func update(rdt: float, v: Dictionary) -> Dictionary:
 	if slots.is_empty() or ui.frame - _slot_frame >= 12:
 		_slot_frame = ui.frame
 		slots = model.spell_slots()
+		var held := (1 if model.by_holding("ultimate") else 0) | (2 if model.by_holding("summon") else 0)
+		if held != _held:
+			_held = held
+			relabel()
 	var sel: String = model.selected_id()
 	var known := 0
 	var sel_idx := -1

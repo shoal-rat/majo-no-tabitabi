@@ -12,6 +12,7 @@ var _v := 0.0
 var _seen := 0.0               # s she has been looking
 var _creak := 1.0
 var _shy := 0.0
+var _scared := false           # she has gone at it, and not yet come away again: one mistake
 
 
 func enter(_restore: bool) -> void:
@@ -54,13 +55,16 @@ func tick(dt: float, near: bool) -> int:
 	var want := 0.0
 	if gap < num("back", 8.0) and not there:
 		want = -2.2                                  # she goes at it
-		if _v >= -0.2 and _s > 1.0:
+		if not _scared and _s > 1.0:
+			_scared = true
 			miss()
 			B.sfx("splash", {"pos": _node.global_position, "vol": 0.5, "pitch": 1.3})
 	elif there and not watched and P.speed < 1.0:
 		want = num("v", 2.4)
 	elif there and watched and slack() > 1.0:
 		want = 0.5
+	if there or gap > num("back", 8.0) + 2.0:
+		_scared = false
 	_seen = _seen + dt if watched and there else 0.0
 	if _seen > 14.0:
 		_seen = 0.0

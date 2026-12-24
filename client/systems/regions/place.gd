@@ -24,6 +24,7 @@ extends RefCounted
 
 const Kit := preload("res://systems/world/wonder_mesh.gd")
 const Forms := preload("res://systems/regions/forms.gd")
+const Shop := preload("res://systems/collect/shop.gd")      # (its day)
 const FABRIC := preload("res://render/ornament.gdshader")
 
 var sys                         # regions.gd
@@ -275,6 +276,39 @@ func state() -> Dictionary:
 	return sys.state(id)
 
 
+## A saved list of things by number (found, fitted, gone out): ints, each once. JSON gives them back as floats, and
+## Array.has(1) does not find 1.0.
+func numbers(key: String) -> Array:
+	var st := state()
+	if not (st.get(key) is Array):
+		st[key] = []
+	var l: Array = st[key]
+	if not l.is_empty() and l[0] is float:
+		var whole: Array = []
+		for v in l:
+			if not whole.has(int(v)):
+				whole.append(int(v))
+		st[key] = whole
+	return st[key]
+
+
+## Seconds of the game's time so far, the hours she has waited through included (systems/byways rest()).
+func clock() -> float:
+	var B = G.sys("byways")
+	return B.clock() if B else 0.0
+
+
+## The number of the game day, as the shops count it (systems/collect/shop.gd day()): a night waited through counts, and it
+## turns at dawn. From the save, which knows it before the sky has followed a load. The story may set the sun back, and the
+## number with it: ask whether it is another day, not whether it is a later one.
+func today() -> int:
+	var sv = G.sys("save")
+	if sv == null or not (sv.state is Dictionary):
+		return 0
+	var s := float(sv.state.get("playTime", 0.0)) + float(sv.flags().get("journey_sun_offset", 0.0))
+	return floori((Shop.DAWN + s * TAU / Shop.DAY) / TAU)
+
+
 ## A line on the slip at the screen's edge: regions.<tongue>.<what>.
 func say(what: String, args := {}, seconds := 4.6) -> void:
 	var ui = G.sys("ui")
@@ -476,7 +510,7 @@ func call_guests(dt: float, her: Vector3) -> void:
 	var sky = G.sys("sky")
 	if small == null or sky == null:
 		return
-	var hour: float = sky.weather.get("hour", 12.0)
+	var hour: float = sky.hour()
 	for g: Array in _guests:
 		if g[4] != null and small.groups.has(g[4]):
 			continue

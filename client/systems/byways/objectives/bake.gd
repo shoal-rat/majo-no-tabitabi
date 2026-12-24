@@ -3,7 +3,7 @@ extends "res://systems/byways/objective.gd"
 ## = 7 (s it stays right), mark (the ovens themselves), dough = 5 (loaves to try with), need = 3, var (the golden ones), pale?, burnt?, golden? (lines)}.
 ## One key puts a loaf in and takes it out. The oven says how far it is: white steam while it bakes, gold sparks and a
 ## singing crust while it is right, black smoke once it burns. Too early costs nothing but time, too late costs the loaf.
-## Every golden loaf there, or no dough left: done.
+## Every golden loaf there, or no dough left: done. Saved: how long each loaf has been in (st.ovens, -1 for an empty oven).
 
 const EMPTY := 0
 const IN := 1
@@ -21,11 +21,19 @@ func enter(_restore: bool) -> void:
 	if not st.has("dough"):
 		st["dough"] = int(num("dough", 5.0))
 		st["got"] = 0
+	if not (st.get("ovens") is Array):
+		var none := []
+		none.resize(d.ovens.size())
+		none.fill(-1.0)
+		st["ovens"] = none
 	for o in d.ovens:
 		var at := Places.at(o.at, run)
 		var yaw := Places.yaw(o.at, float(o.get("face", 0.0)))
-		var row := {"at": at, "b": Basis(Vector3.UP, yaw), "t": float(o.t), "s": EMPTY, "age": 0.0, "loaf": null, "em": null, "name": G.t(str(o.name))}
+		var row := {"i": _ovens.size(), "at": at, "b": Basis(Vector3.UP, yaw), "t": float(o.t), "s": EMPTY, "age": 0.0, "loaf": null, "em": null, "name": G.t(str(o.name))}
 		_ovens.append(row)
+		if float(st.ovens[row.i]) >= 0.0:
+			row.age = float(st.ovens[row.i])
+			_look(row, _state(row))
 		mow(at + row.b * Vector3(0, 0, 0.5), 1.7)
 		hot(at + row.b * Vector3(0, 0.6, 0.75), "bakeIn", _hand.bind(row), {"radius": 2.4,
 			"enabled": func(): return B.can_talk() and not over and (row.s != EMPTY or int(st.dough) > 0),
@@ -41,6 +49,7 @@ func _hand(row: Dictionary) -> void:
 	if row.s == EMPTY:
 		st["dough"] = int(st.dough) - 1
 		row.age = 0.0
+		st.ovens[row.i] = 0.0
 		_look(row, IN)
 		B.sfx("steam_sizzle", {"pos": row.at, "vol": 0.5, "pitch": 1.2})
 		B.dirty()
@@ -63,6 +72,7 @@ func _hand(row: Dictionary) -> void:
 		if d.has("burnt"):
 			B.toast(str(d.burnt), run)
 	_look(row, EMPTY)
+	st.ovens[row.i] = -1.0
 	give(float(st.got))
 	B.save_quiet()
 
@@ -108,6 +118,7 @@ func tick(dt: float, near: bool) -> int:
 			continue
 		busy = true
 		row.age += dt
+		st.ovens[row.i] = row.age
 		var s := _state(row)
 		if s != row.s:
 			_look(row, s)

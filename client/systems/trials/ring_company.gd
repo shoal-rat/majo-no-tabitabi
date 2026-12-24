@@ -213,6 +213,7 @@ func end(run: Dictionary) -> void:
 	if run.kind == "night":
 		for r in run.seq:
 			tint(r, false)
+		_beckon()
 	if run.kind == "rival":
 		asked = ""
 		_t = 6.0            # she stays where she came in for a moment
@@ -233,8 +234,7 @@ func update(dt: float, p: Vector3) -> void:
 	var now := _within(h, d.night.hour)
 	if now != dark:
 		dark = now
-		for c in R.courses:
-			tint(c.rings.back(), dark and _known(c))
+		_beckon()
 		R.idle()
 	var day := _within(h, d.rival.hour)
 	if _rival:
@@ -253,6 +253,12 @@ func update(dt: float, p: Vector3) -> void:
 			R._root.add_child(_rival)
 			_rival.global_position = _place(c)
 			return
+
+
+## At night the ring from which a course she knows is flown backwards is blue.
+func _beckon() -> void:
+	for c in R.courses:
+		tint(c.rings.back(), lit(c))
 
 
 ## Between two runs: she hovers in her place, flies back to it from where the course ended, or away over the land when her

@@ -567,6 +567,7 @@ func _knock() -> void:
 	var n := _count()
 	var lines: Array = []
 	var it := "attic"
+	var told := int(st.get("told", 0))
 	if bool(st.get("done", false)):
 		lines = _said(["again_1", "again_2"])
 	elif not bool(st.get("met", false)):
@@ -576,21 +577,23 @@ func _knock() -> void:
 	elif n < HEAPS.size():
 		lines = _said(["some_1"])
 		for i in HEAPS.size():
-			if _found(i) and int(st.get("told", 0)) & (1 << i) == 0:
+			if _found(i) and told & (1 << i) == 0:
 				lines.append_array(_said(["about%d" % i]))
+				told |= 1 << i
 		if lines.size() == 1:
 			lines = _said(["some_2"])
 	else:
 		lines = []
 		for i in HEAPS.size():
-			if int(st.get("told", 0)) & (1 << i) == 0:
+			if told & (1 << i) == 0:
 				lines.append_array(_said(["about%d" % i]))
+				told |= 1 << i
 		lines.append_array(_said(["all_1", "me_2", "all_2"]))
 	await story.dialogue.play(lines, {"id": it, "skippable": true})
 	_talk = false
 	st["met"] = true
-	st["told"] = int(st.get("told", 0)) | int(st.get("found", 0))
-	if n == HEAPS.size() and not bool(st.get("done", false)):
+	st["told"] = told                # only what has been spoken of: what she had uncovered before they met comes up at the next knock
+	if told == (1 << HEAPS.size()) - 1 and not bool(st.get("done", false)):
 		_finish_it()
 
 

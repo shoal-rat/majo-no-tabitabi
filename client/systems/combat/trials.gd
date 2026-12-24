@@ -227,7 +227,7 @@ func update(dt: float) -> void:
 	for k in ROUNDS[maxi(0, round_n - 1)]:
 		total += int(k[1])
 	var best := float(record().get("best", 0.0))
-	u.boss_bar({"name": G.t("combat.trial.name"), "hp": alive if round_n > 0 else total, "max": total, "kind": "duel",
+	u.boss_bar({"name": G.t("combat.trial.name"), "hp": mini(alive, total) if round_n > 0 else total, "max": total, "kind": "duel",      # a split blob counts twice
 		"element": "sun", "sub": G.t("combat.trial.sub", {"n": maxi(1, round_n)}) + " · " + fmt_time(t, false)
 		+ ((" · " + G.t("combat.trial.record", {"time": fmt_time(best)})) if best > 0.0 else "")})
 

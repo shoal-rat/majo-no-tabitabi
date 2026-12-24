@@ -13,7 +13,6 @@ const STRAW := Color("c9a765")
 const DRY := Color("a88a55")
 const CLOTHS := [Color("d9574a"), Color("f0b64c"), Color("f6ead0"), Color("5aa06e"), Color("4d86b8")]
 const HERS := Color("8f86d8")
-const LATER := 1                              # days until her thread has faded
 
 var a := Vector3.ZERO
 var b := Vector3.ZERO
@@ -202,18 +201,12 @@ func begin() -> void:
 	_show()
 
 
-## Days of play so far; one day of the clock is 1440 s.
-func _today() -> int:
-	var sv = G.sys("save")
-	return int(float(sv.state.get("playTime", 0.0)) / 1440.0) if sv and sv.state is Dictionary else 0
-
-
 func _show() -> void:
 	if near_root == null:
 		return
 	var st := state()
 	var tied := st.has("tied")
-	var old := tied and _today() - int(st.get("tied", 0)) >= LATER
+	var old := tied and today() != int(st.tied)              # another day: it has faded
 	for n in near_root.get_children():
 		if str(n.name) == "hers":
 			n.visible = tied and not old
@@ -222,7 +215,7 @@ func _show() -> void:
 
 
 func _tie() -> void:
-	state()["tied"] = _today()
+	state()["tied"] = today()
 	var P = G.sys("player")
 	if P and P.has_method("act"):
 		P.act("interact")
@@ -236,9 +229,9 @@ func _tie() -> void:
 
 func _look() -> void:
 	var ui = G.sys("ui")
-	var days := _today() - int(state().get("tied", 0))
+	var days := today() - int(state().get("tied", 0))
 	if ui:
-		ui.toast(G.t("regions.gorge_bridge.new" if days < LATER else "regions.gorge_bridge.old", {"n": days}), {"dur": 5.0})
+		ui.toast(G.t("regions.gorge_bridge.new" if days == 0 else "regions.gorge_bridge.old", {"n": maxi(1, days)}), {"dur": 5.0})
 	_show()
 
 

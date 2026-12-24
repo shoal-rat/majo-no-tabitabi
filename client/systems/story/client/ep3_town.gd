@@ -26,10 +26,10 @@ var hide_t := 0.0
 var _hot = null                 # the hide hotspot
 var _hiding := false
 var _huh := false
-var _walkers := {}              # id -> {from, to, t, dur, yaw}
+var _walkers := {}              # id -> {from, to, t, dur, yaw, stride}
 
 # the wand
-var w4_state := ""              # "" | "wait" | "senior" | "done"
+var w4_state := ""              # "" | "wait" | "gust" | "senior" | "done"
 var w4_t := 0.0
 var s_from := Vector3.ZERO
 
@@ -51,14 +51,15 @@ func reset(k: String, restore: bool) -> void:
 	_huh = false          # the farmer's notice is per play of the scene (a second play in one session starts clean)
 	hide_t = 0.0
 	q_t = 0.0
-	_walkers.clear()
+	for id in _walkers.keys():
+		_halt(id)
 	q_state = ""
 	w4_state = ""
 	var town: bool = k != "" and (k in GATE or X.like(k) in ["tour", "inn", "dawnGate", "crown", "stopped"])
 	if town:
 		_build4()
 	if g4:
-		g4.visible = town
+		X.props.stand(g4, town)
 	if k == "c_e3_queue" and not X.done("e3_queue"):
 		q_state = "line" if restore else "arrive"
 		her_spot = X.anchor("c_e3_queueEnd")
@@ -139,9 +140,24 @@ func _build4() -> void:
 
 # ---- people moved by hand (the queue) -------------------------------------------------------------------------------
 
-func _go(id: String, from: Vector3, to: Vector3, speed := Q_WALK) -> void:
+func _go(id: String, from: Vector3, to: Vector3, speed := Q_WALK, stride := true) -> void:
 	var d := Vector3(to.x - from.x, 0, to.z - from.z)
-	_walkers[id] = {"from": from, "to": to, "t": 0.0, "dur": maxf(0.2, d.length() / speed), "yaw": atan2(d.x, d.z)}
+	_walkers[id] = {"from": from, "to": to, "t": 0.0, "dur": maxf(0.2, d.length() / speed), "yaw": atan2(d.x, d.z), "stride": stride}
+
+
+## The legs go with it (cast.walk_pose only moves somebody), or stand still again.
+func _stride(id: String, on: bool) -> void:
+	var C = G.sys("cast")
+	var n = C.get_npc(id) if C else null
+	if n == null or (str(n.pose) == "walk") == on:
+		return
+	n.pose = "walk" if on else null
+	C.set_pose(id, n.pose)
+
+
+func _halt(id: String) -> void:
+	_walkers.erase(id)
+	_stride(id, false)
 
 
 func _walk(dt: float) -> void:
@@ -156,9 +172,11 @@ func _walk(dt: float) -> void:
 		var k: float = minf(1.0, w.t / w.dur)
 		var p: Vector3 = (w.from as Vector3).lerp(w.to, k)
 		p.y = X.S.ground(p.x, p.z, p.y + 1.5)
+		if w.stride:
+			_stride(id, true)
 		C.walk_pose(id, p, w.yaw)
 		if k >= 1.0:
-			_walkers.erase(id)
+			_halt(id)
 			C.set_pose(id, null)
 
 
@@ -222,9 +240,10 @@ func _drift(P, dt: float) -> void:
 		var step: Vector3 = d.normalized() * minf(d.length() - 1.1, DRIFT * (1.8 if X.flat(P.pos, her_spot) > 2.5 else 1.0) * dt)
 		f_pos += step
 		f_pos.y = X.S.ground(f_pos.x, f_pos.z, f_pos.y + 1.5)
+		_stride("e3Farmer", true)
 		C.walk_pose("e3Farmer", f_pos, atan2(d.x, d.z))
-	elif C and not _walkers.has("e3Farmer"):
-		C.set_pose("e3Farmer", null)
+	elif not _walkers.has("e3Farmer"):
+		_stride("e3Farmer", false)
 	var followed: bool = X.flat(f_pos, f_home) > 3.0
 	if (q_t > (8.0 if _huh else 9.0) or followed) and not X.S.busy:
 		if str(X.led("queue", "")) == "":
@@ -234,6 +253,7 @@ func _drift(P, dt: float) -> void:
 
 func _pull() -> void:
 	q_state = "pull"
+	_stride("e3Farmer", false)
 	_hide_hot(false)
 	if _hiding:
 		_hiding = false
@@ -286,7 +306,7 @@ func _wand(P, dt: float) -> void:
 
 func _senior() -> void:
 	w4_state = "senior"
-	_walkers.erase("seniorGuard")
+	_halt("seniorGuard")
 	var C = G.sys("cast")
 	if C:
 		C.stage(true)
@@ -296,10 +316,12 @@ func _senior() -> void:
 	X.finish("e3_wand")
 
 
-## Her gust at the young guard: he staggers back a step, the senior is there at once.
+## Her gust at the young guard: he staggers back a step, the senior is there at once. One gust comes here twice, as a cast
+## and as the wind that arrives: the first of them counts.
 func _gust_at_guard() -> void:
 	if w4_state != "wait" or X.S.busy:
 		return
+	w4_state = "gust"
 	X.set_led("wand", "cast")
 	var C = G.sys("cast")
 	var yg: Vector3 = X.npc_pos("youngGuard")
@@ -307,7 +329,7 @@ func _gust_at_guard() -> void:
 	X.fx("hit_wind", yg + Vector3(0, 1.2, 0))
 	if C and P:
 		var back := Vector3(yg.x - P.pos.x, 0, yg.z - P.pos.z).normalized() * 0.7
-		_go("youngGuard", yg, yg + back, 2.0)
+		_go("youngGuard", yg, yg + back, 2.0, false)
 		C.gesture("youngGuard", "surprised")
 	await X.wait(0.5)
 	if X.key == "c_e3_wand":
@@ -358,7 +380,7 @@ func reset5(k: String, restore: bool) -> void:
 	if show:
 		_build5()
 	if g5:
-		g5.visible = show
+		X.props.stand(g5, show)
 	if ice_flower:
 		ice_flower.visible = show and X.led("ice", false) and l != "dawnGate"
 	if puddle:
@@ -541,6 +563,8 @@ func hook_buy(_a, _ctx) -> void:
 func _ice_at(pos: Vector3, r: float) -> void:
 	if X.led("ice", false) or _iced or not (X.key in TOWN_DAY and X.key != "contraband"):
 		return
+	if X.key == "c_e3_stall" and not bool(X.vars().get("e3_stallTalked", false)):
+		return     # the child has not asked for anything yet
 	var sill: Vector3 = X.anchor("c_e3_sill")
 	sill.y = X.height(sill.x, sill.z) + 1.2
 	var d: float = X.flat(pos, sill)
@@ -595,7 +619,7 @@ var _lamp_mat_off: Material
 var _lamp_mat_on: Material
 var _lamp_mat_hard: Material
 var fire_fx = null              # the brazier's fire (a hearth node under the bowl) while it burns
-var d_state := ""               # "" | "wait" | "talk" | "light" | "self" | "after"
+var d_state := ""               # "" | "wait" | "talk" | "light" | "self" | "lit" | "burns" | "after"
 var _last_form := "small"
 var lantern: Node3D
 var _south_on := false
@@ -609,7 +633,7 @@ func reset8(k: String, restore: bool) -> void:
 		_build_lamps()
 	for i in lamps.size():
 		var lp: Dictionary = lamps[i]
-		lp.node.visible = k != "" and (night or l in ["tour", "dawnGate"] or k in TOWN_DAY)
+		X.props.stand(lp.node, k != "" and (night or l in ["tour", "dawnGate"] or k in TOWN_DAY))
 		_lamp_show(i, _lamp_state(i) if night else 0)
 	# the brazier burns from the dusk talk until the inn
 	var burning: bool = (k == "c_e3_dusk" and X.done("e3_duskLit")) or k in ["c_e3_lamps", "c_e3_south"] or l == "inn"
@@ -618,7 +642,7 @@ func reset8(k: String, restore: bool) -> void:
 		basket.visible = k in GATE or k in TOWN_DAY or k == "c_e3_dusk"
 	d_state = ""
 	if k == "c_e3_dusk" and not X.done("e3_dusk"):
-		d_state = "after" if X.done("e3_duskLit") else "wait"
+		d_state = "burns" if X.done("e3_duskLit") else "wait"
 	_south_on = false
 	if lantern:
 		lantern.visible = false
@@ -709,8 +733,10 @@ func _dusk(P) -> void:
 				await X.say("c_e3_dusk", {"npc": "seniorGuard", "still": true})
 				if d_state == "talk":       # neither hook ran (a load mid-line)
 					d_state = "wait"
-		"after":
-			pass
+		"burns":                            # the journey was left in the middle of the old guard's talk: he begins it again
+			if X.flat(P.pos, X.anchor("c_e3_brazier")) < 6.0 and not P.on_broom:
+				d_state = "lit"
+				_lit_then_talk()
 
 
 func hook_duskLight(_a, _ctx) -> void:
@@ -1032,7 +1058,7 @@ func reset_dawn(k: String, _restore: bool) -> void:
 	if puddle and lump and lump.visible:
 		puddle.visible = false
 	if stall5:
-		stall5.visible = not dawn
+		X.props.stand(stall5, not dawn and g5.visible)
 
 
 func tick_dawn(_P, _dt: float) -> void:

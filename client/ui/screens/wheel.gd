@@ -34,7 +34,6 @@ var vy := 0.0
 var on_k := 0.0
 var disc_k := 0.0
 var whs := 1.0
-var prev_scale := 1.0
 var moved := false
 var _cancel_until_release := false
 var _shown := "~"
@@ -367,9 +366,7 @@ func open_wheel(keep := false, by_finger := false) -> void:
 	_sfx("ui_open", 0.6)
 	if practice_id != "":
 		return
-	# the world in slow motion underneath (web G.time.scale .12). A clock below 1 is somebody's passing beat (a hit-stop, a
-	# near miss), and that beat lets go as soon as the wheel has the clock: 1 is what comes back
-	prev_scale = maxf(1.0, Engine.time_scale)
+	# the world in slow motion underneath (web G.time.scale = min(scale, .12)); a hit-stop or a slow beat it cuts into is over
 	Engine.time_scale = 0.12
 	G.emit("wheel:open", null)
 
@@ -392,8 +389,7 @@ func close_wheel(commit := false) -> void:
 			practice_id = slots[hover].id
 			_sfx("ui_select", 0.8)
 		return
-	if Engine.time_scale <= 0.1201:
-		Engine.time_scale = prev_scale
+	Engine.time_scale = 1.0
 	if commit and hover >= 0:
 		var s: Dictionary = ui.model.spell_slots()[hover]
 		if s.level > 0:

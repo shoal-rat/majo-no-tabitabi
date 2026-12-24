@@ -243,8 +243,12 @@ func _do_reel(dt: float) -> void:
 		B.sfx("pickup", {"pos": _tip.global_position, "vol": 0.8})
 		B.burst("sparkle_hang", _tip.global_position + Vector3(0, -1.0, 0), {"scale": 0.9, "color": Color("#cfe6ff")})
 		B.toast(str(_row.say))
+		if rows.is_empty():               # the day's catch: written down as it lands
+			B.bstate().seen["angle_" + id] = floori(B.clock() / B.DAY)
 		if _row.has("give"):
 			G.sys("wilds").grant(_row.give, G.sys("player").pos)
+		if rows.is_empty():
+			B.save_quiet()
 
 
 func _do_show(dt: float) -> void:
@@ -260,9 +264,6 @@ func _do_show(dt: float) -> void:
 	if not rows.is_empty() and landed < rows.size():
 		_cast()
 		return
-	if rows.is_empty():
-		B.bstate().seen["angle_" + id] = floori(B.clock() / B.DAY)
-		B.save_quiet()
 	_stop()
 
 

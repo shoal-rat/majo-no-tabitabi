@@ -22,6 +22,7 @@ var _pos := PackedVector3Array()
 var _vel := PackedVector3Array()
 var _size := PackedFloat32Array()   # radius (m), 0 = free slot
 var _age := PackedFloat32Array()
+var _from := PackedFloat32Array()   # the height of the water it was torn off, sea or lake
 var _ent := PackedByteArray()
 var _buf := PackedFloat32Array()
 var _next := 0
@@ -35,6 +36,7 @@ func setup(root: Node, tier: int, layer: int) -> void:
 	_vel.resize(cap)
 	_size.resize(cap)
 	_age.resize(cap)
+	_from.resize(cap)
 	_ent.resize(cap)
 	_buf.resize(cap * STRIDE)
 	var sm := SphereMesh.new()   # web: SphereGeometry(1, 5, 4)
@@ -70,6 +72,7 @@ func add(pos: Vector3, vel: Vector3, radius: float, entrained: bool) -> void:
 	_vel[i] = vel
 	_size[i] = radius
 	_age[i] = 0.0
+	_from[i] = pos.y
 	_ent[i] = 1 if entrained else 0
 	total += 1
 
@@ -82,7 +85,6 @@ func step(dt: float, time: float, trail, W) -> void:
 			_mm.visible_instance_count = 0
 			mmi.visible = false
 		return
-	var lvl: float = W.sea_level
 	var drag := exp(-1.05 * dt)
 	var n := 0
 	for i in cap:
@@ -102,7 +104,7 @@ func step(dt: float, time: float, trail, W) -> void:
 		v.x *= drag
 		v.z *= drag
 		# the surface is looked up only once a falling drop is within reach of the crests
-		var near := v.y < 0.0 and p.y < lvl + 1.6
+		var near := v.y < 0.0 and p.y < _from[i] + 1.6
 		var surf: float = W.surface_at(p.x, p.z) if near else -INF
 		if age > 2.35 or (near and (is_inf(surf) or p.y <= surf)):
 			if not is_inf(surf) and p.y <= surf:
