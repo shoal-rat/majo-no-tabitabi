@@ -55,8 +55,9 @@ var pedlar
 
 func setup() -> void:
 	var d: Dictionary = G.data("items", {})
-	ITEMS = d.get("ITEMS", {})
-	PICKUPS = d.get("PICKUPS", {})
+	# copies: byways and shops add goods of their own, and the converted table stays as it is
+	ITEMS = d.get("ITEMS", {}).duplicate()
+	PICKUPS = d.get("PICKUPS", {}).duplicate()
 	UPGRADES = d.get("UPGRADES", {})
 	if PICKUPS.is_empty():
 		PICKUPS = {"stardust": {"look": "star", "item": "stardust"}, "heart": {"look": "heart", "heal": 20}, "mana": {"look": "orb", "mana": 25}}

@@ -12,7 +12,8 @@ func enter(_restore: bool) -> void:
 
 func _bag() -> Array:
 	var sv = G.sys("save")
-	var all: Dictionary = G.data("items", {}).get("ITEMS", {})
+	var C = G.sys("collect")
+	var all: Dictionary = C.ITEMS if C != null else G.data("items", {}).get("ITEMS", {})
 	var out: Array = sv.state.get("inventory", {}).keys().filter(func(id): return sv.item_count(id) > 0 and (d.get("kinds", ["food"]) as Array).has(str(all.get(id, {}).get("kind", ""))))
 	out.sort_custom(func(a, b): return sv.item_count(a) > sv.item_count(b))
 	return out.slice(0, 3)
