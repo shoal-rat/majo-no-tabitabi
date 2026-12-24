@@ -28,6 +28,7 @@ func run(t_) -> void:
 	var mode: String = g.mode
 	_loaded_lists()
 	await _hamlet()
+	_boat()
 	_days()
 	_guests()
 	_dusk()
@@ -126,6 +127,20 @@ func _knock(p) -> void:
 
 
 ## The letter boat is where it is: flying past the spring again does not throw it back to where she let it go.
+func _boat() -> void:
+	var p = _come("blue_spring")
+	p.launch()
+	var s0: float = p.boat.s
+	for i in 30 * 20:
+		p.tick(1.0 / 30.0, Vector3(p.LAUNCH.x, 1.0, p.LAUNCH.y))
+	var s: float = p.boat.s
+	t.ok(p.boat.on and s > s0 + 1.0, "the boat is on its way (%.1f m)" % (s - s0))
+	p.begin()
+	t.ok(p.boat.on and absf(p.boat.s - s) < 0.2, "at the next approach it is still there (%.1f m)" % (p.boat.s - s0))
+	_through_the_save(p)
+	t.ok(p.boat.on and absf(p.boat.s - s) < 0.2 and p.boat.held is int, "and after a load (%.1f m)" % (p.boat.s - s0))
+
+
 ## One night waited through (systems/byways rest) is one more day for everything that counts days.
 func _days() -> void:
 	var slept: float = g.sys("byways").bstate().slept
