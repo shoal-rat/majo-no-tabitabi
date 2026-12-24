@@ -28,6 +28,7 @@ func run(t_) -> void:
 	_sea()
 	_bare()
 	_sheep()
+	await _rain()
 	g.mode = mode
 	P.teleport(home)
 
@@ -161,5 +162,26 @@ func _sheep() -> void:
 
 
 ## Rain on its way has no badge on the map, only its name.
+func _rain() -> void:
+	var ui = g.sys("ui")
+	ui.open_menu("map")
+	await t.frames(4)
+	var page = ui.screens.menu.panes.map
+	var marks: Array = page.marks
+	var me = page.me
+	var mk = MapPage.Marker.new({"kind": "quest", "icon": "", "label": "雨", "color": "#7fa8d8", "area": 300.0, "quiet": true})
+	page.ov.add_child(mk)
+	page.marks = [mk]
+	page.me = null
+	mk.position = page.vw.size * Vector2(0.5, 0.4)
+	page._declutter()
+	t.ok(mk.visible and mk.tx.visible, "the rain on the map says what it is")
+	page.marks = marks
+	page.me = me
+	mk.queue_free()
+	ui.close_menu()
+	await t.frames(30)
+
+
 ## The world stands still under the menu's paper. A new size of the window empties that frame: it is drawn once more.
 ## Spray torn off a lake falls back onto the lake, however high it lies.

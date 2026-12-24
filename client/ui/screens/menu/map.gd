@@ -1564,7 +1564,7 @@ func _declutter() -> void:
 			_taken.append(box)
 			if mk.tx and (mk.kind=="quest" or (mk.kind=="windbell" and z>=1.55) or (mk.site!="" and z>=2.1)):
 				var label: Rect2 = mk.label_rect()
-				mk.tx.visible = not _hit(label) and Rect2(Vector2.ZERO,vw.size).encloses(label)
+				mk.tx.visible = (mk.quiet or not _hit(label)) and Rect2(Vector2.ZERO,vw.size).encloses(label)      # a quiet one is only its name: it has found room above
 				if mk.tx.visible:
 					_taken.append(label)
 	for tier in 3:
