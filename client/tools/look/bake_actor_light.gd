@@ -105,7 +105,7 @@ func _bake(meshes: Array, id: String, shaded: bool) -> bool:
 				var data := img.get_data()
 				if data.size() < count:
 					return false
-				_buffer.append_array(data.slice(0, count))
+				_buffer.append_array(_look.CHAR_AO.even(data.slice(0, count), mi.mesh.surface_get_arrays(i)))
 				_surfaces += 1
 			panels.append([j, i, count, uv])
 	var record := {"head": [head.x, head.y, head.z], "layout": Sheet.layout(meshes),

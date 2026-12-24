@@ -37,7 +37,12 @@ MV_LOCAL vec4 head_z = vec4(0.0, 0.0, 1.0, 0.0);
 #include "res://render/live_skin.gdshaderinc"
 #endif
 
+// How much of the ink a line carries. Round a face it is thinner than a pixel from two metres on, and such a line breaks
+// into dots (a dotted profile): there it is drawn a pixel wide and as much paler.
+varying float v_ink;
+
 void vertex() {
+	v_ink = 1.0;
 #ifdef MV_DRAW_SKIN
 #ifdef MV_EXPRESS
 	mv_morph(VERTEX, NORMAL, CUSTOM0.xy);
@@ -66,6 +71,11 @@ void vertex() {
 		float px = mv_look.x * (vh / 900.0) * mix(1.0, 0.5, smoothstep(2.0, 14.0, depth));
 		float t = min(px * px_world, 0.0055) * abs(weight);
 		t *= calm * (1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth));
+		if (face_part > 0) {
+			float drawn = t / px_world, whole = max(drawn, min(1.1, drawn * 3.0));
+			v_ink = drawn / max(whole, 1e-4);
+			t = whole * px_world;
+		}
 		vec3 off_view = vn * t + vec3(0.0, 0.0, (weight > 0.0 ? -t * 0.6 : 0.0) - 0.02 * (1.0 - calm));
 		vec3 off_world = (INV_VIEW_MATRIX * vec4(off_view, 0.0)).xyz;
 		mat3 m = mat3(MODEL_MATRIX);
@@ -105,7 +115,7 @@ void fragment() {
 	}
 	// a line round a small figure turns into the surface's own shade: near black it read as a cut-out sticker
 	hsl.z = mix(hsl.z, min(0.4, hsl.z * 1.7 + 0.05), smoothstep(2.5, 12.0, -VERTEX.z));
-	ALBEDO = pow(hsl2rgb(hsl), vec3(2.2));
+	ALBEDO = mix(c.rgb * vec3(0.62, 0.46, 0.44), pow(hsl2rgb(hsl), vec3(2.2)), v_ink);
 	ROUGHNESS = 1.0;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);

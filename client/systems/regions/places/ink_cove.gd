@@ -165,15 +165,13 @@ func _lines(k) -> void:
 		k.bead(_lie[q] + U_ * 0.038, 0.034, 0.010, SHELLWHITE, F.WORN)
 
 
-## Black needles at the water's edge, and where she and the crab keep what they play with.
+## The stones in the raked sand, and where she and the crab keep what they play with. (The black needles at the water's edge
+## are the land's own rock: systems/world/skerries.gd NEEDLES.)
 func _rocks(k) -> void:
 	k.rng.seed = 77
-	for q: Array in [[-1637.0, -1513.0, 2.1, 4.4], [-1640.5, -1518.0, 1.6, 6.8], [-1634.2, -1517.8, 1.2, 2.6], [-1604.5, -1511.5, 1.9, 3.8], [-1601.0, -1516.0, 1.5, 5.6], [-1607.8, -1517.0, 0.9, 1.9]]:
-		var p := Vector3(q[0], maxf(ground(q[0], q[1]), -3.0), q[1])
-		solid_faces(F.crag(k, p + U_ * q[3] * 0.32, Vector3(q[2], q[3], q[2] * 0.85), q[0] * 0.7, Color("3a3239"), int(-q[0]), 0.5, 2))
 	for q: Array in STONES:
 		var size: Vector3 = q[2]
-		solid_faces(F.crag(k, on_ground(q[0], q[1], size.y * 0.42), size, q[0] * 1.3, Color("403843"), int(-q[1]) + 7, -1000.0, 2))
+		solid_faces(F.crag(k, on_ground(q[0], q[1], size.y * 0.42), size, q[0] * 1.3, Color("6e6573"), int(-q[1]) + 7, -1000.0, 2))
 	var half := STEP * N * 0.5
 	for q: Array in [[Vector2(-half - 0.42, 0.9), SHELLWHITE], [Vector2(half + 0.42, -0.9), PEBBLE]]:     # two bowls of driftwood
 		var c := HEART + (q[0] as Vector2)

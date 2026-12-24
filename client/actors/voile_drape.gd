@@ -23,6 +23,7 @@ const SADDLE := [
 	[-0.374, 0.268, 0.08, 0.226, 0.173],
 	[-0.424, 0.257, 0.04, 0.236, 0.181],
 ]
+const ROUND := 0.55    # share of its neighbours in each row
 var _seat: SeatLift
 var _hip := -1
 var _ul := -1
@@ -33,6 +34,9 @@ var _fl := -1
 var _fr := -1
 var _rows := PackedInt32Array()
 var _cut: Array = []
+var _at := PackedVector3Array()
+var _lie: Array[Quaternion] = []
+var _wide := PackedVector2Array()
 var _actor: Actor
 var _wind := Vector3.ZERO
 var _clock := 0.0
@@ -58,6 +62,9 @@ func bind(a: Actor, seat: SeatLift) -> bool:
 		if ring < 0 or sk.get_bone_parent(ring) != _hip:
 			return false
 		_rows.append(ring)
+	_at.resize(_rows.size())
+	_lie.resize(_rows.size())
+	_wide.resize(_rows.size())
 	return _rows.size() == SADDLE.size()
 
 
@@ -86,7 +93,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	# On a wall one knee is up at her belt and the other leg hangs. The rows lie over the raised thigh as over a lap; each
 	# one also rolls with the higher knee and turns its long axis along the line between the two.
 	var wall := smoothstep(0.0, 1.0, _wall)
-	stride *= 1.0 - wall
+	stride *= (1.0 - wall) * (1.0 - _actor.tumble)      # in a roll the rows follow the legs, not the way
 	var across := (k - l).normalized()
 	var split := clampf((absf(k.z - l.z) - 0.10) / 0.30, 0.0, 1.0) * (1.0 - wall)
 	var seated := maxf(0.0, (upper.normalized().z - 0.54) / 0.46) * (1.0 - split)
@@ -188,4 +195,27 @@ func _process_modification_with_delta(dt: float) -> void:
 			q = q.slerp(Quaternion(Vector3.RIGHT, -cut[2]), weight)
 			sx = lerpf(sx, cut[3] / row.rx, weight)
 			sz = lerpf(sz, cut[4] / row.rz, weight)
-		sk.set_bone_pose(_rows[i], Transform3D(Basis(q).scaled_local(Vector3(sx, 1.0, sz)), centre))
+		_at[i] = centre
+		_lie[i] = q
+		_wide[i] = Vector2(sx, sz)
+	# Every pleat broke at the height of one row, a hard corner round the knee. Let each row lean on its neighbours: cloth
+	# over a bent leg turns in a bow. Standing rows lie on one line already.
+	var last := _rows.size() - 1
+	for i in _rows.size():
+		var centre := _at[i]
+		var q: Quaternion = _lie[i]
+		var wide_i := _wide[i]
+		if i > 0 and i < last:
+			centre = centre.lerp((_at[i - 1] + _at[i + 1]) * 0.5, ROUND)
+			q = q.slerp((_lie[i - 1] as Quaternion).slerp(_lie[i + 1], 0.5), ROUND)
+			wide_i = wide_i.lerp((_wide[i - 1] + _wide[i + 1]) * 0.5, ROUND)
+			if stride > 0.001:             # but never in on a leg in mid stride
+				var half := Vector2(_cut[i].rx, _cut[i].rz)
+				var c := Vector2(centre.x, centre.z)
+				var c0 := Vector2(_at[i].x, _at[i].z)
+				var hi := (c + wide_i * half).max(c0 + _wide[i] * half)
+				var lo := (c - wide_i * half).min(c0 - _wide[i] * half)
+				c = c.lerp(0.5 * (hi + lo), stride)
+				centre = Vector3(c.x, lerpf(centre.y, _at[i].y, stride), c.y)
+				wide_i = wide_i.lerp(0.5 * (hi - lo) / half, stride)
+		sk.set_bone_pose(_rows[i], Transform3D(Basis(q).scaled_local(Vector3(wide_i.x, 1.0, wide_i.y)), centre))

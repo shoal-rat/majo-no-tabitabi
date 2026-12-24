@@ -12,7 +12,9 @@ extends RefCounted
 ##   add_cells(at, cm)     single points of the grid (the footpaths' benches)
 ##   register_region(name, i0, j0, nx, nz, d, fine, keep)   a later edit of the ground (town terraces, brooks, stone roads)
 ##   delta_at(x, z) -> float             how far the ground moved there (m)
-##   bare(x, z) -> bool                  a brook, a stone road or water terraces are here: no baked plant stands on it
+##   bare(x, z) -> bool                  a brook, a stone road, water terraces or a pillar of a great wall are here: no baked
+##                                       plant stands on it
+##   under_rock(x, z) -> bool            ... a pillar (crags.gd; landforms.gd fills in `rock`)
 ##   touches(key) -> bool                a 256 m chunk overlaps the patch
 ##   ground_block(buf, stride, W)        one instance block set down on the new ground (drops removed)
 ##   ground_cyl(c, W) -> Array           a flora trunk collider moved with its tree ([] = dropped)
@@ -23,6 +25,7 @@ extends RefCounted
 const DATA := "res://data/map/"
 const HALF := 2560.0
 const STEP := 2.0
+const Crags := preload("res://systems/world/crags.gd")
 const TREE_LINE := 178.0   # no tree above this on the new ground (the Frostwatch's alpine meadow)
 
 var streams := preload("res://systems/world/catchments.gd").new()
@@ -41,6 +44,7 @@ var _keys: Dictionary = {}
 
 var roads := preload("res://systems/windbells/roads.gd").new()
 var trails = preload("res://systems/world/trails.gd").new()   # footpaths and the floors of the regions' places
+var rock := PackedByteArray()  # a bit per 4 m
 var cuts: Array = []           # hills cut into paddies (systems/regions/terraces.gd), from regions.json rows with a cut
 
 
@@ -83,8 +87,15 @@ func load_data() -> bool:
 	return true
 
 
+func under_rock(x: float, z: float) -> bool:
+	if rock.is_empty():
+		return false
+	var k := int((z + HALF) / Crags.CELL) * int(2.0 * HALF / Crags.CELL) + int((x + HALF) / Crags.CELL)
+	return k >= 0 and k >> 3 < rock.size() and rock[k >> 3] >> (k & 7) & 1 == 1
+
+
 func bare(x: float, z: float) -> bool:
-	if streams.submerged(x, z) or roads.cleared(x, z) or trails.cleared(x, z):
+	if under_rock(x, z) or streams.submerged(x, z) or roads.cleared(x, z) or trails.cleared(x, z):
 		return true
 	for c in cuts:
 		if c.w_at(x, z) > 0.08:
@@ -224,6 +235,8 @@ func apply_heights(h: PackedFloat32Array, n: int, fl: Array) -> void:
 	_summit(h,n)
 	streams.build(self, h, n)
 	_skerry(h, n)
+	preload("res://systems/world/skerries.gd").sink(self, h, n)
+	preload("res://systems/world/dykes.gd").wear_rim(self, h, n)
 	roads.grade_banks(self, h, n)
 
 

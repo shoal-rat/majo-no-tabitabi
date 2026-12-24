@@ -75,10 +75,11 @@ varying vec3 v_wp;
 varying vec3 v_wn;
 varying vec3 v_n;       // the ground's own normal, for light() (view space)
 varying float v_lawn;   // r18: how much of the fragment is open lawn, for its shade in light()
-varying vec3 v_rock;    // for light(): how much of it is bare rock, how open to the sky (its joints, feet and undersides), and
-                        // how much of it a cliff in the ground's own tiles,
+varying vec4 v_rock;    // for light(): how much of it is bare rock, how open to the sky (its joints, feet and undersides), how
+                        // deep in a crack (w), and (z) how much of it a cliff in the ground's own tiles,
 varying float v_round;                      // bare clay and sand: no planes, no grid (0..1)
 varying vec3 v_wall;    // whose whole wall faces this way (view space)
+varying vec3 v_face;    // the way a stone's wall or hewn plane faces under the paint (view space)
 varying vec4 v_col;     // the landform meshes' paint (systems/world/landforms.gd): r 0 = hanging roots, g 1 - weathered top, b its kind
                         // (terrain tiles carry no colours: white, plain rock)
 
@@ -121,6 +122,16 @@ vec4 tr_noise(sampler2D t, vec2 p, float m, float shift, float mip) {
 float tr_fbm(vec2 p, float m, float shift, float mip) {   // mv_fbm4 of the look's noise
 	return dot(tr_noise(look_noise, p, m, shift, mip), vec4(0.533333, 0.266667, 0.133333, 0.0666667));
 }
+// The slow bend of a wall's joints and beds (r, g: the bake's noise at its 16 x 16 mip). A sampler blends in steps of 1/256,
+// 8 cm here, and near by every joint would be a stair: there it is blended by hand.
+vec2 tr_bend(vec2 p, bool fine) {
+	if (!fine) return textureLod(ground_noise, p, 4.0).rg;
+	ivec2 n = textureSize(ground_noise, 4);
+	vec2 t = fract(p) * vec2(n) - 0.5, f = fract(t);
+	ivec2 i = ivec2(floor(t)) + n;
+	return mix(mix(texelFetch(ground_noise, i % n, 4).rg, texelFetch(ground_noise, (i + ivec2(1, 0)) % n, 4).rg, f.x),
+		mix(texelFetch(ground_noise, (i + ivec2(0, 1)) % n, 4).rg, texelFetch(ground_noise, (i + ivec2(1, 1)) % n, 4).rg, f.x), f.y);
+}
 float tr_mip(vec2 a, vec2 b) { return 0.5 * log2(max(max(dot(a, a), dot(b, b)), 1e-8)); }   // a, b: texels a pixel covers, across and down
 float tr_h21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -145,6 +156,24 @@ vec3 tr_vor(vec2 p, float jit) {
 		}
 	}
 	return vec3(sqrt(f1), sqrt(f2), tr_h21(id + 7.7));
+}
+// Clay the rain has run over and the sun has dried (the painted downs), within a few dozen steps. q: metres along the face
+// and up it, steep: 1 on a wall. Small rills between the great ones, and here and there a skin burst into plates.
+// x: how light, yz: how a plate leans along and up. (Its scales are fixed: one that followed the slope would tear the noise
+// to threads this far from the map's middle.)
+vec3 tr_crust(vec2 q, float steep, float aa) {
+	vec4 a = textureLod(look_noise, q / vec2(4.3, 41.0), log2(max(aa * 60.0, 1.0))), b = textureLod(look_noise, q / 6.7, log2(max(aa * 38.0, 1.0)));
+	float runs = steep * (1.0 - smoothstep(0.05, 0.18, aa)), fine = 1.0 - smoothstep(0.010, 0.034, aa);
+	vec3 o = vec3(1.0 - 0.24 * runs * smoothstep(0.10, 0.0, abs(a.g - 0.48)) + 0.22 * runs * (a.a - 0.5), (a.r - 0.5) * 0.45 * runs, 0.0);
+	o.x *= 1.0 + 0.16 * (b.r - 0.5);
+	float burst = fine * smoothstep(0.50, 0.62, b.b);
+	if (burst > 0.01) {
+		vec3 v = tr_vor(q * vec2(3.7, 2.2) + 0.9 * (b.ra - 0.5), 0.92);
+		float w = 0.02 + 3.0 * aa;
+		o.x *= (1.0 - 0.26 * burst * (1.0 - smoothstep(0.3 * w, w + 0.04, v.y - v.x))) * (1.0 + 0.12 * burst * (v.z - 0.5));
+		o.yz += (vec2(v.z, fract(v.z * 7.3)) - 0.5) * 0.30 * burst;
+	}
+	return o;
 }
 float tr_slow(vec2 xz, float px) {   // a slow noise, 97 m a tile, for the few pixels that ask for it
 	return dot(textureLod(look_noise, xz / 97.0 + 0.71, log2(max(px * 2.64, 1.0))), vec4(0.533, 0.267, 0.133, 0.067));
@@ -250,9 +279,10 @@ vec3 tr_shingle(vec3 c, vec2 xz, float k, float cover, float amount, float px, f
 	float d = max(length(q) * 0.9, max(abs(q.x + 0.3 * q.y), abs(q.y) * 1.06)), aa = px * k / r + 0.04;
 	float top = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d), foot = 1.0 - smoothstep(1.05 - aa, 1.2 + aa, length(o + sun * 0.28));
 	vec3 stone = mix(vec3(0.5, 0.5, 0.5), mix(vec3(0.68, 0.61, 0.5), vec3(0.46, 0.34, 0.26), step(0.7, fract(a * 3.1))), step(0.35, fract(a * 1.7)));
-	stone = mix(stone, of.rgb * mix(vec3(1.08, 1.0, 0.9), vec3(0.86, 0.95, 1.08), fract(a * 2.3)), of.w) * (0.5 + 0.55 * fract(a * 5.3));   // (darker than what they lie on, mostly: pale ones read as pits)
+	stone = mix(stone, of.rgb * mix(vec3(1.08, 1.0, 0.9), vec3(0.86, 0.95, 1.08), fract(a * 2.3)), of.w) * (0.42 + 0.54 * fract(a * 5.3));   // (darker than what they lie on, mostly: pale ones read as pits)
+	stone *= mix(1.0, 0.74, smoothstep(0.35, 0.65, mv_lum(of.rgb)));      // (on chalk and white scree they would drown in the light)
 	stone *= (1.0 + 0.16 * (1.0 - d)) * (1.0 + 0.55 * dot(o, sun) * smoothstep(0.35, 0.95, d));
-	return mix(c * (1.0 - 0.5 * foot * amount), stone, top * amount);
+	return mix(c * (1.0 - 0.6 * foot * amount), stone, top * amount);
 }
 
 // Compacted sand, intermittent tracks and different sizes of aggregate.
@@ -338,7 +368,9 @@ float tr_stroke(vec2 xz, float dist, float px, float pix_k) {
 	// (the pixel's mean width picks the mip: by its length the dabs would blur away along a flat field)
 	vec4 lay_on = textureLod(look_noise, mv_laid(xz, vec2(96.0, 52.0)) + 0.37, log2(max(4.0 * sqrt(px * max(dist * pix_k, 0.1 * px)), 1.0))) - 0.5;
 	float stroke = dot(lay_on, hairs) / length(hairs);
-	return 0.5 * stroke + 0.26 * (smoothstep(-0.07, 0.07, stroke) - 0.5);   // (a dab has an edge: without one a field looks airbrushed)
+	// (a dab has an edge: without one a field looks airbrushed. From a hill away the edges go, or the slope wears a camouflage)
+	float far = smoothstep(90.0, 300.0, dist);
+	return mix(0.5, 0.42, far) * stroke + mix(0.26, 0.07, far) * (smoothstep(-0.07, 0.07, stroke) - 0.5);
 }
 #include "res://render/lake_front.gdshaderinc"
 
@@ -366,7 +398,8 @@ void fragment() {
 	vec4 f = vec4(v_wp.y, 99.0, 99.0, 0.0);
 	if (has_field) f = textureLod(field, at_field, 0.0);
 	float h = v_wp.y - sea_level;
-	float on_ground = step(0.75, v_col.b);   // 0: a landform's mesh
+	vec4 kind = clamp(v_col, 0.0, 1.0);      // (in a crack thinner than a pixel what is drawn between the corners runs far past them)
+	float on_ground = step(0.75, kind.b);    // 0: a landform's mesh
 #ifdef TR_FAR
 	const bool close_by = false;             // (constants: what hangs on them is compiled away)
 	const float det_k = 0.0;
@@ -427,8 +460,13 @@ void fragment() {
 		own = max(own, tk * mix(0.25, 0.9, smoothstep(1.12, 1.24, min(tc.r, min(tc.g, tc.b)))));   // (chalk: far paler than the land's)
 	}
 	// Steep ground is rock (on a beach and on a brook's bank only a real step is: sand and gravel lie as steep as a meadow).
-	float loose_k = 0.14 * on_ground * max(1.0 - smoothstep(1.6, 3.4, h), 1.0 - smoothstep(9.0, 13.0, f.b));
-	float tilt = slope - loose_k + (n2 - 0.5) * 0.08 * (1.0 - 0.6 * scr);
+	float loose_k = 0.14 * on_ground * (1.0 - smoothstep(0.32, 0.5, slope)) * max(1.0 - smoothstep(1.6, 3.4, h), 1.0 - smoothstep(9.0, 13.0, f.b));
+	// (what is a wall is asked of the whole wall: a bank the 2 m grid climbs in flutes is no row of green and grey teeth)
+	vec3 broad = vec3(0.0, 0.0, 1.0);       // the heights' normal smoothed over 16 m (forward differences: half a texel off)
+	bool sloping = on_ground > 0.5 && has_field && slope > 0.1;
+	if (sloping) broad = textureLod(wall_n, at_field - 0.5 / vec2(textureSize(wall_n, 0)), 0.0).xyz * 2.0 - 1.0;
+	float tilt = mix(slope, 1.0 - broad.z, sloping ? 0.64 * smoothstep(0.1, 0.2, slope) : 0.0) - loose_k + (n2 - 0.5) * 0.08 * (1.0 - 0.6 * scr);
+	tilt = max(tilt, 0.3 * smoothstep(0.4, 0.52, slope));      // (and a wall is stone down to its foot, flat as the river's bed before it may be)
 	// r21: a landform's talus: pale scree from ~28 deg, in long tongues down the fans (35 round the mountain's foot, 11 m wide
 	// and less) that the grass runs up between
 	float tongue = 0.0;
@@ -436,21 +474,24 @@ void fragment() {
 		vec4 run = textureLod(look_noise, vec2(atan(fan.y, fan.x) / TAU * 35.0 + 0.4 * (n1 - 0.5), length(fan) / 240.0), log2(max(px * 4.3, 1.0)));
 		tongue = smoothstep(0.42, 0.58, 0.55 * run.r + 0.3 * run.g + 0.15 * n2);
 	}
-	float rock = smoothstep(0.16 - 0.05 * scr * tongue, 0.27 - 0.13 * scr * tongue, tilt);
-	float outcrop = 1.0 - step(0.12, v_col.b);   // a broken piece of the face: stone on its upper side too
-	float shelf = (1.0 - outcrop) * (1.0 - step(0.38, v_col.b));   // a landform's narrow ledge: turf in clumps
+	float rock = smoothstep(0.18 - 0.07 * scr * tongue, 0.285 - 0.145 * scr * tongue, tilt);
+	float brow = kind.b + (1.0 - on_ground) * step(0.02, kind.b) * 0.4 * (n2 - 0.5);   // (across a ledge it runs from stone to turf: a torn rim)
+	float outcrop = 1.0 - step(0.12, brow);   // a broken piece of the face: stone on its upper side too
+	float shelf = (1.0 - outcrop) * (1.0 - step(0.38, brow));   // a landform's narrow ledge: turf in clumps
 	rock = max(rock, outcrop);
 	rock *= 1.0 - max(dune, cold * smoothstep(9.0, 5.0, h)) * smoothstep(0.42, 0.28, slope);
 	rock *= 1.0 - ice;
 	// the land's own ground (mv_meadow, shared with the blades' roots)
 	float g1 = textureLod(ground_noise, xz / 270.0 + 0.31, 2.0).g, g2 = tr_noise(ground_noise, xz, 57.0, 0.77, mip).b;
+	vec2 cone = xz - vec2(-1665.0, -1290.0);
+	float cone_d = length(cone), ash = 1.0 - smoothstep(480.0, 640.0, cone_d);    // the fire mountain's black land
 	vec4 lie = mv_lie(ground_noise, xz);
 	vec2 lu = mv_land_uv(xz, g1, lie);
 	// Turf ends torn, never airbrushed; a slope that is neither one nor the other all over parts into big ribs of each (the
 	// brush moves the rim by a sixth at the most: what is stone or turf beyond that needs no brush to say so).
 	float rim = 4.0 * rock * (1.0 - rock);
-	bool bare_rock = outcrop > 0.5 || shelf < 0.5 && clay + dune + cold <= 0.0 && rock + rim * (0.6 * (g2 - 0.5) - 0.17) > 0.64;
-	float n3 = 0.5, n4 = 0.5, calm = 0.0, stroke = 0.0, brush = 0.5;
+	bool bare_rock = outcrop > 0.5 || shelf < 0.5 && clay + dune + cold <= 0.0 && rock + rim * (1.5 * (g2 - 0.5) - 0.12) > 0.64;
+	float n3 = 0.5, n4 = 0.5, calm = 0.0, stroke = 0.0, brush = 0.5, hem = 0.0;
 	if (!bare_rock) {
 		n3 = tr_noise(ground_noise, xz, 9.1, 0.0, mip).r;
 		n4 = tr_noise(ground_noise, xz, 23.0, 0.45, mip).g;
@@ -458,7 +499,17 @@ void fragment() {
 		calm = smoothstep(0.12, 0.5, px);
 		stroke = tr_stroke(xz, dist, px, pix_k);
 		brush = mix(n4, 0.42, calm) + 1.8 * stroke * smoothstep(10.0, 60.0, dist);
-		rock = mix(smoothstep(0.36, 0.64, rock + 4.0 * rock * (1.0 - rock) * (0.35 * stroke + 0.6 * (g2 - 0.5))), rock, max(outcrop, shelf));
+		// (near by the rim is frayed by tufts and stones and has an edge)
+		float frill = 0.0, by = close_by && rim * det_k > 0.03 ? 1.0 - smoothstep(0.012, 0.035, px) : 0.0;
+		if (close_by && rim * det_k > 0.03) {
+			frill = dot(tr_noise(look_noise, xz, 2.7, 0.13, mip) - 0.5, vec4(0.3, 1.0, 0.9, 0.8));
+			if (by > 0.0) frill += 0.8 * by * dot(tr_noise(look_noise, xz, 0.8, 0.41, mip) - 0.5, vec4(0.5, 0.7, 0.6, 0.4));     // (single tufts)
+			frill *= det_k * (1.0 - 0.7 * ash);
+		}
+		float edge = rock + rim * (0.25 * stroke * (1.0 - 0.65 * smoothstep(0.12, 0.45, px)) + 1.5 * (mix(g2, g1, 0.7 * smoothstep(0.15, 0.6, px)) - 0.5) + 1.1 * frill);
+		rock = mix(smoothstep(0.36 + 0.11 * det_k, 0.64 - 0.11 * det_k, edge), rock, max(outcrop, shelf));
+		// (turf is a cushion: it throws a little shade on the stone beside it, and its own lip is in the light)
+		hem = by * (1.0 - max(outcrop, shelf)) * (rock > 0.5 ? -smoothstep(0.75, 0.54, edge) : smoothstep(0.24, 0.45, edge));
 	} else {
 		rock = 1.0;
 	}
@@ -478,8 +529,8 @@ void fragment() {
 		bald = mv_bald(land_b.a, g2, mix(n3, 0.52 + 1.6 * stroke, calm), n4);
 		// (from afar the few bare spots of a rich meadow close; a stony land keeps its earth)
 		bald *= mix(0.85, 0.65 * (1.0 - smoothstep(0.5, 0.62, land_b.a)), smoothstep(12.0, 50.0, dist));
-		// (on a far hillside they would read as blotches: pink ones, where it lies in its own shade)
-		bald *= 1.0 - smoothstep(0.035, 0.10, slope) * smoothstep(50.0, 130.0, dist);
+		// (from a hill away they pale, and on a hillside, where they would read as blotches, they are gone)
+		bald *= 1.0 - max(0.5, smoothstep(0.035, 0.10, slope)) * smoothstep(50.0, 130.0, dist);
 		vec3 sand_c = vec3(0.0), cold_c = vec3(0.0);
 		if (dune > 0.0) {
 			sand_c = mv_dunes(look_noise, v_wp, lay, g1, px, stroke, sand_n);
@@ -774,19 +825,34 @@ void fragment() {
 	// foot, both running out along the face; warm and cool zones; grass on the ledges, a dark wet foot at the sea.
 	vec3 rock_n = vec3(0.0);
 	float rock_ao = 1.0;
-	vec3 off_wall = vec3(0.0);   // a cliff in the ground's own tiles: the way it faces
+	vec3 off_wall = vec3(0.0), face_n = v_wn;   // a cliff in the ground's own tiles: the way it faces; any stone's wall
+	float moss_k = 0.0, crack = 0.0, basalt = 0.0;
 	float torn = 0.0;   // the rock's brush: it tears the snow's rim too
 	if (rock > 0.01) {
-		float steep = smoothstep(0.32, 0.6, slope);
-		// The way the whole wall faces: the heights' normal smoothed over 16 m (forward differences: half a texel off).
-		// The grid's own flutes, 2-4 m wide, would stripe it like a bar code. The landforms' meshes keep their planes.
+		float steep = smoothstep(0.32, 0.6, sloping ? mix(slope, 1.0 - broad.z, 0.6) : slope);   // (as above: the wall's, not each triangle's)
+		// The way the whole wall faces. The grid's own flutes, 2-4 m wide, would stripe it like a bar code. The landforms'
+		// meshes keep their planes.
 		vec3 wn = lay;
-		if (on_ground > 0.5 && steep > 0.01 && has_field) {
-			vec3 w = textureLod(wall_n, at_field - 0.5 / vec2(textureSize(wall_n, 0)), 0.0).xyz * 2.0 - 1.0;
-			float run = length(w.xy), ny = mix(lay.y, min(w.z, 0.35), 0.75);
-			vec3 broad = vec3(vec2(w.x, -w.y) / max(run, 1e-3) * sqrt(1.0 - ny * ny), ny).xzy;
-			wn = normalize(mix(lay, broad, steep * smoothstep(0.1, 0.3, run)));
+		if (sloping && steep > 0.01) {
+			float run = length(broad.xy), ny = mix(lay.y, min(broad.z, 0.35), 0.75);
+			wn = normalize(mix(lay, vec3(vec2(broad.x, -broad.y) / max(run, 1e-3) * sqrt(1.0 - ny * ny), ny).xzy, steep * smoothstep(0.1, 0.3, run)));
 		}
+		// The fire mountain (systems/world/dykes.gd gully()): rain has cut its flanks into gullies that run straight down, and on
+		// some of the ribs between them the last lava lies in long dark tongues.
+		float cut = 0.0, cinder = 0.0;
+		basalt = cone_d < 560.0 ? 1.0 - on_ground : 0.0;      // (its dykes, and what has broken off them)
+		if (cone_d < 560.0 && on_ground > 0.5) {
+			float ca = atan(cone.y, cone.x), k = smoothstep(130.0, 205.0, cone_d) * (1.0 - smoothstep(420.0, 560.0, cone_d)) * smoothstep(0.1, 0.22, slope);
+			float ph = 15.0 * ca + 1.7 * sin(cone_d / 90.0) + 2.1 * sin(2.0 * ca + 0.7);
+			cut = k * smoothstep(0.1, 1.0, cos(ph) + 0.8 * (g2 - 0.5));
+			wn = normalize(wn - vec3(-cone.y, 0.0, cone.x) / cone_d * (0.42 * k * sin(ph)));
+			float lp = 7.0 * ca + 1.1 * sin(cone_d / 120.0 + 2.0) + 1.2 * sin(3.0 * ca + 1.9), li = floor(lp / TAU + 0.5);
+			float reach = 230.0 + 230.0 * tr_h21(vec2(mod(li + 14.0, 7.0), 3.1)), off = abs(lp / TAU - li) + 0.10 * (g2 - 0.5) + 0.05 * (n2 - 0.5);
+			scr = max(scr, 0.85 * k);      // (cinder lies loose, and no joint opens in it)
+			cinder = k;
+			basalt = k * smoothstep(0.012, -0.012, off - mix(0.05, 0.15, smoothstep(170.0, reach, cone_d))) * smoothstep(12.0, -12.0, cone_d + 60.0 * (g2 - 0.5) - reach);
+		}
+		face_n = wn;
 		// the face's own plane: metres along it and up it (the plan where it faces the sky)
 		bool top = wn.y > 0.8, side = abs(wn.x) > abs(wn.z);
 		vec2 q = top ? v_wp.xz : side ? v_wp.zy : v_wp.xy;
@@ -800,8 +866,21 @@ void fragment() {
 		// ledges: one every 30 m or so (x big), at uneven heights, each on its own stretch of the wall, and a buttress carries
 		// its own higher or lower than the next: never a course that runs round the mountain. Between them the stone is bedded,
 		// 3-8 m a bed, a shade paler or deeper than its neighbours, gone here and there.
-		vec2 at = q + (textureLod(ground_noise, q / 340.0 + 0.37, 4.0).rg - vec2(0.5, 0.42)) * vec2(6.0, 4.5) * big;
-		MvRock fr = mv_rock(at, aa, big, close_by);
+		vec2 at = q + (tr_bend(q / 340.0 + 0.37, close_by && aa < 0.02) - vec2(0.5, 0.42)) * vec2(6.0, 4.5) * big;
+		float hewn = (1.0 - on_ground) * (1.0 - outcrop);
+		MvRock fr = mv_rock(at, aa, big, hewn, close_by);
+		fr.joint *= smoothstep(0.36, 0.5, 0.7 * zA.g + 0.3 * zA.r) * (1.0 - max(talus, 0.9 * cinder * (1.0 - basalt)));   // (they open here and close there: never a net)
+		// (basalt stands in columns, a pace wide: each a shade of its own and turned a little, a joint between, cracked across)
+		float post = 0.0;
+		if (basalt * (1.0 - on_ground) > 0.5 && !top && aa < 0.4) {
+			vec2 at_post = vec2(q.x / 1.55 + 0.16 * sin(q.y * 0.31 + 0.2 * q.x), 0.0);
+			float pi = floor(at_post.x), pf = at_post.x - pi - 0.5, ps = 1.0 - smoothstep(0.12, 0.4, aa), pw = aa / 1.55;
+			at_post.y = q.y / 2.9 + 7.0 * tr_h21(vec2(pi, 5.1));
+			float seam = smoothstep(0.455 - pw, 0.485, abs(pf)), across = smoothstep(0.475 - 0.5 * pw, 0.492, abs(fract(at_post.y) - 0.5)) * step(0.35, tr_h21(vec2(pi, floor(at_post.y))));
+			fr.tilt.x += 1.1 * pf * ps;
+			fr.tone += ps * (1.5 * (tr_h21(vec2(pi, 3.7)) - 0.5) + 1.3 * smoothstep(0.30, 0.43, abs(pf)) * (1.0 - seam));
+			post = ps * max(seam, 0.7 * across);
+		}
 		if (clay > 0.0) {   // (clay breaks into no blocks)
 			fr.tilt *= 1.0 - 0.65 * clay; fr.tone *= 1.0 - 0.75 * clay; fr.joint *= 1.0 - 0.9 * clay; fr.rim *= 1.0 - 0.8 * clay;
 		}
@@ -827,21 +906,28 @@ void fragment() {
 		float dab = stroke_k * (0.3 + 0.9 * fract(fr.face * 5.0) + 0.4 * fr.rim);
 		dab = smoothstep(0.08, 0.17, dab) - smoothstep(0.08, 0.17, -dab);
 		float runs = steep * (1.0 - talus) * (1.0 - smoothstep(0.7, 2.2, aa / big)) * (1.0 - 0.85 * clay);
-		// (a ledge: turf or a lit edge on top, a dark undercut below that runs out into the wall)
-		float along = (q.x + 0.3 * q.y) / big, wide = tr_ledge(tier, along) * runs, over = tr_ledge(tier - 1.0, along) * runs;
-		float led = (1.0 - smoothstep(0.75 * wide, 1.05 * wide + 0.02, (head + 2.0 * stroke_k) / 1.9)) * step(0.03, wide);
+		// (a ledge: turf or a lit edge on top, a dark undercut below that runs out into the wall; a slope one can walk up has none)
+		float leans = (1.0 - hewn) * smoothstep(0.06, 0.3, runs);
+		float along = (q.x + 0.3 * q.y) / big, wide = tr_ledge(tier, along) * runs * leans, over = tr_ledge(tier - 1.0, along) * runs * leans;
+		float led = (1.0 - smoothstep(0.75 * wide, 1.05 * wide + 0.02, (head + 1.1 * stroke_k) / 1.1)) * step(0.03, wide);
 		float foot = over * (0.75 * exp(-down / 1.1) + 0.45 * exp(-down / 5.0));
 		vec3 lr = tr_land(lu, 3.0, 0.0).rgb;
 		vec3 rc = mix(lr * lr, mv_linear_input(rock_col), own) * vec3(1.06, 1.03, 0.98) * 0.92;
+		vec3 crust = vec3(1.0, 0.0, 0.0);
 		if (clay > 0.0) {
 			// rain has cut it into rills that run straight down: narrow, dark at the bottom, one every metre or two
 			vec2 rq = vec2(q.x + 0.5 * sin(q.y * 0.19 + q.x * 0.05), q.y);
 			vec4 rl = textureLod(look_noise, rq / vec2(16.0, 190.0), amip - log2(16.0));
 			float rill = smoothstep(0.10, 0.0, abs(rl.b - 0.5)) * 0.6 + smoothstep(0.13, 0.0, abs(rl.g - 0.5)) * 0.7;
 			rc = mix(rc, beds * mix(vec3(1.06, 1.04, 1.0), vec3(0.66, 0.68, 0.76), clamp(rill, 0.0, 1.0) * steep), clay);
+			if (close_by) crust = mix(crust, tr_crust(q, steep, aa), clay);
+			rc *= crust.x;
 		}
+		rc *= 1.0 - vec3(0.24, 0.27, 0.2) * cut;
+		// (no stone is darker than a painter would lay it in: slate and gorge walls are a mid grey, or their shade is a hole)
+		rc *= 1.0 + 0.045 * (1.0 - smoothstep(0.06, 0.32, mv_lum(rc))) / max(mv_lum(rc), 0.03);
 		// (warm and cool zones, and a buttress of rusty stone here and there)
-		rc *= mix(vec3(1.05, 1.0, 0.9), vec3(0.95, 1.0, 1.06), smoothstep(0.36, 0.64, 0.8 * zA.b + 0.2 * th));
+		rc *= mix(vec3(1.08, 1.0, 0.88), vec3(0.91, 0.985, 1.09), smoothstep(-0.16, 0.16, wash.r + 0.12 * (th - 0.5)));
 		rc *= mix(vec3(1.0), vec3(1.06, 0.93, 0.76), 0.6 * step(0.72, fract(th * 5.3)) * steep * (1.0 - clay));
 		rc *= tint * (1.0 + 0.32 * fr.tone) * (1.0 + 0.12 * led);
 		float plain = mv_lum(rc) / (1.0 + 0.32 * fr.tone);   // the stone's own value
@@ -849,8 +935,8 @@ void fragment() {
 		// (near by a face's edge is worn and the joints are thinner)
 		float near = close_by ? 1.0 - smoothstep(0.03, 0.09, aa) : 0.0;
 		rc *= 1.0 + 0.24 * (tr_h21(vec2(floor(sy), 7.7)) - 0.5) * runs * smoothstep(0.52, 0.72, zA.a) * (1.0 - smoothstep(0.35, 1.1, aa / big));
-		rc *= 1.0 + 0.4 * dot(wash.rg, vec2(0.6, 0.5)) * (1.0 - smoothstep(3.5, 5.5, step_k));
-		rc *= 1.0 + dab * vec3(0.07, 0.055, 0.025) * (1.0 - 0.2 * near);
+		rc *= 1.0 + 0.55 * dot(wash.rg, vec2(0.6, 0.5)) * (1.0 - smoothstep(3.5, 5.5, step_k));
+		rc *= 1.0 + dab * vec3(0.10, 0.08, 0.045) * (1.0 - 0.2 * near);
 		fr.joint *= 1.0 - 0.45 * near;
 		rc *= 1.0 - fr.joint * (0.5 + 0.5 * sty.z);
 		rc *= 1.0 + 0.3 * fr.lip * smoothstep(0.38, 0.52, zf);
@@ -863,7 +949,7 @@ void fragment() {
 			rc = mix(rc, vec3(0.13, 0.135, 0.16), 0.62 * sty.y * runs * flint * smoothstep(0.4, 0.48, zA.a));
 		}
 		// weathered tops: what faces the sky and the landforms' crowns (v_col.g) bleach a little
-		float wtop = clamp(smoothstep(0.1, 0.42, lay.y) * 0.55 + (1.0 - v_col.g) * 0.8, 0.0, 1.0);
+		float wtop = clamp(smoothstep(0.1, 0.42, lay.y + 0.7 * stroke_k + 0.3 * (zf - 0.5)) * 0.55 * (1.0 - 0.6 * steep) + (1.0 - kind.g) * 0.8, 0.0, 1.0);
 		rc *= mix(vec3(1.0), vec3(1.12, 1.1, 1.05), wtop);
 		vec3 rn;
 		if (top) {
@@ -871,26 +957,44 @@ void fragment() {
 		} else {
 			float az = atan(wn.z, wn.x);
 			// (a wall turns in steps of 40 deg, every buttress on its own side of them)
-			az = mix(az, (floor(az / 0.698 + fr.part) + 0.5 - fr.part) * 0.698, 0.6 * steep) + 0.85 * fr.tilt.x * (1.0 - 0.6 * talus);
+			az = mix(az, (floor(az / 0.698 + fr.part) + 0.5 - fr.part) * 0.698, 0.25 * steep * (1.0 - hewn)) + 0.85 * fr.tilt.x * (1.0 - 0.6 * talus);
 			float ny = clamp(wn.y + 2.0 * fr.tilt.y * (1.0 - 0.6 * talus) + 0.6 * led - 0.2 * foot, -0.6, 0.93);
 			rn = vec3(cos(az), 0.0, sin(az)) * sqrt(1.0 - ny * ny) + vec3(0.0, ny, 0.0);
 		}
 		rn = normalize(mix(rn, v_wn, 0.85 * clay));
+		rn = normalize(rn + (side && !top ? vec3(0.0, 0.0, crust.y) : vec3(crust.y, 0.0, 0.0)) + (top ? vec3(0.0, 0.0, crust.z) : vec3(0.0, crust.z, 0.0)));
 		// the painter's light: whatever the hour, a facet turned to the sun's side of its wall is pale and warm, one turned
 		// from it deep and cool, so the planes read under a frontal sun and in the wall's own shade
 		float relief = dot(rn - wn, mv_fog.xyz) * (1.0 + 1.4 * near);
-		vec3 lee = mix(vec3(0.92, 0.95, 1.0), vec3(0.61, 0.69, 0.9), smoothstep(-0.05, 0.3, dot(rn, mv_fog.xyz)));
-		rc *= mix(lee, vec3(1.18, 1.08, 0.95), smoothstep(-0.42, 0.34, relief));
-		rc *= max(1.0, 0.44 * plain / max(mv_lum(rc), 1e-3));   // (where foot, stain and lee meet it stays stone, no black hole)
+		vec3 lee = mix(vec3(0.94, 0.97, 1.0), vec3(0.74, 0.80, 0.94), smoothstep(-0.05, 0.3, dot(rn, mv_fog.xyz)));
+		rc *= mix(lee, vec3(1.15, 1.07, 0.96), smoothstep(-0.42, 0.34, relief));
+		// (the corners behind a pillar and the cracks in it: v_col.a. High up the stone is paler and colder, at the foot warm)
+		rc *= mix(vec3(1.0), vec3(0.52, 0.53, 0.62), hewn * (1.0 - kind.a));
+		crack = hewn * smoothstep(0.45, 0.9, 1.0 - kind.a);
+		rc *= mix(vec3(1.05, 1.01, 0.94), vec3(0.94, 0.99, 1.09), smoothstep(90.0, 420.0, v_wp.y));
+		// (where foot, stain and lee meet it stays stone, no black hole; the dark stone of the lakes and gorges, too)
+		rc *= max(1.0, max(0.55 * plain, 0.10) / max(mv_lum(rc), 1e-3));
+		rc = mix(rc, mv_lum(rc) * vec3(0.42, 0.38, 0.46), 0.9 * basalt);   // (the last lava: the one stone that is all but black)
+		rc *= 1.0 - 0.5 * post;
 		// grass and moss on the ledges and on what lies flat, little above the tree line
 		float high = smoothstep(175.0, 235.0, v_wp.y + (zA.r - 0.5) * 50.0);
 		float green = max(led * smoothstep(0.38, 0.54, zA.a - 0.17 + 0.12 * sty.w), smoothstep(0.55, 0.7, lay.y + 0.35 * fr.tilt.y + 0.45 * (zA.g - 0.42) + 0.4 * (zA.a - 0.67) + 0.5 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));
 		// (here and there a garden hangs a few metres down from a ledge)
 		green = max(green, 0.7 * wide * smoothstep(0.5, 0.62, zA.b + 0.12 * sty.w) * (1.0 - smoothstep(1.0, 6.5, head + 5.0 * (0.5 - zB.g))));
 		green *= (1.0 - high) * (1.0 - max(outcrop, shelf) * 0.85) * smoothstep(5.0, 13.0, h) * (1.0 - 0.8 * talus);
-		if (green + 0.9 * stroke_k > 0.42) {
+		green *= 1.0 - 0.94 * clay;      // (hardly a blade holds on it, and none in the hard outline of a plane)
+		// (what tears its rim: the wall's own strokes, which run down it; near by, on a slope one can stand on, round cushions,
+		// or the slope looks smeared)
+		float fray = mix(stroke_k, dot(zB - 0.5, vec4(0.25, 0.55, 0.5, 0.3)), near * (1.0 - steep));
+		if (green + 0.9 * fray > 0.42) {
 			vec4 land_b = tr_land(lu, 2.0, home);
-			green = smoothstep(0.42, 0.58, green * smoothstep(0.5, 0.66, land_b.a) + 0.9 * stroke_k);   // (none on ash)
+			// (none on ash; near by its rim is an edge, not a mist, and it throws a little shade on the stone)
+			float ge = mix(0.015, 0.08, smoothstep(0.004, 0.05, aa)), gk = green * smoothstep(0.5, 0.66, land_b.a) + 0.9 * fray;
+			if (close_by && aa < 0.035)     // (single tufts)
+				gk += 0.34 * (1.0 - smoothstep(0.012, 0.035, aa)) * dot(textureLod(look_noise, q / 0.8, amip - log2(0.8)) - 0.5, vec4(0.5, 0.7, 0.6, 0.4));
+			green = smoothstep(0.5 - ge, 0.5 + ge, gk);
+			rc *= 1.0 - 0.4 * near * smoothstep(0.33, 0.5, gk) * (1.0 - green);
+			float lip = 1.0 + 0.24 * near * smoothstep(0.66, 0.5, gk);
 			vec3 turf = c;
 			if (bare_rock) {   // on a ledge grows what the land round the wall does
 				float m3 = tr_noise(ground_noise, xz, 9.1, 0.0, mip).r, m4 = tr_noise(ground_noise, xz, 23.0, 0.45, mip).g, sunk = smoothstep(0.12, 0.5, px);
@@ -901,7 +1005,7 @@ void fragment() {
 			vec3 leaves = vec3(1.0);
 			if (has_lawn_tex && green * near > 0.01)
 				leaves = mix(leaves, textureGrad(lawn_tiles, vec3(q / 2.4, 4.0), vec2(aa / 2.4, 0.0), vec2(0.0, aa / 2.4)).rgb * 2.0, near);
-			rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), turf * 0.85, 0.35 + 0.4 * lay.y) * leaves * (0.8 + 0.4 * zB.r + 1.4 * stroke_k * (1.0 - 0.6 * near)), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
+			rc = mix(rc, mix(ROCK_MOSS * vec3(0.95, 0.72, 0.6), turf * 0.85, 0.35 + 0.4 * lay.y) * leaves * lip * (0.8 + 0.4 * zB.r + 1.4 * fray * (1.0 - 0.6 * near)), green * (0.78 + 0.16 * smoothstep(0.44, 0.56, zf)));
 		} else {
 			green = 0.0;
 		}
@@ -909,6 +1013,13 @@ void fragment() {
 		float wetb = (1.0 - smoothstep(-0.2, 0.2, h - 1.3 - 2.6 * zB.b - 0.9 * stroke_k)) * smoothstep(-1.4, -0.3, h) * smoothstep(20.0, 45.0, f.b);
 		rc *= mix(vec3(1.0), mix(vec3(0.8, 0.85, 0.95), vec3(0.42, 0.47, 0.5), smoothstep(0.03, 0.2, mv_lum(rc))), wetb);   // (dark stone loses less by it)
 		rc = mix(rc, vec3(0.11, 0.13, 0.08), 0.5 * (1.0 - smoothstep(-0.2, 0.6, h)) * smoothstep(-2.5, -0.5, h));
+		// a wall that stands in a river: dark and wet a hand's breadth to a metre up, moss in its joints above that
+		if (close_by && steep > 0.5 && h < 9.0 && f.b < 45.0) {
+			float soaked = (1.0 - smoothstep(-0.12, 0.12, h - 0.5 - 1.1 * zB.b - 0.8 * stroke_k)) * smoothstep(0.5, 0.8, steep);
+			rc *= mix(vec3(1.0), vec3(0.6, 0.65, 0.7), soaked);
+			float seams = clamp(1.6 * fr.joint + 0.5 * fr.rim * smoothstep(0.5, 0.62, zB.g), 0.0, 1.0) * smoothstep(0.42, 0.6, zA.b + 0.25) * (1.0 - smoothstep(4.0, 9.0, h)) * (1.0 - soaked);
+			rc = mix(rc, ROCK_MOSS * (0.7 + 0.9 * zB.r), 0.8 * seams * near);
+		}
 		// the rock a fall runs down: dark and wet (so the white sheet reads against it)
 		float wetf = 0.0;
 		for (int i = 0; i < map_wet_n; i++) {
@@ -918,20 +1029,26 @@ void fragment() {
 		}
 		rc = mix(rc, rc * vec3(0.4, 0.43, 0.42), wetf * 0.85);
 		// hanging roots and vines under the floating isles (v_col.r)
-		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.42, 0.58, zf)), 1.0 - v_col.r);
-		rc *= mix(1.0, 0.62 + 0.47 * v_col.a, outcrop);
+		rc = mix(rc, mix(vec3(0.17, 0.11, 0.06), vec3(0.11, 0.25, 0.05), smoothstep(0.42, 0.58, zf)), 1.0 - kind.r);
+		rc *= mix(1.0, 0.62 + 0.47 * kind.a, outcrop);
 		// loose stones where it lies no steeper than they do
-		float loose = on_ground * (1.0 - smoothstep(0.24, 0.34, slope)) * (1.0 - 0.9 * green);
+		float loose = on_ground * (1.0 - smoothstep(0.28, 0.42, slope)) * (1.0 - 0.9 * green);
+		loose *= 1.0 - clay;
 		if (loose > 0.02) {
-			vec4 of = vec4(rc * 1.45, 1.0);
-			rc = tr_shingle(rc, xz + 3.1, 1.3, 0.45, loose, px, mip, of);
-			rc = tr_shingle(rc, xz, 0.5, 0.3, loose, px, mip, of);
+			vec4 of = vec4(rc * mix(1.45, 1.3, scr), 1.0);   // (on a talus they lie close, all sizes of them, in grit)
+			rc *= 1.0 - 0.14 * scr * loose;
+			if (close_by) rc *= 1.0 + 0.9 * loose * (1.0 - smoothstep(0.05, 0.16, px)) * dot(textureLod(look_noise, xz / 1.7, amip - log2(1.7)) - 0.5, vec4(0.2, 0.4, 0.5, 0.5));
+			if (close_by) rc = tr_shingle(rc, q + 5.7, 3.3, 0.2 + 0.4 * scr, loose, px, mip, of);
+			rc = tr_shingle(rc, q + 3.1, 1.3, 0.45 + 0.35 * scr, loose, px, mip, of);
+			rc = tr_shingle(rc, q, 0.5, 0.3 + 0.2 * scr, loose, px, mip, of);
 		}
 		rock_ao = (1.0 - 0.45 * fr.joint) * (1.0 - 0.4 * foot) * (1.0 - 0.3 * smoothstep(0.0, -0.5, rn.y));
 		rock_n = (rn - v_wn) * rock;
 		off_wall = wn * (steep * on_ground * rock * (1.0 - clay));
+		moss_k = green;
 		c = mix(c, rc, rock);
 	}
+	c *= 1.0 + (hem < 0.0 ? 0.36 : 0.22) * hem;
 	vec3 aw = v_wn * v_wn;       // which way it faces: x, the sky, z
 	aw *= aw;
 	aw /= aw.x + aw.y + aw.z + 1e-5;
@@ -945,50 +1062,22 @@ void fragment() {
 		float above = smoothstep(line - 19.0, line + 8.0, h) * zr;
 		if (above + mask > 0.0) {
 			float lain = mask * smoothstep(0.08, 0.26, v_wn.y) * zr;
-			// Wind scour exposes the ribs. Snow stays in vertical gullies and
-			// runs much lower on shelves than on the steep, sun-facing fins.
-			// (from afar the same at many times the size, or it breaks into dashes)
-			float afar = smoothstep(0.5, 1.2, face_px);
-			vec4 flake = vec4(0.0);
-			if (afar < 1.0) flake = (1.0 - afar) * tr_face(look_noise, v_wp, aw, vec2(0.103, 0.026), wp_dx, wp_dy);
-			if (afar > 0.0) flake += afar * tr_face(look_noise, v_wp, aw, vec2(0.0075, 0.0031), wp_dx, wp_dy);
-			float gust = dot(v_wn.xz, vec2(0.094,-0.084));
-			float chute = (flake.r - 0.5) * 0.49 + (g1 - 0.5) * 0.23 + (n2 - 0.5) * 0.09;
-			float crest = smoothstep(line - 4.0, line + 85.0, h);
-			float ledge = smoothstep(0.31, 0.44, v_wn.y + chute + gust + 0.14 * crest);
-			float glacial = above * ledge;
-			// Dark fractured ribs between wind-packed cornices. The highest
-			// point still carries snow on top, not down every exposed face.
-			float shelf = smoothstep(0.18,0.52,v_wn.y + chute + gust);
-			float cuts = sin(dot(xz,vec2(0.65,-0.49)) + h*0.38 + flake.r*5.2) * (1.0 - smoothstep(0.5, 1.6, face_px));   // (7 m apart: a net from afar)
-			float scour = smoothstep(-0.72,0.22,cuts+0.58*gust) * (1.0-shelf);
-			glacial *= 1.0 - 0.94*scour;
-			lain *= 1.0 - 0.72*scour;
-			float strata = smoothstep(0.33,0.69,flake.g+0.21*(flake.a-0.5)+0.127*cuts);
-			float wall = above * (1.0 - smoothstep(0.31,0.71,v_wn.y));
-			vec3 shale = mix(vec3(0.083,0.123,0.21),vec3(0.32,0.36,0.47),strata);
-			c = mix(c,shale*(0.76+0.38*flake.b),wall*(0.62+0.28*scour));
-			// Broken dipping seams and finer wind-driven rime. Only sample at
-			// walking distance on the upper headwall.
-			if (close_by && above > 0.02 && dist < 104.0) {
-				vec4 grain = tr_face(look_noise, v_wp, aw, vec2(0.41,0.23), wp_dx, wp_dy);
-				float near_k = above * (1.0-smoothstep(38.0,104.0,dist)) * (1.0-smoothstep(0.037,0.133,face_px));
-				float joint = abs(fract(0.47*flake.g+0.124*grain.g+0.089*h+dot(xz,vec2(-0.19,0.23)))-0.5);
-				float seam = (1.0-smoothstep(0.002,0.026,joint))*smoothstep(0.21,0.49,grain.r);
-				c *= 1.0 + near_k*(0.19*(grain.g-0.5) - 0.28*seam);
-				rock_n += (grain.rgg-0.5)*0.099*near_k;
-				glacial *= 1.0-0.24*wall*near_k*smoothstep(0.46,0.61,grain.r);
-			}
-			// At mountain scale the smaller ledges merge into snowfields.
-			// Keep the vertical ribs visible through the snow, even from the shore.
+			// Snow lies on what looks at the sky: ledges, heads and gullies, and up the crown on ever steeper faces. Its shapes
+			// are the mountain's (some 100 m of drift, longer down the fall line than across), its rim is torn by the brush:
+			// nothing in it is so small that the wall turns to cloth from afar.
+			vec4 drift = tr_face(look_noise, v_wp, aw, vec2(0.0083, 0.0034), wp_dx, wp_dy);
+			float gust = dot(v_wn.xz, vec2(0.094, -0.084));
 			float crown = smoothstep(line + 18.0, line + 438.0, h + 135.0 * (g2 - 0.5)) * zr;
-			float fold = clamp(v_wn.y + 0.41 * (g1 - 0.45) + 0.21 * gust + 0.09 * chute, -0.1, 1.0);
-			float pack = crown * smoothstep(0.04, 0.31, fold + 0.13 * crown);
-			map_snow_k = max(max(lain, glacial), pack);
-			map_snow_k = smoothstep(0.28, 0.72, map_snow_k + 1.3 * torn * step(0.02, map_snow_k));
-			vec3 ice = mix(vec3(0.42,0.68,0.9), vec3(0.94,0.98,1.0), smoothstep(0.06,0.52,v_wn.y + 0.22 * crest + chute));
-			ice = mix(ice*vec3(0.57,0.73,0.97), ice, smoothstep(0.08,0.67,v_wn.y+0.23+chute-scour*0.31));
-			c = mix(c, ice * (0.91 + 0.13 * flake.b), map_snow_k);
+			float lies = 1.35 * v_wn.y - 0.06 + 0.55 * (drift.r - 0.5) + 0.25 * (g1 - 0.45) + gust + 0.46 * crown;
+			map_snow_k = max(above * smoothstep(0.36, 0.45, lies), lain * smoothstep(0.1, 0.26, lies));
+			map_snow_k = smoothstep(0.3, 0.7, map_snow_k + 1.1 * torn * step(0.02, map_snow_k) * step(map_snow_k, 0.98));
+			// the bare stone between is colder up here, faces and joints stay; a dusting greys what leans back a little
+			float wall = above * (1.0 - smoothstep(0.31, 0.71, v_wn.y));
+			c = mix(c, mix(c, vec3(mv_lum(c)), 0.6) * vec3(0.46, 0.57, 0.80), 0.9 * wall);
+			c = mix(c, vec3(0.58, 0.67, 0.82), 0.3 * above * smoothstep(0.2, 0.45, lies) * smoothstep(0.45, 0.65, drift.g + 0.8 * torn));
+			// (blue where it lies steep or in a hollow, white on the crowns of the drifts)
+			vec3 cover = mix(vec3(0.60, 0.74, 0.94), vec3(0.95, 0.98, 1.0), smoothstep(0.1, 0.62, v_wn.y + 0.5 * (drift.b - 0.45) + 0.1 * crown));
+			c = mix(c, cover, map_snow_k);
 			rock_n *= 1.0 - map_snow_k;
 		}
 	}
@@ -1019,7 +1108,10 @@ void fragment() {
 		* smoothstep(-1.5, 0.0, h) * (1.0 - bare) * (1.0 - map_snow_k) * (1.0 - bald);
 	c *= mix(1.0, 0.55 + 0.45 * dn_acc.b, 0.5 * LAWN_DETAIL * det_dry * grassy);
 	v_lawn = grassy;
-	v_rock = vec3(rock * (1.0 - map_snow_k), mix(1.0, rock_ao, rock), length(off_wall));
+	// (turf on a ledge has turf's shade; clay is one stuff, whether it lies as soil or stands as a wall, and the fire
+	// mountain's cinder and black soil take the sky's light in its shade as its stone does)
+	float stony = mix(rock * (1.0 - 0.7 * moss_k) * (1.0 - 0.55 * basalt), 0.7, max(clay, ash * (1.0 - rock) * (1.0 - 0.6 * wood)));
+	v_rock = vec4(stony * (1.0 - map_snow_k), mix(1.0, rock_ao, rock), length(off_wall), crack);
 	// (deep under tall grass, thin where a land's short tufts leave the ground in the light)
 	if (close_by && dist < 32.0)
 		c *= mix(vec3(1.0), mix(mix(ROOT_SHADE, ROOT_SHADE_GREY, mv_sky.z), vec3(1.0), smoothstep(3.0, 32.0, dist)), grassy * mix(0.45, 1.0, smoothstep(0.24, 0.44, stand)));
@@ -1052,8 +1144,9 @@ void fragment() {
 			float thin = 0.72 - 0.46 * share, k = 0.9 * smoothstep(thin - aa, thin + aa, 0.45 * heads.b + 0.3 * heads.a + 0.25 * heads.g);
 			clumps = 0.38 * n3 + 0.32 * n4 + 0.3 * heads.r;
 			thin = 0.66 - 0.24 * drift.x - 0.35 * stroke;
-			aa = 0.04 + 0.08 * smoothstep(0.5, 4.0, px);
-			k = mix(k, 0.55 * smoothstep(thin - aa, thin + aa, clumps) * smoothstep(0.0, 0.12, drift.x), wash);
+			float hazy = smoothstep(0.08, 0.5, px);   // (from a hill away: broad and soft, or the slope wears a camouflage)
+			aa = 0.05 + 0.24 * hazy;
+			k = mix(k, mix(0.55, 0.3, hazy) * smoothstep(thin - aa, thin + aa, clumps) * smoothstep(0.0, mix(0.12, 0.8, hazy), drift.x), wash);
 			vec3 petal = mix(fa.rgb, tr_land(lu, 7.0, 0.0).rgb, mix(step(heads.r, drift.y), drift.y, max(wash, 0.4)));
 			petal *= petal;
 			petal = mix(vec3(mv_lum(petal)), petal, mix(1.0, 0.85, wash));
@@ -1147,6 +1240,7 @@ void fragment() {
 #endif
 	// (shadows are looked up 3 m in front of a cliff, or the grid's flutes stripe it with their own)
 	v_wall = (VIEW_MATRIX * vec4(off_wall, 0.0)).xyz;
+	v_face = (VIEW_MATRIX * vec4(face_n, 0.0)).xyz;
 	v_round = max(max(clay, dune), ice);
 	LIGHT_VERTEX = VERTEX + 3.0 * v_wall;
 	vec3 vd = normalize(v_wp - cam);
@@ -1176,12 +1270,14 @@ void light() {
 	vec3 N = normalize(v_n), L = LIGHT, V = VIEW;
 	float ndl = dot(N, L);
 	if (LIGHT_IS_DIRECTIONAL) {
+		// a painted plane takes part of its light by the way the stone really faces: turned from the sun it is a tone, not a hole
+		ndl = mix(ndl, dot(normalize(v_face), L), 0.42 * v_rock.x);
 		// where the sun grazes a cliff the flutes' shadows run far along it: there the wall's own facing decides
 		float facing = dot(v_wall, L) / max(v_rock.z, 0.01);
 		float sh = mix(ATTENUATION, smoothstep(-0.3, -0.02, facing), v_rock.z * (1.0 - smoothstep(0.2, 0.5, facing)))
 			* mv_cloud_shadow(look_noise, v_wp);
 		// (on a round slope the grid's triangles would show where the sun leaves it: there it fades out before they shadow each other)
-		sh *= mix(1.0, smoothstep(0.0, 0.22, ndl), v_round);
+		sh *= mix(1.0, smoothstep(0.0, 0.22, ndl), v_round) * (1.0 - 0.85 * v_rock.w);   // (no sun runs down inside a crack: it would be a bright string)
 		float lit = smoothstep(-0.03 - 0.09 * v_rock.x, 0.09 + 0.2 * v_rock.x, ndl) * sh;   // (rock has faces in half light)
 		float soft = clamp((ndl + 0.4) / 1.4, 0.0, 1.0);
 		float inc = clamp(ndl, 0.0, 1.0);
@@ -1198,14 +1294,17 @@ void light() {
 		// shadow reads as cool shaded grass rather than a flat green (its albedo has no blue for the sky fill to tint)
 		float shade = (1.0 - lit) * v_lawn;
 		float drift = shade > 0.0 ? texture(look_noise, v_wp.xz * 0.09 + 0.17).g : 0.5;
-		// rock out of the sun still turns: the faces on the sun's side take more of the bright air, the ones away less
+		// rock out of the sun still turns: the faces on the sun's side take more of the bright air, the ones away less. Dark
+		// stone is lifted more than pale: a gorge stays cool and clear, and a shadow on chalk is no pane of glass
 		float turn = dot(nw.xz, normalize(mv_sun_dir.xz + 1e-4)) * (1.0 - lit) * v_rock.x;
+		// (red sandstone and the painted beds keep more of their colour there than grey stone does of its own)
+		float vivid = smoothstep(0.35, 0.8, 1.0 - min(ALBEDO.r, min(ALBEDO.g, ALBEDO.b)) / max(max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b)), 0.02));
 		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * (1.0 - shade * (0.12 - (drift - 0.5) * 0.3))
-			* mix(vec3(1.0), vec3(1.65, 1.62, 1.69), (1.0 - lit) * v_rock.x) * (1.0 + 0.45 * turn) * v_rock.y / PI
-			* mix(vec3(1.0), dot(ALBEDO, vec3(0.3, 0.5, 0.2)) * vec3(0.92, 0.975, 1.12) / max(ALBEDO, vec3(0.03)), (1.0 - lit) * mix(0.2 * (1.0 - min(v_lawn, 1.0)), 0.4, v_rock.x));
+			* mix(vec3(1.0), mix(vec3(4.0, 4.0, 4.1), vec3(1.66, 1.66, 1.78), smoothstep(0.05, 0.42, mv_lum(ALBEDO))), (1.0 - lit) * v_rock.x) * (1.0 + 0.45 * turn) * v_rock.y / PI
+			* mix(vec3(1.0), dot(ALBEDO, vec3(0.3, 0.5, 0.2)) * vec3(0.92, 0.975, 1.12) / max(ALBEDO, vec3(0.03)), (1.0 - lit) * mix(0.2 * (1.0 - min(v_lawn, 1.0)), mix(0.52, 0.26, vivid), v_rock.x));
 		SPECULAR_LIGHT += mv_hemi_sky * vec3(0.44, 0.81, 0.68) * (0.026 + 0.046 * drift) * shade / PI;
 		// (and on rock and bare ground, the darker the more: black cinder in the shade is no hole in the picture)
-		SPECULAR_LIGHT += mv_hemi_sky * vec3(1.0, 0.82, 0.95) * mix(0.09, 0.02, smoothstep(0.02, 0.14, mv_lum(ALBEDO))) * (1.0 - lit) * (1.0 - min(v_lawn, 1.0)) * mix(1.0, v_rock.y, v_rock.x) / PI;
+		SPECULAR_LIGHT += mv_hemi_sky * vec3(1.0, 0.82, 0.95) * mix(0.13, 0.03, smoothstep(0.02, 0.2, mv_lum(ALBEDO))) * (1.0 - lit) * (1.0 - min(v_lawn, 1.0)) * mix(1.0, v_rock.y, v_rock.x) / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 #endif

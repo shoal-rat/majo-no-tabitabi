@@ -36,6 +36,7 @@ var _axles: Array = []         # [hub (Vector3), radius, speed]
 var _hand: Array = []          # the hand wheels: [node, angle, angle to reach]
 var _stair := PackedVector3Array()   # the stair's line every metre
 var _dams: Array = []          # one a crossing: its deck, a point every half metre
+var _open: Array = []          # and for each the path beyond its two ends, where that lies on the meadow
 var _dammed: Dictionary = {}   # square metre -> how far from the middle of a dam
 var _turn := 0.0
 var _star := Vector4.ZERO      # the evening star: where it stands in the west, how bright
@@ -381,16 +382,15 @@ func _lay_dams() -> void:
 				var off := pts[i] - Vector2(isle[0], isle[1])
 				if off.length() < 3.6:
 					pts[i] += off.normalized() * (3.6 - off.length())
-		var run := PackedVector2Array()
-		for p in _every(pts):
-			if p.y > STAIR_A.y and p.y < STAIR_B.y and absf(p.x - _stair_at(p.y).x) < WIDE * 0.5 + 0.34:
-				run.clear()                                    # (so far it was the stair, or ran along beside it)
-			elif T.w_at(p.x, p.y) > 0.06 and p.distance_to(Vector2(tea.x, tea.z)) > 4.0:
-				run.append(p)
-			else:
-				_lay_dam(run)
-				run.clear()
-		_lay_dam(run)
+		var line := _every(pts)
+		var first := 0
+		for i in line.size() + 1:
+			var p := line[mini(i, line.size() - 1)]
+			if i < line.size() and p.y > STAIR_A.y and p.y < STAIR_B.y and absf(p.x - _stair_at(p.y).x) < WIDE * 0.5 + 0.34:
+				first = i + 1                                  # (so far it was the stair, or ran along beside it)
+			elif i == line.size() or T.w_at(p.x, p.y) <= 0.06 or p.distance_to(Vector2(tea.x, tea.z)) <= 4.0:
+				_lay_dam(line, first, i)
+				first = i + 1
 	var meet := []                                             # where two meet they have one height, and climb to it in good time
 	for a in _dams.size():
 		for b in a:
@@ -425,6 +425,22 @@ func _lay_dams() -> void:
 	for d in _dams.size():
 		for i in _dams[d].size():
 			_dams[d][i].y += 0.012 * d                         # (and do not flicker)
+		_dams[d] = _down_to(_dams[d], _open[d][1])
+		_dams[d].reverse()
+		_dams[d] = _down_to(_dams[d], _open[d][0])
+		_dams[d].reverse()
+
+
+## Where a dam comes out on the meadow it goes on along its path until it has climbed down to it.
+func _down_to(deck: PackedVector3Array, path: PackedVector2Array) -> PackedVector3Array:
+	var y := deck[-1].y
+	for p in path:
+		y -= CLIMB * 0.5
+		var flat_ := ground(p.x, p.y) + 0.05
+		deck.append(Vector3(p.x, maxf(y, flat_), p.y))
+		if y <= flat_:
+			break
+	return deck
 
 
 ## A line as points every half metre, its corners rounded; it ends where it did.
@@ -448,10 +464,15 @@ static func _every(pts: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-func _lay_dam(run: PackedVector2Array) -> void:
+func _lay_dam(line: PackedVector2Array, first: int, end: int) -> void:
+	var run := line.slice(first, end)
 	var n := run.size()
 	if n < 12:
 		return
+	# the path beyond each end, where it leaves the hill and not another dam or the stair: the next ten metres of it
+	var before := line.slice(maxi(0, first - 20), first) if first > 0 and T.w_at(line[first - 1].x, line[first - 1].y) <= 0.06 else PackedVector2Array()
+	before.reverse()
+	_open.append([before, line.slice(end, end + 20) if end < line.size() and T.w_at(line[end].x, line[end].y) <= 0.06 else PackedVector2Array()])
 	var y := PackedFloat32Array()
 	for i in n:
 		var side := (run[mini(i + 1, n - 1)] - run[maxi(i - 1, 0)]).normalized().orthogonal()
@@ -512,17 +533,32 @@ func _off_dam(x: float, z: float) -> float:
 	return _dammed.get(Vector2i(floori(x), floori(z)), INF)
 
 
-## Slabs between two strips of turf, faced with field stones down into the mud; where it climbs a slab lies on every step.
+## How far out the slabs reach on one hand of a dam (share of its half width): beyond that lies turf, a little wider here and
+## narrower there.
+static func _hem(u: float, d: int, hand: float) -> float:
+	return 0.70 + 0.075 * sin(u * 0.41 + d * 2.0 + hand * 1.3) + 0.045 * sin(u * 1.13 + hand * 2.0)
+
+
+## Which way a dam's right hand points at each of its points, as long as it is wide there.
+static func _hands(deck: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var n := deck.size() - 1
+	for q in n + 1:
+		var f := deck[mini(q + 1, n)] - deck[maxi(q - 1, 0)]
+		out.append(Vector3.UP.cross(Vector3(f.x, 0, f.z).normalized()) * DAM)
+	return out
+
+
+## Slabs between two strips of turf, faced with field stones down into the mud; where it climbs a slab lies on every step and
+## the turf runs up beside them.
 func _draw_dams(k) -> void:
 	for d: int in _dams.size():
 		var deck: PackedVector3Array = _dams[d]
 		var n := deck.size() - 1
-		var sides := PackedVector3Array()
-		for q in n + 1:
-			var f := deck[mini(q + 1, n)] - deck[maxi(q - 1, 0)]
-			sides.append(Vector3.UP.cross(Vector3(f.x, 0, f.z).normalized()) * DAM)
+		var sides := _hands(deck)
 		var a := deck[0]
 		var sa := sides[0]
+		var from := 0.0
 		var s := 0.0
 		var i := 0
 		while s < n:
@@ -536,27 +572,26 @@ func _draw_dams(k) -> void:
 			var b := Vector3(p.x, a.y, p.z)
 			var up := Vector3.UP * (p.y - a.y)
 			var tone: Color = Color("b9a68c").lightened(0.06 + 0.07 * sin(i * 2.3 + d))
-			var wide := 1.0 if long < 0.7 else 0.66 + 0.07 * sin(i * 3.1)      # a step, or a slab with turf beside it
-			k.face(a - sa * wide, a + sa * wide, b + sb * wide, b - sb * wide, tone, F.WORN)
-			k.face(b - sb, b + sb, b + sb + up, b - sb + up, tone.darkened(0.2), F.WORN)
+			var la := a - sa * _hem(from, d, -1.0)
+			var ra := a + sa * _hem(from, d, 1.0)
+			var lb := b - sb * _hem(u, d, -1.0)
+			var rb := b + sb * _hem(u, d, 1.0)
+			k.face(la, ra, rb, lb, tone, F.WORN)
+			k.face(lb, rb, rb + up, lb + up, tone.darkened(0.2), F.WORN)
 			for q: float in [-1.0, 1.0]:
 				var ea := a + sa * q
-				var eb := b + sb * q
-				var la := Vector3(ea.x, minf(ground(ea.x, ea.z), a.y) - 0.5, ea.z)
-				var lb := Vector3(eb.x, minf(ground(eb.x, eb.z), a.y) - 0.5, eb.z)
-				var turf := Color("86ab48").lightened(0.05 * sin(i * 1.9 + q))
-				if q > 0.0:
-					k.face(la, lb, eb, ea, F.SLATE_STONE, F.FIELD_STONE)
-					if wide < 1.0:
-						k.face(a + sa * wide, ea, eb, b + sb * wide, turf)
-				else:
-					k.face(lb, la, ea, eb, F.SLATE_STONE, F.FIELD_STONE)
-					if wide < 1.0:
-						k.face(ea, a - sa * wide, b - sb * wide, eb, turf)
-			if wide < 1.0 and i % 5 == 2:
-				k.flowers(b + sb * (0.86 if i % 2 else -0.86), 0.34, i + d * 7, Color("a58ee0") if i % 3 else F.CREAM)
+				var eb := b + sb * q + up
+				var fa := Vector3(ea.x, minf(ground(ea.x, ea.z), a.y) - 0.5, ea.z)
+				var fb := Vector3(eb.x, minf(ground(eb.x, eb.z), a.y) - 0.5, eb.z)
+				if q > 0.0: k.face(fa, fb, eb, ea, F.SLATE_STONE, F.FIELD_STONE)
+				else: k.face(fb, fa, ea, eb, F.SLATE_STONE, F.FIELD_STONE)
+				_turf(k, [ra if q > 0.0 else la, ea, sa.normalized() * q], [rb if q > 0.0 else lb, eb, sb.normalized() * q], q, from, u, d)
+			if i % 5 == 2 and up.y < 0.05:
+				var hand := 1.0 if i % 2 else -1.0
+				k.flowers(b + sb * hand * 0.88 + Vector3.UP * 0.03, 0.34, i + d * 7, Color("a58ee0") if i % 3 else F.CREAM)
 			a = p
 			sa = sb
+			from = u
 			i += 1
 		for q in range(24, n - 12, 84):                        # a lamp every forty metres
 			F.path_lamp(k, deck[q] + sides[q] * 0.82, 0.85)
@@ -570,6 +605,26 @@ func _draw_dams(k) -> void:
 			solid.append_array(PackedVector3Array([u - w, u + w, v + x, u - w, v + x, v - x,
 				u + w, u + w + low, v + x, v + x, u + w + low, v + x + low, u - w, v - x, u - w + low, v - x, v - x + low, u - w + low]))
 		solid_faces(solid)
+
+
+## One length of the turf beside the slabs, from a to b, each [its inner edge, its outer edge, the way out]: a low bolster that
+## hangs a hand over the stones.
+func _turf(k, a: Array, b: Array, hand: float, ua: float, ub: float, d: int) -> void:
+	var first: int = k._p.size()
+	for e: Array in [[a, ua], [b, ub]]:
+		var inner: Vector3 = e[0][0]
+		var edge: Vector3 = e[0][1]
+		var out: Vector3 = e[0][2]
+		var lush := 0.5 + 0.5 * sin(e[1] * 0.17 + d * 1.7 + hand) * cos(e[1] * 0.061 - hand)
+		var green := Color("8bad4a").lerp(Color("648f42"), lush)
+		var hang := 0.15 + 0.06 * sin(e[1] * 1.7 + hand) + 0.04 * sin(e[1] * 4.1)
+		k.point(inner + Vector3.DOWN * 0.03, (Vector3.UP - out * 0.5).normalized(), green.darkened(0.22), 0, 0.0)
+		k.point(inner.lerp(edge, 0.55) * Vector3(1, 0, 1) + Vector3.UP * (edge.y + 0.055), Vector3.UP, green.lightened(0.07), 0, 0.0)
+		k.point(edge + out * 0.025 + Vector3.UP * 0.005, (Vector3.UP + out).normalized(), green, 0, 0.0)
+		k.point(edge + out * 0.055 + Vector3.DOWN * hang, (out + Vector3.UP * 0.3).normalized(), green.darkened(0.30), 0, 0.0)
+	for q in 3:
+		var c := first + q
+		k._tri.append_array(PackedInt32Array([c, c + 1, c + 4, c + 1, c + 5, c + 4]) if hand > 0.0 else PackedInt32Array([c, c + 4, c + 1, c + 1, c + 4, c + 5]))
 
 
 ## The round at the top: a pool where the last flume ends, a paved ring, benches that look out over it all.
@@ -704,16 +759,16 @@ func _lamps(k) -> void:
 ## Rice and irises as plants, in rows along the banks, near her only.
 func _plant() -> void:
 	var rice = Kit.new()
-	for i in 5:
+	for i in 7:
 		var d: Vector3 = rice.radial(i * 2.4)
-		rice.leaf(Vector3.ZERO, d * 0.15 + Vector3.UP * (0.52 + 0.08 * sin(i * 3.0)), 0.036, Color("a9c84e") if i % 2 else Color("8db544"), d)
+		F.blade(rice, Vector3.ZERO, d * (0.12 + 0.05 * (i % 3)) + Vector3.UP * (0.50 + 0.09 * sin(i * 3.0)), 0.026, Color("a9c84e") if i % 2 else Color("8db544"), d)
 	var iris = Kit.new()
 	for i in 5:
 		var d: Vector3 = iris.radial(i * 2.4)
-		iris.leaf(Vector3.ZERO, d * 0.13 + Vector3.UP * (0.58 + 0.10 * sin(i * 2.0)), 0.042, Color("4f8f63"), d)
+		F.blade(iris, Vector3.ZERO, d * 0.13 + Vector3.UP * (0.58 + 0.10 * sin(i * 2.0)), 0.036, Color("4f8f63"), d)
 	for i in 2:
 		var c: Vector3 = Vector3(0.07 - 0.13 * i, 0.66 - 0.10 * i, 0.03 * i)
-		iris.beam(c * Vector3(0.4, 0, 0.4), c, 0.014, Color("4f8f63"), iris.GREEN)
+		F.blade(iris, c * Vector3(0.4, 0, 0.4), c * Vector3(0.6, 1, 0.6), 0.008, Color("4f8f63"))
 		for j in 3:
 			var d: Vector3 = iris.radial(j * TAU / 3.0 + i)
 			F.petal(iris, c, c + d * 0.15 - Vector3.UP * 0.05, 0.12, Color("8f78d2") if i else Color("a58ee0"))
@@ -751,22 +806,22 @@ func _plant() -> void:
 					continue
 				var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.25)), Vector3(x + rng.randf_range(-0.1, 0.1), y, z + rng.randf_range(-0.1, 0.1)))
 				(b if crop == 2 else a).append_array(row_of(xf))
-	var o := {"to": 58.0 if not low else 34.0, "cell": 36.0, "shadow": false}
+	var o := {"to": 58.0 if not low else 34.0, "cell": 44.0, "shadow": false}
 	sow("rice", rice.build(), a, o)
 	sow("iris", iris.build(), b, o)
 	# grass and flowers on the banks
 	var grass = Kit.new()
 	for i in 7:
 		var d: Vector3 = grass.radial(i * 2.4)
-		grass.leaf(d * 0.07 * (i % 3), d * (0.16 + 0.03 * (i % 4)) + Vector3.UP * (0.26 + 0.07 * sin(i * 3.0)), 0.028, Color("8fbe45") if i % 2 else Color("6fa23a"), d)
+		F.blade(grass, d * 0.07 * (i % 3), d * (0.16 + 0.03 * (i % 4)) + Vector3.UP * (0.26 + 0.07 * sin(i * 3.0)), 0.023, Color("97b84a") if i % 2 else Color("769c40"), d)
 	var bloom = Kit.new()
 	for i in 4:
 		var d: Vector3 = bloom.radial(i * 2.4)
-		bloom.leaf(Vector3.ZERO, d * 0.12 + Vector3.UP * 0.30, 0.03, Color("6fa23a"), d)
+		F.blade(bloom, Vector3.ZERO, d * 0.12 + Vector3.UP * 0.30, 0.024, Color("769c40"), d)
 	for i in 3:
 		var d: Vector3 = bloom.radial(i * 2.1 + 0.4)
 		var c: Vector3 = d * 0.10 + Vector3.UP * (0.42 - 0.05 * i)
-		bloom.beam(d * 0.02, c, 0.012, Color("6fa23a"), bloom.GREEN)
+		F.blade(bloom, d * 0.02, c - d * 0.02, 0.007, Color("769c40"))
 		for j in 4:
 			F.petal(bloom, c, c + bloom.radial(j * TAU / 4.0 + i) * 0.085 + Vector3.UP * 0.045, 0.075, Color("f6ecff"))
 	var ga := PackedFloat32Array()
@@ -781,7 +836,16 @@ func _plant() -> void:
 		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.5)), at)
 		var some := sin(p.x * 0.071 + q[2]) + sin(p.z * 0.083 - q[2] * 2.0)
 		(ba if some > 0.7 and rng.randf() < 0.5 else ga).append_array(row_of(xf))
-	var near_only := {"to": 46.0 if not low else 26.0, "cell": 32.0, "shadow": false}
+	for d in _dams.size():                                     # and on the dams' turf
+		var deck: PackedVector3Array = _dams[d]
+		var hands := _hands(deck)
+		for i in deck.size() * (3 if not low else 1):
+			var u := rng.randf() * (deck.size() - 1.001)
+			var hand := 1.0 if i % 2 else -1.0
+			var at := deck[int(u)].lerp(deck[int(u) + 1], u - int(u)) + hands[int(u)] * hand * rng.randf_range(_hem(u, d, hand) + 0.03, 1.02)
+			var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.45, 0.95)), at + Vector3.UP * 0.01)
+			(ba if rng.randf() < 0.06 else ga).append_array(row_of(xf))
+	var near_only := {"to": 46.0 if not low else 26.0, "cell": 40.0, "shadow": false}
 	sow("bank grass", grass.build(), ga, near_only)
 	sow("bank flowers", bloom.build(), ba, near_only)
 

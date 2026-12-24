@@ -5,7 +5,32 @@ extends RefCounted
 ## the binding and the seated fold. Nothing is re-meshed at runtime.
 const Fit := preload("res://actors/garment_fit.gd")
 const COUNT := 16
+# Where the travelling coat lies when she sits: for each cloth chain from front to back the way of its three joints (degrees round
+# from the front, FALL: down behind the seat) and how far under the seat's face the chain runs for its cloth to lie on it (m).
+const FALL := 999.0
+const ON_BENCH := [[50.0, 100.0, 150.0], [85.0, 170.0, FALL], [158.0, FALL, FALL], [FALL, FALL, FALL], [FALL, FALL, FALL]]
+const ON_GROUND := [[52.0, 74.0, 84.0], [72.0, 88.0, 95.0], [100.0, 108.0, 110.0], [140.0, 143.0, 145.0], [170.0, 171.0, 172.0]]
+const UNDER := [0.080, 0.095, 0.105]
+const OVER := [0.045, 0.045, 0.025, 0.0, 0.0]   # and how much higher its front lies at the first joint: on the skirt, not under it
+const SEAT := 0.123                       # m from her hips down to the board …
+const FLOOR := 0.107                      # … and to the ground
+# What her skirt falls over on the broom, in the frame of her hips, cruising and at full speed at once (two points, their radii): her
+# thighs, her hips and waist; what stops it: the branch she sits on, and her left arm behind her.
+const LEGS := [[Vector3(0.072, -0.038, -0.003), Vector3(0.085, -0.099, 0.322), 0.076, 0.060], [Vector3(-0.072, -0.038, -0.003), Vector3(-0.056, -0.052, 0.328), 0.076, 0.060],
+	[Vector3(0.072, -0.038, -0.003), Vector3(0.164, -0.116, 0.306), 0.076, 0.060], [Vector3(-0.072, -0.038, -0.003), Vector3(0.004, -0.039, 0.319), 0.076, 0.060],
+	[Vector3(-0.050, -0.012, -0.012), Vector3(0.050, -0.012, -0.012), 0.086, 0.086], [Vector3(-0.035, 0.055, -0.008), Vector3(0.035, 0.055, -0.008), 0.088, 0.088]]
+const STOPS := [[Vector3(0.409, -0.145, -0.119), Vector3(-0.671, -0.145, 0.274), 0.036, 0.036], [Vector3(0.305, -0.185, -0.243), Vector3(-0.508, -0.072, 0.562), 0.036, 0.036],
+	[Vector3(0.111, 0.105, -0.035), Vector3(0.142, -0.085, -0.094), 0.045, 0.045]]
+# What the coat goes round when she rolls: thighs, shins, hips (their radius, m), and how close it comes to them.
+const LIMBS := [0.078, 0.078, 0.060, 0.060, 0.100]
+const SNUG := 0.022
+const LAPPED := Vector2(0.45, 1.45)       # bend of the hips (rad) from which her skirt is on her way to lie in her lap, and where it does
+const WAYS := 48                          # round her
+const STRIDE := 0.012                     # m along the cloth
+const LONG := 36                          # steps
 var weight := 0.0
+var tumble := 0.0      # she rolls (0..1): nothing hangs, all of it stays closed round her legs
+var tucked := 0.0      # … and as far as her knees are up at her chest it lies in her lap (actor.gd lays the fold)
 var on_bench := false
 var on_ground := false
 var frame_time := 0.0
@@ -17,10 +42,14 @@ var _left := -1
 var _right := -1
 var _knee_l := -1
 var _knee_r := -1
+var _foot_l := -1
+var _foot_r := -1
 var _festival := false
 var _bones := PackedInt32Array()
 var _directions := PackedVector2Array()
 var _fold := PackedFloat32Array()
+var _coat: Array[PackedInt32Array] = []  # the chains of an open coat over the skirt, and their number from the front (< 0: her right)
+var _turn := PackedInt32Array()
 
 
 func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
@@ -29,6 +58,8 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 	_right = sk.find_bone("J_Bip_R_UpperLeg")
 	_knee_l = sk.find_bone("J_Bip_L_LowerLeg")
 	_knee_r = sk.find_bone("J_Bip_R_LowerLeg")
+	_foot_l = sk.find_bone("J_Bip_L_Foot")
+	_foot_r = sk.find_bone("J_Bip_R_Foot")
 	if _hip < 0 or _left < 0 or _right < 0 or _knee_l < 0 or _knee_r < 0 or not skirt.skin or not skirt.mesh is ArrayMesh:
 		return
 	var source := skirt.mesh as ArrayMesh
@@ -66,7 +97,10 @@ func install(sk: Skeleton3D, skirt: MeshInstance3D, festival: bool) -> void:
 					shape[field] = a[field].duplicate()
 			if s in pieces:
 				_rebind(a, skin, start, hp.origin)
-				_cut(a, shape, hp.origin.y, 6 if festival else (8 if s == 1 else 4), festival)
+				if festival:
+					_cut(a, shape, hp.origin.y, 6)
+				else:
+					_ride(a, shape, hp.origin, 8 if s == 1 else 4)
 			keys.append(shape)
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, keys)
 			mesh.surface_set_name(s, source.surface_get_name(s))
@@ -112,27 +146,108 @@ func _rebind(a: Array, skin: Skin, start: int, centre: Vector3) -> void:
 
 ## Leave the waistband with the torso. Fan the front over the two thighs,
 ## fall away on either side and fold the back up clear of the broom.
-func _cut(a: Array, shape: Array, y: float, count: int, festival: bool) -> void:
+func _cut(a: Array, shape: Array, y: float, count: int) -> void:
 	var rows := Fit._chart(a, count)
 	if rows.is_empty():
 		return
 	var v: PackedVector3Array = shape[Mesh.ARRAY_VERTEX]
-	var span := 0.158 if festival else 0.255
 	for i in v.size():
 		var p := v[i]
-		var t := maxf(0.0, (y + 0.075 - p.y) / span)
+		var t := maxf(0.0, (y + 0.075 - p.y) / 0.158)
 		if t <= 0.0:
 			continue
 		var d := Vector2(p.x, p.z).normalized()
 		var front := smoothstep(-0.15, 0.68, d.y)
-		var folds := cos(atan2(p.x, p.z) * (12.0 if festival else 16.0))
+		var folds := cos(atan2(p.x, p.z) * 12.0)
 		# The rear wrist comes closer to the seat under acceleration.
 		# Gather the left side into the waist, leaving the front spread.
 		var gather := smoothstep(0.26, 0.83, d.x) * (1.0 - smoothstep(0.02, 0.62, d.y))
 		var drop := lerpf(0.148, 0.046, front) + 0.005 * folds
 		v[i].y = y + 0.075 - t * (drop - gather * 0.064)
-		v[i].x += (d.x * (0.017 if festival else 0.006) + 0.011 * front - 0.060 * gather) * t
-		v[i].z += ((0.069 if festival else 0.096) * front + 0.012 * gather) * t
+		v[i].x += (d.x * 0.017 + 0.011 * front - 0.060 * gather) * t
+		v[i].z += (0.069 * front + 0.012 * gather) * t
+	Fit._refresh_frame(shape, rows)
+
+
+static func _near(p: Vector3, solids: Array) -> float:
+	var out := INF
+	for c: Array in solids:
+		var ab: Vector3 = c[1] - c[0]
+		var h := clampf((p - (c[0] as Vector3)).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		out = minf(out, p.distance_to(c[0] + ab * h) - lerpf(c[2], c[3], h))
+	return out
+
+
+## The travelling skirt on the broom: every column of its cloth goes down from the belt in its own upright plane, as steeply as her
+## body lets it, so the front lies on her thighs, the sides fall down over them and the back hangs behind the branch. Where the branch
+## or her arm is in the way the cloth is gathered above it.
+static var _ways: Array[PackedVector3Array] = []
+static var _reach := PackedFloat32Array()
+
+
+static func _fall() -> void:
+	for w in WAYS:
+		var th := TAU * w / WAYS
+		var e := Vector3(sin(th), 0.0, cos(th))
+		var p := Vector3(0.135 * e.x, 0.066, (0.108 if e.z > 0.0 else 0.100) * e.z - 0.004)
+		var way := PackedVector3Array([p])
+		var slope := deg_to_rad(-60.0)
+		var stop := -1.0
+		for k in LONG:
+			slope = maxf(-PI / 2, slope - 0.34)
+			var q := p
+			for j in 9:
+				q = p + (e * cos(slope) + Vector3.UP * sin(slope)) * STRIDE
+				var room := _near(q, LEGS) - 0.007
+				if room >= 0.0:
+					break
+				slope = minf(slope + maxf(0.06, -room / STRIDE * 0.7), 1.45)
+			if stop < 0.0 and _near(q, STOPS) < 0.0:
+				stop = k * STRIDE
+			p = q
+			way.append(p)
+		_ways.append(way)
+		_reach.append(maxf(stop, 0.085) if stop >= 0.0 else LONG * STRIDE)
+	# no column longer than its neighbours allow
+	var raw := _reach.duplicate()
+	for w in WAYS:
+		var least := PackedFloat32Array()
+		for j in [-1, 0, 1]:
+			least.append(minf(raw[posmod(w + j, WAYS)], minf(raw[posmod(w + j - 1, WAYS)], raw[(w + j + 1) % WAYS])))
+		_reach[w] = 0.25 * least[0] + 0.5 * least[1] + 0.25 * least[2]
+
+
+func _ride(a: Array, shape: Array, hip: Vector3, count: int) -> void:
+	var rows := Fit._chart(a, count)
+	if rows.is_empty():
+		return
+	if _ways.is_empty():
+		_fall()
+	var v: PackedVector3Array = shape[Mesh.ARRAY_VERTEX]
+	for row: Array in rows:
+		# how far the pleats stand out of the row's innermost line: on her lap they lie flat
+		var inner := INF
+		for i: int in row:
+			inner = minf(inner, Vector2(v[i].x, v[i].z).length())
+		for i: int in row:
+			var p := v[i] - hip
+			var along := (0.066 - p.y) * 1.095
+			if along <= 0.0:
+				continue
+			var at := fposmod(atan2(p.x, p.z), TAU) * WAYS / TAU
+			var w := int(at) % WAYS
+			var u := (w + 1) % WAYS
+			var f := at - int(at)
+			# in front it slides forward over her knees as she sits down
+			var s := minf(along / 0.32, 1.02) * minf(lerpf(_reach[w], _reach[u], f), 0.32 * (1.0 + 0.28 * smoothstep(0.55, 0.95, p.z / Vector2(p.x, p.z).length()))) / STRIDE
+			var k := mini(int(s), LONG - 1)
+			var here := _ways[w][k].lerp(_ways[w][k + 1], s - k)
+			var next := _ways[u][k].lerp(_ways[u][k + 1], s - k)
+			var down := (_ways[w][k + 1] - _ways[w][k]).lerp(_ways[u][k + 1] - _ways[u][k], f)
+			var face := down.cross(next - here).normalized()
+			var fold := (Vector2(v[i].x, v[i].z).length() - inner) * 0.36
+			var to := here.lerp(next, f) + face * (fold if face.dot(Vector3(p.x, 0.10, p.z)) > 0.0 else -fold)
+			v[i] = hip + p.lerp(to, smoothstep(0.0, 0.045, along))
 	Fit._refresh_frame(shape, rows)
 
 
@@ -157,13 +272,130 @@ func _floor_fold(sk: Skeleton3D) -> void:
 		var size := Vector3(1.0+0.18*back,lerpf(0.55+minf(d.y,0.0)*0.13,grow*1.17,front),lerpf(0.90,grow,front))
 		var drape := Basis(Vector3.RIGHT,-rot)*Basis.from_scale(size)
 		var tuck := pivot - drape*pivot
-		tuck.y += front*(0.132-0.017*side) + 0.013*back
+		tuck.y += front*((0.132 if _festival else 0.083)-0.017*side) + 0.013*back
 		tuck.x += d.x*0.024*front
 		sk.set_bone_pose(_bones[j],Transform3D(drape,tuck))
 
 
+## An open coat over this skirt.
+func over(sk: Skeleton3D) -> void:
+	var hip := sk.get_bone_global_rest(_hip).origin if _hip >= 0 else Vector3.ZERO
+	for ids in Actor.cloth_chains(sk, false):
+		var p := sk.get_bone_global_rest(ids[0]).origin - hip
+		if ids.size() == 3:
+			_coat.append(ids)
+			_turn.append((1 if p.x > 0.0 else -1) * (1 + clampi(roundi((rad_to_deg(atan2(absf(p.x), p.z)) - 18.0) / 36.0), 0, 4)))
+
+
+## She sits: her coat lies beside her on the seat and falls behind it, on the ground it lies round her. Hung from the waist it went
+## straight down through the board.
+func _spread(sk: Skeleton3D) -> void:
+	var hip := sk.get_bone_global_pose(_hip)
+	var ahead := Vector3(hip.basis.z.x, 0.0, hip.basis.z.z).normalized()
+	var aside := Vector3.UP.cross(ahead)
+	var way: Array = ON_GROUND if on_ground else ON_BENCH
+	var seat := hip.origin.y - (FLOOR if on_ground else SEAT)
+	for c in _coat.size():
+		var ids := _coat[c]
+		var hand := signf(_turn[c])
+		var row: Array = way[absi(_turn[c]) - 1]
+		var at := sk.get_bone_global_pose(ids[0]).origin
+		var up := Vector3.UP
+		for k in 3:
+			var rest := sk.get_bone_global_rest(ids[k])
+			var from := sk.get_bone_global_rest(ids[mini(k, 1)]).origin
+			var v := sk.get_bone_global_rest(ids[mini(k, 1) + 1]).origin - from
+			var length := v.length()
+			var to := Vector3.DOWN
+			var face := up
+			if row[k] == FALL:
+				to = (Vector3.DOWN - ahead * (0.34 if k == 0 else 0.08)).normalized()
+				face = -ahead
+			else:
+				var angle := deg_to_rad(row[k])
+				var out := aside * (sin(angle) * hand) + ahead * cos(angle)
+				var drop := clampf((at.y - (seat - UNDER[k] + (OVER[absi(_turn[c]) - 1] if k == 0 else 0.0))) / length, -0.6, 0.95)
+				to = out * sqrt(1.0 - drop * drop) - Vector3.UP * drop
+			# the cloth's face at rest is away from the middle, along the chain's own direction
+			var old := v / length
+			var skin := Vector3(from.x, 0.0, from.z - sk.get_bone_global_rest(_hip).origin.z)
+			skin = (skin - old * skin.dot(old)).normalized()
+			face = (face - to * face.dot(to)).normalized()
+			var turn := Basis(to, face, to.cross(face)) * Basis(old, skin, old.cross(skin)).transposed()
+			sk.set_bone_global_pose(ids[k], Transform3D(turn * rest.basis, at))
+			at += to * length
+			up = face
+
+
+## A roll: head over heels a skirt that hangs from the belt opens like a flower. Every pleat turns with the thigh it lies on and
+## closes on it; once the knees are up it is the fold of the broom, turned on with the thighs.
+func _close(sk: Skeleton3D) -> void:
+	var inv := sk.get_bone_global_pose(_hip).affine_inverse()
+	var left := _flex(inv, sk, _left, _knee_l)
+	var right := _flex(inv, sk, _right, _knee_r)
+	tucked = smoothstep(LAPPED.x, LAPPED.y, 0.5 * (left + right)) * tumble
+	var much := smoothstep(0.0, 1.0, tumble)
+	for j in COUNT:
+		var d := _directions[j]
+		var bend := lerpf(right, left, smoothstep(-0.49, 0.54, d.x))
+		var front := smoothstep(-0.30, 0.55, d.y)
+		# in front it lies in her lap; behind it is drawn tight over the seat and along under the thighs
+		var turn := lerpf(clampf(bend, -0.6, 0.9), lerpf(clampf(bend, -0.6, 1.45), maxf(0.0, bend - 1.38), front), weight)
+		var basis := Basis(Vector3.RIGHT, -turn) * Basis(Vector3(-d.y, 0.0, d.x), -0.31 * (1.0 - weight * front) * (0.35 + 0.65 * absf(d.y)))
+		var hinge := Vector3(0.0, -0.038, -0.003)
+		sk.set_bone_pose(_bones[j], sk.get_bone_pose(_bones[j]).interpolate_with(Transform3D(basis, hinge - basis * hinge), much))
+	if not _coat.is_empty():
+		_wrap(sk, much)
+
+
+static func _flex(inv: Transform3D, sk: Skeleton3D, hip: int, knee: int) -> float:
+	var d := inv * sk.get_bone_global_pose(knee).origin - inv * sk.get_bone_global_pose(hip).origin
+	return atan2(d.z, -d.y)
+
+
+## Her coat goes from the waist to the heels by the shortest way round her, whichever way is up.
+func _wrap(sk: Skeleton3D, much: float) -> void:
+	var hip := sk.get_bone_global_pose(_hip)
+	var side := hip.basis.x.normalized()
+	var ends: Array[Vector3] = []
+	for b in [_left, _knee_l, _foot_l, _right, _knee_r, _foot_r]:
+		ends.append(sk.get_bone_global_pose(b).origin)
+	var limbs := [[ends[0], ends[1]], [ends[3], ends[4]], [ends[1], ends[2]], [ends[4], ends[5]], [hip * Vector3(-0.05, -0.02, -0.01), hip * Vector3(0.05, -0.02, -0.01)]]
+	var heels := 0.5 * (ends[2] + ends[5])
+	var shin := (heels - 0.5 * (ends[1] + ends[4])).normalized()
+	var behind := shin.cross(side).normalized()
+	for ids: PackedInt32Array in _coat:
+		var root := sk.get_bone_global_rest(ids[0]).origin - sk.get_bone_global_rest(_hip).origin
+		var way := Vector2(root.x, root.z).normalized()
+		var goal := heels + side * (0.09 * way.x) + behind * (0.08 * way.y)
+		for k in ids.size():
+			var g := sk.get_bone_global_pose(ids[k])
+			var reach := sk.get_bone_rest(ids[mini(k + 1, ids.size() - 1)]).origin
+			var from := g.basis * reach
+			var length := from.length()
+			var to := g.origin + (goal - g.origin).normalized() * length
+			for i in 4:
+				for f: float in [1.0, 0.5]:
+					var q := g.origin.lerp(to, f)
+					for n in limbs.size():
+						var a: Vector3 = limbs[n][0]
+						var ab: Vector3 = limbs[n][1] - a
+						var near := a + ab * clampf((q - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+						var gap := q - near
+						var need: float = LIMBS[n] + SNUG - gap.length()
+						if need > 0.0:
+							to += (gap.normalized() if gap.length_squared() > 1e-8 else hip.basis.z) * (need / f)
+							to = g.origin + (to - g.origin).normalized() * length
+							q = g.origin.lerp(to, f)
+			var turn := Quaternion(from.normalized(), (to - g.origin).normalized())
+			g.basis = Basis(Quaternion.IDENTITY.slerp(turn, much)) * g.basis
+			sk.set_bone_global_pose(ids[k], g)
+
+
 func reset() -> void:
 	_fold.fill(0.0)
+	tumble = 0.0
+	tucked = 0.0
 	air = Vector3.ZERO
 	_wind = Vector3.ZERO
 
@@ -173,24 +405,39 @@ func reset() -> void:
 func drape(sk: Skeleton3D) -> void:
 	if _bones.is_empty():
 		return
-	if weight >= 0.99999:
+	_drape(sk)
+	if tumble > 0.001 and not _festival:
+		_close(sk)
+	else:
+		tucked = 0.0
+
+
+func _drape(sk: Skeleton3D) -> void:
+	if on_ground or on_bench:
+		_spread(sk)
+	if weight >= 0.99999 and _festival:
 		_fold.fill(0.0)
 		return
 	if on_ground:
 		_floor_fold(sk)
 		return
 	var inv := sk.get_bone_global_pose(_hip).basis.inverse()
+	var dt := frame_time
+	_t = fmod(_t + dt, TAU * 5.0)
+	var flow := inv * (sk.global_basis.inverse() * air)
+	_wind = _wind.lerp(flow, 1.0 - exp(-9.0 * dt))
+	if weight >= 0.99999:
+		_fold.fill(0.0)
+		for j in COUNT:
+			sk.set_bone_pose(_bones[j], _stream(j, 1.0))
+		return
 	var l := (inv * (sk.get_bone_global_pose(_knee_l).origin - sk.get_bone_global_pose(_left).origin)).normalized()
 	var r := (inv * (sk.get_bone_global_pose(_knee_r).origin - sk.get_bone_global_pose(_right).origin)).normalized()
 	var left := atan2(l.z, -l.y)
 	var right := atan2(r.z, -r.y)
 	# The coat ran several small spring steps. This pass runs only on
 	# the final one and has the full frame to recover after a step.
-	var dt := frame_time
 	var follow := 1.0 - exp(-24.0 * dt)
-	_t = fmod(_t + dt, TAU * 5.0)
-	var flow := inv * (sk.global_basis.inverse() * air)
-	_wind = _wind.lerp(flow, 1.0 - exp(-9.0 * dt))
 	for j in COUNT:
 		var d := _directions[j]
 		var side := 1.0 if d.y > 0.0 else -1.0
@@ -222,4 +469,17 @@ func drape(sk: Skeleton3D) -> void:
 			pinch.z.y = -0.34 * smoothstep(0.02, 0.5, d.y) * flatten
 			var belt := Vector3(0, 0.036, 0.153)
 			draped = Transform3D(pinch, belt - pinch * belt) * draped
+		if weight > 0.96 and not _festival:
+			draped = _stream(j, smoothstep(0.96, 1.0, weight)) * draped
 		sk.set_bone_pose(_bones[j], draped)
+
+
+## On the broom the wind takes the hem on her lee side, a centimetre when she cruises, two at full speed, always away from her. The
+## cloth gathered above her left hand stays where it is.
+func _stream(j: int, much: float) -> Transform3D:
+	var d := _directions[j]
+	var lee := maxf(0.0, _wind.x * d.x + _wind.z * d.y) * (1.0 - smoothstep(0.26, 0.83, d.x) * (1.0 - smoothstep(0.02, 0.62, d.y)))
+	var lift := minf(0.075, lee * 0.020) * (0.55 + 0.45 * sin(_t * 12.6 + j * 1.9)) * much
+	var basis := Basis(Vector3(-d.y, 0.0, d.x), lift)
+	var hinge := Vector3(0.10 * d.x, 0.052, 0.10 * d.y)
+	return Transform3D(basis, hinge - basis * hinge)

@@ -68,8 +68,11 @@ void fragment() {
 	c *= mix(vec3(0.46, 0.44, 0.52), vec3(1.26, 1.18, 1.08), smoothstep(0.26, 0.98, b.r));
 	c = mix(base * 0.22, c, smoothstep(0.0, 0.9, b.b)) * (1.0 - 0.45 * COLOR.b);
 	c = mix(c, vec3(mv_lum(c)) * vec3(1.05, 1.02, 0.98), (room ? 0.0 : 0.30) * smoothstep(0.2, 0.7, COLOR.a));   // weathered higher up
-	float m = smoothstep(0.34, 0.84, COLOR.r * 0.80 + (streak - 0.5) * 0.85 + (fleck - 0.5) * 0.30 + (b.g - 0.5) * 0.22 + (drift - 0.5) * 0.24 + v_n.y * 0.24 + 0.12);
-	vec3 green = mix(vec3(0.052, 0.120, 0.026), vec3(0.120, 0.215, 0.036), smoothstep(0.3, 0.7, grain + 0.35 * v_n.y)) * (0.55 + 0.75 * b.r);
+	// moss: in cushions, deep in their folds and light on their crowns; it leaves the furrows dark and the ribs' backs bare
+	float cushion = smoothstep(0.34, 0.66, 0.62 * texture(look_noise, UV * vec2(1.15, 0.80)).r + 0.38 * fleck);
+	float m = smoothstep(0.44, 0.80, COLOR.r * 0.80 + (streak - 0.5) * 0.85 + (fleck - 0.5) * 0.30 + (cushion - 0.5) * 0.30 + (drift - 0.5) * 0.50 + v_n.y * 0.24 + 0.06);
+	vec3 green = mix(vec3(0.026, 0.074, 0.026), vec3(0.106, 0.176, 0.040), clamp(0.12 + 0.62 * cushion + 0.34 * v_n.y + 0.5 * (grain - 0.5), 0.0, 1.0));
+	green *= (0.80 + 0.30 * b.r) * mix(0.40, 1.0, smoothstep(0.10, 0.75, b.b));
 	c = mix(c, green, m * 0.88);
 	ALBEDO = c;
 

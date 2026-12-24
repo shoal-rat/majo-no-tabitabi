@@ -305,7 +305,7 @@ func body(m, sk: Skeleton3D) -> void:
 	# The imported idle root crouches about 4 cm below the measured rest
 	# height. Leave knee travel for the weight transfer and spell recoil.
 	if m.support > 0.001 and m.reach.FL == null and m.reach.FR == null:
-		var tall := sk.get_bone_global_rest(b.hips).origin.y - 0.015
+		var tall := sk.get_bone_global_rest(b.hips).origin.y - 0.005      # a centimetre here bends both knees by 19 degrees
 		if steps:
 			tall -= maxf(0.0, 0.129 - steps.boot)
 		hip.origin.y = lerpf(hip.origin.y, tall + 0.002 * breath - dip * 0.72, minf(rest * _weight, 1.0))
@@ -433,16 +433,15 @@ func _contact(m, sk: Skeleton3D, side: int, thigh: int, knee: int, foot: int, st
 ## settles just before it; the height comes from what the arm's reach leaves.
 func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
 	var h: Vector3
-	# The upper arm and forearm are 408 mm together in each of the player's rigs.
+	# The upper arm and forearm are 408 mm together in each of the player's rigs: at 392 the elbow is bent by 32 degrees. The wrist is
+	# aimed where the cloth lets it lie: a hand that is pushed out afterwards pulls the elbow straight.
 	var length := 0.392
 	if _wardrobe == "char_elaina":
-		h = Vector3(-0.196, 0.0, 0.200) if right else Vector3(0.275, 0.0, 0.120)
-		length = 0.392 if right else 0.378
+		h = Vector3(-0.196, 0.0, 0.186) if right else Vector3(0.285, 0.0, 0.078)
 	elif _wardrobe == "char_elaina_voile":
 		h = Vector3(-0.198, 0.0, 0.046) if right else Vector3(0.198, 0.0, 0.052)
 	elif _apprentice:
-		h = Vector3(-0.232, 0.0, 0.106) if right else Vector3(0.232, 0.0, 0.110)
-		length = 0.378
+		h = Vector3(-0.240, 0.0, 0.062) if right else Vector3(0.240, 0.0, 0.068)
 	else:
 		h = Vector3(-0.185, 0.0, 0.086) if right else Vector3(0.183, 0.0, 0.062)
 		if _wardrobe == "char_elaina_swim_a":

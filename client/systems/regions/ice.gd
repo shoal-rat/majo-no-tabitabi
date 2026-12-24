@@ -219,8 +219,23 @@ func hewn(xf: Transform3D, half: Vector3, planes: Array, id: float, snow := 0.9,
 			tri.append_array(PackedInt32Array([o + count, o + count + i + 1, o + count + i]))
 
 
-## A pipe of a frozen fall: half round, its back in the rock. path from the top down, radii as long; out: away from the wall.
-func pipe(path: PackedVector3Array, radii: PackedFloat32Array, out: Vector3, id: float) -> void:
+## The same solid as hewn() for far off: its faces without their edges, some thirty triangles.
+func plain(xf: Transform3D, half: Vector3, planes: Array, id: float, snow := 0.9, low := 0.5) -> void:
+	for f: Array in carve(half, planes):
+		var up: Vector3 = (xf.basis * f[0]).normalized()
+		var o := p.size()
+		for x: Vector3 in f[1]:
+			p.append(xf * x)
+			n.append(up)
+			c.append(Color(lerpf(low, 1.0, clampf(0.5 + 0.5 * x.y / half.y, 0.0, 1.0)), snow * smoothstep(0.30, 0.75, up.y), 0.45, id))
+			uv.append(mid)
+		for i in range(1, f[1].size() - 1):
+			tri.append_array(PackedInt32Array([o, o + i + 1, o + i]))
+
+
+## A string of a frozen fall: half round, its back in the rock. path from the top down, radii as long; out: away from the
+## wall; open: how white the air in it has made it (0.6 clear and blue .. 0.95).
+func pipe(path: PackedVector3Array, radii: PackedFloat32Array, out: Vector3, id: float, open := 0.92) -> void:
 	const SIDES := 6
 	var o := p.size()
 	var across := Vector3.UP.cross(out).normalized()
@@ -230,7 +245,7 @@ func pipe(path: PackedVector3Array, radii: PackedFloat32Array, out: Vector3, id:
 			var m := across * cos(a) + out * sin(a)
 			p.append(path[r] + m * radii[r])
 			n.append((m + Vector3.UP * (1.6 if r == 0 else 0.7 if r == 1 else 0.0)).normalized())
-			c.append(Color(0.92 if r > 0 else 1.0, 1.0 if r < 2 else 0.0, maxf(0.0, sin(a)), id))
+			c.append(Color(open if r > 0 else 1.0, 1.0 if r < 2 else 0.0, maxf(0.0, sin(a)), id))
 			uv.append(mid)
 			if r < path.size() - 1 and s < SIDES:
 				var i := o + r * (SIDES + 1) + s

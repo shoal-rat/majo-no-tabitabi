@@ -290,6 +290,10 @@ var showing_pair: bool:
 	get: return _cine != null and _cine.has("glance") and _cine.get("pair", false)
 
 
+var in_conversation: bool:
+	get: return _cine != null and _cine.has("dialogue_fov") and not _cine.has("glance")
+
+
 var cinematic_active: bool:
 	get: return _cine != null or _release_t > 0.0
 

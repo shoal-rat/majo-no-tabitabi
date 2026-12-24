@@ -492,8 +492,8 @@ func _apron(w, rng: RandomNumberGenerator) -> void:
 					_fronds(fine,b-U*0.08,g.jitter(0.53,1.48),true)
 
 
-## Snow lies on projecting shelves above the tree line. Dark cembra
-## clumps give way to ochre larches and little blue flowers by the tarn.
+## Dark cembra clumps give way to ochre larches and little blue flowers
+## by the tarn. (The wall's ledges and their snow: crags.gd.)
 func _frost(w, snow: Dictionary, lake: Dictionary) -> void:
 	var center := Vector3(snow.x,0,snow.z)
 	var pool := Vector3(lake.x,lake.level,lake.z)
@@ -506,12 +506,7 @@ func _frost(w, snow: Dictionary, lake: Dictionary) -> void:
 		var up: Vector3 = w.ground_normal(p.x,p.z)
 		var d := Vector3(up.x,0,up.z).normalized()
 		var s := rng.randf_range(1.33,4.52)
-		if p.y > float(snow.line) - 13.0 and up.y > 0.19 and up.y < 0.73:
-			var g := _batch("alpine",p)
-			g.shard(p,d,s,s*1.26,s*0.61,0.39)
-			if not low and up.y > 0.29:
-				g.shard(p+U*s*0.21+U.cross(d)*s*0.67,d,s*0.63,s*0.61,s*0.54,0.69)
-		elif p.y < 155.0 and up.y > 0.53 and d.z > -0.5 and j % 3:
+		if p.y < 155.0 and up.y > 0.53 and d.z > -0.5 and j % 3:
 			var g := _batch("alpine",p)
 			g.pine(p,d, s * 1.9, Batch.AMBER if sin(p.x*0.05 + p.z*0.08) > 0.15 else Batch.PINE,low)
 	_scree(w,center)

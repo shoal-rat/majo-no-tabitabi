@@ -84,6 +84,7 @@ uniform vec3 iris_pool : source_color = vec3(0.81, 0.89, 1.0);
 uniform vec3 lash_col : source_color = vec3(0.2, 0.13, 0.17);
 uniform vec3 brow_col : source_color = vec3(0.49, 0.42, 0.53);
 uniform vec3 skin_col : source_color = vec3(0.985, 0.825, 0.765);
+uniform float fringe_k = 0.0;  // the skin of a face: how deep its hair shades it (strand_tex holds where the locks hang, actors/groom.gd)
 uniform float brim_y = 0.0;    // a hat's brim over the middle of the head (m, bind space), 0 without a hat
 uniform sampler2D face_lines : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
 MV_LOCAL vec4 face_mood = vec4(0.0);   // x joy or shyness: the strokes on the cheeks; y, z how far the eye at -x, at +x is closed; w surprise: the lids stand higher
@@ -163,10 +164,12 @@ void vertex() {
 	if (face_part > 0) {
 		vec3 q = face_shape(face_smile(pb, face_part, UV, shape_smile, face_mood.x), face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, shape_grow, face_mood.x);
 		if (face_part == 5) {
-			// a lash or a brow has no strand to follow: x 0 at the skin .. 1 at the free edge, y which line
-			v_strand = vec3(face_ink_part(pb, UV), 0.0);
-			q += face_ink_shape(pb, UV, v_strand.xy, lash_k, brow_k) - pb;
+			// a lash or a brow has no strand to follow: y which line it is; x, z what the upper lash is painted with (face_lash)
+			vec2 line = face_ink_part(pb, UV), drawn;
+			q += face_ink_shape(pb, UV, line, lash_k, brow_k, drawn) - pb;
+			v_strand = vec3(drawn.x, line.y, drawn.y);
 		}
+		if (face_part == 1) v_strand = q;   // the skin: where the hair before it is looked up
 		q = (q - pb) / dot(head_x.xyz, head_x.xyz);   // a head may be smaller than its body (actors/faces.gd)
 		VERTEX += head_x.xyz * q.x + head_y.xyz * q.y + head_z.xyz * q.z;
 		if (face_part == 4) VERTEX = vec3(0.0);   // the lights are painted into the iris: they close with the lids
@@ -263,10 +266,28 @@ void fragment() {
 	if (face_part > 0 && face_part < 6) {
 		float far = length(VERTEX);
 		c.a = 1.0;
-		if (face_part == 1) c.rgb = face_skin(texture(face_lines, UV), UV, v_obj + head_c, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, shape_grow.w, face_mood, far);
+		if (face_part == 1) {
+			c.rgb = face_skin(texture(face_lines, UV), UV, v_obj + head_c, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, shape_grow.w, face_mood, far, 1.0 - 0.6 * fringe_k);
+			if (fringe_k > 0.0) c.rgb *= face_fringe(strand_tex, v_strand, v_face_key, step(0.5, shape_grow.w));
+		}
 		else if (face_part == 2) c.rgb = face_white(v_obj + head_c);
-		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, iris_light);
-		else if (face_part == 5) c.rgb = face_ink(v_strand.xy, mv_linear_input(lash_col), mv_linear_input(brow_col));
+		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, face_over_lid(v_obj + head_c, shape_lid), iris_light);
+		else if (face_part == 5) {
+			c.rgb = face_ink(v_strand.y, v_strand.z, mv_linear_input(lash_col), mv_linear_input(brow_col));
+			float edge = v_strand.y < 0.5 ? face_lash(UV.x, v_strand.xz, lash_k) : v_strand.y > 1.5 && v_strand.y < 2.5 ? face_brow(UV.x, v_strand.z, brow_k) : -1.0;   // mm, < 0 ink
+#ifdef MV_COVERAGE
+			// the engine's edge filter makes one soft pixel of it: (alpha - 0.35 - 0.5) / fwidth(alpha) + 0.5
+			ALPHA = clamp(0.85 - 0.1 * edge, 0.0, 1.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+			ALPHA = clamp(0.5 - edge / max(fwidth(edge), 0.02), 0.0, 1.0);   // no such filter there: cut along the shape
+#endif
+			ALPHA_SCISSOR_THRESHOLD = 0.35;
+			ALPHA_ANTIALIASING_EDGE = 0.5;
+			ALPHA_TEXTURE_COORDINATE = UV * 0.001;
+#else
+			if (edge > 0.0) discard;
+#endif
+		}
 		if (face_part == 2 || face_part == 3) {
 			// between closed lids there is ink, not a thread of white
 			float shut = face_shut(v_obj.x, face_mood);
@@ -274,7 +295,7 @@ void fragment() {
 			iris_light *= 1.0 - shut;
 		}
 	} else if (face_part == 6) {
-		c.rgb = face_mouth(c.rgb);
+		c.rgb = face_mouth(c.rgb, abs(v_obj.x));
 	} else if (kind == 4 && head_rigid && cel_q.w < 0.3) {
 		// a head that brings its own painted eyes (the rogues on the road): the shade of the upper lid
 		c.rgb *= mix(vec3(1.0), cel_q.w > 0.16 ? vec3(0.40, 0.35, 0.58) : vec3(0.70, 0.67, 0.83), 1.0 - smoothstep(0.1, 0.5, UV.y));
@@ -282,7 +303,8 @@ void fragment() {
 	if (brim_y > 0.0 && (kind == 3 || face_part == 1)) {
 		// the brim lays a soft shade on the hair under it and on the top of the forehead
 		float under = smoothstep(brim_y - 0.064, brim_y - 0.004, v_obj.y) * smoothstep(-0.09, -0.01, v_obj.z);
-		c.rgb *= mix(vec3(1.0), kind == 3 ? vec3(0.66, 0.61, 0.81) : vec3(0.84, 0.70, 0.77), under);
+		if (combed) under *= 1.20 - 0.95 * COLOR.r;   // the light locks keep their light, the grooves take the shade
+		c.rgb *= mix(vec3(1.0), kind == 3 ? vec3(0.80, 0.70, 0.93) : vec3(0.88, 0.75, 0.79), under);
 	}
 	ALBEDO = c.rgb;
 	if (alpha_scissor > 0.0) { ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = alpha_scissor; }
@@ -292,10 +314,16 @@ void fragment() {
 	float px = nv / max(fwidth(nv), 1e-4) * 0.5 / max(max(VIEWPORT_SIZE.y, 400.0) / 900.0, 0.5);
 	v_rim = (1.0 - smoothstep(1.6, 3.2, px)) * smoothstep(0.45, 0.7, 1.0 - nv);
 	v_back = FRONT_FACING ? 0.0 : cel_g.y;
-	float aw = max(fwidth(v_ao) * 0.75, 0.015);
+	float aw = max(fwidth(v_ao) * 0.75, 0.04);
 	v_crease = has_ao ? smoothstep(CREASE - aw, CREASE + aw, v_ao) : 1.0;
 	v_paint = 1.0;
-	if (kind == 2 && cel_q.w > 0.5) v_paint = face_key_mask(v_obj, v_face_key);
+	if (kind == 2 && cel_q.w > 0.5) {
+		// under a man's jaw the shade is a band of even width along the bone, from the chin to the ear
+		float side = abs(v_obj.x) / 0.082;
+		float drawn = 0.100 * (-0.983 + side * (0.30 + 0.23 * side) + 0.20 * (1.0 - smoothstep(-0.003, 0.048, v_obj.z)));
+		float bone = 1.3122 - head_c.y + 0.53 * max(0.052 - head_c.z - v_obj.z, 0.0);
+		v_paint = face_key_mask(v_obj + vec3(0.0, shape_grow.y * shape_grow.w * (drawn - bone), 0.0), v_face_key);
+	}
 	v_lift = vec4(1.0, 1.0, 1.0, 0.0);
 	// hair: the painterly grain (vertical-stretched noise in the head's frame) doubles as the lock-by-lock shift
 	v_own.y = kind == 3 ? clamp(v_grain * 1.6 + 0.5, 0.0, 1.0) : 0.5;
@@ -321,7 +349,8 @@ void fragment() {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
 		v_det = (st.r - 0.5) + (COLOR.r - 0.5) * 0.6;
 		float band;
-		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), outer, band);
+		if (cel_q.w <= 0.0) st.g *= 1.0 - 0.5 * smoothstep(0.28, 0.58, cel_lum(c.rgb));   // on pale hair a line reads twice as strong
+		v_lift.rgb = combed_colour(st, vec4(COLOR.r, wisps ? 1.0 : COLOR.g, COLOR.ba), v_obj, UV.y, abs(dot(NORMAL, VIEW)), dot(NORMAL, kv), hair_dark(), step(0.01, cel_q.w), outer, brim_y, band);
 		v_lift.a = band;
 	} else if (kind == 3 && cel_q.w > 0.0) {
 		vec3 kv = normalize((VIEW_MATRIX * vec4(cel_key_dir(), 0.0)).xyz);
@@ -333,15 +362,19 @@ void fragment() {
 	if (kind == 4) {
 		// eyes stay bright and glossy: a little self light; highlights twinkle softly (never go dark)
 		e += c.rgb * cel_q.w;
-		if (face_part == 3) e += (c.rgb * (0.16 + 0.24 * iris_light.y) + vec3(0.62, 0.62, 0.64) * iris_light.x) * (1.0 - 0.62 * mv_sky.x);
+		if (face_part == 3) e += (c.rgb * (0.16 + 0.24 * iris_light.y) + vec3(0.62, 0.62, 0.64) * iris_light.x) * mix(0.50, 0.38, mv_sky.x);   // in the dark it stays an eye, not a lamp
 		if (cel_q.w <= 0.16) e += vec3(0.225, 0.234, 0.265) * c.rgb * (1.0 - 0.71 * mv_sky.x);
 		if (cel_q.w > 0.3) e += c.rgb * (0.55 + 0.12 * sin(TIME * 3.1 + v_obj.x * 40.0));
 	}
 	if (kind == 2) e += c.rgb * vec3(1.0, 0.9, 0.86) * 0.04;   // face: warm lift in the shade, stable under any light
+	if (kind == 1) e += c.rgb * vec3(1.0, 0.84, 0.80) * 0.05 * smoothstep(0.2, 0.6, mv_sky.x);   // at night hands and neck stay as warm as the face
 	if (surf == 7) e += c.rgb * 0.22;                           // glass / gems: light caught inside
 	EMISSION = e;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
+	// From the waist down cloth takes its shadow a little off its face: the ridges of the pleats threw square patches of shade into the
+	// next fold, and they jumped with every step.
+	if (kind == 0 && surf >= 1 && surf <= 4) LIGHT_VERTEX = VERTEX + NORMAL * (0.018 * (1.0 - smoothstep(-0.80, -0.50, v_obj.y)));
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	mv_key_layer = mv_key_terms(FOG, EMISSION);
@@ -461,16 +494,20 @@ void light() {
 				float band = key * (1.0 - key) * 4.0;
 				plane += vec3(0.30, 0.09, 0.05) * band * smoothstep(0.16, 0.85, shadow);
 			}
-			if (face_part == 6) {
-				// an open mouth lies in the light of its face: under a brim it falls as far as the cheeks do, no further
-				key = smoothstep(0.13, 0.84, shadow);
-				plane = mix(vec3(0.51, 0.42, 0.42), vec3(0.85), key);
+			if (face_part >= 2) {
+				// what is drawn on a face lies in the light of that face: under a brim it falls as far as the cheeks do, no
+				// further (by their own normals lashes went black there, brows navy, the white of the eye grey)
+				float sunny = smoothstep(0.13, 0.84, shadow);
+				if (face_part >= 5) {
+					key = sunny;
+					plane = mix(vec3(0.51, 0.42, 0.42), vec3(0.85), key);
+				} else plane = max(plane, mix(vec3(0.56, 0.50, 0.54), vec3(0.80), sunny));
 			}
 		}
 		float mn = ndl;
 		float mb = 0.07 + 0.64 * smoothstep(-0.07, 0.09, mn) + 0.13 * smoothstep(0.27, 0.78, mn);
 		if (kind == 2 && cel_q.w > 0.5) mb = mix(0.19, 0.80, v_paint) + 0.22 * edge_l;
-		if (face_part == 6) mb = 0.55;
+		if (face_part >= 2) mb = max(mb, 0.55);
 		float mk = mv_moon_k();
 		vec3 direct = a * Lc * mix(plane, vec3(mb * shadow), mk) / PI;
 		float lit_side = smoothstep(-0.25, 0.5, ndl) * smoothstep(0.16, 0.85, shadow);
@@ -507,7 +544,7 @@ void light() {
 		if (kind == 0 && cel_g.z < 1.5) amb = mix(amb, vec3(cel_lum(amb)) * st_h, (1.0 - key) * 0.8);
 		// skin in the shade: an even, slightly rosy fill (the skin's own warmth carries it; a warm fill on a warm skin
 		// went orange)
-		if (skin) amb = mix(amb, vec3(cel_lum(amb)) * vec3(1.0, 0.97, 1.03), 0.7 * (1.0 - key * 0.6));
+		if (skin || face_part >= 2) amb = mix(amb, vec3(cel_lum(amb)) * vec3(1.0, 0.97, 1.03), 0.7 * (1.0 - key * 0.6));
 		vec3 ind = amb * sat / PI * ki;
 		if (cel_g.z > 1.5) {
 			// wardrobe cloth: where the key does not reach, the bounce is the cloth's own colour under its shade hue
@@ -541,6 +578,9 @@ void light() {
 			ind *= mix(vec3(1.02, 0.90, 1.00), vec3(1.17, 1.19, 1.22), v_paint);
 			vec3 bounce = mix(vec3(0.119, 0.129, 0.172), vec3(0.22, 0.207, 0.209), day_k);
 			ind += a * front * bounce * (1.0 - 0.77 * key);
+		} else if (face_part >= 5) {
+			// the ink of the face takes the same bounce as its skin
+			ind = ind * vec3(1.10, 1.05, 1.11) + a * mix(vec3(0.119, 0.129, 0.172), vec3(0.22, 0.207, 0.209), day_k) * (1.0 - 0.77 * key);
 		}
 		if (kind == 0 && cloth) {
 			// Wardrobe silk takes a broad turning plane. The bright hem stays distinct
