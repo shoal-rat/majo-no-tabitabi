@@ -277,7 +277,7 @@ func _let_go() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
 	_kit = null
-	if scene:
+	if is_instance_valid(scene):
 		scene.queue_free()
 	scene = null
 	cart = null
@@ -668,14 +668,19 @@ func talk() -> void:
 				await C.shop.open("pedlar")
 		_busy = false
 		return
-	var line := {"who": ID, "text": G.t("client.pedlar.hello." + _greeting()), "choices": [
-		{"text": G.t("client.pedlar.opt.shop")}, {"text": G.t("client.pedlar.opt.talk")}, {"text": G.t("client.pedlar.opt.leave")}]}
+	var ways := ["shop", "talk", "leave"]
+	var K = G.sys("knots")
+	if K and K.owned() > 0:
+		ways.insert(2, "knots")
+	var line := {"who": ID, "text": G.t("client.pedlar.hello." + _greeting()), "choices": ways.map(func(w): return {"text": G.t("client.pedlar.opt." + w)})}
 	var r2: Dictionary = await S.dialogue.play([line], {"npc": ID, "id": "pedlar", "vars": v})
-	var pick := int(r2.choice) if r2.get("choice") != null and not r2.get("aborted", false) else 2
-	if pick == 1:
-		await S.dialogue.play(G.raw("client.pedlar.chat." + _chat()), {"npc": ID, "id": "pedlar_chat", "vars": v})
-	elif pick == 0:
-		await C.shop.open("pedlar")
+	match ways[int(r2.choice)] if r2.get("choice") != null and not r2.get("aborted", false) else "leave":
+		"shop":
+			await C.shop.open("pedlar")
+		"talk":
+			await S.dialogue.play(G.raw("client.pedlar.chat." + _chat()), {"npc": ID, "id": "pedlar_chat", "vars": v})
+		"knots":
+			await K.open()
 	_busy = false
 
 
@@ -753,4 +758,5 @@ func feed() -> void:
 
 func dispose() -> void:
 	travellers.dispose()
+	travellers = null           # its questions hold this stall
 	_let_go()

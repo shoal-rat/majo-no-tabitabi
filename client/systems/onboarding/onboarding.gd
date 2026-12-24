@@ -329,6 +329,10 @@ func _busy() -> bool:
 	var C = G.sys("combat")
 	if C and (C.get("duel") or C.get("boss")):
 		return true
+	# a knot that has just come to her is shown in the same place
+	var K = G.sys("knots")
+	if K and K.showing():
+		return true
 	# a page of the old stones being taught (trials/page_lessons.gd) uses the same card
 	var T = G.sys("trials")
 	return T != null and T.lessons != null and T.lessons.L != null

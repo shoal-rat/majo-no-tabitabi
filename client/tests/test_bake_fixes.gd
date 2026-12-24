@@ -42,6 +42,9 @@ const LANDMARKS := {
 	"a haystack": [Vector3(-1018.3, 28.2, -876.5), Vector3(-1018.3, 28.2, -871.6)],
 	"a pier of the aqueduct": [Vector3(-1146.6, 36, 268.0), Vector3(-1146.6, 36, 261.4)],
 	"a rock of the west tor": [Vector3(-1073.0, 37.4, -120.0), Vector3(-1079.2, 37.2, -120.9)],
+	"the trestle of the cove's boathouse": [Vector3(-1200.0, 2.0, 599), Vector3(-1200.0, 2.0, 592)],
+	"the rack in the bee garden": [Vector3(-1618, 32.4, -38), Vector3(-1618, 32.4, -22)],
+	"the stack on the sea pier": [Vector3(2366, 3.2, 347), Vector3(2360, 3.2, 347)],
 }
 
 
@@ -296,10 +299,22 @@ func _town_pieces(g) -> void:
 	for q: Array in [["a sign by the gate", gate + Vector3(-0.8, 0.02, 0), Vector3(0, 0, 1.2)], ["the other sign", gate + Vector3(0.8, 0.02, 0), Vector3(0, 0, 1.2)],
 			["the terrace's table", inn + Vector3(0, 0.02, 0), Vector3(0, 0, 1.4)], ["its chair", inn + Vector3(0.9, 0.02, -0.3), Vector3(0, 0, 1.7)],
 			["an awning's pole", stage.place("c_e2_awning1") * ground + Vector3(0, 30.1, 0), Vector3(0.8, 0, 0)],
-			["the kitchen's sill", stage.place("c_e2_kitchen") * ground + Vector3(0.25, 30.1, 0), Vector3(-1.2, 0, 0)]]:
+			["the kitchen's sill", stage.place("c_e2_kitchen") * ground + Vector3(stage.HATCH - 0.25, 30.1, 0), Vector3(-1.2, 0, 0)],
+			["the copyist's desk", stage.place("c_e2_scribeSeat") + Vector3(stage.WALL - 0.35, 0.02, 0), Vector3(-1.0, 0, 0)]]:
 		W.settle(q[1])
 		t.ok(not W.fit(q[1], 0.2, 1.4), "%s is solid" % q[0])
 		t.ok(W.fit(q[1] + q[2], 0.2, 1.4), "she can stand beside %s" % q[0])
+	# neither stands off its house: the hatch hung in the lane, the balcony a metre before the wall
+	for q: Array in [["the kitchen hatch", stage.place("c_e2_kitchen") + Vector3(0, 1.6, 0), stage.HATCH],
+			["the copyist's balcony", stage.place("c_e2_scribeSeat") + Vector3(0, 0.3, 1.0), stage.WALL]]:
+		W.settle(q[1])
+		await t.frames(2)
+		var hit: Dictionary = P.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(q[1], q[1] + Vector3(4, 0, 0)))
+		var off: float = float(hit.position.x) - float(q[1].x) - float(q[2]) if hit else INF
+		t.ok(absf(off) < 0.12, "%s stands at its wall (%.2f m off)" % [q[0], off])
+	var edge: Vector3 = stage.place("c_e2_scribeSeat") + Vector3(stage.WALL - 0.1, 0.5, 1.0)
+	var floor_hit: Dictionary = P.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(edge, edge + Vector3(0, -1, 0)))
+	t.ok(not floor_hit.is_empty(), "and its floor reaches the wall")
 	if alone:
 		stage._drop("town")
 

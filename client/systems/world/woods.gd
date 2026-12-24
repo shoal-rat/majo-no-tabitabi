@@ -160,6 +160,8 @@ func _rows(W, key: String, proto: String) -> PackedVector3Array:
 		if _taken(sites, x, z) or W._mp and (W.districts.cleared(x, z) or W._mp.streams.submerged(x, z) or W._mp.roads.cleared(x, z) or W._mp.under_rock(x, z)):
 			z = NAN
 		var given := proto.ends_with("cedar") or _chosen.has(Vector2i(roundi(x * 10.0), roundi(z * 10.0)))
+		if not given and W._mp and W._mp.trails.cleared(x, z):
+			z = NAN
 		out.append(Vector3(x, _raw.decode_u16(o + 4) * 0.001 * (1.0 if given else _stand(x, z)), z))
 	return out
 

@@ -24,6 +24,9 @@ const GN := Vector2(0.3443, -0.9389)
 const GLEN := 290.0
 ## the inn's front room (the web's sayaInn: centre, floor y)
 const INN := Vector3(-2119.0, 30.0, -515.0)
+## from the hatch's place to the inn's west wall, and from the copyist's seat back to hers
+const HATCH := 1.6
+const WALL := 2.04
 
 const AREAS := {
 	"camp": {"x": 1341.7, "z": -87.5, "r": 170.0},
@@ -988,29 +991,38 @@ func _build_town(n: Node3D) -> void:
 			var stripe := X.box(Vector3(0.52, 0.05, 1.8), "red" if k % 2 == 0 else "paper", Vector3(-1.04 + k * 0.52, 0, 0.6), hinge)
 			stripe.rotation.x = 0.28
 		_awnings.append({"node": hinge, "at": a, "give": 0.0})
-	# the kitchen hatch in the inn's west wall: a frame, a sill, a shelf of cups
-	var kh := place("c_e2_kitchen")
-	X.box(Vector3(0.12, 1.1, 1.3), "darkwood", Vector3(kh.x + 0.5, 31.6, kh.z), n)
-	X.box(Vector3(0.5, 0.08, 1.4), "wood", Vector3(kh.x + 0.25, 31.05, kh.z), n)
-	X.solid_box(Vector3(0.5, 0.08, 1.4), Vector3(kh.x + 0.25, 31.05, kh.z), n)
+	# the kitchen hatch in the inn's west wall, in the bay between two of its posts: the dark opening in its frame, a sill
+	# with cups on it
+	var kh := place("c_e2_kitchen") + Vector3(HATCH, 0, 0)
+	X.box(Vector3(0.05, 1.0, 1.2), "darkwood", kh + Vector3(-0.025, 1.59, 0), n)
+	for s in [-0.65, 0.65]:
+		X.box(Vector3(0.12, 1.0, 0.1), "wood", kh + Vector3(-0.06, 1.59, s), n)
+	X.box(Vector3(0.16, 0.1, 1.44), "wood", kh + Vector3(-0.08, 2.14, 0), n)
+	X.box(Vector3(0.5, 0.08, 1.4), "wood", kh + Vector3(-0.25, 1.05, 0), n)
+	X.solid_box(Vector3(0.5, 0.08, 1.4), kh + Vector3(-0.25, 1.05, 0), n)
 	for k in 3:
-		X.cyl(0.04, 0.035, 0.08, 8, "plaster", Vector3(kh.x + 0.3, 31.13, kh.z - 0.4 + k * 0.4), n)
-	# the copyist's window balcony on a street wall: a slab, a rail, a desk with paper (built facing +x, turned to the
-	# place's face)
+		X.cyl(0.04, 0.035, 0.08, 8, "plaster", kh + Vector3(-0.26, 1.13, -0.4 + k * 0.4), n)
+	# the copyist's balcony on a street wall: a slab on two struts, a railing, a desk with paper against the wall (built
+	# facing +x, turned to the place's face; the wall is WALL behind the seat)
 	var sb := place("c_e2_scribeSeat")
 	var sg := _turned(n, sb, float(S.layer.face("c_e2_scribe")) - PI / 2.0)
-	X.solid_box(Vector3(1.9, 0.16, 2.4), sg.to_global(Vector3(-0.1, -0.08, 0)), n, sg.rotation.y)
-	X.box(Vector3(1.9, 0.16, 2.4), "stone", Vector3(-0.1, -0.08, 0), sg)
-	X.box(Vector3(0.06, 0.9, 2.4), "iron", Vector3(0.82, 0.45, 0), sg)
-	X.box(Vector3(0.6, 0.06, 1.0), "wood", Vector3(-0.5, 0.75, 0), sg)
-	X.box(Vector3(0.36, 0.01, 0.5), "paper", Vector3(-0.5, 0.785, 0.1), sg)
+	var deep := WALL + 0.85
+	X.solid_box(Vector3(deep, 0.16, 2.4), sg.to_global(Vector3(0.85 - deep * 0.5, -0.08, 0)), n, sg.rotation.y)
+	X.box(Vector3(deep, 0.16, 2.4), "stone", Vector3(0.85 - deep * 0.5, -0.08, 0), sg)
+	for s in [-0.9, 0.9]:
+		X.box(Vector3(1.75, 0.1, 0.12), "darkwood", Vector3(0.62 - WALL, -0.7, s), sg).rotation.z = 0.66
+		X.box(Vector3(0.5, 0.72, 0.06), "wood", Vector3(0.34 - WALL, 0.36, s * 0.45), sg)
+	_railing(2.4, 0.9, Vector3(0.8, 0, 0), PI / 2.0, sg)
+	X.box(Vector3(0.6, 0.06, 1.0), "wood", Vector3(0.34 - WALL, 0.75, 0), sg)
+	X.solid_box(Vector3(0.6, 0.78, 1.0), sg.to_global(Vector3(0.34 - WALL, 0.39, 0)), n, sg.rotation.y)
+	X.box(Vector3(0.36, 0.01, 0.5), "paper", Vector3(0.34 - WALL, 0.785, 0.1), sg)
 	# the laundry balcony and its lines across the street (shirts and a sheet on each; built facing -z, turned to the
 	# place's face)
 	var lb := place("c_e2_laundrySeat")
 	var lg := _turned(n, lb, float(S.layer.face("c_e2_laundry")) - PI)
 	X.solid_box(Vector3(2.6, 0.16, 1.6), lg.to_global(Vector3(0, -0.08, 0.1)), n, lg.rotation.y)
 	X.box(Vector3(2.6, 0.16, 1.6), "stone", Vector3(0, -0.08, 0.1), lg)
-	X.box(Vector3(2.6, 0.8, 0.05), "iron", Vector3(0, 0.4, -0.68), lg)
+	_railing(2.6, 0.8, Vector3(0, 0, -0.66), 0.0, lg)
 	for k in 3:
 		var x0 := -3.0 + k * 3.0
 		var y0 := 1.4 + 0.3 * k
@@ -1031,6 +1043,25 @@ func _build_town(n: Node3D) -> void:
 		X.box(Vector3(0.45, 0.06, 0.45), "wood", gt + c + Vector3(0, 0.46, 0), n)
 		X.box(Vector3(0.45, 0.5, 0.05), "wood", gt + c + Vector3(0, 0.75, 0.22 * signf(c.x)), n)
 		X.solid_box(Vector3(0.45, 1.0, 0.49), gt + c + Vector3(0, 0.5, 0), n)
+
+
+## An iron railing `w` long and `h` high along x: its bars a hand apart, a rail at the foot and one on top (one draw).
+func _railing(w: float, h: float, at: Vector3, yaw: float, parent: Node3D) -> void:
+	var gaps := int(round(w / 0.15))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = gaps + 3
+	for k in gaps + 1:
+		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(0.025, h, 0.025)), Vector3((float(k) / gaps - 0.5) * w, h * 0.5, 0)))
+	for k in 2:
+		mm.set_instance_transform(gaps + 1 + k, Transform3D(Basis.from_scale(Vector3(w + 0.05, 0.05, 0.05)), Vector3(0, h if k else 0.1, 0)))
+	var o := MultiMeshInstance3D.new()
+	o.multimesh = mm
+	o.material_override = X.mat("iron")
+	o.position = at
+	o.rotation.y = yaw
+	parent.add_child(o)
 
 
 ## A holder at `at` turned by `yaw` (props built in its frame).

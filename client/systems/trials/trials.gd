@@ -40,6 +40,8 @@ func _notification(what: int) -> void:
 			for candle in site.get("candles", []):
 				candle.erase("reactor")
 			site.clear()
+		if rings:
+			rings.company = null    # it points back at the rings
 
 
 func setup() -> void:

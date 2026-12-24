@@ -304,3 +304,4 @@ func dispose() -> void:
 	for id in _trod if W else {}:
 		W.set_grass_zone("byways_who_" + id, null)
 	_trod.clear()
+	npcs = null                 # its questions hold these people

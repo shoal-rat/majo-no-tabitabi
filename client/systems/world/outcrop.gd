@@ -55,10 +55,11 @@ func rock(base: Vector3, r: Vector3, tint: Color, seed: int) -> void:
 
 
 func tuft(p: Vector3, s: float, seed: int, col := LICHEN) -> void:
-	for j in 9:
+	# (a large one has more blades, not wider ones)
+	for j in 9 + int(7.0 * maxf(s - 0.8, 0.0)):
 		var d := radial(j * 2.4 + seed)
 		var h := 0.25 + 0.21 * sin(j * 1.73 + seed)
-		leaf(p, s * (d * 0.33 + U * h), 0.076 * s, col if j % 3 else LEAF, d)
+		leaf(p + d * 0.03 * s, s * (d * (0.20 + 0.20 * fposmod(j * 0.618 + 0.65, 1.0)) + U * h), minf(0.076 * s, 0.056 + 0.014 * s), col if j % 3 else LEAF, d)
 
 
 func spill(center: Vector3, width: float, count: int, seed: int) -> void:

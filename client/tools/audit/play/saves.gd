@@ -10,6 +10,8 @@ extends "res://tools/audit/play/states.gd"
 ## After each load: no script error, she is in play, stands somewhere and walks.
 
 const DIR := "user://sweep_saves/"
+var _tables: Array = []
+
 const WRONG := [null, "x", 7.0, true, [], [1, "a", null], {}, {"a": null, "b": [], "c": {"d": "e"}}]
 
 
@@ -60,7 +62,9 @@ func _old(from: String) -> void:
 			continue
 		var name := f.get_basename()
 		var txt := FileAccess.get_file_as_string(from.path_join(f))
-		var was: Dictionary = JSON.parse_string(txt)
+		var was = JSON.parse_string(txt)
+		if not was is Dictionary or not was.has("quests"):
+			continue                              # some other file of the folder
 		_file(txt)
 		await _load(name)
 		if not sv.loaded:
@@ -164,11 +168,17 @@ func _five() -> void:
 			"objects": Performance.get_monitor(Performance.OBJECT_COUNT), "resources": Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
 			"MB": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0}
 		print("[saves] load %d: %s" % [i + 1, n])
+		var kept := _kept()
 		if i == 0:
 			first = n
+		elif i == 1:
+			first["kept"] = kept
 		elif i == 4:
+			for k in kept:                 # (a cache is full after the second start)
+				if kept[k] > int(first.kept.get(k, 0)) + 5:
+					found("five loads: the cache %s grows, %d → %d" % [k, first.kept.get(k, 0), kept[k]])
 			for k in n:
-				if n[k] > first[k] * 1.05 + 60:
+				if n[k] > first[k] * 1.05 + 60 if k != "MB" else n[k] > first[k] + 6.0:
 					found("five loads: %s %d → %d" % [k, first[k], n[k]])
 		if P.pos.distance_to(at) > 1.5:
 			found("load %d: she stood at %s, is at %s" % [i + 1, at, P.pos])
@@ -179,6 +189,29 @@ func _five() -> void:
 		sv.disabled = false
 		sv.write(true)
 	await _alive("five")
+
+
+## How many entries every table holds that outlives a journey (static var), by "<script>:<name>".
+func _kept() -> Dictionary:
+	if _tables.is_empty():
+		var re := RegEx.create_from_string("(?m)^static var (\\w+)")
+		var todo := ["res://core", "res://systems", "res://actors", "res://ui"]
+		while not todo.is_empty():
+			var dir: String = todo.pop_back()
+			for d in DirAccess.get_directories_at(dir):
+				todo.append(dir.path_join(d))
+			for f in DirAccess.get_files_at(dir):
+				if f.ends_with(".gd"):
+					for m in re.search_all(FileAccess.get_file_as_string(dir.path_join(f))):
+						_tables.append([dir.path_join(f), m.get_string(1)])
+	var out := {}
+	for t in _tables:
+		if not ResourceLoader.has_cached(t[0]):
+			continue
+		var v = load(t[0]).get(t[1])
+		if v is Dictionary or v is Array:
+			out["%s:%s" % [t[0].trim_prefix("res://"), t[1]]] = v.size()
+	return out
 
 
 ## What of the systems is still there after they have been thrown away by a start: parts that hold each other, by their scripts.
@@ -266,11 +299,23 @@ func _anew() -> void:
 				var a: Dictionary = JSON.parse_string(first[k])
 				var b: Dictionary = JSON.parse_string(again[k])
 				for f in b:
-					if JSON.stringify(a.get(f)) != JSON.stringify(b[f]) and f != "playTime":
+					if JSON.stringify(_happened(a.get(f))) != JSON.stringify(_happened(b[f])) and f != "playTime":
 						found("new after finished: state.%s %s → %s" % [f, JSON.stringify(a.get(f)).left(160), JSON.stringify(b[f]).left(160)])
 			else:
 				found("new after finished: %s %s → %s" % [k, first[k], again[k]])
 	await _alive("anew")
+
+
+## Only what has happened: rows are made when she first comes near, and a clock runs on.
+func _happened(v):
+	if not v is Dictionary:
+		return v
+	var out := {}
+	for k in v:
+		var w = _happened(v[k])
+		if w and k != "clock":
+			out[k] = w
+	return out
 
 
 ## This game's own save, well filled, with one field after another of the wrong kind.

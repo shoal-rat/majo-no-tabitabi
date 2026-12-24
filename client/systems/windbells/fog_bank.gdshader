@@ -32,7 +32,11 @@ void vertex() {
 	vec3 at = vec3(c.x, c.y * there - 5.0, c.z) + vec3(out_way.x * 74.0, -24.0, out_way.y * 74.0) * k + vec3(1.5, 1.0, 1.5) * sin(mv_wind.w * vec3(0.11, 0.17, 0.13) + own * 40.0);
 	u = normalize(mat3(MODEL_MATRIX) * u);
 	float lumps = clamp(r / 11.0, 0.5, 2.8);
-	v_wp = at + u * vec3(1.0, 0.9, 1.0) * there * (r + growth(c + u * r, 0.5) * lumps);
+	// (the smaller growth shapes the puffs too, or they would sit on the heads like balls)
+	v_wp = at + u * vec3(1.0, 0.9, 1.0) * there * (r + growth(c + u * r, 0.5) * lumps + growth((c + u * r) * 3.3 + 71.0, 0.5) * clamp(r / 18.0, 0.24, 0.55));
+	// (its foot runs out over the water; without that a round billow stands in the sea like a post)
+	float low = 1.0 - smoothstep(-6.0, 26.0, v_wp.y);
+	v_wp.xz += normalize(v_wp.xz - middle.xz + vec2(1e-3, 0.0)) * 30.0 * low * low * there;
 	vec3 key = mv_fog.xyz, p = c + u * r;
 	float free = 1.0, open = 1.0, close = 1e9, head = 0.0;
 	vec3 hub = middle;
@@ -78,10 +82,13 @@ void fragment() {
 	float sky = mix(v_state.y, 1.0, 0.5 * grey) * (0.62 + 0.38 * n.y) * crest * mix(0.62, 1.0, smoothstep(0.0, 34.0, v_wp.y)) + 0.22 * grey;
 	vec3 air = mv_dome(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)));
 	vec3 c = cloud_colour(vec3(0.5 * sun * (1.0 - 0.5 * grey), clamp(sky, 0.0, 1.0), cloud_code(far)), air);
+	// (close by one looks into it, not at it: hardly a shade left)
+	c = mix(c, cloud_colour(vec3(0.24 * v_state.x * (1.0 - 0.5 * grey), 0.80, cloud_code(far)), air), 0.62 * (1.0 - smoothstep(50.0, 240.0, far)));
 	// its foot stands in the haze it sheds over the sea
 	float foot = 1.0 - smoothstep(-2.0, 22.0, v_wp.y + 0.8 * growth(v_wp * vec3(1.0, 0.4, 1.0) + 60.0, lod));
 	ALBEDO = mv_surface_out(mix(c, air, mix(0.18, 0.62, smoothstep(160.0, 520.0, far)) * foot + 0.25 * grey * (1.0 - foot)));
-	ALPHA = smoothstep(0.05, 0.38 + 0.20 * near, dot(normalize(u + 0.7 * near * n), -dir));
+	// (and is gone in rags before it touches it)
+	ALPHA = smoothstep(0.05, 0.38 + 0.20 * near, dot(normalize(u + 0.7 * near * n), -dir)) * smoothstep(-0.5, 6.5, v_wp.y + 0.7 * growth(v_wp * vec3(1.0, 0.5, 1.0) + 31.0, lod));
 	ALPHA_SCISSOR_THRESHOLD = 0.18;
 	ALPHA_ANTIALIASING_EDGE = 0.55;
 }

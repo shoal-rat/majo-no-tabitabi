@@ -71,7 +71,7 @@ func _one(name: String, state: Callable, k: String) -> void:
 	var d := differ(a, b, ["wheel"] + (["mode", "control", "talk", "modals", "depth", "paused", "scale", "muffled", "cine", "letterbox"] if name in ENDS else []))
 	if d != "":
 		found("%s + %s: %s" % [name, k, d])
-	if g.mode != "play" or Engine.time_scale != 1.0 or paused or b.muffled or b.cine or b.letterbox:
+	if g.mode != "play" or Engine.time_scale != 1.0 or paused or b.muffled or b.cine and not a.cine or b.letterbox:
 		found("%s + %s: afterwards mode %s, time scale %.2f, paused %s, %s" % [name, k, g.mode, Engine.time_scale, paused, b])
 
 

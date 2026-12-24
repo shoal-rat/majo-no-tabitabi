@@ -43,6 +43,7 @@ func build() -> void:
 		var n: Node3D = Props.make("walker")
 		add(n, home, Places.yaw(d.spots[i], 0.35 * i - 0.2), 0.92 + 0.10 * (i % 3))
 		var w := {"n": n, "feet": n.get_node("Feet"), "slab": n.get_node("Slab"), "way": way, "len": long, "s": 0.0, "goal": 0.0, "wait": 0.0, "back": false, "yaw": n.rotation.y, "up": 0.0}
+		w.solid = _solid(w.slab)
 		if down:
 			w.s = long
 			w.goal = long
@@ -56,6 +57,20 @@ func build() -> void:
 		_glow = Props.make("warm_stone")
 		add(_glow, Places.at(d.warm), 0.4)
 		_glow.basis = lie(_glow.position) * _glow.basis
+
+
+## Stone holds her; one that is up and about does not push her.
+func _solid(slab: Node3D) -> CollisionShape3D:
+	var body := StaticBody3D.new()
+	body.collision_mask = 0
+	var solid := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.92, 1.9, 0.52)
+	solid.shape = box
+	solid.position.y = 0.55
+	body.add_child(solid)
+	slab.add_child(body)
+	return solid
 
 
 ## Its place by the round stone.
@@ -122,6 +137,7 @@ func tick(dt: float) -> void:
 		w.feet.visible = w.up > 0.06
 		w.feet.scale = Vector3.ONE * clampf(w.up * 1.1, 0.05, 1.0)
 		w.slab.position.y = 0.26 * w.up
+		w.solid.disabled = w.up > 0.06
 		n.rotation = Vector3(0, w.yaw, 0.07 * w.up * sin(B.time * (5.0 if awake == 1.0 else 1.6) + i * 2.0))
 	if _glow:
 		_warm(v, dark)

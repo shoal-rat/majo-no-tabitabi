@@ -89,6 +89,7 @@
   "client.ui.padWheel": "拨动右摇杆选择　松开 {key} 确认　{cancel} 取消",
   "client.ui.padMap": "左摇杆挪移　扳机远近　{ok} 回到自己",
   "client.ui.sections": "{prev} {next} 分区",
+  "client.ui.leaf": "{prev} {next} 上下翻看",
   "client.ui.pin": "{pin} 标记　{clear} 清除",
   "client.ui.sound": "调整旅途中听见的声音",
   "client.ui.view": "调整转向和操作反馈",

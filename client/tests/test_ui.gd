@@ -96,6 +96,7 @@ func _basics() -> void:
 	t.eq(l.get_theme_font("font").base_font, F.base("display"), "a name the serif has every character of")
 	U.write(l, "魔法使\u9f98")
 	t.eq(l.get_theme_font("font").base_font, F.base("body"), "one character missing: all of it in the kai face")
+	t.ok(is_equal_approx(l.get_theme_font("font").variation_embolden, 200.0 / 700.0), "and as heavy as the serif was")
 	U.write(l, "Elaina 12")
 	t.eq([l.get_theme_font("font").base_font, l.text], [F.base("display"), "Elaina 12"], "and back again")
 	l.free()
