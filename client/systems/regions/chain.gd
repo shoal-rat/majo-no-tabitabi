@@ -135,7 +135,7 @@ func _bare(on: bool) -> void:
 	var i := 0
 	for c: Array in row.get("bare", []):
 		var p := spot_at(float(c[0]), float(c[1]))
-		W.set_grass_zone("%s_%d" % [id, i], {"kind": "paved", "x": p.x, "z": p.z, "r": float(c[2]), "band": [-0.9, 1.4], "inside": 0.2} if on else null)
+		W.set_grass_zone("%s_%d" % [id, i], {"kind": "paved", "x": p.x, "z": p.z, "r": float(c[2]), "stop": float(c[3]), "band": [-0.9, 1.4], "inside": 0.2} if on else null)
 		i += 1
 
 

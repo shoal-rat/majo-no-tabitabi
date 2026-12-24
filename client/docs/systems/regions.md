@@ -335,8 +335,8 @@ picture; crowns (alpha to coverage) are not in it yet and stand black there, so 
 
 Six rows `chain_*` stand at six landmarks and hold the things of the [chains](wilds.md#chains). Their scripts extend `chain.gd`, which
 extends `wayside.gd`: the cord with its knots, what the hand reads there, the step that is lost. Keys beside `site`, `script`
-and `yaw` (that of the landmark, so that both have one plan): `cord` (`[x, z, yaw]` in that plan), `bare` (`[[x, z, r], …]` in
-that plan: ground trodden bare, where no flower stands and her fire does not run off through the meadow), and `top` and `water`,
+and `yaw` (that of the landmark, so that both have one plan): `cord` (`[x, z, yaw]` in that plan), `bare` (`[[x, z, r, stop], …]`
+in that plan: no flower stands within r, and her fire does not run off through the meadow within stop), and `top` and `water`,
 two heights that nothing else knows. A script overrides `begun()`, `settle_in()`, `lost(i)` and `finale()`, and calls `hear(on, at)`.
 
 ### Tors and rocking stones

@@ -15,6 +15,8 @@ var _fires: Array = []
 var _life := [0.0, 0.0, 0.0]             # 0 out .. 1
 var _coal := [0.0, 0.0, 0.0]             # 0 .. 1 white
 var _lee := [false, false, false]
+var _blown := [0.0, 0.0, 0.0]            # 0 in the lee .. 1 in the wind
+var _t := 0.0
 var _look := 0.0
 var _gust := {}
 var _lights: Array = [null, null, null]
@@ -63,9 +65,9 @@ func begun() -> void:
 	if E and _gust.is_empty():
 		_gust = E.add_wind({"kind": "gust", "pos": foot + U_ * 1.5, "dir": WIND, "radius": 24.0, "strength": 7.0})     # flames and embers lean with the streamer
 	for i in 3:
-		var f = Hearth.new({"size": 0.85, "light": 0.9, "smoke": 0.8, "embers": 6, "spread": 0.2})
+		var f = Hearth.new({"size": 1.2, "light": 0.9, "smoke": 0.8, "embers": 6, "spread": 0.2, "ground": 1.0})
 		near_root.add_child(f)
-		f.global_position = _basket(i, 0.92)
+		f.global_position = _basket(i, 0.98)
 		f.visible = false
 		_fires.append(f)
 		reactor({"kind": "lantern", "material": "metal", "pos": _basket(i, 0.5), "center": false, "radius": 0.75, "height": 1.2,
@@ -78,6 +80,7 @@ func settle_in() -> void:
 	for i in 3:
 		_life[i] = 1.0 if solved else 0.0
 		_coal[i] = 1.0 if solved else 0.0
+		_blown[i] = 0.0
 		_show(i)
 
 
@@ -102,10 +105,12 @@ func _out(i: int) -> void:
 	_show(i)
 
 
+## In the wind the flame lies over the leeward rim and gutters, out of it it stands up.
 func _show(i: int) -> void:
 	var f = _fires[i]
 	f.visible = _life[i] > 0.0
-	f.heat = _life[i] * (0.62 + 0.5 * _coal[i])
+	f.heat = _life[i] * (0.66 + 0.46 * _coal[i]) * (1.0 - _blown[i] * (0.18 + 0.18 * sin(_t * 12.0 + i * 2.0)))
+	f.global_position = _basket(i, 0.98 - 0.06 * _blown[i]) + WIND * 0.26 * _blown[i]
 
 
 ## Something solid stands to windward, or she does.
@@ -129,6 +134,7 @@ func tick(dt: float, her: Vector3) -> void:
 	super(dt, her)
 	if solved or chain == null or her.distance_squared_to(foot) > 3600.0:
 		return
+	_t += dt
 	_look -= dt
 	if _look <= 0.0:
 		_look = 0.25
@@ -136,7 +142,11 @@ func tick(dt: float, her: Vector3) -> void:
 			if _life[i] > 0.0 and _coal[i] < 1.0:
 				_lee[i] = _sheltered(i)
 	for i in 3:
-		if _life[i] <= 0.0 or _coal[i] >= 1.0:
+		if _life[i] <= 0.0 or _coal[i] >= 1.0 and _blown[i] == 0.0:
+			continue
+		_blown[i] = move_toward(_blown[i], 0.0 if _lee[i] or _coal[i] >= 1.0 else 1.0, dt * 3.0)
+		if _coal[i] >= 1.0:
+			_show(i)
 			continue
 		if _lee[i]:
 			_life[i] = minf(1.0, _life[i] + dt * 0.6)
