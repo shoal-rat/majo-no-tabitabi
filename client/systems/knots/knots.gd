@@ -278,7 +278,13 @@ func _quiet() -> bool:
 	var ui = G.sys("ui")
 	var C = G.sys("combat")
 	var B = G.sys("byways")
-	return ui != null and ui.modals.is_empty() and G.mode == "play" and not _scene() and not (C and C.in_combat) and (B == null or B.can_talk())
+	return ui != null and ui.modals.is_empty() and G.mode == "play" and not _scene() and not (C and C.in_combat) and (B == null or B.can_talk()) \
+		and not ui.scr("coach").speaks()
+
+
+## The card of a new one is up.
+func showing() -> bool:
+	return Card.is_up()
 
 
 # ---- what they do ------------------------------------------------------------------------------------------------------
@@ -475,7 +481,8 @@ func _on_land(_ev) -> void:
 	var at: Vector3 = P.pos
 	var E = G.sys("elements")
 	if E:
-		E.apply("earth", at, Rules.DROP_R, 0.9, {"source": P, "team": "player", "damage": Rules.DROP_DMG, "kind": "slam", "heavy": true})
+		# (no_heave: the ground would rise a metre under her feet, and she would fall through it)
+		E.apply("earth", at, Rules.DROP_R, 0.9, {"source": P, "team": "player", "damage": Rules.DROP_DMG, "kind": "slam", "heavy": true, "no_heave": true})
 		E.push(at, Rules.DROP_R + 1.0, 8.0, 0.7, "player")
 	var f = _fx()
 	if f:

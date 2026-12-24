@@ -175,6 +175,13 @@ func _hands_off(name: String) -> void:
 		_finger(i, _touch[i], false)
 	_touch.clear()
 	await frames(4)
+	if ui.wheel_open and by == "touch":      # it stays for a second finger: one beside it sends it away
+		_finger(0, Vector2(20, 20), true)
+		await frames(2)
+		_finger(0, Vector2(20, 20), false)
+		await frames(2)
+		if ui.wheel_open:
+			found("%s: a tap beside the wheel does not close it" % name)
 	var closed := 0
 	for i in 12:
 		if not ui.is_open:
@@ -188,8 +195,8 @@ func _hands_off(name: String) -> void:
 	C.clear()
 	C.camps_enabled = false
 	var ok: bool = await until(func():
-		if (ui.talking or ui.ceremony_active or ui.is_open) and ui.frame % 14 == 0:
-			ui.input.press("Enter")
+		if ui.frame % 14 == 0 and (ui.talking or ui.ceremony_active or ui.is_open):
+			ui.input.press("Enter" if ui.talking or ui.ceremony_active else "Escape")      # (a talk may end in a shop)
 		return g.mode == "play" and P.control and not paused and Engine.time_scale == 1.0 and not ui.is_open and not ui.talking and not P.dead and not cam.cinematic_active, SETTLE)
 	if not ok:
 		found("%s: hands off, and after %.0f s: %s" % [name, SETTLE, where.call()])

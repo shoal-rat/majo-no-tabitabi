@@ -128,7 +128,7 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `sow(name, mesh, rows, {to, cell, lite, fine})` | many copies of a small mesh, in cells of `cell` m; a cell stands in the world only while the eye is within `to` + 24 m of it (`open_cells`, asked every 0.2 s). `lite`: a plainer mesh that takes over beyond `fine` m. `show_sown(name, shown)` lights or hides them by the hour |
 | `Forms` (`forms.gd`) | hut, steps, bench, parasol, path_lamp, signpost, punt, stepping stones, and the colours they share |
 | `Talus` (`talus.gd`) | what has fallen from a wall: a slope along its foot that covers the tents where a cliff drops a whole step of the 2 m height grid; it takes a line before the wall, follows the foot by itself, sinks into the ground where the wall leaps back or forth (none hangs across a bend), and says where the foot runs (`feet`) for blocks and ferns. `stone`: its upper edge lies uneven and grows turf in patches; clay (the Slot, the Blue Spring) keeps one line and grows none |
-| `solid…`, `solid_faces` | collision of the near part, asked for in `near()` (set in one a frame) or `wake()`; not in `far()`, which nobody touches |
+| `solid…`, `solid_hull`, `solid_faces` | collision of the near part (`solid_hull` takes the corners of one block, `solid_faces` triangles), asked for in `near()` (set in one a frame) or `wake()`; not in `far()`, which nobody touches |
 | `pool(x, z, r, level)` | still water at its own height |
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
 | `guests(kind, spots, from, to)` | small life that belongs here: cranes, dragonflies, frogs, glowmoths, gulls … by the clock |
@@ -335,7 +335,8 @@ vertex alpha says how much sand lies there, thinning out in grains.
 ### Waysides
 
 Small things beside the paths and roads: six kinds, four of each, and eight fires. Rows with a `script` and `k` (which of its kind).
-They extend `wayside.gd`, greet nobody and stand on no chart. The first time she comes close one line says what she sees
+They extend `wayside.gd`, greet nobody and stand on no chart. The first time she comes close, and not in the middle of a scene,
+a race, a spar or a fight, one line says what she sees
 (`regions.<kind>.meet`; the eight fires have one each, `meet.1` to `meet.7`); each can be done once and keeps its state, the
 fourth of a kind has a line for all four (`all`).
 
@@ -371,7 +372,7 @@ two heights that nothing else knows. A script overrides `begun()`, `settle_in()`
 
 Five bare hilltops carry a tor, each with a silhouette of its own that is seen from two valleys away: a castle, a pile that is
 widest at the top, a ship's bow, a nest and a sleeper (`logan_1` to `logan_5`, `places/logan.gd`; blocks from
-`forms.gd sack()`). Beside each lies a stone of some fifty tons on one point. A push or a gust sets it rocking and it knocks its
+`forms.gd sack()`, solid as the hull of their corners: `solid_hull`). None stands within 20 m of a page's trial. Beside each lies a stone of some fifty tons on one point. A push or a gust sets it rocking and it knocks its
 own number, one to five (`logan_knock`); rings on the ground show the count to whoever plays without sound. They wake only in
 the order of their numbers, one after the other over as many days as she likes, and a wrong one just goes back to sleep. A
 woken one gets a wide ring of flowers for good and counts itself at sunset. Learned from the Logan Rock of Treen and the

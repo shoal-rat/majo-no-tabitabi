@@ -130,7 +130,7 @@ void fragment() {
 	if (v_plant_cut > 0.0 && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) < v_plant_cut) discard;
 	v_back = solid && !FRONT_FACING ? 1.0 : 0.0;
 	if (v_back > 0.5) NORMAL = -NORMAL;
-	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;   // the follow camera's near fade (look.gdshaderinc)
+	if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y) || mv_drowned(v_wp.y, CAMERA_VISIBLE_LAYERS)) discard;   // the follow camera's near fade (look.gdshaderinc)
 	vec4 c = mv_colour_sample(albedo);
 	if (tex_mode > 0) {
 		// the birch bark (tex_mode 2: web specimenTrees.js barkPart, mat.tex) is a FLORA_TEX read like the atlas (R shade,

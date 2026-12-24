@@ -42,6 +42,9 @@ const LANDMARKS := {
 	"a haystack": [Vector3(-1018.3, 28.2, -876.5), Vector3(-1018.3, 28.2, -871.6)],
 	"a pier of the aqueduct": [Vector3(-1146.6, 36, 268.0), Vector3(-1146.6, 36, 261.4)],
 	"a rock of the west tor": [Vector3(-1073.0, 37.4, -120.0), Vector3(-1079.2, 37.2, -120.9)],
+	"the trestle of the cove's boathouse": [Vector3(-1200.0, 2.0, 599), Vector3(-1200.0, 2.0, 592)],
+	"the rack in the bee garden": [Vector3(-1618, 32.4, -38), Vector3(-1618, 32.4, -22)],
+	"the stack on the sea pier": [Vector3(2366, 3.2, 347), Vector3(2360, 3.2, 347)],
 }
 
 
@@ -187,6 +190,8 @@ func _balconies(cuts: Dictionary) -> void:
 	var seen := 0
 	var bare := 0
 	for key: String in cuts:
+		if not cuts[key].any(func(r): return int(r.wm) == 46):
+			continue
 		var first: Array = cuts[key][0].box
 		W.settle(Vector3(first[0], first[1], first[2]))
 		var chunk: Node3D = W._static[key]   # the picture goes again with the next frame, the solids stay a few seconds

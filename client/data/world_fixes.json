@@ -1,5 +1,5 @@
 {
- "note": "The client's small corrections to the baked world (assets/world is generated and read-only), found by tools/audit/clip_audit.gd and applied by systems/world at load. instances: {chunk key: [{proto, at: [x, z], drop: true | offset: [dx, dy, dz], why}]} (trees match at 0.02 m, other props at 0.15 m, ground offsets follow the local elevation; a boulder's collider goes with it). cuts: {chunk: [{wm, box, why}]} triangles of one material inside a box go, from the picture and the city's collision shell. kits + solids: {name: boxes, cyls}, {chunk: [{kit, at, yaw, why}]} things the bake draws without anything to stop a walker, or {drop: true, at} for a box of the bake to leave out (systems/world/bake_fixes.gd). own: [tag] cylinders of the collision bake that stand for things the game builds itself, solid and all, and takes away again (a puzzle's heap): left out. fit: {proto: long axis} long props pitched to the ground under both ends (fences and field walls: the bake's own pitch is for the old relief). grass_clear: [{x, z, hx, hz | r, why}] paved ground where the grass stays off. anchors: {web anchor: {x?, y?, z?, why}} a web place moved clear of a wall or a tree (merged over anchors.json). docs/systems/world.md \"Clipping fixes\".",
+ "note": "The client's small corrections to the baked world (assets/world is generated and read-only), found by tools/audit/clip_audit.gd and applied by systems/world at load. instances: {chunk key: [{proto, at: [x, z], drop: true | offset: [dx, dy, dz], why}]} (trees match at 0.02 m, other props at 0.15 m, ground offsets follow the local elevation; a boulder's collider goes with it). cuts: {chunk: [{wm, box, why}]} triangles of one material inside a box go, from the picture and the city's collision shell. trees: {chunk: [{proto, at: [x, z], size, yaw, hue, why}]} one tree of the grove's kit in the place of a baked one that was cut. kits + solids: {name: boxes, cyls}, {chunk: [{kit, at, yaw, why}]} things the bake draws without anything to stop a walker, or {drop: true, at} for a box of the bake to leave out (systems/world/bake_fixes.gd). own: [tag] cylinders of the collision bake that stand for things the game builds itself, solid and all, and takes away again (a puzzle's heap): left out. fit: {proto: long axis} long props pitched to the ground under both ends (fences and field walls: the bake's own pitch is for the old relief). grass_clear: [{x, z, hx, hz | r, why}] paved ground where the grass stays off. anchors: {web anchor: {x?, y?, z?, why}} a web place moved clear of a wall or a tree (merged over anchors.json). docs/systems/world.md \"Clipping fixes\".",
  "fit": {
   "flora_logMoss": "z",
   "flora_log1": "z",
@@ -721,6 +721,20 @@
    {"wm": 46, "box": [-1987.92, 43.34, -523.16, -1985.01, 44.25, -521.35], "why": "an oriel's little roof came up through the floor of the balcony above it"},
    {"wm": 46, "box": [-2032.47, 43.34, -631.82, -2030.01, 44.25, -628.88], "why": "an oriel's little roof came up through the floor of the balcony above it"},
    {"wm": 46, "box": [-1997.18, 43.34, -637.46, -1994.71, 44.25, -634.78], "why": "an oriel's little roof came up through the floor of the balcony above it"}
+  ],
+  "17_9": [
+   {"wm": 16, "box": [2023.0, 32.0, -16.5, 2039.5, 42.5, -1.0], "why": "the oak over the swing by the master's house was a post under a heap of smooth balls: the grove's own oak stands there now"},
+   {"wm": 27, "box": [2023.0, 32.0, -16.5, 2039.5, 42.5, -1.0], "why": "its lighter balls"},
+   {"wm": 11, "box": [2029.2, 28.1, -8.85, 2030.8, 35.7, -7.15], "why": "its post"},
+   {"wm": 11, "box": [2028.5, 27.8, -9.4, 2031.5, 28.7, -6.5], "why": "its roots"},
+   {"wm": 11, "box": [2026.3, 34.4, -9.8, 2030.2, 37.05, -7.7], "why": "a limb; the bough of the ropes stays"},
+   {"wm": 11, "box": [2029.7, 35.15, -10.45, 2031.3, 38.6, -7.8], "why": "a limb"},
+   {"wm": 11, "box": [2035.3, 34.5, -7.8, 2037.7, 35.75, -7.2], "why": "the end of the bough, past the ropes"}
+  ]
+ },
+ "trees": {
+  "17_9": [
+   {"proto": "flora_oak", "at": [2030.0, -8.0], "size": 1.25, "yaw": 0.9, "hue": 0.45, "why": "the oak that bears the swing"}
   ]
  },
  "kits": {

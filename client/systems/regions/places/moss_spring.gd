@@ -30,13 +30,12 @@ func near() -> void:
 	level = y - 0.20
 	var k := part("stones", {"to": 260.0, "finish": Wayside.stone()})
 	k.rng.seed = 6
-	var hard := PackedVector3Array()
 	for i in 9:                                              # the boulders it comes out of, high in the middle
 		var a := lerpf(-2.9, -0.35, i / 8.0) + k.jitter(-0.06, 0.06) as float
 		var r := R + 1.9 + [0.6, 0.1, 0.9, 0.3, 1.2, 0.2, 0.8, 0.0, 0.7][i] as float
 		var h := [0.55, 0.95, 1.55, 1.25, 1.75, 1.15, 1.35, 0.85, 0.5][i] as float
 		var p := on_ground(C.x + cos(a) * r, C.y + sin(a) * r)
-		hard.append_array(F.sack(k, p + U_ * h * 0.62, Vector3(h * 0.92 + 0.35, h, h * 0.78 + 0.25), Basis(U_, a * 2.1), Color("7f8779").darkened(k.jitter(0.0, 0.12)), 310 + i, 8 if not low else 5, 3.2, 1.0))
+		solid_hull(F.sack(k, p + U_ * h * 0.62, Vector3(h * 0.92 + 0.35, h, h * 0.78 + 0.25), Basis(U_, a * 2.1), Color("7f8779").darkened(k.jitter(0.0, 0.12)), 310 + i, 8 if not low else 5, 3.2, 1.0))
 	const RIM := 23
 	for i in RIM:                                            # and the lesser ones, shoulder to shoulder round its edge
 		var a := (i + k.jitter(-0.18, 0.18) as float) * TAU / RIM + 0.2
@@ -46,11 +45,10 @@ func near() -> void:
 		var p := Vector3(C.x + cos(a) * r, level, C.y + sin(a) * r)
 		F.sack(k, p + U_ * (h * 0.30 - 0.04), Vector3(0.60 + k.jitter(-0.06, 0.12) as float, h, 0.44 + 0.25 * h), Basis(U_, PI * 0.5 - a + k.jitter(-0.2, 0.2) as float), Color("868c7c").darkened(k.jitter(0.0, 0.14)), 330 + i, 5, 3.4, 1.1)
 	var s := on_ground(STONE.x, STONE.y)
-	hard.append_array(F.sack(k, s + U_ * 0.16, Vector3(0.66, 0.46, 0.60), Basis(U_, 0.7), Color("7d8478"), 350, 7, 3.6, 0.6))
+	solid_hull(F.sack(k, s + U_ * 0.16, Vector3(0.66, 0.46, 0.60), Basis(U_, 0.7), Color("7d8478"), 350, 7, 3.6, 0.6))
 	for q in k._p.size():
 		var p: Vector3 = k._p[q]
 		k._uvs[q] = Vector2(0.0, maxf(0.0, p.y - ground(p.x, p.z)))
-	solid_faces(hard)
 	_things(part("things", {"to": 170.0}))
 	var one = Kit.new()
 	F.sack(one, Vector3.ZERO, Vector3(0.085, 0.045, 0.065), Basis(), Color("5a626c"), 3, 3, 3.0, 0.6)

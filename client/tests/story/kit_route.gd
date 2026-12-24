@@ -239,7 +239,7 @@ static func _grab(R, part) -> bool:
 		C.release(false)
 	C.set_aim(part.global_position, part)
 	await R.f(2)
-	var ok: bool = C.grab(part)
+	var ok: bool = is_instance_valid(part) and C.grab(part)
 	await R.f(2)
 	return ok and C.mode == "hold"
 

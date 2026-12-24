@@ -98,7 +98,8 @@ threats (r x 1.5 + 6 m); after 3 s of fast straight flight (> 8 m/s) a nearby wi
 
 **Townsfolk** (high: 50 balconies, 16 walkers, 14 shop fronts): pairs chat facing each other, others lean on the
 rail, call out, wave at her or a passing broom, look up, turn to a witch who lands beside them; walkers keep to the
-street lines (never into a blocked 2 m cell), sidestep and stop for her, pause to look up at a low broom; browsers
+street lines (never into a blocked 2 m cell), sidestep and stop for her, step round whoever stands in their way (the story's
+cast, people at rest, each other: `_pass`, a shoulder's width to the nearer side that is free), pause to look up at a low broom; browsers
 stand at the shop fronts. Folk far from her or behind the camera are moved (one move per 0.5 s, never someone the
 camera can see) to balconies 20-70 m ahead of where she looks, to streets / shop fronts near her. Residents: the ten
 mage-folk.js people at their spots round the gate and the market (strollers, the merchant and a customer, the old

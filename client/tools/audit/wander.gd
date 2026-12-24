@@ -219,6 +219,9 @@ func walk(goal: Vector3, limit: float, hurry := false) -> bool:
 				tries = 0
 		else:
 			still += DT
+		if still > 1.2 and P.state == "climb":      # the eaves end every wall: she lets go and goes another way
+			inp.sim_tap("descend")
+			await ticks(20)
 		if still > 0.55 and side_t <= 0.0:
 			tries += 1
 			if tries % 2:
@@ -227,8 +230,9 @@ func walk(goal: Vector3, limit: float, hurry := false) -> bool:
 			side_t = 0.5 + 0.1 * tries
 		if still > 3.0:
 			var by := holds()
+			var was := "%s, jam %.1f, floor %.2f" % [P.state, P._jam_t, P.ground_normal.y]
 			var how := await _free(mark)
-			note("held", mark, {"out": how, "by": by})
+			note("held", mark, {"out": how, "by": by, "was": was})
 			if how == "nothing":
 				break
 			mark = P.pos

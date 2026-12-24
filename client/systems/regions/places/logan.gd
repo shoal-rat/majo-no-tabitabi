@@ -167,18 +167,14 @@ func _cushion(leaf: Color, flower: Color, many: int) -> ArrayMesh:
 
 func wake() -> void:
 	for h: PackedVector3Array in _boxes:
-		var c := ConvexPolygonShape3D.new()
-		c.points = h
-		solid(c, Transform3D())
+		solid_hull(h)
 	var half := half_
 	var hull := PackedVector3Array()
 	for i in 26:
 		var y := 1.0 - 2.0 * (i + 0.5) / 26.0
 		var r := sqrt(1.0 - y * y)
 		hull.append(pivot + turn * (Vector3(cos(i * 2.39996) * r, y, sin(i * 2.39996) * r) * half * 1.04 + U_ * half.y))
-	var s := ConvexPolygonShape3D.new()
-	s.points = hull
-	solid(s, Transform3D())
+	solid_hull(hull)
 	for end: float in [-1.0, 1.0]:
 		hotspot(pivot + turn * Vector3(end * (half.x + 0.35), half.y * 0.6, 0.2), 1.9, "regions.logan.push", _hand.bind(end), func(): return _t < 0.0)
 	G.on("spell:cast", _cast)

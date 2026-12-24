@@ -39,7 +39,7 @@ global uniform vec4 mv_map_dry_b;    //   and the Pillar Bay's cool water: centr
 global uniform sampler2D mv_cloud_sun_map : filter_linear, repeat_disable;
 global uniform vec4 mv_cloud_sun_box;
 #endif
-global uniform vec4 mv_weather;      // x rain rings on water (at the camera, 0..1), y wet ground 0..1 (systems/weather)
+global uniform vec4 mv_weather;      // x rain rings on water (at the camera, 0..1), y wet ground 0..1, z how deep in a wood the eye stands 0..1 (systems/weather)
 global uniform vec4 mv_wind;         // x,y wind direction (world xz, unit), z strength (0..2), w gust phase (s)
 global uniform vec4 mv_look;         // x outline px at 900 lines, y outline fade depth (m), z viewport height, w time
 global uniform vec4 mv_moon;         // xyz direction to the Moon (its night path; by the sun in the eclipse), w the eclipse's cover of the sun disc 0..1
@@ -199,6 +199,9 @@ float mv_ao_affect(vec3 c, float dist) {
 #define MV_PAINT_L 1700.0
 #define MV_PAINT_THIN 0.7
 #define MV_MIRROR_LAYERS 917504u
+// In the water's mirror (systems/water/mirror.gd) what stands under the plane is no part of the picture: a pier's piles
+// would hang before the far bank as bars of sky. For the shaders that discard anyway.
+bool mv_drowned(float y, uint layers) { return y < mv_fog_clip && (layers & MV_MIRROR_LAYERS) == 0u; }
 vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec3 rd = mat3(inv_view) * view_pos;   // camera -> fragment, world
 	float d = length(view_pos);
@@ -222,6 +225,13 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	c = mix(c, mix(far_air, violet, 0.65 * mv_eve_sun.w), max(0.7 * mv_paint.x, mv_eve_sun.w));
 	float paint_thin = 1.0 - MV_PAINT_THIN * mv_paint.x;   // (not "thin": render/flower_head.gdshader has a uniform of that name)
 	vec4 air = vec4(c, (base + (1.0 - base) * aerial) * paint_thin);
+	// under the crowns the air is moist and holds the light that falls in: the far trunks stand as clear shapes before it
+	if (mv_weather.z > 0.0) {
+		float moist_ = 0.42 * mv_weather.z * (1.0 - exp(-max(d - 16.0, 0.0) / 85.0)) * (1.0 - 0.75 * mv_sky.x) * exp(-max(rd.y - 6.0, 0.0) / 30.0);
+		vec3 breath_ = mv_hemi_sky * vec3(0.20, 0.30, 0.24) + scatter * 1.5;
+		air.rgb = (air.rgb * air.a * (1.0 - moist_) + breath_ * moist_) / max(air.a + moist_ * (1.0 - air.a), 1e-4);
+		air.a += moist_ * (1.0 - air.a);
+	}
 	bool mirror = (layers & MV_MIRROR_LAYERS) == 0u;
 	// the mirror: the reflected camera's distance is the reflected ray's whole path (eye -> water -> surface), so the
 	// banks and trees in the water take the air of that path (the web's mirror draws its fog); under the plane the clip

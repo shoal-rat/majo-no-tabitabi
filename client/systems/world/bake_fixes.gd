@@ -3,6 +3,8 @@ extends RefCounted
 ## can be moved, so each tile is corrected as it streams in (called by world.gd):
 ##   cuts    {chunk: [{wm, box: [x0, y0, z0, x1, y1, z1], why}]}  the triangles of material wm that lie inside the box
 ##           go, from the picture and from the city's collision shell
+##   trees   {chunk: [{proto, at: [x, z], size, yaw, hue, why}]}  a tree of the grove's kit where a baked one was cut; nobody
+##           fells it (grove.lone), and the bake's own cylinder stays its trunk
 ##   kits    {name: {boxes: [[x, y0, y1, z, hx, hz]], cyls: [[x, y0, y1, z, r]]}}  the solids of a drawn thing in its own
 ##           frame, in the order of the collision bake's rows
 ##   solids  {chunk: [{kit, at: [x, y, z], yaw, why}]}  where such a thing stands without anything to stop a walker;
@@ -17,6 +19,8 @@ const SLACK := 0.02
 const SHELLS := "res://data/shells/%s.bin"     # what the country's landmarks draw and the bake has no solid for (tools/world/shells.py)
 const RUNS := "res://data/cut_runs.json"       # which triangles the cuts take, by number (tools/world/cut_runs.gd)
 
+var details := true    # the client's own additions to the landmarks are drawn (countryside.gd), so they are solid
+var trees := {}        # chunk -> rows of `trees`
 var tags: Array = []   # what the collision bake's cylinders belong to (colliders.json), set before setup()
 var _own := {}      # the tags of `own`, by number
 var _cuts := {}     # chunk -> {wm: [AABB]}
@@ -37,6 +41,7 @@ func setup(fixes: Dictionary) -> void:
 			var b: Array = r.box
 			var at := Vector3(b[0], b[1], b[2])
 			mats.get_or_add(int(r.wm), []).append(AABB(at, Vector3(b[3], b[4], b[5]) - at).grow(SLACK))
+	trees = fixes.get("trees", {})
 	if FileAccess.file_exists(RUNS) and DisplayServer.get_name() != "headless":     # (nothing is drawn there: the tests read the meshes)
 		_runs = JSON.parse_string(FileAccess.get_file_as_string(RUNS))
 	_roofs = fixes.get("roofs", {})
@@ -136,10 +141,11 @@ func collision(key: String, data) -> Variant:
 		data.cyls = data.get("cyls", []) + _cyls[key]
 	if _cuts.has(key) and data.has("contacts"):
 		data.contacts = _shell(data.contacts, _cuts[key])
-	if FileAccess.file_exists(SHELLS % key):
-		var raw := FileAccess.get_file_as_bytes(SHELLS % key)
-		data.contacts = data.get("contacts", PackedVector3Array()) \
-				+ raw.slice(4).decompress(raw.decode_u32(0) * 36, FileAccess.COMPRESSION_DEFLATE).to_vector3_array()
+	for file: String in [SHELLS % key, SHELLS % (key + "_more")]:
+		if FileAccess.file_exists(file) and (details or not file.ends_with("_more.bin")):
+			var raw := FileAccess.get_file_as_bytes(file)
+			data.contacts = data.get("contacts", PackedVector3Array()) \
+					+ raw.slice(4).decompress(raw.decode_u32(0) * 36, FileAccess.COMPRESSION_DEFLATE).to_vector3_array()
 	for r: Dictionary in _roofs.get(key, []):
 		for b: Array in data.get("boxes", []):
 			if Vector2(b[0], b[3]).distance_to(Vector2(r.at[0], r.at[1])) < SLACK:

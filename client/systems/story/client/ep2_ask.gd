@@ -20,18 +20,23 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 	match str(step.get("id", "")):
 		"c_e2_kidsTalk":
 			await X.say("c_e2_kidsTalk_a", {"npc": "e2KidA"})
-			X.card("e2_clumsy")
+			if ok.call():
+				X.card("e2_clumsy")
 		"c_e2_sweeper":
 			await X.say("c_e2_sweeper_a", {"npc": "e2Sweeper"})
-			X.card("e2_tiles")
+			if ok.call():
+				X.card("e2_tiles")
 		"c_e2_mender":
 			await X.say("c_e2_mender_a", {"npc": "e2Mender"})
 			if ok.call():
 				await Hands.tiles(S, ok)
-			X.card("e2_back")
+			if ok.call():
+				X.card("e2_back")
 		"c_e2_guardRule":
 			await X.say("c_e2_guard_a", {"npc": "gateGuard"})
-			X.card("e2_rule")
+			if ok.call():
+				X.card("e2_rule")
 		"c_e2_coin":
 			var r := await X.say("c_e2_coin_a")
-			X.lset("coin", "ready" if X.choice(r) == 1 else "held")
+			if ok.call():
+				X.lset("coin", "ready" if X.choice(r) == 1 else "held")

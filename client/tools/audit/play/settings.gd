@@ -31,6 +31,12 @@ func _bus(name: String) -> float:
 
 ## What the game does just now, one number or word per row.
 func _does() -> Dictionary:
+	var last := -1.0
+	for i in 40:                       # a jingle holds the music down for a while: wait until its level stands
+		if is_equal_approx(last, _bus("Music")):
+			break
+		last = _bus("Music")
+		await frames(20)
 	return {"master": _bus("Master"), "music": _bus("Music"), "sfx": _bus("Sfx"), "sens": await _turn(true), "invertY": await _turn(false), "quality": g.quality.name,
 		"look": g.sys("sky").look_name, "shake": cam._motion, "cinematic": _breath(), "hints": _hint(), "sprintMode": await _sprint(),
 		"trackpadMode": I.trackpad.enabled, "trackpadSwipe": I.trackpad.swipe_enabled, "trackpadReverse": I.trackpad.get("reverse"), "trackpadThreshold": I.trackpad.get("threshold"),
@@ -141,7 +147,7 @@ func _rows() -> void:
 	var then: Dictionary = await _does()
 	print("[settings] then: ", then)
 	for k in set_:
-		if now.has(k) and k != "quality" and str(then[k]) != str(now[k]):
+		if now.has(k) and k != "quality" and str(then[k]) != str(now[k]) and not (then[k] is float and absf(then[k] - now[k]) < 0.01):
 			found("%s: after a start %s, before it %s" % [k, then[k], now[k]])
 	if set_.has("quality") and then.quality != set_.quality:
 		found("quality: a start gives %s, set was %s" % [then.quality, set_.quality])

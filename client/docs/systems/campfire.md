@@ -40,7 +40,8 @@ a number of a blow. The name and a ring that runs out stand under her health.
 | 讲和糊 `feed` | rice, berry | wolves, stags and ember snakes let her be until she strikes at one (named and strong ones do not care) |
 | 杂烩 `plain` | anything else | 20 health |
 
-The page says what a pair is once she has cooked it, before that only that it has not been tried. On a touchscreen it is 1.28
+The page says what a pair is once she has cooked it, before that only that it has not been tried. A star marks the
+things that make a brew she has cooked or read of in a lid (`campfire.heard`). On a touchscreen it is 1.28
 times as large, with rimmed buttons for a thumb; the knots' page likewise.
 
 ## The scene

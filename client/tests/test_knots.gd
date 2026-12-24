@@ -267,12 +267,18 @@ func _coming() -> void:
 ## The card with the new knot: two that come together are shown one after the other, and a talk or a rest, which need the
 ## same third of the picture, put it away until they are over.
 func _card() -> void:
-	var stage = g.sys("ui").scr("stage")
+	var ui = g.sys("ui")
+	var stage = ui.scr("stage")
 	await _secs(1.2)
+	ui.coach({"line": "—"})
 	K.give("heron")
 	K.give("goose")
 	await _secs(1.4)
+	t.ok(not Card.is_up(), "somebody speaks in the same place: it waits")
+	ui.coach({})
+	await _secs(1.0)
 	t.ok(Card.is_up() and Card._row[0] == "heron", "the first of two knots has its card")
+	t.ok(g.sys("onboarding")._busy(), "and the travel notes keep their tips until it is gone")
 	await _secs(1.5)
 	t.ok(Card.is_up() and Card._row[0] == "heron", "the second does not push it away")
 	for scene in ["talk", "rest"]:
@@ -471,8 +477,13 @@ func _goose() -> void:
 		P.set_state("air")
 		e.pos = P.pos + Vector3(P.vel.x, 0, P.vel.z) * (0.42 if fast else 0.9)
 		e.pos.y = W.height_at(e.pos.x, e.pos.z)
-		await _secs(1.6)
+		var lie := e.pos as Vector3
+		var low := INF
+		for i in 96:
+			await t.physics_frame
+			low = minf(low, P.pos.y - W.height_at(P.pos.x, P.pos.z))
 		if fast:
+			t.ok(low > -0.4 and P.grounded and W.height_at(lie.x, lie.z) - lie.y < 0.05, "she stands on the ground she came down on (%.2f m), and it lies as it lay" % low)
 			t.ok(up > 2.0 and hp - e.hp > 15.0 and P.mana < mana + 6.0, "off the broom at speed, %.1f m up, she comes down like a goose: %.0f off the wolf" % [up, hp - e.hp])
 		else:
 			t.eq(e.hp, hp, "a slow dismount is a dismount")
@@ -594,6 +605,11 @@ func _pedlar() -> void:
 	t.ok(shop.buy("pedlar", "knot"), "she buys it")
 	t.eq([K.owned(), sv.item_count("stardust")], [2, had - 90], "it is hers")
 	t.ok(not shop.buy("pedlar", "knot"), "one a day")
+	var after: Dictionary = shop.rows("pedlar").filter(func(r): return r.id == "knot")[0]
+	t.eq([after.name, after.out], [rows[0].name, true], "the one she bought stays on his cloth")
+	shop.state()["day"] = shop.day() - 7
+	after = shop.rows("pedlar").filter(func(r): return r.id == "knot")[0]
+	t.ok(after.name != rows[0].name and not after.out, "another one another day")
 	for id in K.ids:
 		own[id] = 1
 	t.eq(shop.rows("pedlar").filter(func(r): return r.id == "knot").size(), 0, "to somebody who has all he sells none")

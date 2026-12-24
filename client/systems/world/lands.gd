@@ -115,7 +115,8 @@ static func petal(x: float, z: float, r: float) -> Color:
 	var share := smoothstep(0.35, 0.49, noise(x / 270.0 + 0.31, z / 270.0 + 0.31, 1))
 	var k := _cell(x, z) + (_flower.size() / 2 if r < clampf(share, 0.1, 0.9) else 0)
 	var c := Color(_flower[k] / 255.0, _flower[k + 1] / 255.0, _flower[k + 2] / 255.0)
-	return Color(c.r * c.r, c.g * c.g, c.b * c.b)
+	c = Color(c.r * c.r, c.g * c.g, c.b * c.b)
+	return c.lerp(Color.WHITE, 0.05 + 0.10 * c.b)      # mv_petal
 
 
 ## The bake's single wild flowers (rows of `stride` floats, transform then colour) gathered into the lands' drifts: those

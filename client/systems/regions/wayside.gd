@@ -47,11 +47,18 @@ func begin() -> void:
 
 
 func tick(_dt: float, her: Vector3) -> void:
-	if _met or G.mode != "play" or her.distance_squared_to(foot) > CLOSE * CLOSE:
+	if _met or G.mode != "play" or her.distance_squared_to(foot) > CLOSE * CLOSE or _hush():
 		return
 	_met = true
 	state()["met"] = true
 	say("meet")
+
+
+## In a scene, a race, a spar or a fight it keeps its first line for the next time.
+static func _hush() -> bool:
+	var E = G.sys("errands")
+	var C = G.sys("combat")
+	return E != null and not E.can_talk() or C != null and C.in_combat
 
 
 ## How many of its four are done.

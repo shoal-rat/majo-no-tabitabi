@@ -564,7 +564,8 @@ three pattern reads, one drift and one fine read within 85 m, about 60 ALU; one 
 **Crop fields.** The bake merged the countryside's painted parcels into one mesh (material "flora-fields") and lost
 the web's per-parcel field attribute, so they drew white. The toon shader paints them again from the web's own plan
 (`render/tex/fields.json`): a 16 m grid of up to four parcels per cell, each parcel's lavender / wheat / barley / hay
-/ poppy rows along its own axis (web flora/fields.js), ragged at the edge.
+/ poppy rows along its own axis (web flora/fields.js), ragged at the edge. The web's numbers are colours for the eye, so they
+are darkened to light (`pow 1.75`), and a row of lavender is a file of cushions with dark between them, not a band.
 
 **Banks and slopes (web grass.js gGround, terrain/shader.js).** No blades on steep ground (`1 − smoothstep(.17, .27,
 slope ± .06 noise)`, the slope from two field reads 2 m out), on the river's gravel bank (`1 − smoothstep(8, 11.5 + 3

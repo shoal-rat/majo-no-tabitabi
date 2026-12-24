@@ -270,7 +270,7 @@ func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 		var ep := str(opts.get("epithet", ""))
 		f_ep.text = ep
 		f_ep.visible = ep != ""
-		f_name.text = title
+		U.write(f_name, title)
 		f_sub.text = sub
 		f_sub.visible = sub != ""
 		ban_t = -1.0
@@ -282,7 +282,7 @@ func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 	foe_t = -1.0
 	foe.visible = false
 	_b_title_text = title
-	b_title.text = title
+	U.write(b_title, title)
 	b_sub.text = sub
 	b_sub.visible = sub != ""
 	var country = opts.get("country")

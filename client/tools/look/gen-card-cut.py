@@ -165,7 +165,7 @@ def eye(seen, corners):
     for y in range(SAMPLES):
         x = np.nonzero(seen[y])[0]
         if len(x):
-            points += [(px / SAMPLES, py / SAMPLES) for px in (x[0], x[-1] + 1) for py in (y, y + 1)]
+            points += [(px / SAMPLES, py / SAMPLES) for px in (x[0] - 0.25, x[-1] + 1.25) for py in (y - 0.25, y + 1.25)]   # (a breath more: the corners are rounded)
     h = hull(np.clip(np.array(points), INSET, 1.0 - INSET))
     sides = sorted(((h[i], h[(i + 1) % len(h)]) for i in range(len(h))), key=lambda s: -np.linalg.norm(s[1] - s[0]))[:13]
     a, b = INSET, 1.0 - INSET

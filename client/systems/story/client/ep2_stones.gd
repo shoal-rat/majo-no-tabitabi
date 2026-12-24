@@ -134,8 +134,8 @@ static func _test(S, ok: Callable) -> void:
 		root.queue_free()
 		return
 	var r := await X.say("c_e2_stones_end", {"npc": "jeweller"})
-	X.lset("stones", ["gem", "me", "window"][clampi(X.choice(r), 0, 2)])
 	if ok.call():
+		X.lset("stones", ["gem", "me", "window"][clampi(X.choice(r), 0, 2)])
 		await X.say("c_e2_stones_reply", {"npc": "jeweller"})
 	root.queue_free()
 
