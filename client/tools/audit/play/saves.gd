@@ -266,11 +266,23 @@ func _anew() -> void:
 				var a: Dictionary = JSON.parse_string(first[k])
 				var b: Dictionary = JSON.parse_string(again[k])
 				for f in b:
-					if JSON.stringify(a.get(f)) != JSON.stringify(b[f]) and f != "playTime":
+					if JSON.stringify(_happened(a.get(f))) != JSON.stringify(_happened(b[f])) and f != "playTime":
 						found("new after finished: state.%s %s → %s" % [f, JSON.stringify(a.get(f)).left(160), JSON.stringify(b[f]).left(160)])
 			else:
 				found("new after finished: %s %s → %s" % [k, first[k], again[k]])
 	await _alive("anew")
+
+
+## Only what has happened: rows are made when she first comes near, and a clock runs on.
+func _happened(v):
+	if not v is Dictionary:
+		return v
+	var out := {}
+	for k in v:
+		var w = _happened(v[k])
+		if w and k != "clock":
+			out[k] = w
+	return out
 
 
 ## This game's own save, well filled, with one field after another of the wrong kind.

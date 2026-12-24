@@ -759,8 +759,8 @@ func _dusk_self() -> void:
 		await X.wait(0.45)
 		if X.key != "c_e3_dusk":
 			return
-	await X.say("c_e3_duskSelf", {"npc": "seniorGuard", "still": true})
-	_lit_then_talk()
+	if await X.say("c_e3_duskSelf", {"npc": "seniorGuard", "still": true}):
+		_lit_then_talk()
 
 
 func _lit_then_talk() -> void:
@@ -784,8 +784,8 @@ func _fire_at_brazier(pos: Vector3, r: float) -> void:
 		X.set_led("lit", "her")
 		_brazier(true)
 		X.sfx("ignite", b)
-		await X.say("c_e3_duskLit", {"npc": "seniorGuard", "still": true})
-		_lit_then_talk()
+		if await X.say("c_e3_duskLit", {"npc": "seniorGuard", "still": true}):
+			_lit_then_talk()
 	elif X.flat(pos, b) < 8.0:
 		v["e3_miss_brazier"] = miss + 1
 		if miss + 1 == 3:

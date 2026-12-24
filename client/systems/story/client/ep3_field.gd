@@ -579,8 +579,8 @@ func tick2(P, dt: float) -> void:
 func _leave() -> void:
 	_leaving = true
 	_try_hots(false)
-	await X.say("c_e3_leave", {"still": true})
-	X.finish("e3_try")
+	if await X.say("c_e3_leave", {"still": true}):
+		X.finish("e3_try")
 
 
 func on_element2(el: String, pos: Vector3) -> void:

@@ -8,7 +8,8 @@ func states() -> Array:
 		["wheel", _wheel], ["summon", _summon], ["ultimate", _ultimate], ["eat", _eat], ["talk", _talk], ["fade", _fade], ["dead", _dead],
 		["stagger", _stagger], ["wind", _wind], ["race", _race, _race_off], ["trial", _trial, _trial_off], ["byway", _byway, _byway_off], ["hold", _hold, _hold_off],
 		["shop", _shop], ["learn", _learn], ["paper", _paper], ["card", _card], ["ferry", _ferry],
-		["fire", _fire, _fire_off], ["pot", _pot, _fire_off], ["knots", _knots, _fire_off], ["hours", _rest, _fire_off]]
+		["fire", _fire, _fire_off], ["pot", _pot, _fire_off], ["knots", _knots, _fire_off], ["hours", _rest, _fire_off],
+		["sledge", _sledge, _sledge_off], ["boat", _boat, _boat_off]]
 
 var _hearth                 # the fire she sits at
 
@@ -361,3 +362,45 @@ func _fire_off() -> void:
 
 func _peace() -> void:
 	C.clear()
+
+
+## Over the dunes on the sand sledge.
+func _sledge() -> void:
+	var p = g.sys("regions").place("white_combs")
+	var from: Vector2 = p.COURSES[0].from
+	await stand(Vector3(from.x, 0.0, from.y))
+	await until(func(): return p.sail != null, 12.0)
+	if p.sail == null:
+		print("[states] sledge: it is not there")
+		return
+	p._board(0)
+	key("KeyW", true)
+	await ticks(50)
+
+
+func _sledge_off() -> void:
+	var p = g.sys("regions").place("white_combs")
+	if p.sail:
+		p.sail.stop("ground")
+
+
+## In the boat that takes its own way along the coast.
+func _boat() -> void:
+	var M = g.sys("byways").marks
+	M.put("shy_boat", 1, "loose")
+	await stand(Vector3(-1190.0, 0.0, 591.4))
+	await until(func(): return M.piece("shy_boat", "boat") != null, 12.0)
+	var b = M.piece("shy_boat", "boat")
+	if b == null:
+		print("[states] boat: it is not there")
+		return
+	b._board()
+	await ticks(90)
+
+
+func _boat_off() -> void:
+	var M = g.sys("byways").marks
+	var b = M.piece("shy_boat", "boat")
+	if b:
+		b._leave(false)
+	M.drop("shy_boat")

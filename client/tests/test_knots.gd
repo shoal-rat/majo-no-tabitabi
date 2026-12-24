@@ -267,12 +267,18 @@ func _coming() -> void:
 ## The card with the new knot: two that come together are shown one after the other, and a talk or a rest, which need the
 ## same third of the picture, put it away until they are over.
 func _card() -> void:
-	var stage = g.sys("ui").scr("stage")
+	var ui = g.sys("ui")
+	var stage = ui.scr("stage")
 	await _secs(1.2)
+	ui.coach({"line": "—"})
 	K.give("heron")
 	K.give("goose")
 	await _secs(1.4)
+	t.ok(not Card.is_up(), "somebody speaks in the same place: it waits")
+	ui.coach({})
+	await _secs(1.0)
 	t.ok(Card.is_up() and Card._row[0] == "heron", "the first of two knots has its card")
+	t.ok(g.sys("onboarding")._busy(), "and the travel notes keep their tips until it is gone")
 	await _secs(1.5)
 	t.ok(Card.is_up() and Card._row[0] == "heron", "the second does not push it away")
 	for scene in ["talk", "rest"]:
@@ -599,6 +605,11 @@ func _pedlar() -> void:
 	t.ok(shop.buy("pedlar", "knot"), "she buys it")
 	t.eq([K.owned(), sv.item_count("stardust")], [2, had - 90], "it is hers")
 	t.ok(not shop.buy("pedlar", "knot"), "one a day")
+	var after: Dictionary = shop.rows("pedlar").filter(func(r): return r.id == "knot")[0]
+	t.eq([after.name, after.out], [rows[0].name, true], "the one she bought stays on his cloth")
+	shop.state()["day"] = shop.day() - 7
+	after = shop.rows("pedlar").filter(func(r): return r.id == "knot")[0]
+	t.ok(after.name != rows[0].name and not after.out, "another one another day")
 	for id in K.ids:
 		own[id] = 1
 	t.eq(shop.rows("pedlar").filter(func(r): return r.id == "knot").size(), 0, "to somebody who has all he sells none")

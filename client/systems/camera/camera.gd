@@ -20,6 +20,8 @@ const LENS_R := 0.24
 ## Leave room between the shoulder sweep and the handholds even at the
 ## widest side view. Mouse, stick and touch then reverse without a dead arc.
 const CLIMB_ARC := 1.275
+## m she may get ahead of the camera when she falls fast: she stays in the picture down to the landing.
+const FALL_SLACK := 1.4
 ## The camera may lag a pull-in by this much (inside the lens margin): smooth, yet the lens never crosses a surface.
 const LENS_LAG := 0.12
 ## What the lens stops at: layer 1 = the world's static colliders (buildings, roofs, rocks, props: world.gd bodies,
@@ -733,7 +735,8 @@ func _process(rdt: float) -> void:
 		_pivot.x = _damp(_pivot.x, pt.x, k, rdt)
 		_pivot.z = _damp(_pivot.z, pt.z, k, rdt)
 		var dy := pt.y - _pivot.y
-		_pivot.y = pt.y - signf(dy) * 3.0 if absf(dy) > 3.0 else _damp(_pivot.y, pt.y, 10.0 if on_broom or gliding else 7.0, rdt)
+		var slack := 3.0 if dy > 0.0 else FALL_SLACK
+		_pivot.y = pt.y - signf(dy) * slack if absf(dy) > slack else _damp(_pivot.y, pt.y, 10.0 if on_broom or gliding else 7.0, rdt)
 
 	# ---- auto-follow on the broom / gliding when the mouse is idle ----
 	if ((on_broom and not P.broom.indoors) or gliding) and _idle_look > 0.8 and P.speed > 4.0 and _cine == null:

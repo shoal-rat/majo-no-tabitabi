@@ -83,8 +83,8 @@ func _walk_on(C, n, dt: float) -> void:
 
 
 func _fly_on() -> void:
-	await X.say("c_e3_flyon")
-	X.finish("e3_flyon")
+	if await X.say("c_e3_flyon"):
+		X.finish("e3_flyon")
 
 
 func _land_beside(P) -> void:
