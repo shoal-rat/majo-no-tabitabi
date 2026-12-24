@@ -49,7 +49,7 @@ func _initialize() -> void:
 			r.end = Vector2i(roundi(p[2] * w), roundi(p[3] * h))
 			_dye(img, r, Color.html(p[4]), Color.html(p[5]), p[6], row[2])
 		if name == "hat":
-			_under(img, Color.html("#7a4465"), Color.html("#b06d8c"))
+			_under(img, Color.html("#6c3f5d"), Color.html("#ab728b"))
 			_crown(img, Color.html("#3d283d"), Color.html("#6c4b66"))
 		img.save_webp(row[1], true, 0.94)
 		print("[dye] %s %d x %d, %d KB" % [row[1], w, h, FileAccess.open(row[1], FileAccess.READ).get_length() / 1024])
@@ -67,8 +67,8 @@ func _under(img: Image, shade: Color, light: Color) -> void:
 		var t := (y - top + 0.5) / top
 		for x in w:
 			var turn := TAU * (x + 0.5) / w
-			var line := 0.44 + 0.13 * sin(turn - 0.35) + 0.05 * sin(2.0 * turn + 1.1)
-			img.set_pixel(x, y, a.lerp(b, 0.10 + 0.90 * smoothstep(line - 0.11, line + 0.09, t)).linear_to_srgb())
+			var line := 0.60 + 0.11 * sin(turn - 0.35) + 0.04 * sin(2.0 * turn + 1.1)
+			img.set_pixel(x, y, a.lerp(b, smoothstep(line - 0.24, line + 0.15, t)).linear_to_srgb())
 
 
 ## The crown of her hat gets a patch of its own in the sheet's lowest quarter (hat_fit.gd CROWN_V): felt with a few large values,
