@@ -7,19 +7,24 @@ const Islands := preload("res://actors/cloth_islands.gd")
 const Grid := preload("res://actors/cloth_grid.gd")
 const FINER := Vector2i(4, 1)
 const LEG := 3
+const CAP := 3
 const MIDDLE := Vector3(0.152, 1.180, 0.001)            # a hole is what lies in an ellipsoid round the shoulder: where it is (m) …
 const REACH := Vector3(0.068, 0.118, 0.055)             # … and how far it reaches in, up and down, forward and back
 const FACING := Color("8e7399")
 const CORD := Color("a98b92")
 const EDGE := 0.0020                                    # m, half the cord's thickness
+const AIR := 0.004                                      # m, the waistcoat's strap over the shirt
 
 
-## The waistcoat's arrays (seven rows of 49 threads, already shaped) with armholes and vertex colours; `a` itself when it is no such grid.
-static func cut(a: Array) -> Array:
+## The waistcoat's arrays (seven rows of 49 threads, already shaped) with armholes and vertex colours; `a` itself when it is no such
+## grid. `shirt`: the arrays of the shirt under it, `binds`: its binds as the waistcoat numbers them.
+static func cut(a: Array, shirt: Array = [], binds: PackedInt32Array = []) -> Array:
 	var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], range(a[Mesh.ARRAY_VERTEX].size()))
 	if rows.size() < 3:
 		return a
 	var s := Grid.weave(a, rows, FINER.x, FINER.y)
+	if shirt:
+		_follow(s, shirt, binds)
 	var off := PackedFloat32Array()              # > 0 cloth, < 0 inside a hole, 0 on its edge
 	for p in s.p:
 		off.append(_off(p))
@@ -87,6 +92,87 @@ static func cut(a: Array) -> Array:
 		whole.append(rim)
 	out[Mesh.ARRAY_COLOR] = whole
 	return out
+
+
+## The strap over the shoulder moves with the shirt under it. Hung on the chest alone it stayed in the air when the arm went down.
+static func _follow(s: Grid.Sheet, shirt: Array, binds: PackedInt32Array) -> void:
+	var under := PackedInt32Array()
+	var q: PackedVector3Array = shirt[Mesh.ARRAY_VERTEX]
+	var facing: PackedVector3Array = shirt[Mesh.ARRAY_NORMAL]
+	var bones: PackedInt32Array = shirt[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = shirt[Mesh.ARRAY_WEIGHTS]
+	for i in q.size():
+		if q[i].y > 1.17 and absf(q[i].x) > 0.055 and absf(q[i].x) < 0.165:
+			under.append(i)
+	for i in s.p.size():
+		var p := s.p[i]
+		var hold := smoothstep(0.060, 0.085, absf(p.x)) * smoothstep(1.19, 1.235, p.y)
+		if hold <= 0.001:
+			continue
+		var near := INF
+		var top := -1
+		var sum := 0.0
+		var mix := {}
+		for k in under:
+			var d := p.distance_squared_to(q[k])
+			if d < near and facing[k].y > -0.2:
+				near = d
+				top = k
+			if d < 0.0009:
+				var share := 1.0 / (d + 2e-5)
+				sum += share
+				for c in 4:
+					if weights[4 * k + c] > 0.0:
+						var bind := binds[bones[4 * k + c]]
+						mix[bind] = mix.get(bind, 0.0) + weights[4 * k + c] * share
+		if top < 0 or sum <= 0.0:
+			continue
+		var over := (p - q[top]).dot(facing[top])
+		if over < AIR:
+			s.p[i] = p + facing[top] * ((AIR - over) * hold)
+		for bind in mix:
+			mix[bind] *= hold / sum
+		for c in 4:
+			if s.w[4 * i + c] > 0.0:
+				mix[s.b[4 * i + c]] = mix.get(s.b[4 * i + c], 0.0) + s.w[4 * i + c] * (1.0 - hold)
+		var keys := mix.keys()
+		keys.sort_custom(func(x, y): return mix[x] > mix[y])
+		keys = keys.slice(0, 4)
+		var whole := 0.0
+		for bind in keys:
+			whole += mix[bind]
+		for c in 4:
+			s.b[4 * i + c] = keys[c] if c < keys.size() else 0
+			s.w[4 * i + c] = mix[keys[c]] / whole if c < keys.size() else 0.0
+	s.dress()
+
+
+## The shirt's sleeves woven finer from the shoulder to the middle of the upper arm: a lowered arm has a round shoulder, not a box.
+static func sleeves(a: Array) -> Array:
+	var sheets := []
+	var keep := PackedInt32Array()
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for panel: Array in Islands.panels(a):
+		var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], panel) if panel.size() < 300 else []
+		if rows.size() != 8 or absf(p[rows[0][0]].x) < 0.4:
+			keep.append_array(PackedInt32Array(panel))
+			continue
+		var fine := Grid.weave(a, rows, CAP)
+		var s := Grid.Sheet.new()
+		s.cols = fine.cols
+		s.turn = fine.turn
+		for r in fine.rows:
+			if r % CAP and r < 5 * CAP:              # only the last two of the seven spans
+				continue
+			var from := r * fine.cols
+			s.rows += 1
+			s.p.append_array(fine.p.slice(from, from + fine.cols))
+			s.uv.append_array(fine.uv.slice(from, from + fine.cols))
+			s.b.append_array(fine.b.slice(4 * from, 4 * (from + fine.cols)))
+			s.w.append_array(fine.w.slice(4 * from, 4 * (from + fine.cols)))
+		s.dress()
+		sheets.append(s)
+	return Grid.surface(sheets, a, keep) if sheets else a
 
 
 ## The trousers woven finer down the leg: thigh and shin share the threads between them, so a knee bends in a curve.
