@@ -1,6 +1,6 @@
 // The boles and limbs of the kit's trees (systems/world/tree_kit.gd): painted bark (tools/look/gen-bark.mjs) under the
 // crowns' own soft light. UV = turns of the bark round the stem, metres / 1.6 along it; UV2.x = the sky light that
-// reaches the point under its crown (baked).
+// reaches the point under its crown, UV2.y = how deep in the crown it stands (both baked).
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_back, skip_vertex_transform;
 
@@ -21,6 +21,7 @@ uniform float size = 1.0;                       // how much more than a common t
 
 varying vec3 v_wp;
 varying vec4 v_misc;   // sky light, height over the foot (m), the tree's number, winter
+varying float v_deep;   // the crown's dusk round the wood
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -40,6 +41,7 @@ void vertex() {
 		v_wp = wp;
 		float th = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453);
 		v_misc = vec4(UV2.x, VERTEX.y * sc, th, mv_season.x > 0.001 ? mv_season_at(org.xz).x * mv_season.x : 0.0);
+		v_deep = UV2.y * (1.0 - v_misc.w);
 		VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 		NORMAL = normalize(mat3(VIEW_MATRIX) * (M * NORMAL));
 	}
@@ -84,7 +86,7 @@ void fragment() {
 		c = mix(c, vec3(mv_lum(c)) * vec3(1.02, 0.94, 0.86), 0.6 * v_misc.w);
 		c = mix(c, MV_SNOW, smoothstep(0.42, 0.72, up + (drift - 0.5) * 0.6) * smoothstep(0.1, 0.5, v_misc.w));
 	}
-	ALBEDO = c;
+	ALBEDO = c * mix(vec3(1.0), vec3(0.36, 0.40, 0.42), v_deep);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, dist);
@@ -101,7 +103,7 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp);
 		float form = smoothstep(-0.10, 0.82, ndl), plane = 0.62 * smoothstep(0.02, 0.16, ndl) + 0.38 * smoothstep(0.42, 0.64, ndl);
-		float sun = mix(form, plane, 0.42) * sh;
+		float sun = mix(form, plane, 0.42) * sh * (1.0 - 0.6 * v_deep);
 		vec3 lit = LIGHT_COLOR * sun;
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * clamp(ndl * 0.7 + 0.45, 0.0, 1.0);
 		lit += LIGHT_COLOR * rim * 0.30 * sh;

@@ -280,6 +280,33 @@ func body(proto: String) -> Array:
 	return out
 
 
+## One tree that stands for itself, outside the streamed woods (bake_fixes.gd `trees`): its close body at every distance and
+## the shadow the woods' trees throw. `at` in its parent's frame, `foot` on the island, hue 0..1 as in the plan of the woods.
+func lone(proto: String, at: Transform3D, foot: Vector3, hue: float) -> Node3D:
+	var species := TreeKit.species_of(proto)
+	var leaf := TreeKit.leaf(species, foot.x, foot.z, Vector3(0.14 + 0.16 * hue, 0.34 + 0.12 * hue, 0.10))
+	var season := _season(species)
+	var root := Node3D.new()
+	root.name = "Lone_" + species
+	for part: Array in body(proto) + [[TreeKit.mesh(species, "far"), TreeKit.crown(species, 2, _look, season[0], season[1], _quality)]]:
+		var one := MultiMesh.new()
+		one.transform_format = MultiMesh.TRANSFORM_3D
+		one.use_colors = true
+		one.use_custom_data = true
+		one.mesh = part[0]
+		one.instance_count = 1
+		one.set_instance_transform(0, at)
+		one.set_instance_color(0, Color(leaf.x, leaf.y, leaf.z, 0.0))
+		one.set_instance_custom_data(0, Color(1.0, 1.0, 1.0, 0.0))
+		var view := MultiMeshInstance3D.new()
+		view.multimesh = one
+		view.material_override = part[1]
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if root.get_child_count() == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.layers = preload("res://systems/world/room_portal.gd").GARDEN
+		root.add_child(view)
+	return root
+
+
 static func _season(species: String) -> Array:
 	var r := TreeKit.row(species)
 	if r.get("evergreen", false):

@@ -2020,6 +2020,9 @@ func _on_loaded(path: String, res) -> void:
 		if _mp and _mp.touches(key):
 			_fields(n, Transform3D.IDENTITY, fields)
 		root.add_child(n)
+		for r: Dictionary in bake_fixes.trees.get(key, []):
+			var foot := Vector3(r.at[0], height_at(r.at[0], r.at[1]) - 0.08, r.at[1])
+			n.add_child(grove.lone(str(r.proto), n.global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, float(r.yaw)).scaled(Vector3.ONE * float(r.size)), foot), foot, float(r.hue)))
 		_static[key] = n
 		var job: Array = _kit_jobs.get(key, [-1, {}])
 		_kit_jobs.erase(key)

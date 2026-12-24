@@ -86,7 +86,7 @@ function tube(M, pts, sides, o = {}) {
       const ang = s / sides * TAU, dir = add(mul(side, Math.cos(ang)), mul(fwd, Math.sin(ang)));
       const r = at[3] * (o.flute ? o.flute(ang, at[1], k) : 1);
       const p = add(at, mul(dir, r)), n = norm(add(dir, mul(up, slope)));
-      M.vert(p, n, [s / sides * (o.turns ?? 1), v / 1.6], [o.ao ? o.ao(p, n) : 1, 0]);
+      M.vert(p, n, [s / sides * (o.turns ?? 1), v / 1.6], [o.ao ? o.ao(p, n) : 1, o.deep ? o.deep(p) : 0]);
     }
     if (prev >= 0) for (let s = 0; s < sides; s++) M.quad(prev + s, first + s, first + s + 1, prev + s + 1);
     prev = first;
@@ -116,6 +116,8 @@ function timber(sp, puffs, R) {
   };
   const taper = (y) => r * mix(1, boleTip(sp), Math.pow(clamp(y / top), 0.85));
   const shade = (p) => clamp(0.34 + 0.72 * sky(p, puffs, 0.62));
+  // how deep in the crown a point stands: there the wood runs into dusk, else it would look sawn off at the lowest leaves
+  const deep = (p) => smooth(1.12, 0.62, Math.hypot(...[0, 1, 2].map((i) => (p[i] - sp.C[i]) / sp.R[i])));
 
   // the bole: rings of four points per root low down, two per root above; the roots are ridges of the same skin
   const roots = Array.from({ length: n }, (_, i) => ({ a: k2 + (i + (R() - 0.5) * 0.42) / n * TAU, len: (0.50 + 0.48 * R()) * (t.flare ?? 0.6) / 0.6 * (r > 0.4 ? 0.78 : 1) }));
@@ -164,7 +166,7 @@ function timber(sp, puffs, R) {
       let m = norm(acc.get(key(v.p)) ?? [0, 1, 0]);
       const o = spine(Math.max(0, v.p[1]));
       if (m[0] * (v.p[0] - o[0]) + m[2] * (v.p[2] - o[2]) < 0) m = mul(m, -1);
-      v.i = M.vert(v.p, m, [(cols[v.c].a - cols[0].a) / TAU * turns, v.v / 1.6 / (t.long ?? grain)], [shade(v.p) * mix(0.55, 1, smooth(-0.05, r * 1.5, v.p[1])), 0]);
+      v.i = M.vert(v.p, m, [(cols[v.c].a - cols[0].a) / TAU * turns, v.v / 1.6 / (t.long ?? grain)], [shade(v.p) * mix(0.55, 1, smooth(-0.05, r * 1.5, v.p[1])), deep(v.p)]);
     }
     for (const f of tris) M.i.push(f[0].i, f[1].i, f[2].i);
     return first;
@@ -172,7 +174,7 @@ function timber(sp, puffs, R) {
   const segs = t.segs ?? 5, rows = [-(t.deep ?? 1.4), -0.45, 0.03, 0.22, 0.6, 1.15].map((h) => ({ h, step: 1 }));
   for (let i = 0; i <= segs; i++) rows.push({ h: mix(2.1, top / r, Math.pow(i / segs, 0.95)), step: 2 });
   skin(near, rows);
-  const cap = (M, at, rad) => { const c = M.vert(add(at, [0, rad * 0.9, 0]), [0, 1, 0], [0.5, top / 1.6], [shade(at), 0]); return c; };
+  const cap = (M, at, rad) => { const c = M.vert(add(at, [0, rad * 0.9, 0]), [0, 1, 0], [0.5, top / 1.6], [shade(at), 1]); return c; };
   { const at = spine(top), ring = near.count - ((cols.length - 1) / 2 + 1), c = cap(near, at, taper(top)); for (let i = 0; i < (cols.length - 1) / 2; i++) near.i.push(ring + i, c, ring + i + 1); }
   const flare = 1 + 0.9 * (t.flare ?? 0.6);
   if (t.stout) skin(lite, [-(t.deep ?? 1.4), 0.03, 0.5, 1.6, ...[0.28, 0.6, 1].map((u) => u * top / r)].map((h) => ({ h, step: 2 })), 0.5);   // a giant's bole stays round and rooted at any distance
@@ -185,7 +187,7 @@ function timber(sp, puffs, R) {
     for (const [M, m, sides] of [[near, 7, 8], [lite, 3, 4]]) {
       const pts = [];
       for (let i = 0; i <= m; i++) pts.push([...bez(from, add(from, [Math.cos(a) * 0.3, to[1] * 0.35, Math.sin(a) * 0.3]), lerp(from, to, 0.62), to, i / m), r * mix(0.80, 0.2, i / m) * (i ? 1 : 1.35)]);
-      tube(M, pts, sides, { ao: shade });
+      tube(M, pts, sides, { ao: shade, deep });
     }
   }
   // limbs: from the bole under a puff, out and up into its middle; close by each forks into the puff's flanks
@@ -203,14 +205,14 @@ function timber(sp, puffs, R) {
       const u = i / m, e = Math.sin(u * Math.PI) * w * (0.8 + 0.4 * R());   // an elbow or two
       pts.push([...add(bez(a, c1, c2, end, u), [Math.cos(wob + u * 5) * e, Math.sin(wob * 2 + u * 6) * e * 0.6, Math.sin(wob + u * 5) * e]), r0 * mix(1, 0.13, Math.pow(u, 0.8)) * (i ? 1 : 1.35)]);
     }
-    tube(near, pts, t.limbSides ?? 6, { ao: shade });
+    tube(near, pts, t.limbSides ?? 6, { ao: shade, deep });
     for (const u of [0.60, 0.77, 0.93]) sprigs.push([bez(a, c1, c2, end, u), q, norm([-out[2], 0, out[0]])]);
     for (const side of L > 0.9 ? [-1, 1] : []) {   // the fork
       const u = 0.42 + 0.2 * R(), from = bez(a, c1, c2, end, u), across = norm([-out[2], 0, out[0]]), rad = r0 * mix(1, 0.13, Math.pow(u, 0.8)) * 0.66;
       const to = add(q.c, had(q.r, add(mul(across, side * 0.44), [0, 0.02 + 0.22 * R(), 0]))), mid = add(lerp(from, to, 0.5), [0, -0.06 * L, 0]);
-      tube(near, [[...from, rad], [...lerp(from, mid, 0.55), rad * 0.86], [...mid, rad * 0.62], [...to, rad * 0.14]], 4, { ao: shade });
+      tube(near, [[...from, rad], [...lerp(from, mid, 0.55), rad * 0.86], [...mid, rad * 0.62], [...to, rad * 0.14]], 4, { ao: shade, deep });
     }
-    if (drawn++ < (t.liteLimbs ?? 5)) tube(lite, [[...a, r0], [...bez(a, c1, c2, end, 0.45), r0 * 0.56], [...bez(a, c1, c2, end, 0.92), r0 * 0.16]], 3, { ao: shade });
+    if (drawn++ < (t.liteLimbs ?? 5)) tube(lite, [[...a, r0], [...bez(a, c1, c2, end, 0.45), r0 * 0.56], [...bez(a, c1, c2, end, 0.92), r0 * 0.16]], 3, { ao: shade, deep });
   }
   // the engine's front face is clockwise seen from outside
   for (const M of [near, lite]) for (let i = 0; i < M.i.length; i += 3) {

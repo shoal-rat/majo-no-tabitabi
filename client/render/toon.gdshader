@@ -107,7 +107,7 @@ vec4 field_colour(vec2 p) {
 		float sp = smoothstep(0.62, 0.7, fl_n(p * 1.4 + seed * 5.0) * 0.7 + n1 * 0.4);
 		col = mix(vec3(0.24, 0.42, 0.16), vec3(0.78, 0.17, 0.10), sp);
 	}
-	return vec4(col * (0.92 + 0.16 * n2), smoothstep(0.0, 1.4, best + (n2 - 0.5) * 1.2));
+	return vec4(pow(col * (0.92 + 0.16 * n2), vec3(1.75)), smoothstep(0.0, 1.4, best + (n2 - 0.5) * 1.2));   // the plan's colours are the web's, brighter to the eye than to the light
 }
 
 // Staggered courses on the existing roofs only. Return a softly
