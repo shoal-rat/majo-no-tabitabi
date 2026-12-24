@@ -112,6 +112,8 @@ A one-shot file used as a loop (`sfx_broom_whoosh_loop`, `sfx_steam_sizzle`) get
 rumble, sparkle, chime and thud. They are rendered once on a worker thread into 16-bit `AudioStreamWAV`s; hum and wind
 loop. They voice the names that have no file (snow and sand steps, the dialogue tick, the beam hum, quake) and stand in
 when a file fails to load.
+`kite_cry`, `goose_low` and `goose_high` are made there too: birds that circle in a column of air, and the geese's line
+([winds](winds.md)).
 
 **Music decks.** Each mood uses an AudioStreamPlayer on Music. Ten scores use AudioStreamSynchronized
 with two streams sharing a start time and repeat point. A mismatch of 20 ms or more disables the extra part.

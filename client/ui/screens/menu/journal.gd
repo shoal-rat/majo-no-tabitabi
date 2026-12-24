@@ -147,7 +147,8 @@ func render(keep := "") -> void:
 	if sp.is_empty():
 		return
 	var quests := K.provider(ui, "journal") + (Roadside.rows() if not ui.model.sample.has("journal") else [])
-	var lore := K.provider(ui, "lore")
+	var air = G.sys("winds")
+	var lore: Array = K.provider(ui, "lore") + (air.journal() if air and not ui.model.sample.has("lore") else [])
 	var st: Dictionary = ui.model.state()
 	sub_tabs.quests.set_text(G.t("ui.journal.quests"), str(quests.size()))
 	sub_tabs.lore.set_text(G.t("ui.journal.lore"), str(lore.size()))
