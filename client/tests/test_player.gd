@@ -313,6 +313,7 @@ func _wedged() -> void:
 	var rocks := StaticBody3D.new()
 	t.root.add_child(rocks)
 	rocks.global_position = O + Vector3(0, 40, 0)
+	rocks.set_meta("climb", false)   # nothing to take hold of, as on a boulder or in a tree
 	var steep := deg_to_rad(70.0)
 	for s: float in [-1.0, 1.0]:
 		var up := Vector3(s * cos(steep), sin(steep), 0)

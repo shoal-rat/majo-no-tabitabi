@@ -1527,9 +1527,7 @@ func _integrate(dt: float, I: Dictionary) -> void:
 				_step_weight(minf(0.31, step_vis + drop * 0.78))
 				squash_v -= minf(0.66, drop * 1.55)
 			vel.y = 0.0
-		elif _jam_t > JAM_T:
-			pass
-		elif not _hold_ground(p, true, dt):
+		elif not _hold_ground(p, true, dt) and _jam_t <= JAM_T:
 			# no floor within the snap: she leaves the ground (coyote time to jump)
 			set_state("air")
 			coyote = COYOTE
