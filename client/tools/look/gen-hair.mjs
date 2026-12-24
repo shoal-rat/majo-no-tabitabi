@@ -540,10 +540,10 @@ function between(x) {
 }
 const chainAt = (x) => CHAIN_X.reduce((a, b) => (Math.abs(b[1] - x) < Math.abs(a[1] - x) ? b : a))[0];
 
-/** One of the locks that fall over the forehead: from the whorl over [th, ph, lift] waypoints, then through points (m). */
 /** From the part of the sheet above its points: such a lock keeps its body and closes to one tip, like a brush. */
 const WHOLE = { v: [0, 0.60], tip: 0.03, taper: [0.72, 1] };
 
+/** One of the locks that fall over the forehead: from the whorl over [th, ph, lift] waypoints, then through points (m). */
 function bang(S, th0, way, ends, o) {
   const pts = [S.body.over(th0, 9, 13)];
   for (const [th, ph, lift] of way) pts.push(S.body.over(th, ph, lift));
@@ -622,7 +622,7 @@ function her(hat) {
   F(17, [[19, 30, 22], [16, 47, 28], [9, 62, 27]], [[-0.001, 1.420, 0.103], [-0.011, 1.398, 0.104], [-0.024, 1.384, 0.100]], { w: 15.5, tone: 0.86, dense: 0.2 });
   // slim ones over them
   for (const [th, a, b, x, y, z, w] of [[-20, -27, -34, -0.050, 1.402, 0.086, 3.8], [26, 34, 40, 0.060, 1.392, 0.080, 3.8]]) {
-    F(th, [[mix(th, a, 0.6), 32, 24], [a, 50, 29], [b, 65, 27]], [[x * 0.93, y + 0.022, z + 0.002], [x, y, z]], { w, tile: 7, cols: 2, tone: 0.92, taper: [0.4, 1] });
+    F(th, [[mix(th, a, 0.6), 32, 21], [a, 50, 25.5], [b, 65, 25]], [[x * 0.93, y + 0.022, z + 0.002], [x, y, z]], { w, tile: 7, cols: 2, tone: 0.92, taper: [0.4, 1] });
   }
 
   // ---- in front of the shoulders: the plait through its gold ring on her left, a long loose lock on her right
@@ -639,11 +639,6 @@ function her(hat) {
 
   // ---- single hairs: off the outline of the long back, below the jaw. On the crown they read as wires
   const H = (pts, o) => S.hair(pts, { cut, w: 0.55, root: 0.8, taper: [0.7, 1], tip: 0.35, ...o });
-  // one thin lock that springs off the outline of the head and turns back to it
-  for (const [th, bow, w, up, low] of [[118, 14, 2.6, 27, 96]]) {
-    S.lock([body.over(th - bow, 16, 16), body.over(th - bow * 0.4, 38, mix(20, up, 0.7)), body.over(th + bow * 0.2, 60, up), body.over(th + bow * 0.5, low - 10, up - 2), body.over(th + bow * 0.3, low + 4, up - 9), body.over(th - bow * 0.2, low + 12, up - 15)],
-      { kind: 'head', cut, w, tile: 7, v: [0, 0.4], cols: 2, tone: 0.85, taper: [0.4, 1], tip: 0.06, root: 0.25, rise: 0.4, free: 0.7, gap: 6 });
-  }
   for (const s of [-1, 1]) {
     for (let i = 0; i < 2; i++) {
       const d = S.j(72, 118), out = S.j(0.016, 0.040), low = S.j(1.14, 1.29), T = s > 0 ? d : 360 - d, x = 0.112 * Math.sin(d * RAD), z = 0.100 * Math.cos(d * RAD) - 0.012;
@@ -814,7 +809,7 @@ function roundCut(S, cut, hem) {
     sweep(S, [[u < 0 ? th + 16 : th - 16, 9, 13], [th, 36, lift], [th, 60, lift + 4], [th, 82, lift + 4]], [at(th, 1.374, 0.117 + up), at(th, 1.342, 0.110 + up * 0.9), at(th + (o.turn ?? 0) * 0.5, mix(1.342, low, 0.55), mix(0.106, r, 0.45) + up * 0.7), at(th + (o.turn ?? 0), low, r + up * 0.4)],
       { cut, kind: 'short', w, taper: [0.55, 1], cloth: 5, free: 0.45, wave: [S.j(0.5, 2), S.j(0.6, 1), S.R()], ...o });
   };
-  for (let i = 0; i < 12; i++) { const th = mix(64, 296, i / 11); fall(th, 23, 11, hem(th) + S.j(0.008, 0.016), 0.070, { depth: 0.15, tone: S.j(0.25, 0.5), cols: 3, batch: S.under, tile: 4, free: 0.2 }); }
+  for (let i = 0; i < 12; i++) { const th = mix(64, 296, i / 11); fall(th, 23, 11, hem(th) + S.j(-0.008, 0.002) + 0.012 * smooth(70, 100, Math.abs(th - 180)), 0.066, { depth: 0.15, tone: S.j(0.25, 0.5), cols: 3, batch: S.under, tile: 4, free: 0.2, taper: [0.75, 1] }); }   // down to the collar, or the nape shows between the points of the hem
   for (let i = 0; i < 12; i++) { const th = mix(66, 294, i / 11) + S.j(-3, 3); fall(th, S.j(17, 21), 17, hem(th) + S.j(-0.010, 0.010), S.j(0.070, 0.078), { depth: 0.6, tone: i % 2 ? S.j(0.2, 0.4) : S.j(0.45, 0.7), tile: any(S, [0, 1, 3]), ...WHOLE, turn: S.j(-9, 9) }); }
   // on top locks of unequal width, wide beside narrow, some of them starting below the crown; in runs of a few that lean
   // the same way. Even ones side by side read as the ribs of a pumpkin
@@ -923,22 +918,24 @@ function man(seed, whorl = [150, 15], grey = false) {
   const body = new Body('elaina_father', { wear: ['father_collar', 'father_coat', 'father_blouse'] });
   const S = new Style(body, castWeights, seed), dark = grey ? S.locks : S.under, temple = grey ? S.under : S.locks, away = (th) => Math.abs(((th % 360) + 540) % 360 - 180);   // degrees from the nose
   const L = (way, o) => sweep(S, way, [], { step: o.batch === dark && !grey ? 0.016 : 0.0125, cols: o.batch === dark && !grey ? 4 : 5, taper: [0.62, 1], tip: 0.72, gap: 1.2, free: 0.12, ...o });
-  // where the hair ends: over the ear, behind it, at the nape
-  const hem = (th) => { const a = away(th); return a < 113 ? 88 : mix(108, 151, smooth(113, 150, a)); };
+  // where the hair ends: over the ear, straight down behind it, square at the nape
+  const hem = (th) => { const a = away(th); return a < 113 ? 88 : mix(112, 150, smooth(108, 138, a)); };
   // the cap stays behind the hairline: the locks draw the edge
   S.cap((th) => { const a = away(th); return a < 88 ? 44 + 26 * smooth(36, 62, a) + 16 * smooth(62, 78, a) : a < 113 ? 85 : hem(th) - 9; }, 3, { batch: dark });
-  // the nape and the back: three rows of broad locks, each shorter one closer to the skull
+  // the nape and the back: three rows, each longer one closer to the skull. The nape is a close barbed edge; the two rows
+  // over it end in points at heights of their own and lean the way the hair turns round the whorl, or the head is an acorn
+  const P = { ...WHOLE, v: [0, 0.66], taper: [0.52, 1], cols: 5, tip: 0.04 };
   for (let i = 0; i < 9; i++) {
     const th = mix(118, 242, i / 8) + S.j(-3, 3), e = hem(th) + S.j(-4, 3);
-    L([[th, e - 48, 4], [th, e - 24, 4], [180 + (th - 180) * 0.92, e, 0.6]], { w: 12 * S.j(0.9, 1.15), tile: any(S, [4, 5]), tone: S.j(0.3, 0.6), depth: 0.55, batch: dark });
+    L([[th, e - 48, 4], [th, e - 24, 4], [180 + (th - 180) * 0.95, e, 0.6]], { w: 12 * S.j(0.9, 1.15), tile: any(S, [4, 5]), tone: S.j(0.3, 0.5), depth: 0.55, batch: dark });
   }
   for (let i = 0; i < 11; i++) {
-    const th = mix(84, 276, i / 10) + S.j(-3, 3), e = Math.min(hem(th), 134) + (away(th) < 113 ? S.j(-3, 9) : S.j(-6, 2)), d = S.j(-5, 5);
-    L([[th + d, 52, 9], [th + d * 0.5, mix(52, e, 0.55), 9], [th, e, 3]], { w: 16 * S.j(0.9, 1.12), tile: any(S, [4, 1, 5]), tone: S.j(0.3, 0.8), depth: 0.75, batch: i % 2 ? dark : S.locks });
+    const th = mix(84, 276, i / 10) + S.j(-3, 3), a = away(th), e = a < 113 ? hem(th) + S.j(-3, 6) : Math.min(hem(th) - 6, [126, 114, 134, 121, 129, 111, 136, 118, 131, 115, 124][i]), w = [14, 18, 12, 17, 21, 11, 16, 20, 13, 18, 14][i];
+    L([[th - 6, 50, 10], [th - 2, mix(50, e, 0.5), 14], [th + 1, mix(50, e, 0.8), 12], [th + 5, e, 7]], { ...P, w, tile: any(S, [1, 5, 0]), tone: S.j(0.3, 0.65), depth: 0.75, batch: i % 2 ? dark : S.locks });
   }
-  for (let i = 0; i < 10; i++) {
-    const th = mix(76, 284, i / 9) + S.j(-4, 4), a = away(th), e = Math.min(hem(th) - 1, 112) + S.j(-9, 6), from = (whorl[0] + (((th - whorl[0]) % 360 + 540) % 360 - 180) * 0.45);
-    L([[from, whorl[1], 7], [mix(from, th, 0.75), 34, 21], [th, mix(34, e, 0.5), 23], [th + S.j(-4, 4), e, a < 113 ? 10 : 6]], { w: 18.5 * S.j(0.9, 1.1), tile: any(S, [1, 0, 5]), tone: 0.35 + 0.5 * ((i * 5) % 3) / 2, depth: 0.95 });
+  for (let i = 0; i < 11; i++) {
+    const th = mix(76, 284, i / 10) + S.j(-3, 3), a = away(th), e = a < 113 ? hem(th) + S.j(-4, 4) : [90, 98, 84, 104, 92, 108, 87, 101, 94, 82, 90][i], from = (whorl[0] + (((th - whorl[0]) % 360 + 540) % 360 - 180) * 0.45), w = [18, 14, 21, 12, 23, 15, 19, 13, 22, 16, 18][i];
+    L([[from, whorl[1], 7], [mix(from, th, 0.7), 34, 21], [th, mix(34, e, 0.5), 22], [th + 3, mix(34, e, 0.8), 18], [th + 8, e, a < 113 ? 11 : 14]], { ...P, w, tile: any(S, [1, 0, 5]), tone: 0.35 + 0.5 * ((i * 5) % 3) / 2, depth: 0.95 });
   }
   // the sides: from the parting or the top down in front of the ear, a barbed edge along the temple
   for (const s of [-1, 1]) {
@@ -1081,7 +1078,7 @@ function brushed(S, L, edge) {
   return (a, { from = 0, reach = 100, up = 0, aside = 0.10, stand = 0, ...o }) => {
     const e = edge(a) + S.j(-1.5, 1.5), x = Math.sin(e * RAD) * Math.sin(a * RAD), front = Math.atan2(Math.cos(e * RAD), Math.sin(e * RAD) * Math.cos(a * RAD)) / RAD, f0 = Math.max(front, from), root = f0 === front;
     const at = (f, lift) => { const q = clamp(x + aside * (f - f0) / reach * (1 - Math.abs(x)), -0.97, 0.97), r = Math.sqrt(1 - q * q), y = r * Math.sin(f * RAD); return [Math.atan2(q, r * Math.cos(f * RAD)) / RAD, Math.acos(clamp(y, -1, 1)) / RAD, lift]; };
-    const high = (f) => mix(29, 13, smooth(70, 160, f)) + up, way = root ? [at(f0, skin(e) + 0.5), at(f0 + 3, skin(e) + 6), at(f0 + 8, 19 + up * 0.5), at(f0 + 18, 27 + up)] : [at(f0 - 6, high(f0) - 14), at(f0 + 4, high(f0) - 4), at(f0 + 16, high(f0 + 16))];
+    const high = (f) => mix(29, 13, smooth(62, 128, f)) + up * smooth(150, 90, f), way = root ? [at(f0, skin(e) + 0.5), at(f0 + 3, skin(e) + 6), at(f0 + 8, 19 + up * 0.5), at(f0 + 18, 27 + up)] : [at(f0 - 6, high(f0) - 14), at(f0 + 4, high(f0) - 4), at(f0 + 16, high(f0 + 16))];
     for (let f = f0 + 34; f < f0 + reach - 8; f += 24) way.push(at(f, high(f)));
     way.push(at(f0 + reach, high(f0 + reach) + stand * 7));
     L(way, { tile: any(S, [1, 0, 5]), cols: 6, step: 0.0150, root: root ? 0.12 : 0.4, rise: 0.30, swell: 0.10, dense: 0.1, ...WHOLE, v: [0, 0.66], taper: [0.62, 1], ...o });
