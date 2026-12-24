@@ -32,11 +32,12 @@ vec3 spiral(vec4 f, float h, float far, float a, float y) {
 	return f.xyz + vec3(cos(a) * r, y, sin(a) * r);
 }
 
-// A stroke's way: at (0..1) along a stretch that begins at height y0 and angle a0. It goes up and down a little (curl.z, m),
-// for an arc round somebody at its own height is a straight line, and some turn over once (curl: x where, y how large).
-vec3 stroke(vec4 f, float h, float far, float a0, float y0, float turn, float up, float at, vec3 curl) {
+// A stroke's way: at (0..1) along a stretch that begins at height y0 and angle a0. It goes up and down a little (wave: x how
+// many m, y how quickly), for an arc round somebody at its own height is a straight line, some turn over once (curl: x where,
+// y how large), and it hangs higher on one side of the column (bow, m).
+vec3 stroke(vec4 f, float h, float far, float a0, float y0, float turn, float up, float at, vec2 curl, vec2 wave, vec2 bow) {
 	float a = a0 + turn * at, ph = 6.2832 * smoothstep(curl.x - 0.075, curl.x + 0.075, at);
-	vec3 p = spiral(f, h, far, a, y0 + up * at + curl.z * sin(at * 9.0 + a0 * 3.0));
+	vec3 p = spiral(f, h, far, a, y0 + up * at + wave.x * sin(at * wave.y + a0 * 3.0) + dot(vec2(cos(a), sin(a)), bow));
 	return p + curl.y * (vec3(-sin(a), 0.0, cos(a)) * sin(ph) + vec3(0.0, 1.0 - cos(ph), 0.0));
 }
 
@@ -55,8 +56,8 @@ void vertex() {
 	v_q = UV * 2.0 - 1.0;
 	int kind = int(body[i].z + 0.5);
 	if (lines) {
-		// a stroke of the brush: it runs along a stretch of the spiral, thick in its middle, and thins out behind. From afar
-		// they climb; round her they are shorter and go round, for a line that only climbs is a scratch on the lens from in there
+		// a stroke of the brush: it runs along a stretch of the spiral, thick in its middle, and thins out behind. All of them go
+		// round more than up, for a line that only climbs is a scratch on the lens; round her they are shorter and turn over
 		float life = 5.0 + 4.0 * s.y, k = fract(t / life + s.x), n = floor(t / life + s.x);
 		float y0 = h * mix(0.04, 0.70, (float(INSTANCE_ID % each) + hash(id + n * 7.7)) / float(each));
 		float near_y = clamp(eye.y - f.y - 26.0 + 40.0 * hash(id + n * 3.1), 3.0, h * 0.74);
@@ -64,21 +65,30 @@ void vertex() {
 		float x = UV.x;                                           // 0 its tail .. 1 its head
 		float at = k * 1.6 - 0.6 + x * 0.6;                       // how far along the stroke this point is by now
 		float away = smoothstep(45.0, 130.0, off);
-		float up = mix(11.0, 38.0, away), turn = mix(1.9, 38.0 * WIND + 1.2, away);
+		float up = mix(11.0, 17.0, away), turn = mix(1.9, 3.3, away);
 		float own = mix(s.w * 6.2832, floor(s.w * STRANDS) * 6.2832 / STRANDS + (s.z - 0.5) * 0.7 + y0 * WIND, smoothstep(40.0, 130.0, off));
 		float a0 = own + round_, y = y0 + up * at;
 		float far = 0.62 + 0.40 * s.z;
-		float round_her = 1.0 - smoothstep(0.0, 0.5, away);
-		vec3 curl = vec3(0.36 + 0.24 * hash(id + n * 5.3), step(0.4, hash(id + n * 9.1)) * 2.0 * round_her, 1.5 * round_her);
-		p = stroke(f, h, far, a0, y0, turn, up, at, curl);
-		vec3 q = stroke(f, h, far, a0, y0, turn, up, at + 0.004, curl);
+		float loops = step(0.4, hash(id + n * 9.1));              // those that turn over are for her who is among them
+		vec2 curl = vec2(0.36 + 0.24 * hash(id + n * 5.3), loops * 2.0);
+		// from outside each bows towards the one who looks, up when it is over her and down when she is over it: a wave of its own
+		// may just undo the bend of the arc, and that is a straight line again
+		float above = clamp((f.y + y0 + 0.5 * up - eye.y) / 25.0, -1.0, 1.0);
+		vec2 bow = (eye.xz - f.xz) / max(off, 1.0) * 6.0 * above * away;
+		vec2 wave = mix(vec2(1.5, 9.0), vec2(3.0 * (1.0 - abs(above)), 5.0), away);
+		p = stroke(f, h, far, a0, y0, turn, up, at, curl, wave, bow);
+		vec3 q = stroke(f, h, far, a0, y0, turn, up, at + 0.004, curl, wave, bow);
 		vec3 to = p - eye;
 		float d = length(to);
-		float wide = max(0.03, d * 0.0034) * (0.35 + 1.30 * x * (1.0 - x) + 0.45 * smoothstep(0.55, 0.85, x)) * (0.8 + 0.5 * s.z);
+		float wide = max(0.03, d * mix(0.0034, 0.0022, smoothstep(90.0, 260.0, d))) * (0.35 + 1.30 * x * (1.0 - x) + 0.45 * smoothstep(0.55, 0.85, x)) * (0.8 + 0.5 * s.z);
+		// from afar only those that pass before the column: on its other side they run the other way, and crossed strokes are hatching
+		float before = dot(p.xz - f.xz, eye.xz - f.xz) / max(length(p.xz - f.xz) * off, 0.01);
 		p += normalize(cross(q - p, to) + vec3(0.0, 1e-4, 0.0)) * v_q.y * wide;
 		u = y / h;
 		v_a = smoothstep(0.0, 0.18, at) * (1.0 - smoothstep(0.62, 1.0, at)) * smoothstep(0.0, 0.45, x) * (1.0 - smoothstep(0.94, 1.0, x));
-		v_a *= mix(0.46, 0.86, smoothstep(30.0, 140.0, d)) * smoothstep(7.0, 20.0, d) * (1.0 - smoothstep(480.0, 760.0, d));
+		v_a *= mix(0.46, 0.76, smoothstep(30.0, 110.0, d)) * smoothstep(7.0, 20.0, d) * mix(1.0, smoothstep(-0.60, 0.15, before), away);
+		v_a *= 1.0 - loops * smoothstep(0.0, 0.5, away);           // faded, not made smaller: half a loop is a hat
+		v_a *= (1.0 - 0.6 * smoothstep(60.0, 240.0, d)) * (1.0 - smoothstep(260.0, 380.0, d));      // two hills away the birds are sign enough
 	} else {
 		float tall = mix(min(h, 44.0), min(h, SPUN), smoothstep(60.0, 170.0, off));
 		float y0 = mix(clamp(eye.y - f.y - tall * 0.5, 0.0, h - tall), 0.0, smoothstep(60.0, 170.0, off));

@@ -110,7 +110,11 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
   worker reads may be built on first use (make it in `plots.setup`). The trees by squares (`stand(key, wet)`) serve
   felling, birds and the wind in the crowns; those of a chunk that is not up are read when asked for, and the last
   twelve are kept.
-- **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one primitive compound and an optional city mesh per chunk.
+- **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread: one primitive compound per chunk, and in
+  the towns the true surfaces beside it. The bodies go up over several frames (`_raise`, `RAISE_US` = 1.5 ms each):
+  the shapes first, then the town's mesh in pieces of about 1,500 triangles (`shell_pieces`; parts that hang together
+  stay in one piece, so no seam catches her feet). The city's largest chunk has 60,000 triangles: 77 ms in one frame
+  before. Its ground counts as ready (`ground_ready`) when all of it stands.
 - Physics follows her as well as the camera: terrain heightfields and collider chunks stream within 192 m of the
   camera, of the player's feet, and of the last `settle(pos)` for `PIN_MS` = 5 s (the camera stays where it was
   until the teleport after the settle). The chunks within 8 m of the last firm ground she stood on (`player.safe`) stay
@@ -323,6 +327,8 @@ The baked world is generated, so the client corrects it at load (systems/world);
   triangles by their number in the imported mesh and in the welded one its shadow is drawn from, so they fall into one point
   where they lie, in the video memory. Reading a mesh back from there to look for them stopped the frame for 13 ms, 88 ms in
   the chunk of the market. A mesh the table does not know is still cut that way.
+- `trees`: `{chunk: [{proto, at: [x, z], size, yaw, hue, why}]}`. A tree of the grove's kit where `cuts` took a baked one away:
+  the oak that bears the swing at the master's house. The bake's own cylinder stays its trunk.
 - `kits` and `solids`: what the bake draws without anything to stop a walker. A kit is a thing's boxes and cylinders in
   its own frame, in the order of the collision bake's rows; `solids` says where one stands. The market stalls of the
   city's square have only their counter as a box in the bake: posts, barrel, sacks, crate and awning come from here, and

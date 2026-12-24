@@ -47,7 +47,7 @@ var _low_y := 0.0
 
 
 func begin(p: Vector3, v: Vector3) -> bool:
-	if D.night() > 0.6 or D.sky("rain") > 0.25:
+	if D.sky("rain") > 0.25 or (D.night() > 0.6 and D.sky("cover") > 0.55):      # by night when there is a moon to see them by
 		return false
 	_yaw = D.course(v)
 	_on = -1.0                         # on her right: what is written stands on the left of the screen
@@ -193,6 +193,11 @@ func _call(dt: float, d: float) -> void:
 	_honk = D.rng.randf_range(2.6, 5.2) if held > 0.0 else D.rng.randf_range(1.3, 2.8)
 	var i: int = D.rng.randi_range(0, N - 1)
 	D.sfx("goose_low" if i % 3 else "goose_high", {"pos": _at[i], "vol": 0.75 if d < 40.0 else 1.0})
+
+
+func part() -> void:
+	if _off < 0.0:
+		_farewell()
 
 
 func _farewell() -> void:

@@ -43,6 +43,7 @@ func run(t_) -> void:
 	await _letter()
 	await _storm()
 	await _left_alone()
+	await _make_way()
 	await _in_the_middle()
 	await _never()
 	for a in held:
@@ -332,6 +333,49 @@ func _left_alone() -> void:
 		t.ok(S.sky.now == null, k + " ends by itself")
 		await t.frames(40)
 		t.eq(S.sky.root.get_child_count(), 0, k + " leaves nothing behind")
+
+
+## A sleeping wind bell or a race: what is about to cross her way goes as it would go by itself, not between two pictures. The
+## kite she has by its string stays with her.
+func _make_way() -> void:
+	for k in S.sky.SCRIPTS:
+		await fair(23.5 if k == "sparks" else 14.0, {"cover": 0.1 if k == "sparks" else 0.3})
+		await up(1880.0, 60.0, 60.0)
+		if not await start(k):
+			continue
+		for i in 60 * 5:
+			await t.physics_frame
+		var n := 0
+		while S.sky.now != null and n < 60 * 25:
+			S.calm = true
+			await t.physics_frame
+			n += 1
+		print("SAY makes way: ", k, " gone after ", snappedf(n / 60.0, 0.1), " s")
+		t.ok(S.sky.now == null, k + " makes way")
+		t.ok(k == "sparks" or n > 60, "%s takes its leave (%.1f s)" % [k, n / 60.0])
+		await t.frames(40)
+		t.eq(S.sky.root.get_child_count(), 0, k + " leaves nothing behind")
+	await fair(11.0)
+	await up()
+	if await start("kite"):
+		S.sky.now._caught()
+		for i in 60:
+			S.calm = true
+			await t.physics_frame
+		t.ok(S.sky.now != null and S.sky.now.state == 1, "the kite in her hand stays in her hand")
+		S.sky.stop()
+	# by night there are two that can come, and they take turns
+	await fair(23.5, {"cover": 0.1})
+	await up()
+	S.sky._last = "sparks"
+	S.sky._since = 0.0
+	S.sky._wait = 0.0
+	for i in 60 * 14:
+		await t.physics_frame
+		if S.sky.now != null:
+			break
+	t.eq(S.sky.kind, "geese", "after the sparks not the sparks again")
+	S.sky.stop()
 
 
 ## A journal written while she has the kite by its string: what she has met and what the purse gave is in it, the kite is not,

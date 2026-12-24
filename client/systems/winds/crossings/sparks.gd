@@ -180,6 +180,12 @@ func _drop_lines(s: Spark) -> void:
 		s.light.remove()
 
 
+## They go out where they are.
+func part() -> void:
+	leave()
+	_broken = true
+
+
 func leave() -> void:
 	if _tail:
 		_tail.stop()

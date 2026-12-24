@@ -8,6 +8,8 @@ const HEAD := "res://data/flora/trees.json"
 const BIN := "res://data/flora/trees.bin"
 const ATLAS := "res://render/tex/canopy_atlas.png"
 const BARK := "res://render/tex/bark.png"
+const CUT := "res://data/flora/card_cut.json"     # tools/look/gen-card-cut.py
+const FIGURE := {"mid": "eye", "far": "eye", "speck": "eye", "shade": "leaves", "shade_far": "solid"}   # the tiers whose cards are cut
 const BLOSSOM := ["hawthorn", "cherry", "heather"]
 ## where the common crown starts to thin and where only its far cards are left (m), by quality
 const THIN := {"low": Vector2(30, 85), "med": Vector2(45, 125), "high": Vector2(62, 180), "ultra": Vector2(85, 240)}
@@ -28,6 +30,9 @@ const SITE_TINT := Vector3(0.159, 0.521, 0.078)   # a place's own tree without a
 
 static var _species := {}
 static var _meshes := {}
+static var _cut := {}
+static var _made := {}         # species -> {tier: arrays}, made ready by prepare()
+static var _lock := Mutex.new()
 static var _atlas: ImageTexture
 static var _bark: Texture2DArray
 static var _file: FileAccess
@@ -73,15 +78,20 @@ static func girth(species: String, up: float, tall: float) -> float:
 
 
 static func has_tier(species: String, tier: String) -> bool:
-	return (row(species).get("mesh", {}) as Dictionary).has(tier)
+	return (row(species).get("mesh", {}) as Dictionary).has(_body(tier))
+
+
+## The body of the file that a tier wears: a shade is the far one, its cards cut (_cut_cards).
+static func _body(tier: String) -> String:
+	return "far" if tier.begins_with("shade") else tier.trim_suffix("_out")
 
 
 static func _format() -> int:
 	return (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 
 
-static func _arrays(species: String, tier: String) -> Array:
-	var at = (row(species).get("mesh", {}) as Dictionary).get(tier)
+static func _arrays(species: String, tier: String, cut := true) -> Array:
+	var at = (row(species).get("mesh", {}) as Dictionary).get(_body(tier))
 	if not at is Array:
 		return []
 	if _file == null:
@@ -99,14 +109,37 @@ static func _arrays(species: String, tier: String) -> Array:
 	a[Mesh.ARRAY_CUSTOM0] = _file.get_buffer(nv * 4)
 	a[Mesh.ARRAY_CUSTOM1] = _file.get_buffer(nv * 16).to_float32_array()
 	a[Mesh.ARRAY_INDEX] = _file.get_buffer(int(at[2]) * 4).to_int32_array()
+	if cut and FIGURE.has(tier):
+		_cut_cards(a, FIGURE[tier])
+	if tier != "wood" and tier != "trunk":
+		_outside_in(a, species)
 	return a
+
+
+## The bodies of a species made ready, on any thread (grove.pack): to cut their cards takes 5 to 12 ms, which the frame that
+## shows the first such tree need not wait for.
+static func prepare(species: String) -> void:
+	_lock.lock()
+	if not _made.has(species):
+		_made[species] = {}
+		for tier: String in (row(species).get("mesh", {}) as Dictionary).keys() + ["shade", "shade_far"]:
+			if not _meshes.has(species + "/" + tier):
+				_made[species][tier] = _arrays(species, tier)
+	_lock.unlock()
 
 
 ## One tier's mesh, built once from the raw arrays. The cards' real extent is the shader's: owners set their own boxes.
 static func mesh(species: String, tier: String) -> ArrayMesh:
+	tier = tier.trim_suffix("_out")
 	var key := species + "/" + tier
 	if not _meshes.has(key):
-		var a := _arrays(species, tier)
+		_lock.lock()
+		var ready: Dictionary = _made.get(species, {})
+		var a: Array = ready.get(tier, [])
+		if a.is_empty():
+			a = _arrays(species, tier)
+		ready.erase(tier)
+		_lock.unlock()
 		var m: ArrayMesh = null
 		if not a.is_empty():
 			m = ArrayMesh.new()
@@ -116,9 +149,114 @@ static func mesh(species: String, tier: String) -> ArrayMesh:
 	return _meshes[key]
 
 
+## The triangles of a crown from the outside in, the upper ones a little earlier: the outer cards hide the inner ones from
+## the sun and from the eye alike, and what is hidden already is never painted.
+static func _outside_in(a: Array, species: String) -> void:
+	var r := row(species)
+	var mid := Vector3(r.C[0], r.C[1], r.C[2])
+	var ir := Vector3(1.0 / maxf(r.R[0], 0.05), 1.0 / maxf(r.R[1], 0.05), 1.0 / maxf(r.R[2], 0.05))
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var keys := PackedInt64Array()                  # how far in above the triangle's number
+	keys.resize(idx.size() / 3)
+	for i in keys.size():
+		var p := ((at[idx[i * 3]] + at[idx[i * 3 + 1]] + at[idx[i * 3 + 2]]) / 3.0 - mid) * ir
+		keys[i] = int(clampf(4.0 - p.length() - 0.5 * p.y, 0.0, 8.0) * 4096.0) << 32 | i
+	keys.sort()
+	var out := PackedInt32Array()
+	out.resize(idx.size())
+	for i in keys.size():
+		var from := (keys[i] & 0xffffffff) * 3
+		out[i * 3] = idx[from]
+		out[i * 3 + 1] = idx[from + 1]
+		out[i * 3 + 2] = idx[from + 2]
+	a[Mesh.ARRAY_INDEX] = out
+
+
+## The cards with a few corners round the painted clump instead of a whole square tile (data/flora/card_cut.json): `eye` and
+## `leaves` hold all of it, `solid` is as large as the leaves are and needs no picture. A card is four corners in a row over
+## one tile. A bough's corners go in pairs, along the bough: over a whole tile, or half of one up to its bend and half beyond.
+## Within a card everything runs evenly.
+static func _cut_cards(a: Array, figure: String) -> void:
+	if _cut.is_empty():
+		_cut = JSON.parse_string(FileAccess.get_file_as_string(CUT))
+	var cuts: Array = _cut[figure]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var from := PackedInt32Array()                  # each new corner: the card's first old one, which one its second edge
+	var edge := PackedInt32Array()                  # leads to, and how far along the two edges it stands
+	var along := PackedVector2Array()
+	var kept := {}                                  # an old corner outside the cards, or one at a bend -> its new number
+	var out := PackedInt32Array()
+	var i := 0
+	while i < idx.size():
+		var c := idx[i]
+		if uv[c].x > -0.5 and i + 3 < idx.size() and idx[i + 3] == c:
+			var pairs := idx[i + 1] != c + 1
+			var third := 2 if pairs else 3
+			var e1 := uv[c + 1] - uv[c]
+			var e2 := uv[c + third] - uv[c]
+			var tile := Vector2i(((uv[c] + uv[c + 5 - third]) * 2.0).floor())
+			var cut: Array = cuts[tile.y * 4 + tile.x]
+			var half := e2.length_squared() < 0.04
+			if half:
+				cut = []
+				var wide: Array = _cut.bend[tile.y * 4 + tile.x]
+				for y: float in [uv[c].y * 4.0 - tile.y, uv[c + third].y * 4.0 - tile.y]:
+					var row := roundi(y * 2.0) * 2
+					cut.append_array([wide[row], y, wide[row + 1], y] if cut.is_empty() else [wide[row + 1], y, wide[row], y])
+			var ring := PackedVector2Array()        # the corners in turn, by how far they stand along the two edges
+			for j in range(0, cut.size(), 2):
+				var d := (Vector2(tile) + Vector2(cut[j], cut[j + 1])) * 0.25 - uv[c]
+				ring.append(Vector2(d.dot(e1) / e1.length_squared(), d.dot(e2) / e2.length_squared()))
+			var first := PackedInt32Array()
+			for t in ring:
+				var at := Vector2(c + (third if t.y > 0.5 else 0), snappedf(t.x, 1e-3))   # (the halves of a bough share the corners at its bend)
+				if not half or not kept.has(at):
+					if half:
+						kept[at] = from.size()
+					first.append(from.size())
+					from.append(c)
+					edge.append(third)
+					along.append(t)
+				else:
+					first.append(kept[at])
+			if Geometry2D.is_polygon_clockwise(ring) == Geometry2D.is_polygon_clockwise(PackedVector2Array([Vector2.ZERO, Vector2.DOWN, Vector2.ONE] if pairs else [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE])):
+				for j in range(2, first.size()):
+					out.append_array([first[0], first[j - 1], first[j]])
+			else:                                   # a card that shows its tile the other way round still turns its face to the eye
+				for j in range(2, first.size()):
+					out.append_array([first[0], first[j], first[j - 1]])
+			i += 6
+		else:
+			for j in 3:
+				if not kept.has(idx[i + j]):
+					kept[idx[i + j]] = from.size()
+					from.append(idx[i + j])
+					edge.append(0)
+					along.append(Vector2.ZERO)
+				out.append(kept[idx[i + j]])
+			i += 3
+	for slot: Array in [[Mesh.ARRAY_VERTEX, 1], [Mesh.ARRAY_NORMAL, 1], [Mesh.ARRAY_TEX_UV, 1], [Mesh.ARRAY_TEX_UV2, 1], [Mesh.ARRAY_CUSTOM0, 4], [Mesh.ARRAY_CUSTOM1, 4]]:
+		var old = a[slot[0]]
+		var n: int = slot[1]
+		var new = old.duplicate()
+		new.resize(from.size() * n)
+		for k in from.size():
+			var c := from[k] * n
+			var e := edge[k] * n
+			var t := along[k]
+			for j in n:
+				new[k * n + j] = old[c + j] if e == 0 else old[c + j] + (old[c + n + j] - old[c + j]) * t.x + (old[c + e + j] - old[c + j]) * t.y
+		a[slot[0]] = new
+	a[Mesh.ARRAY_INDEX] = out
+
+
 ## Take the meshes and the pictures from disk again, in place (tools/look/studio.gd).
 static func reload() -> void:
 	_species = {}
+	_cut = {}
+	_made = {}
 	_file = null
 	for key: String in _meshes:
 		var m: ArrayMesh = _meshes[key]
@@ -196,11 +334,12 @@ static func _lin(hex: String) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
 
-## A crown material: tier 0 mid, 1 near, 2 far, 3 speck. Season kind and hue as in World._season_of.
-static func crown(species: String, tier: int, look: Script, season: int, hue: float, quality := "high") -> ShaderMaterial:
+## A crown material: tier 0 mid, 1 near, 2 far, 3 speck. Season kind and hue as in World._season_of. out: it stands past the
+## end of the sun's shadow maps.
+static func crown(species: String, tier: int, look: Script, season: int, hue: float, quality := "high", out := false) -> ShaderMaterial:
 	var r := row(species)
 	var m := ShaderMaterial.new()
-	m.shader = load("res://render/crown.gdshader")
+	m.shader = load("res://render/crown_out.gdshader" if out else "res://render/crown.gdshader")
 	var c: Array = r.C
 	var e: Array = r.R
 	m.set_shader_parameter("atlas", atlas())
@@ -223,6 +362,20 @@ static func crown(species: String, tier: int, look: Script, season: int, hue: fl
 	m.set_shader_parameter("season_kind", season)
 	m.set_shader_parameter("season_hue", hue)
 	m.resource_name = "crown %s %d" % [species, tier]
+	return m
+
+
+## The crown in the sun's shadow maps: near by it shows its leaves, farther off (far) only their figures.
+static func shade(species: String, far: bool, season: int, look: Script) -> ShaderMaterial:
+	var r := row(species)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/crown_shade_far.gdshader" if far else "res://render/crown_shade.gdshader")
+	m.set_shader_parameter("look_noise", look.noise())
+	m.set_shader_parameter("crown_top", float(r.C[1]) + maxf(float(r.R[1]), 0.05))
+	m.set_shader_parameter("season_kind", season)
+	if not far:
+		m.set_shader_parameter("atlas", atlas())
+	m.resource_name = "shade %s%s" % [species, " far" if far else ""]
 	return m
 
 

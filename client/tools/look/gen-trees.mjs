@@ -578,7 +578,7 @@ function grow(sp) {
       const d = [Math.cos(k * TAU / sides), 0, Math.sin(k * TAU / sides)];
       M.vert(add(mul(d, r), [sp.C[0] * (y > 0 ? 1 : 0), y, sp.C[2] * (y > 0 ? 1 : 0)]), d, [-2, 0], [0, 0], [y > 0 ? 0.45 : 0.85, 0, 0, 1], [0, y, 0, 1]);
     }
-    for (let k = 0; k < sides; k++) { const a = first + k * 2, b = first + ((k + 1) % sides) * 2; M.i.push(a, a + 1, b + 1, a, b + 1, b); }
+    for (let k = 0; k < sides; k++) { const a = first + k * 2, b = first + ((k + 1) % sides) * 2; M.i.push(a, b + 1, a + 1, a, b, b + 1); }
   };
   const small = sp.trunk ? speck(sp, puffs, set.far) : new Mesh();
   if (sp.trunk) { stem(set.far, 4, 1.25); stem(small, 3, 1.35); }

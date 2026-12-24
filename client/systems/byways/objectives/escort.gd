@@ -9,7 +9,7 @@ var _pts: Array = []
 var _fear := 0.0
 var _foes: Array = []
 var _stop := ""
-var _t := 0.0
+var _keep := 0.0
 var _cry := 0.0
 
 
@@ -22,6 +22,8 @@ func enter(restore: bool) -> void:
 	_n = B.people.take(str(d.npc))
 	if restore and st.get("at") is Array:
 		B.people._put(_n, Places.at(st.at), 0.0, "idle")
+	elif _n and _n.homed:
+		st["at"] = Places.pack(_n.pos)
 
 
 func tick(dt: float, near: bool) -> int:
@@ -63,6 +65,10 @@ func tick(dt: float, near: bool) -> int:
 		return 0
 	if _n.walk == null:
 		B.people.npcs.walk_to(_n.id, [_pts[i]], num("v", 1.5))
+	_keep -= dt
+	if _keep <= 0.0:
+		_keep = 2.0
+		st["at"] = Places.pack(_n.pos)
 	if Places.flat(_n.pos, _pts[i]) < 0.6:
 		_arrive(i)
 		if i + 1 >= _pts.size():

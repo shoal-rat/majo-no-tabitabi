@@ -115,7 +115,11 @@ hang from its thick cores as grey curtains, down to the land where a front reall
 
 ### Cost
 
-COST_PLACEHOLDER
+The march is the one dear part. Its picture has half the view's width and height, and a frame sends rays through a quarter of
+that: one ray for sixteen pixels of the screen. Everything is traced at once only after a cut or a jump of the clock, and in
+Compatibility, which has no second picture to take from. An open sky is a few long steps; dearest is a view along the
+underside of a grey deck. The dome and the veil read finished pictures, the giants' panorama draws one strip of 96 a frame.
+`tools/perf/run.sh` compares two states of a view in pairs of frames.
 
 ## The night
 

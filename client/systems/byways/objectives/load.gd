@@ -76,6 +76,7 @@ func _put(side_step: float) -> void:
 	var back := p - way * 1.35 + side * _off
 	_n.pos = Vector3(back.x, _y, back.z)
 	_n.home = _n.pos
+	_n.homed = true
 	_n.yaw = yaw
 	_n.face = yaw
 	_n.cur_yaw = yaw
