@@ -437,12 +437,12 @@ func resting_wrist(shoulder: Vector3, right: bool, inhale: float) -> Vector3:
 	var length := 0.392
 	if _wardrobe == "char_elaina":
 		h = Vector3(-0.196, 0.0, 0.200) if right else Vector3(0.275, 0.0, 0.120)
-		length = 0.392 if right else 0.384
+		length = 0.392 if right else 0.378
 	elif _wardrobe == "char_elaina_voile":
 		h = Vector3(-0.198, 0.0, 0.046) if right else Vector3(0.198, 0.0, 0.052)
 	elif _apprentice:
-		h = Vector3(-0.243, 0.0, 0.092) if right else Vector3(0.243, 0.0, 0.096)
-		length = 0.386
+		h = Vector3(-0.232, 0.0, 0.106) if right else Vector3(0.232, 0.0, 0.110)
+		length = 0.378
 	else:
 		h = Vector3(-0.185, 0.0, 0.086) if right else Vector3(0.183, 0.0, 0.062)
 		if _wardrobe == "char_elaina_swim_a":
