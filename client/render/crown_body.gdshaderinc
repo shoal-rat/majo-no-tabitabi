@@ -44,7 +44,7 @@ uniform float season_hue = 0.5;
 
 varying vec3 v_wp;
 varying vec3 v_tint;
-varying vec3 v_data;       // sky light, height in the crown, the card's number
+varying vec3 v_data;       // sky light, height in the crown, the card's number (a stem: crown radii over the lowest leaves)
 varying vec3 v_sun;        // sun left at the card, its exit distance (m, world), edge light
 varying vec4 v_season;     // winter, autumn, bare, the tree's number
 varying flat int v_solid;  // 0 leaf card, 1 fruit, 2 stem
@@ -142,7 +142,7 @@ void vertex() {
 		float out_d = v_solid == 2 || H <= 0.0 ? 0.0 : max(0.0, (-B + sqrt(H)) / A);
 		float mean_ir = (crown_ir.x + crown_ir.y + crown_ir.z) / 3.0;
 		v_sun = vec3(exp(-out_d * mean_ir * shut), (out_d + 0.55) * sc * mv_light.y, clamp(1.35 - length(rel) * 0.55, 0.35, 1.0));
-		v_data = vec3(CUSTOM0.xy, number);
+		v_data = vec3(CUSTOM0.xy, v_solid == 2 ? 1.0 + (VERTEX.y - crown_c.y) * crown_ir.y : number);
 		if (!ortho && v_solid < 2) {
 			// what one sees through the crown lies in its dusk: from below, the far side's leaves behind the limbs, while the near
 			// ones before them stay in the light. Without it the wood ends in front of one flat green
@@ -181,7 +181,8 @@ void fragment() {
 	float sky = v_data.x, h = clamp(v_data.y, 0.0, 1.0), alpha = tx.a;
 	vec3 c;
 	if (v_solid > 0) {
-		c = v_solid == 1 ? fruit_col : bark_col;
+		// inside the crown a far tree's stem lies in the shade of leaves that are no longer drawn (render/wood.gdshader)
+		c = v_solid == 1 ? fruit_col : mix(bark_col, v_tint * vec3(0.24, 0.44, 0.52), smoothstep(0.0, 0.4, v_data.z) * (season_kind == 1 ? 1.0 : 1.0 - v_season.z));
 		alpha = 1.0;
 	} else {
 		// one ramp for the whole crown: cool and deep where little sky reaches, yellow-green where it is open

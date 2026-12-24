@@ -14,11 +14,12 @@ var _outer := 0.0
 var _inner := 0.0
 
 
-func setup(reach: float, tier: String) -> void:
-	if tier == "low" or reach < 450.0:
+## Not on phones, nor where no worker threads read the plots (the web): there the woods end with the grove.
+func setup(reach: float, q: Dictionary) -> void:
+	if reach < 450.0 or q.get("compact_world", false) or OS.has_feature("nothreads"):
 		return
 	_inner = reach
-	_outer = reach * (1.51 if tier == "med" else 1.82)
+	_outer = reach * float({"low": 2.2, "med": 1.51}.get(q.get("name"), 1.82))
 	_mesh = _crown()
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER

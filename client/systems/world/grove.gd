@@ -352,6 +352,8 @@ func _kind(proto: String, far: float) -> Kind:
 		if i == WOOD or i == TRUNK:
 			m = TreeKit.wood(species, _look, i == WOOD)
 			m.set_shader_parameter("reach", k.reach)
+			if i == TRUNK:
+				m.set_shader_parameter("thin", k.thin)
 		elif i >= SHADE:
 			m = TreeKit.shade(species, i == SHADE_FAR, season[0], _look)
 		else:

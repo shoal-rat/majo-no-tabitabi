@@ -29,6 +29,7 @@ func _init(most: int) -> void:
 	node.multimesh = mm
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED      # it writes its own depth, and ultra's light grid is drawn without one
 	node.custom_aabb = AABB(Vector3(-4000, -200, -4000), Vector3(8000, 2400, 8000))
 	node.visible = false
 	var K = G.sys("sky")
