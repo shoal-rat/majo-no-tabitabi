@@ -194,16 +194,16 @@ static func compose(camera, a: Vector3, b: Vector3, facing: Vector3, hero: bool,
 						fallback = eye
 						fallback_side = float(hand)
 					continue
-				var angle := maxf(37.0, rad_to_deg(2.0*atan(0.658/radius)))
+				var angle := maxf(31.0, rad_to_deg(2.0*atan(0.575/radius)))
 				return {eye = eye, aim = target, fov = angle, side = hand, wide = false}
 			if space > best_room and not (pair and masks_face(safe, speaking, partner)) and not obscured(safe, speaking, others):
 				best_side = float(hand)
 				best = safe
 				best_room = space
 	if fallback.is_finite():
-		return {eye = fallback, aim = target, fov = 37.0, side = fallback_side, wide = false}
+		return {eye = fallback, aim = target, fov = 32.0, side = fallback_side, wide = false}
 	if best_room >= 0.97:
-		var fov := clampf(rad_to_deg(2.0 * atan(0.70 / best_room)), 38.0, 62.0)
+		var fov := clampf(rad_to_deg(2.0 * atan(0.61 / best_room)), 34.0, 60.0)
 		return {eye = best, aim = target, fov = fov, side = best_side, wide = false}
 	# No viable portrait (for instance inside a tiny recess). Keep the
 	# normal follow camera rather than invent a position behind the wall.

@@ -19,7 +19,11 @@ func build() -> void:
 		n.position = SLOTS[i]
 		n.rotation.z = [0.05, -0.07, 0.03, 0.09][i]
 		_papers.append(n)
-	hot(at + node.global_basis.z * 0.5 + Vector3(0, 0.6, 0), "papers", _read)
+	# read from its own side only: the inn's board hangs on the outside of the wall that bears the story's notice inside
+	var front: Vector3 = node.global_basis.z
+	hot(at + front * 0.5 + Vector3(0, 0.6, 0), "papers", _read, {"enabled": func():
+		var P = G.sys("player")
+		return B.can_talk() and P != null and (P.pos - at).dot(front) > 0.1})
 	_refresh()
 
 

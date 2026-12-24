@@ -9,10 +9,12 @@ var _skel: Skeleton3D
 var _bone := -1
 var _meshes: Array[MeshInstance3D] = []
 var _paint: Array[Array] = []
+var _who: Node             # the actor: its joy arches the closed eyes and warms the cheeks (face_mood)
 
 
 func _ready() -> void:
 	var root := get_parent()
+	_who = root.get_parent()
 	_skel = root.find_child("Skeleton3D", true, false) as Skeleton3D
 	if _skel == null:
 		for s in root.find_children("*", "Skeleton3D", true, false):
@@ -33,6 +35,10 @@ func _ready() -> void:
 						var m := src.duplicate() as ShaderMaterial
 						mi.set_surface_override_material(i, m)
 						copies.append(m)
+						# the ink hull of a face follows its shape in the same frame (actors/faces.gd)
+						if m.next_pass is ShaderMaterial and m.next_pass.get_shader_parameter("face_part"):
+							m.next_pass = m.next_pass.duplicate()
+							copies.append(m.next_pass)
 				_paint.append(copies)
 	var live := _bone >= 0 and not _meshes.is_empty()
 	set_process(live)
@@ -69,6 +75,12 @@ func _sync_paint() -> void:
 	var pose := _skel.get_bone_global_pose(_bone)
 	var t := _skel.get_bone_global_rest(_bone) * pose.affine_inverse()
 	var sk := _skel.global_transform
+	var mood := Vector4()
+	if _who and "_face_w" in _who:
+		# joy, how far the eye at -x and the eye at +x are closed (a closed eye is ink, no white), surprise (render/cel.gdshader)
+		var w: Dictionary = _who._face_w
+		var lid: float = _who._shut + w.joy + w.fun * 0.36 + w.sorrow * 0.37 + w.angry * 0.22
+		mood = Vector4(w.joy, lid + w.blink_r, lid + w.blink_l, w.surprised)
 	for index in _meshes.size():
 		var mi := _meshes[index]
 		if not is_instance_valid(mi) or not mi.is_inside_tree() or not mi.is_visible_in_tree():
@@ -80,7 +92,9 @@ func _sync_paint() -> void:
 				mat.set_shader_parameter("head_x", Vector4(b.basis.x.x, b.basis.y.x, b.basis.z.x, b.origin.x))
 				mat.set_shader_parameter("head_y", Vector4(b.basis.x.y, b.basis.y.y, b.basis.z.y, b.origin.y))
 				mat.set_shader_parameter("head_z", Vector4(b.basis.x.z, b.basis.y.z, b.basis.z.z, b.origin.z))
+				mat.set_shader_parameter("face_mood", mood)
 			continue
 		mi.set_instance_shader_parameter("head_x", Vector4(b.basis.x.x, b.basis.y.x, b.basis.z.x, b.origin.x))
 		mi.set_instance_shader_parameter("head_y", Vector4(b.basis.x.y, b.basis.y.y, b.basis.z.y, b.origin.y))
 		mi.set_instance_shader_parameter("head_z", Vector4(b.basis.x.z, b.basis.y.z, b.basis.z.z, b.origin.z))
+		mi.set_instance_shader_parameter("face_mood", mood)

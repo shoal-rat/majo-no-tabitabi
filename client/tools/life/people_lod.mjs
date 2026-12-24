@@ -13,7 +13,7 @@ const budget = {
   hair: [2550, 550, 197], hairShade: [844, 112, 24], hairGlint: [210, 0, 0],
   coat: [1390, 439, 156], lining: [429, 110, 37], skirt: [609, 196, 68], blouse: [685, 229, 78],
   accent: [303, 59, 0], sash: [408, 94, 28], edge: [626, 152, 32], collar: [431, 96, 20],
-  metal: [150, 0, 0], gem: [91, 0, 0], starDust: [72, 0, 0],
+  metal: [150, 0, 0], gem: [91, 0, 0], starDust: [72, 0, 0], wool: [392, 132, 44],
   hat: [843, 275, 102], hatEdge: [282, 64, 0], hatUnder: [252, 70, 22], hatRibbon: [537, 156, 0],
 };
 
