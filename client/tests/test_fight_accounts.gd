@@ -31,6 +31,8 @@ func run(t_) -> void:
 	await g.sys("world").settle(base)
 	await _ticks(4)
 	await _purse()
+	await _cut_spells()
+	await _beam()
 	await _on_foot()
 	C.clear()
 	g.sys("input").sim_release_all()
@@ -100,6 +102,24 @@ func _purse() -> void:
 # ---- what a spell costs --------------------------------------------------------------------------------------------------
 
 ## A talk opens between the gesture and the spell.
+func _cut_spells() -> void:
+	S._cd.clear()
+	P.mana = P.max_mana
+	S.gauge = 1.0
+	for q: Array in [["fire", "big"], ["kinkan", "small"]]:
+		P.mana = P.max_mana
+		var h = S.try_cast(q[0], q[1])
+		t.ok(h is Dictionary and h.get("pending", false), "%s is in the gesture" % q[0])
+		g.mode = "cutscene"
+		for i in 120:
+			await t.physics_frame
+			if S._pending.is_empty():
+				break
+		g.mode = "play"
+		t.ok(P.mana >= P.max_mana - 0.01, "%s swallowed by a talk costs no mana (%.1f of %.1f)" % [q[0], P.mana, P.max_mana])
+		t.ok(S.cooldown(q[0], q[1]) == 0.0 and S.gauge == 1.0, "nor its cooldown, nor the gauge")
+
+
 func _lit() -> bool:
 	var inp = g.sys("input")
 	inp.sim_release_all()
@@ -116,6 +136,23 @@ func _lit() -> bool:
 
 
 ## The beam is paid by the second; where the bill is not presented it goes out.
+func _beam() -> void:
+	t.ok(await _lit(), "the sun beam burns")
+	g.sys("craft").rewind.mode = "aim"
+	await _ticks(2)
+	t.ok(not S.beaming, "the back-light in her hand puts it out")
+	g.sys("craft").rewind.mode = "off"
+	t.ok(await _lit(), "it burns again")
+	var was: String = P.state
+	P.state = "climb"
+	S._physics_process(1.0 / 60.0)
+	P.state = was
+	t.ok(not S.beaming, "and so does a wall she climbs")
+	g.sys("input").sim_release_all()
+	S._cd.clear()
+	await _ticks(2)
+
+
 ## Crowfeather has her fire: a narrow dodge does not bring it back, it only readies what she still has.
 # ---- born and called in the middle of it ---------------------------------------------------------------------------------
 

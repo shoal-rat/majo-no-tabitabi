@@ -434,11 +434,7 @@ func _break_gesture(event) -> void:
 		arts.stop_guard()
 		_guard_h = null
 	for q in _pending:
-		if q.cost > 0.0:
-			p.add_mana(q.cost)
-		_cd.erase(q.id + ":" + q.form)
-		if q.id == "kinkan":
-			gauge = 1.0
+		_refund(q)
 	_pending.clear()
 	_stop_beam()
 	_stop_charge()
@@ -453,6 +449,16 @@ func _break_gesture(event) -> void:
 		if interrupted:
 			p.face_aim_t = 0.0
 			p.face_yaw = null
+
+
+## A gesture that was cut before anything left her hand costs nothing.
+func _refund(q: Dictionary) -> void:
+	var p = G.sys("player")
+	if p and q.cost > 0.0:
+		p.add_mana(q.cost)
+	_cd.erase(q.id + ":" + q.form)
+	if q.id == "kinkan":
+		gauge = 1.0
 
 
 func _on_died(_e) -> void:
@@ -1317,12 +1323,13 @@ func _physics_process(dt: float) -> void:
 		_pending.remove_at(i)
 		if not P.dead and G.mode == "play":
 			_fire(q.id, q.form, q.cost)
+		else:                            # a talk or a scene has opened during the gesture
+			_refund(q)
 	if not _can_act():
 		_clear_input()
 		if charging:
 			_stop_charge()
-		if _beam != null and (P.dead or G.mode != "play"):
-			_stop_beam()
+		_stop_beam()
 		if _guard_h != null and (P.dead or not inp.held("guard")):
 			arts.stop_guard()
 			_guard_h = null
@@ -1344,6 +1351,9 @@ func _physics_process(dt: float) -> void:
 		_clear_input()
 		if charging:
 			_stop_charge()
+		if _beam != null:
+			_stop_beam()
+			P.play_action("cast_end")
 		if _guard_h != null:
 			arts.stop_guard()
 			_guard_h = null
