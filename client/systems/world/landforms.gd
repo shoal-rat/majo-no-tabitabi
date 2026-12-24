@@ -17,6 +17,7 @@ const Crags := preload("res://systems/world/crags.gd")
 const Dykes := preload("res://systems/world/dykes.gd")
 const Skerries := preload("res://systems/world/skerries.gd")
 const WAYTREE := "waytree"
+const SQUARE := 160.0            # m: what lies within one is one draw (_squares)
 const GROUP := 160.0
 const NEAR := 560.0
 const PINES := ["flora_pine1", "flora_pine2", "flora_pine3"]
@@ -1638,6 +1639,18 @@ func _outside(buf: PackedFloat32Array) -> PackedFloat32Array:
 	return out
 
 
+## The rows of a batch by squares of the country. The engine measures how far a draw is from its middle, and hands all of it
+## to every shadow map it touches: one draw for the whole country is never near.
+static func _squares(buf: PackedFloat32Array) -> Array:
+	var out := {}
+	for o in range(0, buf.size(), 20):
+		var key := Vector2i(floori(buf[o + 3] / SQUARE), floori(buf[o + 11] / SQUARE))
+		if not out.has(key):
+			out[key] = PackedFloat32Array()
+		out[key].append_array(buf.slice(o, o + 20))
+	return out.values()
+
+
 func _attach() -> void:
 	var body := StaticBody3D.new()
 	body.name = "landform_solid"
@@ -1675,26 +1688,27 @@ func _attach() -> void:
 		if W.grove.takes(proto) and pid != WAYTREE:
 			W.grove.add("landforms", proto, buf, PackedInt32Array(), 1.4)
 			continue
-		for part in W._proto(proto):
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = true
-			mm.use_custom_data = true
-			mm.mesh = part[0]
-			mm.instance_count = count
-			mm.buffer = buf
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
-			mmi.name = "waytree_%d" % part[1] if pid == WAYTREE else pid
-			if int(part[1]) >= 0:
-				mmi.material_override = W._inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]))
-			var vis: float = W._range_for(proto)
-			mmi.visibility_range_end = _wonders.far_range() + 32.0 if pid == WAYTREE else vis * 1.4
-			mmi.visibility_range_end_margin = 72.0 if pid == WAYTREE else vis * 0.08
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			root.add_child(mmi)
-			W.botany.index_block("landforms", proto, part, mmi, buf, W._protos)
+		for square: PackedFloat32Array in _squares(buf):
+			for part in W._proto(proto):
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_colors = true
+				mm.use_custom_data = true
+				mm.mesh = part[0]
+				mm.instance_count = square.size() / 20
+				mm.buffer = square
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
+				mmi.name = "waytree_%d" % part[1] if pid == WAYTREE else pid
+				if int(part[1]) >= 0:
+					mmi.material_override = W._inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]))
+				var vis: float = W._range_for(proto)
+				mmi.visibility_range_end = _wonders.far_range() + 32.0 if pid == WAYTREE else vis * 1.4
+				mmi.visibility_range_end_margin = 72.0 if pid == WAYTREE else vis * 0.08
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				root.add_child(mmi)
+				W.botany.index_block("landforms", proto, part, mmi, square, W._protos)
 	# water
 	var fs: Shader = load("res://render/falls.gdshader")
 	var noise = W._look_cls.noise() if W._look_cls and W._look_cls.has_method("noise") else null
