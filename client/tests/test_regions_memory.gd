@@ -27,6 +27,7 @@ func run(t_) -> void:
 	var hour: float = sky.hour()
 	var mode: String = g.mode
 	_loaded_lists()
+	await _hamlet()
 	sky.set_hour(hour)
 	g.mode = mode
 	sv.state = kept
@@ -83,6 +84,30 @@ func _loaded_lists() -> void:
 
 
 ## Two heaps are cleared before she knocks for the first time: the greeting must not swallow their stories.
+func _hamlet() -> void:
+	var p = _come("buried_hamlet")
+	var all: int = p.HEAPS.size()
+	p._uncover(0, 1.0)
+	p._uncover(1, 1.0)
+	await _knock(p)
+	t.ok(bool(p.state().get("met", false)), "somebody opens")
+	t.eq(int(p.state().get("told", 0)), 0, "the greeting tells of neither")
+	await _knock(p)
+	t.eq(int(p.state().get("told", 0)), 3, "the second knock brings both stories")
+	for i in range(2, all):
+		p._uncover(i, 1.0)
+	await _knock(p)
+	t.ok(int(p.state().get("told", 0)) == (1 << all) - 1 and bool(p.state().get("done", false)), "and the last one the rest")
+	p.state().clear()
+	p.begin()
+	for i in all:
+		p._uncover(i, 1.0)
+	await _knock(p)
+	t.ok(not p.state().get("done", false), "all cleared before they have met: the greeting is not the end")
+	await _knock(p)
+	t.ok(bool(p.state().get("done", false)), "the next knock is")
+
+
 func _knock(p) -> void:
 	var dialogue = g.sys("story").dialogue
 	g.mode = "play"
