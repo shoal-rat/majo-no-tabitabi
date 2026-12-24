@@ -31,6 +31,7 @@ func run(t_) -> void:
 	await g.sys("world").settle(base)
 	await _ticks(4)
 	await _purse()
+	await _on_foot()
 	C.clear()
 	g.sys("input").sim_release_all()
 	g.mode = before[0]
@@ -133,3 +134,31 @@ func _split(e: Foe) -> void:
 
 # ---- the raider ----------------------------------------------------------------------------------------------------------
 
+func _on_foot() -> void:
+	var e: Foe = _still(C.spawn("raider", _at(0, 10), {"element": "wind"}))
+	e.aggro = true
+	await _ticks(2)
+	CombatRogues._swoop_go(e)
+	t.eq(e.rush(), "swoop", "he swoops")
+	C.hit(e, {"amount": 5.0, "element": "wind", "source": P})
+	t.ok(e.data.mounted == false and e.rush() == "" and float(e.data.swoop) == 0.0, "off the broom the swoop is over")
+	var ctx := CombatRogues._ctx(e)
+	t.ok(not ctx.alive.call(), "falling, he casts nothing")
+	for i in 60 * 6:
+		await t.physics_frame
+		if e.data.down == 2:
+			break
+	t.eq(int(e.data.down), 2, "he is on his feet")
+	t.ok(ctx.alive.call(), "and has his magic again")
+	e.data.remount_t = 99.0
+	e.data.cd = 0.0
+	var before: int = C.shots.size()
+	var most := before
+	for i in 60 * 6:
+		await t.physics_frame
+		most = maxi(most, C.shots.size())
+		if most > before:
+			break
+	t.ok(most > before, "his volley comes from the ground too")
+	C.clear()
+	await _ticks(2)

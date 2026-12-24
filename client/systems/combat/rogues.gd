@@ -301,7 +301,7 @@ static func mount(e: Foe, on: bool) -> void:
 ## A fresh caster context per cast (held by the pattern's timers only, so no Foe ↔ Callable cycle stays behind).
 static func _ctx(e: Foe) -> Dictionary:
 	return {"owner": e, "team": "enemy", "dmg_k": e.atk_mul * (0.75 if e.camp != null else 1.0),
-		"alive": func(): return not e.dead and not e.data.get("down", 0), "hand": func(): return hand(e)}
+		"alive": func(): return not e.dead and int(e.data.get("down", 0)) != 1, "hand": func(): return hand(e)}      # 1: the fall off the broom; on foot (2) he casts
 
 
 static func hand(e: Foe) -> Vector3:
