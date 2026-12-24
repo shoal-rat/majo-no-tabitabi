@@ -76,7 +76,10 @@ pixel in front of a wall of trees runs the whole shader like a leaf, because not
 - **The cards are cut.** A card is a whole tile of the atlas in `trees.bin`; `TreeKit` gives it a few corners round the
   painted clump instead (`FIGURE`: `eye` for mid, far and speck, `leaves` and `solid` for the shades). Four corners for a
   broad leaf, five for the firs' long boughs: a fifth corner costs the wood more than its clear pixels. Nothing that is
-  painted lies outside, on any mip level.
+  painted lies outside, on any mip level. In the common crown a fir's bough is two strips of half a tile each: they are cut
+  by their left and right edge at the foot, at the bend and at the tip (`bend`), so the two halves stay one bough. A cut
+  card keeps the winding it had, for the engine turns the normal of a card that shows its back. It takes 5 to 12 ms a
+  species, so the thread that reads the plants does it (`TreeKit.prepare`, called by `grove.pack`).
 - **Past the sun's shadow maps the light is worked out at the corners** (`crown_out.gdshader`, `unshaded`). There is no
   shadow to look up any more, and the engine's loops over lamps, probes and shadow splits are what a crown's pixel mostly
   pays for. The light itself is one function, `crown_light`, for both. Ultra keeps the full shader everywhere, because its

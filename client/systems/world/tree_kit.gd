@@ -255,6 +255,8 @@ static func _cut_cards(a: Array, figure: String) -> void:
 ## Take the meshes and the pictures from disk again, in place (tools/look/studio.gd).
 static func reload() -> void:
 	_species = {}
+	_cut = {}
+	_made = {}
 	_file = null
 	for key: String in _meshes:
 		var m: ArrayMesh = _meshes[key]
