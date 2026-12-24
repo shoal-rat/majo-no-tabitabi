@@ -40,6 +40,8 @@ const CLOTH := ["coat", "lining", "skirt", "blouse", "sash"]           # these c
 const FINER := {"coat": Vector2i(1, 2), "skirt": Vector2i(2, 2), "sash": Vector2i(2, 2), "lining": Vector2i(1, 2)}
 const FINER_SLEEVE := Vector2i(3, 1)
 const LIFT := 0.003                    # m, how far a band or a stitched star lies out on the cloth
+const SKIRT_IN := 0.032                # m, how much closer a skirt hangs under a long coat, behind
+const APRON_OFF := 0.010               # m, how far an apron stands off the skirt under it
 const VALLEY := Color("9a87ac")
 
 
@@ -115,8 +117,9 @@ static func lay(piece: String, a: Array) -> void:
 			continue
 		if panel.size() == 22 and span.y < 0.75:
 			_stitch(p, panel)
+		var on := piece.get_slice("_", 0) + "_skirt" if part == "edge" and span.y < 0.5 and span.x > 0.25 else piece      # the band round a skirt's hem
 		for i: int in panel:
-			var q := _sleeve(cut, p[i], part) if span.x > 0.4 else _skirt(cut, p[i], piece)
+			var q := _sleeve(cut, p[i], part) if span.x > 0.4 else _skirt(cut, p[i], on)
 			if span.x <= 0.4 and part in ["edge", "hatEdge", "metal"]:
 				var out := Vector2(p[i].x, p[i].z).normalized() * (LIFT * smoothstep(1.14, 1.08, p[i].y))
 				if piece == "saya_edge" and span.y < 1.06:      # the cords of her belt lie on it already
@@ -209,6 +212,11 @@ static func _skirt(cut: Array, p: Vector3, piece: String) -> Vector4:
 	elif piece.begins_with("saya_") and p.y < 1.0:
 		# her jacket's tails hang over the skirt
 		out += smoothstep(1.0, 0.87, p.y) * (0.016 + 0.014 * smoothstep(0.35, 1.05, absf(th)))
+	elif piece in ["fran_skirt", "exam_skirt"]:
+		# behind her it hangs closer to her legs: its hem came out through the long coat's in a stride
+		out -= SKIRT_IN * smoothstep(1.7, 2.5, absf(th)) * smoothstep(0.85, 0.30, p.y)
+	elif piece.ends_with("_sash") and p.y < 0.85:
+		out += APRON_OFF * smoothstep(0.85, 0.60, p.y)      # over a knee the skirt's folds came through it
 	return Vector4(p.x + sin(th) * out, p.y + 0.22 * deep * k * crest * smoothstep(low + 0.25, low, p.y), p.z + cos(th) * out,
 		clampf(smoothstep(top, lerpf(top, low, 0.6), p.y) * smoothstep(0.35, -0.85, crest)
 			+ (0.6 * gather * smoothstep(0.2, -0.9, pleat) if cut[8] else 0.0), 0.0, 1.0))

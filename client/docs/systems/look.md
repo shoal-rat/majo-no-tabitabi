@@ -989,7 +989,7 @@ garments, accessories, the props drawn with the cel shader, and every NPC's). Fa
   as before, now in the part's own hue and a little wider. Face and hair, ΔE2000 of a crop round them: 0.08 (face
   0.27, hair 0.00, per pixel median 0); the NPCs' face crops 0.01–0.21. Cost in the close view
   (`tools/perf/probe.gd` view `close`, part `her` hides her): the same draws and primitives as before (her figure at
-  high is 101 draws in the apprentice's dress, 191 in the travel outfit), one byte per vertex of crease texture, the bake once per model at load;
+  high, shadows included, is 86 draws in the apprentice's dress, 91 in the nightdress, 118 in the travel outfit), one byte per vertex of crease texture, the bake once per model at load;
   on the low tier no bake, only the shader's few dozen more instructions on skin and clothes.
 
 ## Water
