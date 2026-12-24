@@ -25,6 +25,10 @@ Nothing is written while `disabled`: headless runs, `--offscreen` captures, `--a
 the wrong type falls back to its default, fields a system added itself (`state.story` …) are kept as stored, quests
 are taken whole, nullable fields (`selectedSpell`, `player.y`) take a string / number / null. Old saves load unchanged.
 
+Fields the client adds beside the web's, all optional: `state.shop` (what was sold today, what other systems put on the
+counters, what the pedlar has said: [shops](wilds.md#shops)) and `state.arts` (where each extra art came from and which
+places have been answered: [arts](arts.md)). `state.stats.distance` and `state.stats.deaths` are counted by the player.
+
 ## API — `G.sys("save")`
 
 - `state: Dictionary` — the journey (web `G.state`). `settings: Dictionary`.

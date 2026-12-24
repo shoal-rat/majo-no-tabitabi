@@ -19,7 +19,14 @@ Numbers, brains and events are the web's; the three.js structure is not.
 | `systems/combat/shots.gd` | foe projectiles: bolt, volley, lightning, rock barrage, star rain, seal, counter-cast (`patterns.js`) |
 | `systems/combat/beams.gd` | beams of both sides, the guard catching a beam, the 对波 struggle (`beams.js`) |
 | `systems/combat/combo.gd` | combo meter and fight rating (`combo.js`) |
-| `systems/combat/encounters.gd` | camps, named elites, roadside roamers, shore ring, air ambushes, the pickpocket, calm (`encounters.js`) |
+| `systems/combat/encounters.gd` | camps, named elites, roadside roamers, shore ring, air ambushes, the pickpocket, calm (`encounters.js`); where a foe may stand |
+| `systems/combat/tricks.gd` | what foes do for one another: turns, one trick per kind (`data/foe_roles.json`) |
+| `systems/combat/named.gd` | the move only this one has: the five named foes |
+| `systems/combat/guardian_moves.gd` | the move only this one has: the six page guardians |
+| `systems/combat/goals.gd` | camps that are about something, and what they are like afterwards (`data/camp_goals.json`) |
+| `systems/combat/goal_props.gd`, `stock.gd`, `paper_wall.gd` | the things that stand in camps, the things the tricks make |
+| `systems/combat/contacts.gd` | bodies against walls, trunks, one another and her |
+| `ui/screens/goal.gd` | the line under the compass that says what a camp is about |
 | `systems/combat/spawner.gd` | waves (`spawner.js` WAVES) |
 | `systems/combat/trials.gd` | the clearing trial (`trials.js`) |
 | `systems/combat/spar.gd` | Fran's spar bouts, story and recall (`fran-spar.js` + the duel engine parts it uses) |
@@ -170,7 +177,8 @@ exposed 2.2 s); one that finds her in dodge i-frames opens the attacker (「看�
   labels themselves are `ctext`), `clear()`, `stats()`.
 - Switches: `camps_enabled`, `force_armed` (spawn camps before she left home), `story_calm`.
 - Save: combat is a save-flow system. `start(loaded)` restores the web fields of the journey —
-  `state.combat = {cleared: {camp: playTime}, elites: {id: playTime}, seen: {type: true}, trials: {best, clears}}`,
+  `state.combat = {cleared: {camp: playTime}, elites: {id: playTime}, seen: {type: true, trick_*: times met, goal_*: true},
+  trials: {best, clears}, goals: {camp: {t: playTime, n: times done, tea: playTime}}}` (a save without `goals` loads as `{}`),
   `state.defeated`, `state.stats.kills` — and `save:collect` writes them back. Play time and her pouch (the thief,
   the trial's dango) come from the save (`state.playTime`, `item_count` / `add_item`).
 
@@ -199,7 +207,11 @@ web `guild-logic.mjs` 1:1, the costume never leaking into a pooled body) · `tes
 sprinkles equal to the web's spots, waves, the trial, save round trip, the guild camps of `guild-logic.mjs`) ·
 `test_combat_spar.gd` (movements, answers, break / yield / hold, the recall beam and 对波, stop) ·
 `test_combat_guardians.gd` (all six sites: hp, wards, affixes, recede and re-wake, beam and volley timings, won) ·
-`test_combat_wildlife.gd` (every kind's numbers, models and clips, scare radii, alert → flee, cows and dogs, the cap,
+`test_encounters.gd` (nobody in a wall, flyers against walls, elites by sight) · `test_combat_tricks.gd` (every trick played,
+and every answer to it; turns; the cue from outside the picture) · `test_combat_own_moves.gd` (the five and the six) ·
+`test_combat_breaks.gd` (each of those moves broken off by a scene, a fall, a load, an open menu) ·
+`test_combat_feel.gd` (parry and dodge pay, nobody stands inside another, no gliding) · `test_camp_goals.gd` (every goal
+played, the quiet, the save, the four new places) · `test_combat_wildlife.gd` (every kind's numbers, models and clips, scare radii, alert → flee, cows and dogs, the cap,
 far animals asleep and pooled, never a target).
 
 ## Passing a patrol
@@ -208,12 +220,109 @@ Only groups tagged `roadside` use the extra senses. Persistent, named, elite, bo
 anchored foes keep their encounter rules. Ordinary patrols pause and turn on a glimpse, using facing, height,
 staggered obstruction checks and noise. A clear view takes 1.25 s to confirm, a boost 0.5 s. Close contact and
 taking damage still draw immediate attention. Breaking contact for 1.65 s after the recent-hit window lets
-the group return home without a kill, clear or loot.
+the group return home without a kill, clear or loot. Wings of light make no sound: a gliding witch is heard at 0.45 of
+the distance, and seen as ever.
 
 Cruising up to 2.45 m above open water cuts the effective sight range to 31% and blocks random air spawns.
 Boosting breaks concealment. Eligible air rolls now have a 9% chance. A patrol ahead only signals an ambush
 once someone actually engages. A missed [spell](magic.md) can draw idle patrols toward its sound for 4.8 s,
 with an eight-second cooldown and a 26 m home leash. `test_patrol.gd` exercises both decisions and real casts.
+
+## What foes do together
+
+`tricks.gd`, wild foes only (`fair()`): the story's waves, lessons, spars, trials and guardians fight as they were
+written.
+
+- **Turns.** At most two strike at arm's length and two from afar at the same time (`foe_roles.json` TURNS). Whoever has
+  no turn steps back to 6.8 m and circles; its blow stays ready and comes as soon as there is room. A howl, a thread, a
+  raised slab is no blow and takes no turn. Because they do not strike all at once, each blow weighs one and a half times (`weight`).
+- **One trick per kind**, never two within 2.2 s. Each is announced by a shape on the ground or in the air, a sound and a
+  light, by its name over the foe, and each has an answer. The second time she meets one, a line of advice comes up; the
+  first time she finds an answer it is written over the foe.
+
+| foe | trick | what it does | answers |
+|---|---|---|---|
+| paper | 纸墙 `wall` | three pages (two with other foes about) line up behind a wall of leaves that stops light bolts; after 5.4 s it bows and rushes her | fire burns it and them, wind tears it, a guard at the last moment, walking round |
+| blob | 泥弹 `sling` | a lobbed ball leaves a pool that drags and conducts | step off the mark, turn it back, fire bakes the mud |
+| wolf | 长嚎 `howl` | the pack runs a fifth faster for 7.5 s and goes for her back | wind or a heavy blow during the howl |
+| moth | 洒粉 `dust` | a dusted ally sheds light bolts | fire: the dust goes up, with everyone near |
+| wisp | 借火 `lend` | a fire ward of 120 on an ally | the light itself, or water on the ward |
+| golem | 立盾 `brace` | a wall of slabs (90) before the weakest; after 6 s the slabs come flying | round them; thunder, earth, a heavy blow, before they fly |
+| caster | 牵线 `link` | a thread that takes three quarters of an ally's harm | his own bolt turned back, hurt him, stand something between them |
+| raider | 飞钩 `hook` | pulls her six metres | a step aside; a perfect guard pulls him off the broom |
+| froststag | 冰栅 `fence` | five spikes behind her, then the charge | fire, a heavy blow; he can run into them himself |
+| embersnake | 钻地 `burrow` | under the ground, up under her | leave the ring; water or ice on the smoke brings it out |
+
+- **The five named ones** (`named.gd`) have one move nobody else has:
+
+| who | hp × | move | answers |
+|---|---|---|---|
+| 灰鬃 greymane | 7.0 | 伏草: lies down in the tall grass, goes round her and comes out behind her; two eyes light up first | the grass shows where he goes, a road hides nobody; wind, fire or any hit finds him |
+| 鸦羽 crowfeather | 2.2 | 夺咒: a feather takes the element she holds and he casts it for 20 s | a perfect guard, one of his bolts turned back, or knocking him off the broom gives it back |
+| 赤喉 redthroat | 2.6 | 地火: three rings of heat, one after another (in its second phase also from the outside in) | step into the ring that has just burst; wet feet |
+| 苔背 mossback | 2.8 | 苔衣: its moss mends 2.4 % every three seconds | burnt or frozen moss mends nothing for 15 s |
+| 白冠 whitecrown | 5.5 | 极光: twice, a curtain of northern light that lets nothing through; lances on an even beat | two lances turned back break it; else it fades after 14 s |
+
+- **The six page guardians** (`guardian_moves.gd`): first after 9 s, then every 14-18 s, beside the beam and the volley.
+
+| site | move | answers |
+|---|---|---|
+| pg_wind | 拨弦: five strings of wind, plucked one after another | stand between two; a guard in time sends the note back |
+| pg_thunder | 引雷: a ring trails her for 2.9 s, then the bolt falls into it | lead it to his own feet |
+| pg_fire | 烛阵: five candles burn down in 5.2 s and go up in fire | water, ice or wind puts one out: stand there; all five out leave it dazed |
+| pg_earth | 起碑: four steles come up under her steps and stay about 10 s | keep moving; they are cover; thunder or stone breaks one, and the shards hit him if he is near |
+| pg_water | 藏莲: it sinks, three leaves lie on the grass, one breathes | strike that one |
+| pg_ice | 冰脊: three ridges of ice run at her | between two; fire stops one; its own charge ends in them |
+
+  The grass lies down inside a guardian's ring while it is up (`world.set_grass_zone`), so the marks on the ground can be
+  read.
+- **From outside the picture**: a blow that begins behind the camera lights a claw at the rim of the crosshair on that
+  side and is heard (`combat:cue`, `ui/screens/hud/cues.gd`).
+- **Broken off.** A scene that begins, or her fall, ends every one of these moves at once and gives back what it took
+  (`CombatTricks.clear`); what a foe who has forgotten her still has in the air does her no harm (`CombatAttacks.spent`).
+  Under an open menu a fight stands still altogether: clock, shots, blows.
+
+## Camps that are about something
+
+Twenty-one of the 27 camps have one thing to do in them besides beating whoever is there (`data/camp_goals.json`
+GOALS; four of the camps are new: three in the west, one above the coast). The line under the compass says it in a few
+words with pips or a thin bar; the first time a kind of goal comes up, a tip says how. Doing it ends the fight:
+whoever is left runs, the goal pays stardust once. Beating everybody still works and still pays what it always did;
+the goal then stays to be done. Camps with nests or bells begin with one foe less; the late one comes when the first
+has fallen, and the camp does not count as beaten before (`goals.owes(id)`).
+
+| goal | what stands there | how |
+|---|---|---|
+| 烧 `burn` | three nests of torn pages | fire takes them, and the fire runs through the grass from one to the next; a nest still standing when a page has fallen hatches one more. Burning trees go out with the last nest; half a minute later meadow and crowns are green again, the ash stays |
+| 放 `free` | two cages, foxes or lambs | 2.2 s with both hands at the lock (a blow, a step, a guard breaks it off); ice and then any blow; 60 of heavy blows |
+| 拿 `steal` | the dealers' crate | 1.1 s; with nobody the wiser it pays half as much again and nobody runs |
+| 守 `hold` | five stones round a ring of 4 m | 22 s inside it while they come in waves; the runes light up in gold one stone after another; outside it sinks, a stone once lit stays lit; full, it throws them all down |
+| 静 `silence` | three bells on posts, 5 m up | 40 of anything, a stone at once; while they ring they call one more moth |
+| 推 `topple` | three cracked columns | they fall the way she strikes them: 60 % of the life of whoever stands there, hers too |
+| 暖 `calm` | three cold braziers | once all three burn, the frost-mad stags are deer again; water puts one out |
+| 放 `cub` | a cage with a cub | the pack goes home with it |
+
+Afterwards (`state.combat.goals {id: {t, n, tea}}`, absent in older saves): for three days of play the place is quiet.
+What she did stays to be seen (ash with green in it, open cages, lit stones, a bell in the grass, the column where it
+fell), the camp's own fire burns with a kettle on it (a cup gives 35 % of health and mana, once in eight hours of the
+day) and animals graze near it. Then somebody moves in again, and in 17 of the camps the trouble is another one
+(`then` in the row): the nests of the moor become a ring to hold, the cages at the brook become nests. Settled again
+within a day of that it pays half. Inside a camp the grass is trodden down, and the things stand clear of field walls,
+fences, bushes and crops (`world.loose`) and out from under the trees where there is room. Events `camp:goal {id, goal, how, pay, x, z}`, `camp:step {id, have, need}`; her map shows
+the camps she has come near (`wilds.add_marker_source`), `C.goals.list()` gives them all.
+
+Real things the props come from: the stork nests of Alsace (twigs laid round and round), wicker dovecotes (the cages), the
+picture and boundary stones of Gotland (the ring), Japanese fire-watch bells on their posts, the columns of Paestum, the
+vine-stock braziers of Provence.
+
+## Where a foe may stand
+
+- `encounters.spot_ok(x, z)` is about the ground (slope, water, roads, houses), `encounters.room(type, pos)` about the body:
+  `world.fit(pos, radius, height)` plus an elbow of 0.3 m. `place(type, x, z)` looks round the wished spot until both
+  hold. Camps, elites, escorts, the roadside, the shore ring, waves and every blink (`wards.blink_spot`) use it, so nobody
+  is born inside a trunk or on top of a wall.
+- What flies is swept against walls, roofs and trunks like what walks (`contacts.gd`) and climbs over what is low.
+- Elites notice by sight: `can_see` with the segment test, no longer by distance through a hill or a wall.
 
 ## Feel and defeat
 
@@ -224,6 +333,9 @@ hp, poise, timings and outcomes are the web's, and the tests above still hold.
   slow beat run on it (they were on the wall clock: a slow frame ate them and a fixed-step take never showed them).
   The camera's jolts run on it too, so they play through a stop.
 - Her own hits: 3+ damage (not a burn tick) gives a 35-70 ms stop, a shake and a camera jolt along the blow.
+- A blow read in time pays at once (`pacing.reward`): a parry gives 14 mana, a dodge through a blow 9, a bolt turned back 7,
+  a bolt dodged 4.5, and the small spell in her hand is ready again (not in Fran's bout). A dodge at arm's length slows
+  time to 0.34 for a breath, a bolt to 0.52 (`guardians.dodge_beat`, off with the cinematic setting).
 - Effects: combat bursts go to the fx system's recipes of the same name (sparks, dust rings, Jolt chunks near the
   camera, motes). The shake uses its trauma noise (same peak). Rogue casters show a rune circle in front of the wand (facing her) and a sigil under a walker while they cast;
   rallied foes, elites and rogue mages carry a slow drift of motes in their colour while they fight.
@@ -280,7 +392,7 @@ All from the web (main 2.1.0); the test files check the ones marked ✓.
 - Combo ✓: ranks at 0 / 25 / 60 / 110 / 175 / 250 style, a 3 s window, the payout round(style × 0.09) stardust from
   rank 2.
 - Streaming: foes beyond 62 m sleep; at most 24 active foes.
-- Camps ✓: spawn within 88 m on foot / 120 m on the broom, rest past 150 m, respawn per row in play seconds; named
+- Camps ✓: the web's 23 rows plus the four of `data/camp_goals.json`; spawn within 88 m on foot / 120 m on the broom, rest past 150 m, respawn per row in play seconds; named
   elites +20 m / +30 m; camp elites 18 % over six affixes; roadside sprinkles seeded mulberry32(2207) — the same 42
   spots and 5 shore spots as the web, within 0.05 m; guild camps 2/2/2/3 foes (1/1/1/2 on phones and the low tier).
 - Trial 星尘试炼 ✓: 5 rounds in a 10 m ring (spawns 0.25 s apart, hp ×0.9 + 0.05·round, no drops), breathers
@@ -289,7 +401,7 @@ All from the web (main 2.1.0); the test files check the ones marked ✓.
 - Guardians ✓: hp = base hp × hpMul — wind 5280, thunder 2420 (the rogue caster), fire 4512, earth 6080, water 4320,
   ice 4160; wards 40 % of hp capped at 360; the beam 2.5 s after rising and again at phase 2; volleys of 3 bolts (fan
   0.5, 0.3 s apart, 8 damage) first at 6 s then every 10–13 s; recede when she is 60 m from the centre, blink back
-  past arena + 14 m.
+  past arena + 14 m. Their own moves are not the web's (above).
 - Fran's spar ✓: story 105 hp, movements at hp 70 / 30 or 6 / 12 casts, hold after 20 casts, budgets 13 / 14 / 16
   (+5 for an answer), her bolts ×0.6; recall 480 hp, movements at 380 / 240 / 110 or 5 / 16 / 30 casts, hold 90,
   budgets 10 / 11 / 12 / 10 (+3), bolts ×0.8, a beam every 4th spell from movement 2; reflect window 1.6 s.

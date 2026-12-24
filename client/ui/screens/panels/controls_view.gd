@@ -19,7 +19,7 @@ const TOUCH_GROUPS := [
 const PAD_GROUPS := [
 	{"head": "move", "rows": [["move", "LS"], ["look", "RS"], ["jump", "jump"], ["descend", "descend"], ["sprint", "sprint"], ["dodge", "dodge"], ["broom", "broom"]]},
 	{"head": "fight", "rows": [["attack", "attack"], ["guard", "guard"], ["lock", "lock"], ["heal", "heal"]]},
-	{"head": "spell", "rows": [["cast", "cast"], ["wheel", "wheel"], ["client.ui.padSelect", "RS"]]},
+	{"head": "spell", "rows": [["cast", "cast"], ["wheel", "wheel"], ["client.ui.padSelect", "RS"], ["summon", "summon"], ["ultimate", "ultimate"]]},
 	{"head": "misc", "rows": [["interact", "interact"], ["map", "map"], ["pause", "pause"],
 		["client.ui.page", "LB / RB"], ["client.ui.padConfirm", "A / B"]]},
 ]

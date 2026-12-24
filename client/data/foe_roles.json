@@ -1,0 +1,22 @@
+{
+  "TURNS": {"close": 2, "far": 2, "weight": 1.5},
+  "ROLES": {
+    "paper": {"trick": "wall", "first": [1.2, 2.0], "every": [11.0, 15.0]},
+    "blob": {"trick": "sling", "first": [0.8, 2.0], "every": [8.0, 12.0]},
+    "wolf": {"trick": "howl", "first": [1.6, 2.6], "every": [13.0, 18.0]},
+    "moth": {"trick": "dust", "first": [1.6, 2.8], "every": [9.0, 13.0]},
+    "wisp": {"trick": "lend", "first": [0.4, 1.4], "every": [12.0, 16.0]},
+    "golem": {"trick": "brace", "first": [4.4, 6.0], "every": [12.0, 16.0]},
+    "caster": {"trick": "link", "first": [1.2, 2.4], "every": [13.0, 18.0]},
+    "raider": {"trick": "hook", "first": [2.2, 3.6], "every": [10.0, 14.0]},
+    "froststag": {"trick": "fence", "first": [2.0, 3.2], "every": [13.0, 17.0]},
+    "embersnake": {"trick": "burrow", "first": [2.2, 3.4], "every": [11.0, 15.0]}
+  },
+  "NAMED": {
+    "greymane": {"hp": 7.0, "own": "prowl"},
+    "crowfeather": {"hp": 2.2, "own": "theft"},
+    "redthroat": {"hp": 2.6, "own": "embers"},
+    "mossback": {"hp": 2.8, "own": "moss"},
+    "whitecrown": {"hp": 5.5, "own": "aurora"}
+  }
+}

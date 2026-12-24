@@ -55,6 +55,11 @@ func shoot(o: Dictionary) -> Dictionary:
 		p.data["rock"] = true
 		p["mesh"] = _rock(p.pos, 0.7 + randf() * 0.6)
 		p["spin"] = Vector3(randf() * 4.0, randf() * 4.0, randf() * 4.0)
+	elif o.get("body") is Mesh:
+		# a thing thrown (a ball of mud, a grapnel): its own mesh, tumbling or point first
+		p["mesh"] = _thing(p.pos, o.body, o.get("skin"))
+		p["aimed"] = bool(o.get("aimed", false))
+		p["spin"] = Vector3.ZERO if p.aimed else Vector3(randf() * 5.0, randf() * 5.0, randf() * 5.0)
 	else:
 		_heads.attach(C.fx, p)
 	list.append(p)
@@ -70,10 +75,13 @@ func release(p: Dictionary, why := "") -> void:
 	C.fx.release(p.get("fx"))
 	var m = p.get("mesh")
 	if m is MeshInstance3D:
-		if why != "" and why != "expire":
-			C.fx.burst("shatter_rock", m.global_position, {"scale": 0.5})
-		m.visible = false
-		_rock_pool.append(m)
+		if p.data.get("rock", false):
+			if why != "" and why != "expire":
+				C.fx.burst("shatter_rock", m.global_position, {"scale": 0.5})
+			m.visible = false
+			_rock_pool.append(m)
+		else:
+			m.queue_free()
 	list.erase(p)
 
 
@@ -131,6 +139,7 @@ func _crossing(p: Dictionary, travel: Vector3, limit: float, impact: bool) -> vo
 		C.feedback.defense("dodge")
 		if not G.params.has("nohitstop"):
 			C.guardians.dodge_beat()
+		CombatPacing.reward(C, mark, CombatPacing.DODGE_MANA * 0.5)
 	if lesson:
 		G.emit("spar:evaded", {"perfect": perfect})
 
@@ -157,7 +166,10 @@ func update(dt: float) -> void:
 			var m = p.get("mesh")
 			if m is MeshInstance3D:
 				m.global_position = p.pos
-				m.rotation += p.spin * dt
+				if p.get("aimed", false) and p.vel.length_squared() > 0.01:
+					m.global_basis = Basis.looking_at(-p.vel.normalized(), Vector3.UP if absf(p.vel.normalized().y) < 0.95 else Vector3.RIGHT)
+				else:
+					m.rotation += p.spin * dt
 
 
 func _step(p: Dictionary, dt: float) -> void:
@@ -235,10 +247,10 @@ func _impact(p: Dictionary, at: Vector3, foe: Foe, on_her: bool) -> void:
 			hit_her = Vector2(P.pos.x - at.x, P.pos.z - at.z).length() <= p.splash + HER_R and at.y > P.pos.y - 0.6 and at.y < P.pos.y + HER_H + p.splash
 			if hit_her and C.solid_fraction(at, P.pos + Vector3.UP - at) <= 1.0:
 				hit_her = false
-		if hit_her:
+		if hit_her and not CombatAttacks.spent(C, p.owner):
 			var knock: float = 7.0 * p.power if p.el == "wind" else (5.0 * p.power if p.el == "earth" else 0.0)
 			var o = p.owner
-			P.take_damage(dmg, {"element": p.el, "from": o.pos if o is Foe else at, "knock": knock, "source": o})
+			p["struck"] = float(P.take_damage(dmg, {"element": p.el, "from": o.pos if o is Foe else at, "knock": knock, "source": o})) > 0.0
 		var el_sys = G.sys("elements")
 		if el_sys and el_sys.has_method("apply"):
 			el_sys.apply(p.el, at, p.splash, p.power, {"team": "enemy", "damage": 0, "source": p.owner, "no_ground": not p.data.get("ground", false), "quiet": true})
@@ -246,7 +258,7 @@ func _impact(p: Dictionary, at: Vector3, foe: Foe, on_her: bool) -> void:
 		C.sfx("hit_dark", {"pos": at, "vol": 0.7})
 	else:
 		if foe != null:
-			C.damage(foe, dmg, {"element": p.el, "source": C.player, "kind": "spell", "dir": p.vel, "power": p.power})
+			C.damage(foe, dmg, {"element": p.el, "source": C.player, "kind": "spell", "dir": p.vel, "power": p.power, "reflected": p.reflected})
 		C.fx.burst("hit_sun", at, {"scale": 0.9})
 	var cb = p.data.get("on_impact")
 	if cb is Callable and cb.is_valid():
@@ -309,6 +321,7 @@ func _reflect(p: Dictionary, center: Vector3, fwd: Vector3) -> void:
 	C.sfx("bell_small", {"pos": p.pos, "pitch": 1.4})
 	C.hitstop(0.09)
 	C.fx.shake(0.25, 0.25)
+	CombatPacing.reward(C, p.pos, CombatPacing.PARRY_MANA * 0.5)
 	G.emit("spell:clash", {"pos": p.pos, "a": "guard", "b": p.el, "result": "reflect", "defender": P, "attacker": owner})
 
 
@@ -461,7 +474,7 @@ func bolt(c: Dictionary, from: Vector3, dir: Vector3, o: Dictionary = {}) -> Dic
 		"team": c.get("team", "enemy"), "owner": c.owner, "damage": roundf(float(o.get("damage", 9.0)) * float(c.get("dmg_k", 1.0))),
 		"power": float(o.get("power", c.get("power", 0.8))), "life": float(o.get("life", 3.0)), "turn": float(o.get("turn", 0.0)),
 		"target": o.get("target"), "gravity": float(o.get("gravity", 0.0)), "splash": float(o.get("splash", 0.6)), "data": data,
-		"rock": o.get("rock", false)})
+		"rock": o.get("rock", false), "body": o.get("body"), "skin": o.get("skin"), "aimed": o.get("aimed", false)})
 	var cb = c.get("on_shot")
 	if cb is Callable and cb.is_valid():
 		cb.call(p)
@@ -535,6 +548,8 @@ func strike_player(c: Dictionary, at: Vector3, r: float, dmg: float, el: String)
 	if dx * dx + dz * dz > r * r or dy > 3.2 or dy < -1.5:
 		return
 	var src = c.get("owner")
+	if CombatAttacks.spent(C, src):
+		return
 	P.take_damage(roundf(dmg * float(c.get("dmg_k", 1.0))), {"element": el, "from": src.pos if src is Foe else at, "knock": 2.5, "source": src})
 
 
@@ -545,6 +560,7 @@ func rock_barrage(c: Dictionary, target, o: Dictionary = {}) -> Dictionary:
 	var o0: Vector3 = c.owner.pos
 	var yaw: float = c.owner.yaw
 	var ring := float(o.get("ring", 2.6))
+	var things: Array = o.get("things", [])            # meshes to throw instead of the usual rocks, `skin` over them
 	for i in n:
 		var a := yaw + (float(i) / maxf(1.0, n - 1) - 0.5) * 2.4 + (randf() - 0.5) * 0.3
 		var at := Vector3(o0.x + sin(a) * ring, 0, o0.z + cos(a) * ring)
@@ -554,7 +570,8 @@ func rock_barrage(c: Dictionary, target, o: Dictionary = {}) -> Dictionary:
 			C.fx.burst("dust", at, {"scale": 0.6})
 			C.sfx("shatter_rock", {"pos": at, "vol": 0.35, "pitch": 1.3})
 			var p := bolt(c, at + Vector3(0, 0.4, 0), Vector3.UP, {"el": "earth", "speed": 2.4, "size": 0.14, "radius": 0.42, "life": 6.0,
-				"damage": float(o.get("damage", 12.0)), "power": 1.0, "turn": 0.0, "splash": 0.9, "rock": true})
+				"damage": float(o.get("damage", 12.0)), "power": 1.0, "turn": 0.0, "splash": 0.9, "rock": things.is_empty(),
+				"body": null if things.is_empty() else things[i % things.size()], "skin": o.get("skin")})
 			_later(h, c, float(o.get("rise", 0.75)) + (n - i) * 0.03 + i * 0.09, func():
 				if not p.alive:
 					return
@@ -743,6 +760,15 @@ static func _seg_capsule(p0: Vector3, a: Vector3, base: Vector3, cr: float, ch: 
 	var dh := maxf(0.0, Vector2(q.x - base.x, q.z - base.z).length() - cr)
 	var dv := y0 - q.y if q.y < y0 else (q.y - y1 if q.y > y1 else 0.0)
 	return t if Vector2(dh, dv).length() <= rad else 2.0
+
+
+func _thing(pos: Vector3, mesh: Mesh, skin) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = skin as Material
+	C.world.add_child(m)
+	m.global_position = pos
+	return m
 
 
 func _rock(pos: Vector3, s: float) -> MeshInstance3D:

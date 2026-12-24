@@ -33,6 +33,8 @@ var _fresnel: Shader
 var _funnel: Shader
 var _compass: ArrayMesh
 var _compass_mat: ShaderMaterial
+var _sun: SphereMesh             # her small sun, and the rays round it
+var _rays: QuadMesh
 
 
 func _init(spells) -> void:
@@ -721,33 +723,36 @@ func spawn_light_orb(at: Vector3, _c: Dictionary) -> Dictionary:
 	var pos := Vector3(at.x, at.y + 2.1, at.z)
 	var root := Node3D.new()
 	root.name = "spell_light_orb"
-	var sm := SphereMesh.new()
-	sm.radius = 1.0
-	sm.height = 2.0
 	var orb := MeshInstance3D.new()
-	sm.radial_segments = 16
-	sm.rings = 10
-	orb.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color("ffe2a0")
-	mat.emission_enabled = true
-	mat.emission = Color("ffc04a")
-	mat.emission_energy_multiplier = 1.5
-	orb.material_override = mat
+	var rays := MeshInstance3D.new()
+	if _sun == null:
+		_sun = SphereMesh.new()
+		_sun.radius = 1.0
+		_sun.height = 2.0
+		_sun.radial_segments = 28
+		_sun.rings = 14
+		var ball := ShaderMaterial.new()
+		ball.shader = preload("res://systems/spells/small_sun.gdshader")
+		_sun.material = ball
+		_rays = QuadMesh.new()
+		_rays.size = Vector2.ONE * 2.0 * 2.98
+		var wreath := ShaderMaterial.new()
+		wreath.shader = preload("res://systems/spells/sun_rays.gdshader")
+		wreath.render_priority = 1             # over the crowns of the trees, under the two rings: all of them glass
+		_rays.material = wreath
+	orb.mesh = _sun
 	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var halo := MeshInstance3D.new()
-	halo.mesh = sm
-	halo.material_override = _fresnel_mat(Color("ffb850"), 0.35, 1.0)
-	halo.scale = Vector3.ONE * 2.95
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	orb.add_child(halo)
+	rays.mesh = _rays
+	rays.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rays.custom_aabb = AABB(Vector3.ONE * -3.0, Vector3.ONE * 6.0)
+	orb.add_child(rays)
 	# The light persists for ten seconds. Bind the two rings and the cut
 	# sunstone to it, so the whole lantern follows the bob and fade.
 	if _compass == null:
 		_compass = preload("res://systems/fx/spell_lines.gd").new().bake("lantern")
 		_compass_mat = ShaderMaterial.new()
 		_compass_mat.shader = preload("res://systems/fx/spellwork.gdshader")
+		_compass_mat.render_priority = 2
 	var dial := MeshInstance3D.new()
 	dial.mesh = _compass
 	dial.material_override = _compass_mat
@@ -764,7 +769,7 @@ func spawn_light_orb(at: Vector3, _c: Dictionary) -> Dictionary:
 	var light = E.add_light({"pos": pos, "radius": 13.0, "intensity": 1.0, "duration": 10.0, "show": true, "color": Color("ffc870")}) if E else null
 	var fx = G.sys("fx")
 	var em = fx.emitter("motes", {"pos": pos, "color": Book.color("sun"), "scale": 0.8}) if fx and fx.has_method("emitter") else null
-	var e := {"kind": "lightorb", "t": 0.0, "node": root, "orb": orb, "mat": mat, "base": pos.y, "pos": pos, "light": light, "em": em}
+	var e := {"kind": "lightorb", "t": 0.0, "node": root, "orb": orb, "base": pos.y, "pos": pos, "light": light, "em": em}
 	_add(e)
 	return e
 
@@ -781,7 +786,6 @@ func _tick_orb(e: Dictionary, dt: float) -> bool:
 	var k := clampf(t / 0.3, 0.0, 1.0) * clampf(10.0 - t, 0.0, 1.0)
 	e.orb.scale = Vector3.ONE * maxf(0.001, (0.265 + sin(t * 7.0) * 0.015) * k)
 	e.orb.rotation = Vector3(0.29, t * 1.24, sin(t*1.52)*0.19)
-	e.mat.emission_energy_multiplier = 1.5 * k
 	if e.light != null:
 		e.light.pos = p
 	if e.em != null:

@@ -228,7 +228,7 @@ func update(dt: float) -> void:
 		total += int(k[1])
 	var best := float(record().get("best", 0.0))
 	u.boss_bar({"name": G.t("combat.trial.name"), "hp": alive if round_n > 0 else total, "max": total, "kind": "duel",
-		"element": "sun", "sub": G.t("combat.trial.sub", {"n": maxi(1, round_n)}) + " · " + fmt_time(t)
+		"element": "sun", "sub": G.t("combat.trial.sub", {"n": maxi(1, round_n)}) + " · " + fmt_time(t, false)
 		+ ((" · " + G.t("combat.trial.record", {"time": fmt_time(best)})) if best > 0.0 else "")})
 
 
@@ -236,13 +236,11 @@ func clear() -> void:
 	abort()
 
 
-## web ui/dom.js fmtTime: whole minutes ("ui.time.m"), hours and minutes, or "ui.time.zero" under a minute.
-static func fmt_time(sec: float) -> String:
-	var m := floori(sec / 60.0)
-	if not (m >= 1):
-		return G.t("ui.time.zero")
-	var h := floori(m / 60.0)
-	return G.t("ui.time.hm", {"h": h, "m": m % 60}) if h > 0 else G.t("ui.time.m", {"m": m})
+## A stopwatch time, "1:03.4". The running clock on the bar drops the tenths (it repaints five times a second).
+static func fmt_time(sec: float, tenths := true) -> String:
+	var ds := maxi(0, roundi(sec * 10.0) if tenths else floori(sec) * 10)
+	var clock := "%d:%02d" % [ds / 600, ds / 10 % 60]
+	return clock + ".%d" % (ds % 10) if tenths else clock
 
 
 func _ui_banner(title: String, sub: String, o: Dictionary) -> void:
@@ -310,5 +308,6 @@ func _mages_done() -> bool:
 
 
 func _dialogue() -> bool:
-	var dl = G.sys("dialogue")
+	var S = G.sys("story")
+	var dl = S.get("dialogue") if S else null
 	return dl != null and dl.get("active") == true

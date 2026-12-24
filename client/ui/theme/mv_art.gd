@@ -1,15 +1,18 @@
 extends RefCounted
 ## Every picture of the interface, drawn in code like the web (`src/ui/icons.js`): the 51 SVG pictograms and the
-## grimoire ornaments come from mv_icons.json (generated from the web file by gen_icons.mjs) and are rasterised here at
-## the pixel size they are shown at (crisp at 4K); the parchment grain and the starfield are generated from a seed.
+## grimoire ornaments come from mv_icons.json (generated from the web file by gen_icons.mjs), the client's own foods,
+## arts and counters from mv_icons_client.json (they win); all are rasterised here at the pixel size they are shown at
+## (crisp at 4K); the parchment grain and the starfield are generated from a seed.
 ## Textures are cached per (name, pixel size, colour).
 
 const MvTok = preload("res://ui/theme/mv_tok.gd")
 const JSON_PATH := "res://ui/theme/mv_icons.json"
+const OWN_PATH := "res://ui/theme/mv_icons_client.json"
 
 ## window pixels per design unit (set by the ui system on resize; 1.5 at 1080p)
 static var k: float = 1.0
 static var _db: Dictionary = {}
+static var _painted: Dictionary = {}
 static var _tex: Dictionary = {}
 static var _parch: Texture2D
 static var _stars: Texture2D
@@ -20,7 +23,18 @@ static func db() -> Dictionary:
 		var txt := FileAccess.get_file_as_string(JSON_PATH)
 		var v = JSON.parse_string(txt)
 		_db = v if v is Dictionary else {"icons": {}, "alias": {}, "orn": {}}
+		var own = JSON.parse_string(FileAccess.get_file_as_string(OWN_PATH))
+		if own is Dictionary:
+			_db.icons.merge(own.icons, true)
+			for n in own.get("painted", []):
+				_painted[n] = true
 	return _db
+
+
+## Does this pictogram carry its own colours (a food)? Then it is drawn as it is, not in the ink around it.
+static func painted(name: String) -> bool:
+	db()
+	return _painted.has(name)
 
 
 static func has_icon(name: String) -> bool:

@@ -101,7 +101,8 @@ Journey-cast bodies (innkeeper, mother, father, examining witch) as full Actors,
 tint rule multiplied by its colour (own copies; Look's converted materials stay shared). Threaded load within
 NPC_NEAR 140 m, let go beyond NPC_FAR 165 m, face her within 7 m (not sitting or walking). The cast asks
 `errands.npc(id)` (actor, pos, pos_of()) and `errands.name_of(id)` for ids it does not know, so dialogue frames and
-names them. Seen within 90 m → `state.errands.seen` (map pins for open offers).
+names them. Any system can bring people of its own the same way: append itself to `cast.hosts` (the [pedlar](wilds.md#shops)
+also reuses `ErrandTravellers` for his body). Seen within 90 m → `state.errands.seen` (map pins for open offers).
 
 ## State, events, providers
 
@@ -114,7 +115,8 @@ var E = G.sys("errands")
 E.state(id) · E.step_of(id) · E.is_open(id) · E.accept(id) · E.advance(id) · E.complete(id, {silent})
 E.talk(npc)               # coroutine: the dialogue for that traveller's errand
 E.markers()               # story's map provider: open offers (seen), the running errands' next targets
-E.tracker()               # quests' HUD tracker: the nearest running errand within TRACK_NEAR 700 m (always when free)
+E.tracker()               # quests' HUD tracker: the nearest running errand within TRACK_NEAR 700 m (always when free);
+                          # the stray stars have no one place: over a running quest only while a star is within 105 m
 E.journal()               # {list, keeps, done, active, of}
 E.npc(id) · E.name_of(id) · E.seen(id) · E.target(id) · E.resolve_at(lm, rec) · E.refresh_blocked(target?)
 E.hat · E.ford · E.stove · E.travellers

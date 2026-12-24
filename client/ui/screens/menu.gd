@@ -495,10 +495,7 @@ func _paint_info() -> void:
 func _region() -> String:
 	if ui.model.sample.has("region"):
 		return str(ui.model.sample.region)
-	var env = G.sys("env")
-	var r = ui.model.prop(env, ["region"], "")
-	if (r == null or str(r) == "") and G.sys("world"):
-		r = ui.model.prop(G.sys("world"), ["region"], "")
+	var r = ui.model.prop(G.sys("world"), ["region"], "")
 	return str(r) if r != null else ""
 
 

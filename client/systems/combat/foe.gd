@@ -5,6 +5,7 @@ extends RefCounted
 ## called by combat.gd after step(). Fields keep the web names in snake_case; the ui reads either spelling.
 
 const GRAV := 22.0
+const RUSHES: Array[String] = ["charge", "dive", "swoop"]   # data keys: seconds left of a committed run
 static var _next_id := 1
 
 var id := 0
@@ -47,6 +48,7 @@ var encounter = null
 var persistent := false
 var grounded := true
 var inverse_mass := 0.0
+var shoved := 0.0              # m/s: how fast the others push it along (contacts.gd); it steps aside instead of gliding
 var skirt_t := 0.0
 var skirt := 1.0
 var atk_mul := 1.0
@@ -79,6 +81,8 @@ var armor := 0.0
 var lock_range := 0.0
 var ignore_calm := false
 var phantom := false
+var hidden := false            # out of sight (under the ground, lying in the grass): no lock, no plate
+var sink := 0.0                # look only: how deep the body is in the ground (m)
 var mercy_floor = null
 var no_drop := false
 var status: Dictionary = {}    # burning wet frozen shocked muddy chilled unbalanced -> seconds left
@@ -172,6 +176,14 @@ func can_stray() -> bool:
 		or def.get("disguise", false) or def.get("anchored", false))
 
 
+## The committed run it is in (a stag's charge, a bat's dive, a raider's swoop), or "".
+func rush() -> String:
+	for r in RUSHES:
+		if float(data.get(r, 0.0)) > 0.0:
+			return r
+	return ""
+
+
 func center() -> Vector3:
 	return Vector3(pos.x, pos.y + height * 0.55, pos.z)
 
@@ -212,7 +224,10 @@ func stop_attack() -> void:
 
 ## Start a telegraphed attack: tell(e) now, fire(e, a) after windup, then recover seconds of nothing.
 ## o: {tell: Callable(e), during: Callable(e, a, dt), cancel: Callable(e), lock: bool = true}
+## A wild foe may have to wait for its turn (tricks.gd): then nothing starts.
 func attack(name: String, windup: float, recover: float, fire: Callable, o: Dictionary = {}) -> void:
+	if not CombatTricks.may(self, name):
+		return
 	attack_id += 1
 	if o.get("lock", true):
 		move = Vector3.ZERO
@@ -221,6 +236,7 @@ func attack(name: String, windup: float, recover: float, fire: Callable, o: Dict
 	var tl = o.get("tell")
 	if tl is Callable and tl.is_valid():
 		tl.call(self)
+	CombatTricks.heads_up(self)
 
 
 func face(x: float, z: float, dt: float, rate := 8.0) -> void:
@@ -257,7 +273,7 @@ func step(dt: float, C) -> float:
 		atk_mul = (1.0 + 0.3 * veil) * (1.0 - 0.35 * light) * dmg_mul
 		slow = 1.0 - 0.45 * clampf(light * (0.6 if boss else 1.0), 0.0, 1.0)
 	else:
-		atk_mul = dmg_mul
+		atk_mul = dmg_mul * CombatTricks.weight(self)
 		slow = 1.0
 	if iframes > 0.0:
 		iframes -= dt
@@ -280,24 +296,29 @@ func step(dt: float, C) -> float:
 	# integrate: AI move (horizontal, slowed by statuses) + external velocity (knockback, leaps)
 	var mv := 0.0 if fr else _stride()
 	skirt_t = maxf(0.0, skirt_t - kd)
+	shoved = maxf(0.0, shoved - kd * 9.0)
 	var delta := Vector3(move.x * mv + vel.x, 0, move.z * mv + vel.z) * kd
-	if not fly and delta.length_squared() > 1e-10:
-		var charging := float(data.get("charge", 0.0)) > 0.0
-		var walking := not charging and atk == null and vel.length_squared() < 4.0 and grounded
+	if delta.length_squared() > 1e-10:
+		var run := rush()
+		var roaming := run == "" and atk == null and vel.length_squared() < 4.0 and (grounded or fly)
 		var drive := delta
-		delta = C.contacts.travel(self, drive, walking)
+		delta = C.contacts.travel(self, drive, roaming)
 		var n: Vector3 = C.contacts.normal
 		if n != Vector3.ZERO:
 			var vn := vel.dot(n)
 			if vn < 0.0:
 				vel -= n * vn * 1.25
-			if charging and drive.normalized().dot(n) < -0.32:
+			if run != "" and drive.normalized().dot(n) < -0.32:
+				# head on into a wall or a trunk: the run ends there, wide open
 				move = Vector3.ZERO
-				data.charge = 0.0
+				data[run] = 0.0
 				cd = 1.6
 				stun(0.82)
 				exposed_t = maxf(exposed_t, 1.35)
 				C.wall_slam(self, n, 12.0)
+				var crash = def.get("on_crash")
+				if crash is Callable and crash.is_valid():
+					crash.call(self)
 			elif vn < -3.0:
 				if data.has("bite"):
 					data["bite"] = 0.0

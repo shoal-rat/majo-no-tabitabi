@@ -81,7 +81,7 @@ func spawn_wave(id, pos: Vector3, opts: Dictionary = {}) -> bool:
 	for k in kinds:
 		var type := str(k[0])
 		for j in int(k[1]):
-			var p := _ring_pos(at.x, at.z, r, i, total)
+			var p := _ring_pos(type, at.x, at.z, r, i, total)
 			var delay := stagger * i
 			i += 1
 			wave.pending += 1
@@ -99,10 +99,17 @@ func _given(v: Vector3) -> bool:
 	return is_finite(v.x) and is_finite(v.z)
 
 
-func _ring_pos(x: float, z: float, r: float, i: int, n: int) -> Vector3:
-	var a := (float(i) / maxf(1.0, n)) * TAU + randf() * 0.6
-	var d := r * (0.35 + 0.6 * randf())
-	return Vector3(x + cos(a) * d, NAN, z + sin(a) * d)
+## A place of its own for number i of n, clear of walls and trunks where the ring has one.
+func _ring_pos(type: String, x: float, z: float, r: float, i: int, n: int) -> Vector3:
+	var def: Dictionary = C.TYPES.get(type, {})
+	var p := Vector3.ZERO
+	for k in 6:
+		var a := (float(i) / maxf(1.0, n)) * TAU + randf() * 0.6
+		var d := r * (0.35 + 0.6 * randf())
+		p = Vector3(x + cos(a) * d, NAN, z + sin(a) * d)
+		if C.encounters.room(def, Vector3(p.x, C.land_at(p.x, p.z), p.z)):
+			break
+	return p
 
 
 func _go(w: Dictionary, type: String, p: Vector3, opts: Dictionary) -> void:

@@ -39,6 +39,7 @@ const P_HEIGHT := ["height"]
 const P_RADIUS := ["radius"]
 const P_HP := ["hp"]
 const P_MAXHP := ["max_hp", "maxHp"]
+const HELD_ARTS := [["summon", "shikigami"], ["ultimate", "kinkan"]]   # the keys that call something when held
 
 var ui
 var cg: Control
@@ -647,7 +648,15 @@ func update(rdt: float) -> void:
 	var player = model.sys("player")
 	var aim_o = model.prop(player, P_AIM)
 	var hot: bool = gallery_aim or (aim_o != null and model.prop(aim_o, P_TARGET) != null)
-	aim.update_cross(hot, ch, s.get("color", AIM_DEF), rdt)
+	var tint: Color = s.get("color", AIM_DEF)
+	if inp and ch <= 0.0:
+		# a shared key held down: the ring fills until its second art answers
+		for a in HELD_ARTS:
+			var k: float = inp.split.progress(a[0])
+			if k > 0.25:
+				ch = k
+				tint = G.sys("spells").Book.color(a[1])
+	aim.update_cross(hot, ch, tint, rdt)
 	bars.update(rdt, keys.get("attack", ""))
 	_late(rdt, player, fight or ch > 0.02)
 

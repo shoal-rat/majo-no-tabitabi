@@ -111,6 +111,13 @@ func _find_lake() -> void:
 
 
 func _float() -> void:
+	# the natural breeze turns and swells with the time, and drives what floats: this is about the water, in a light air
+	var E = g.sys("elements")
+	for i in (2000 if E else 0):
+		if E.weather.breeze.length() < 1.9:
+			break
+		E.time += 4.0
+		E.weather.update(0.0)
 	var lg: CraftPart = C.spawn("log", lake + Vector3(0, 1.2, 0), {"yaw": 0.4})
 	await _ticks(300)
 	var wl: float = lg.water_level()

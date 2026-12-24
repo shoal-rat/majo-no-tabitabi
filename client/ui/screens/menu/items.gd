@@ -1,12 +1,14 @@
 extends Control
 ## 行囊 — the items page (web `src/ui/menu.js` createItems): framed parchment tiles, 4 a row (the list scrolls when the
-## bag is full), the item's big coin, name, count and description on the right; food can be eaten (Enter or the
-## button) through the gameplay system's use_item(id). Sources: ui.providers.items (web shape {id, name, desc, count,
-## icon, usable, kind}), else the save inventory over data/gen/items.json (as the web gameplay itemsProvider).
+## bag is full), the item's big coin, name, count, what a bite of it gives and its description on the right; food can
+## be eaten (Enter or the button) through the collect system's use_item(id), and the one the eat key would take next
+## says so. Sources: ui.providers.items (web shape {id, name, desc, count, icon, usable, kind}), else the save inventory
+## over data/gen/items.json (as the web gameplay itemsProvider).
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
+const MvArt = preload("res://ui/theme/mv_art.gd")
 const K = preload("res://ui/screens/menu/kit.gd")
 
 const IT_COLS := 4
@@ -44,6 +46,9 @@ class Tile extends Control:
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if it.get("count") != null:
 			cnt = U.label(self, U.t("ui.items.count", {"n": it.count}), "display", 12.5, T.INK2, 600, 0.0, false, 1.0)
+			# three figures reach towards the picture: a paper edge keeps them legible
+			cnt.add_theme_constant_override("outline_size", 6)
+			cnt.add_theme_color_override("font_outline_color", Color(0.96, 0.93, 0.85, 0.9))
 		mouse_entered.connect(func(): hover = true; _lay())
 		mouse_exited.connect(func(): hover = false; _lay())
 		gui_input.connect(func(e):
@@ -87,7 +92,7 @@ class Tile extends Control:
 		nm.size = Vector2(w - 8, 12.5)
 		if cnt:
 			var cs := cnt.get_minimum_size()
-			cnt.position = Vector2(w - 9.0 - cs.x, 8.0 + lift)
+			cnt.position = Vector2(w - 8.0 - cs.x, 5.0 + lift)
 			cnt.size = cs
 
 
@@ -104,6 +109,15 @@ func setup(u, m) -> void:
 
 func show_page() -> void:
 	render()
+
+
+## The painted picture of a thing in the bag: `bag_<id>` where the plain pictogram of that name is an ink sign used
+## elsewhere (the coin of the money pill), its own name, or the web's sign for it.
+static func _picture(id: String, sign: String) -> String:
+	for n in ["bag_" + id, id]:
+		if MvArt.has_icon(n):
+			return n
+	return sign
 
 
 func _gather() -> Array:
@@ -133,7 +147,8 @@ func _gather() -> Array:
 			nk = "ui.item." + id + ".name"
 			dk = "ui.item." + id + ".desc"
 		out.append({"id": id, "name": G.t(nk), "desc": G.t(dk) if G.has_text(dk) else "", "count": int(inv[id]),
-			"icon": str(row.get("icon", id)), "usable": row.get("kind", "") == "food", "kind": str(row.get("kind", ""))})
+			"icon": _picture(str(id), str(row.get("icon", id))), "usable": row.get("kind", "") == "food",
+			"kind": str(row.get("kind", "")), "heal": float(row.get("heal", 0.0)), "mana": float(row.get("mana", 0.0))})
 	return out
 
 
@@ -202,9 +217,9 @@ func _detail(i: int) -> void:
 	K.big(v, str(it.get("name", "")))
 	if it.get("count") != null:
 		K.kick(v, [G.t("ui.items.held", {"n": it.count})])
+	_gives(v, it)
 	K.txt(v, str(it.get("desc", "")))
-	var gp = G.sys("gameplay")
-	if it.get("usable", false) and gp and gp.has_method("use_item"):
+	if it.get("usable", false) and G.sys("collect"):
 		K.gap(v, 14)
 		var row := K.hbox(v)
 		var b := U.button(row, G.t("ui.items.use" if it.get("kind") == "tool" else "ui.items.eat"), str(it.get("icon", it.get("id", ""))), false, false, 15.0)
@@ -212,14 +227,31 @@ func _detail(i: int) -> void:
 		b.picked.connect(func(): _use(i))
 
 
+## What a bite of it gives: ♥ +40, the magic drop +10; the eat key's next bite adds its key.
+func _gives(v: Node, it: Dictionary) -> void:
+	if float(it.get("heal", 0.0)) <= 0.0 and float(it.get("mana", 0.0)) <= 0.0:
+		return
+	K.gap(v, 8)
+	var h := K.hbox(v, 6)
+	for r in [["heart", "heal", T.LIFE2], ["spirit", "mana", T.MANA2]]:
+		var n := float(it.get(r[1], 0.0))
+		if n > 0.0:
+			U.icon(h, r[0], 15.0, r[2]).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			U.label(h, "+%d" % int(n), "display", 15.0, r[2], 700, 0.02, false, 1.3)
+			K.gap(h, 0, 8)
+	if ui.model.food().id == str(it.id):
+		U.label(h, G.t("client.shop.nextBite", {"key": ui.input.key_label("heal")}), "display", 12.0, T.BRASS3, 600, 0.06, false, 1.4) \
+				.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
 func _use(i: int) -> void:
 	if i < 0 or i >= data.size():
 		return
 	var it: Dictionary = data[i]
-	var gp = G.sys("gameplay")
-	if not it.get("usable", false) or gp == null or not gp.has_method("use_item"):
+	var bag = G.sys("collect")
+	if not it.get("usable", false) or bag == null:
 		return
-	var ok := bool(gp.use_item(it.id))
+	var ok := bool(bag.use_item(it.id))
 	K.sfx("ui_confirm" if ok else "ui_cancel_soft", 0.5)
 	render()
 

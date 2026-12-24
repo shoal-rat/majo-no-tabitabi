@@ -64,6 +64,8 @@ func run(runner) -> void:
 	C.skim = C.skimming()
 	t.ok(C.skim, "cruising quietly above real water")
 	e = C.spawn("moth", Vector3(120, 3.4, 409), {"roadside": true, "yaw": PI, "snap": false})
+	e.data["wp"] = {"x": e.home.x, "z": e.home.z, "rest": true}      # it hangs there and looks her way
+	e.data["wt"] = 20.0
 	_watch(e, 1.7)
 	t.ok(not e.aggro and e.notice == 0.0, "the low water route slips past a flying scout")
 	t.eq(C.encounters.force_ambush(), null, "no random interception while skimming")
