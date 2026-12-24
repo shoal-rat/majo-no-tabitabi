@@ -31,6 +31,7 @@ func run(t_) -> void:
 	await _wheel()
 	await _dodge()
 	await _fall()
+	await _vault()
 	I.sim_release_all()
 	g.params.erase("wings")
 	P.hp = P.max_hp
@@ -120,3 +121,31 @@ func _fall() -> void:
 
 
 ## Over a wall: the camera keeps its side, and the jump in the air is hers again.
+func _vault() -> void:
+	I.sim_release_all()
+	P.teleport(base)
+	await _ticks(10)
+	var cam = g.sys("camera")
+	P.climb.nx = 0.0
+	P.climb.nz = 1.0                                         # the last wall she held faced south
+	cam.yaw = PI
+	await t.frames(4)
+	var yaw: float = cam.yaw
+	P.air_jumps = 0
+	P.air_dodge = false
+	Climb.ledge = base + Vector3(1.2, 0.0, 0.0)
+	Climb.ledge.y = P.ground_y_at(Climb.ledge.x, Climb.ledge.z, base.y + 2.0) + 0.02
+	Climb.lip = Climb.ledge
+	Climb.start_mantle(P, "ground")
+	t.ok(P.state == "climb" and P.climb.kind == "mantle", "she vaults")
+	var turned := 0.0
+	for i in 90:
+		await t.physics_frame
+		turned = maxf(turned, absf(angle_difference(yaw, cam.yaw)))
+		if P.state == "ground":
+			break
+	t.eq(P.state, "ground", "and stands behind it")
+	t.ok(turned < 0.2, "the camera did not swing round (%.2f rad)" % turned)
+	t.ok(P.air_jumps == 1 and P.air_dodge, "the second jump and the air dodge are back")
+	P.teleport(base)
+	await _ticks(4)
