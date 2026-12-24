@@ -7,6 +7,7 @@ const SLACK := 0.14     # rad on either side of upright over which the leg takes
 const EDGE := 0.04      # m before or behind its thigh from which a chain counts as front or back
 
 var weight := 1.0       # 0: the chains stay on the thighs (seats with cloth fitted to the clip, bench_cloth.gd)
+var open := false       # a coat open to her sides over a skirt of its own (lap_drape.gd): no leg comes before its fronts
 var _hips := -1
 var _root := PackedInt32Array()
 var _thigh := PackedInt32Array()
@@ -55,5 +56,7 @@ func apply(sk: Skeleton3D) -> void:
 		var way := _way[i]
 		var press := way.x * turn.x if way.x != 0.0 else way.y * turn.y
 		var pull := (1.0 - smoothstep(-SLACK, SLACK, press)) * weight
+		if open and way.y > 0.0:
+			pull = weight
 		if pull > 0.001:
 			sk.set_bone_global_pose(_root[i], sk.get_bone_global_pose(_root[i]).interpolate_with(hips * _rest[i], pull))

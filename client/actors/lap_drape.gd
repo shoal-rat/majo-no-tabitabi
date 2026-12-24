@@ -157,7 +157,7 @@ func _floor_fold(sk: Skeleton3D) -> void:
 		var size := Vector3(1.0+0.18*back,lerpf(0.55+minf(d.y,0.0)*0.13,grow*1.17,front),lerpf(0.90,grow,front))
 		var drape := Basis(Vector3.RIGHT,-rot)*Basis.from_scale(size)
 		var tuck := pivot - drape*pivot
-		tuck.y += front*(0.132-0.017*side) + 0.013*back
+		tuck.y += front*(0.083-0.017*side) + 0.013*back
 		tuck.x += d.x*0.024*front
 		sk.set_bone_pose(_bones[j],Transform3D(drape,tuck))
 
