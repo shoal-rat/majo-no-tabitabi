@@ -187,6 +187,8 @@ func _balconies(cuts: Dictionary) -> void:
 	var seen := 0
 	var bare := 0
 	for key: String in cuts:
+		if not cuts[key].any(func(r): return int(r.wm) == 46):
+			continue
 		var first: Array = cuts[key][0].box
 		W.settle(Vector3(first[0], first[1], first[2]))
 		var chunk: Node3D = W._static[key]   # the picture goes again with the next frame, the solids stay a few seconds
