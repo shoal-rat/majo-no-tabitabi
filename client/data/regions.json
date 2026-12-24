@@ -70,5 +70,11 @@
   "fireside_5": {"site": [586.7, 813.0], "script": "fireside", "k": 4, "r": 8, "near": 130, "yaw": 1.83, "open": 9, "sand": true},
   "fireside_6": {"site": [-1000.1, 18.9], "script": "fireside", "k": 5, "r": 8, "near": 130, "yaw": 4.97, "open": 9},
   "fireside_7": {"site": [-729.6, -1125.7], "script": "fireside", "k": 6, "r": 8, "near": 130, "yaw": 4.97, "open": 9},
-  "fireside_8": {"site": [-2036.6, -24.9], "script": "fireside", "k": 7, "r": 8, "near": 130, "yaw": 2.88, "open": 9}
+  "fireside_8": {"site": [-2036.6, -24.9], "script": "fireside", "k": 7, "r": 8, "near": 130, "yaw": 2.88, "open": 9},
+  "chain_dolmen": {"site": [-1620, -30], "script": "chain_dolmen", "r": 12, "near": 150, "yaw": 0.5, "cord": [3.3, -3.5, 3.4]},
+  "chain_vanes": {"site": [-1620, 330], "script": "chain_vanes", "r": 24, "near": 170, "yaw": 1.1, "cord": [0.0, 17.2, 3.14]},
+  "chain_fires": {"site": [-1920, 345], "script": "chain_fires", "r": 10, "near": 150, "yaw": 0, "cord": [2.2, -4.4, 2.6]},
+  "chain_slates": {"site": [-2040, -30], "script": "chain_slates", "r": 12, "near": 150, "yaw": 0, "cord": [-2.6, -4.6, 2.36], "top": 2.05},
+  "chain_bell": {"site": [2360, 350], "script": "chain_bell", "r": 20, "near": 160, "yaw": 0.98175, "cord": [-0.98, 9.4, 1.57]},
+  "chain_frogs": {"site": [-1100, 320], "script": "chain_frogs", "r": 13, "near": 150, "yaw": 0, "cord": [-11.4, 0.6, 1.57], "water": 35.894}
 }

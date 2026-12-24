@@ -7,7 +7,7 @@ extends Node
 ##     「漏星魔女的手记」.
 ##   * landmark discovery: the first visit → a toast (a banner for the large ones), a map pin, a journal line.
 ##   * lookouts: cairns (add a stone) and high perches mark the stars in reach on the map.
-##   * the 17 landmark puzzles (puzzles.gd) at the landmarks, answered by the element system's own rules.
+##   * the landmark puzzles (puzzles.gd) at the landmarks, answered by the element system's own rules.
 ## Positions: data/wilds_sites.json — the placement records resolved in the running web build (tools/wilds/).
 ## State: save.state.wilds {lm, stars, sighted, puzzles, rings, cairns, perches, seen, pages, steps}.
 ##
@@ -143,6 +143,17 @@ static func landmark_dist(l: Dictionary, x: float, z: float) -> float:
 	return Vector2(x - lx - dx * t, z - lz - dz * t).length()
 
 
+## The web's puzzles and the chains of this client (data/wilds_extra.json, by hand).
+func puzzle_defs() -> Array:
+	var more = G.data("wilds_extra")
+	return D.get("PUZZLES", []) + (more.get("PUZZLES", []) if more is Dictionary else [])
+
+
+## How the plan of a landmark is turned.
+func lm_yaw(lm: String) -> float:
+	return float(SITES.get("sites", {}).get(lm, LM.get(lm, {}).get("angle", 0.0)))
+
+
 ## web resolveAt for a placement record {x, z, y: [mode, dy]} local to landmark lm (site rotation from the export).
 ## 'top' / 'clear' use the physics ray (colliders stream near the camera); 'pool' / 'lip' fall back to the terrain.
 func resolve_at(lm: String, rec: Dictionary) -> Vector3:
@@ -150,7 +161,7 @@ func resolve_at(lm: String, rec: Dictionary) -> Vector3:
 	var W = G.sys("world")
 	if l.is_empty() or W == null:
 		return Vector3(0, -999, 0)
-	var rot := float(SITES.get("sites", {}).get(lm, l.get("angle", 0.0)))
+	var rot := lm_yaw(lm)
 	var c := cos(rot)
 	var s := sin(rot)
 	var lx := float(rec.get("x", 0.0))
@@ -540,7 +551,7 @@ func journal() -> Dictionary:
 		r.starsOf += 1
 		if w.stars.has(s.id):
 			r.stars += 1
-	for p in D.get("PUZZLES", []):
+	for p in puzzle_defs():
 		var l: Dictionary = LM.get(str(p.lm), {})
 		if l.is_empty():
 			continue
