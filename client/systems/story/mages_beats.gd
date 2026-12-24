@@ -688,6 +688,22 @@ func hour(hour_name: String, fade := false) -> bool:
 	return true
 
 
+## What still passes for the hour a scene speaks of (rad, first .. last; dawn and morning reach over the end of the circle).
+const FITS := {"dawn": [5.3, 0.9], "morning": [5.95, 3.12], "afternoon": [0.0, 3.3], "dusk": [2.85, 4.6], "night": [3.12, 6.05]}
+
+## A scene begins (awaitable). Its step set the hour long ago; if she has slept by a fire or been about since, moonlight would be
+## spoken of in the sun: then the sky goes back to the story's hour under a short black cut, as after a load.
+func relight() -> void:
+	var step = S.current()
+	var w: Array = FITS.get(str(step.get("hour", "")), []) if step is Dictionary else []
+	if w.is_empty():
+		return
+	var a := fposmod(_angle_now(), TAU)
+	var fits: bool = a >= w[0] and a <= w[1] if w[0] < w[1] else a >= w[0] or a <= w[1]
+	if not fits and hour(str(step.hour), true):
+		await get_tree().create_timer(0.8, false).timeout
+
+
 func _fade_hour(h: Dictionary) -> void:
 	var ui = G.sys("ui")
 	var ses: int = S.session
@@ -818,6 +834,9 @@ func _spot_interact() -> void:
 		return
 	S.busy = true
 	var ses: int = S.session
+	await relight()
+	if ses != S.session:
+		return
 	var P = _P()
 	if P:
 		P.play_action("interact", {"face": spot.pos})
@@ -850,6 +869,9 @@ func _ask(id: String) -> void:
 		return
 	S.busy = true
 	var ses: int = S.session
+	await relight()
+	if ses != S.session:
+		return
 	await S.dialogue.play("ask_" + id, {"npc": id})
 	if ses == S.session and key == "residents":
 		_mark("asked", id)

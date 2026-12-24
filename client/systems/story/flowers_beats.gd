@@ -727,15 +727,20 @@ func _tour_stop(s: Dictionary) -> void:
 
 
 ## The inn: lying on the bed, counting the boards of the ceiling until the morning.
-func _rest() -> void:
+func _rest(ok: Callable) -> void:
 	var b: Vector3 = S.anchor("crownBed")
 	_fade_ui(1.0, 0.4)
 	await _wait(0.45)
+	if not ok.call():
+		_fade_ui(0.0, 0.4)
+		return
 	var cam = _cam()
 	if cam:
 		cam.cinematic(Vector3(b.x, b.y + 0.8, b.z), Vector3(b.x + 0.5, b.y + 6.0, b.z + 1.4), 0.0, "inOut", true)
 	_fade_ui(0.0, 0.9)
 	await S.dialogue.play("inn", {"cam": false, "keep_cam": true})
+	if not ok.call():
+		return
 	if S.beats:
 		S.beats.hour("dawn", true)
 	await _wait(0.5)
@@ -905,7 +910,7 @@ func play(step: Dictionary, ok: Callable) -> void:
 	var id := str(step.id)
 	var P = G.sys("player")
 	if id == "inn":
-		await _rest()
+		await _rest(ok)
 		return
 	if id == "field":
 		if P:

@@ -31,6 +31,10 @@ class Hands extends "res://tests/story/route.gd":
 	var hook := Callable()
 	var soft: Array = []
 
+	func _init(tt) -> void:
+		super(tt)
+		patience = 20.0
+
 	func f(n := 1) -> void:
 		await t.frames(n)
 		if hook.is_valid():

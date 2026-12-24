@@ -292,15 +292,18 @@ func _fav(P, dt: float) -> void:
 
 func _try(band: int) -> void:
 	_trying = true
+	var v: Dictionary = X.vars()
 	X.set_led("favTry", BAND_NAME[band])
-	X.set_led("favTries", int(X.led("favTries", 0)) + 1)
+	if not v.get("e3_asked", false):         # one flower, one guess, though the journey was left in the middle of her answer
+		v["e3_asked"] = true
+		X.set_led("favTries", int(X.led("favTries", 0)) + 1)
 	var P = X.P()
 	if P and P.on_broom:
 		P.dismount_broom("ground")
-	await X.say("c_e3_favTry", {"npc": "flowerGirl", "still": true})
+	if not await X.say("c_e3_favTry", {"npc": "flowerGirl", "still": true}):
+		return
 	_trying = false
-	var v: Dictionary = X.vars()
-	v["e3_holding"] = -1
+	hook_favAgain(null, null)
 	if str(X.led("fav", "")) != "":
 		X.finish("e3_fav")
 
@@ -315,6 +318,7 @@ func hook_favTold(_a, _ctx) -> void:
 
 func hook_favAgain(_a, _ctx) -> void:
 	X.vars()["e3_holding"] = -1
+	X.vars().erase("e3_asked")
 
 
 ## The wreath: an interact hotspot at the girl (above every other: priority 20); press and hold while she ties, let go
@@ -349,8 +353,7 @@ func _wreath(P, dt: float) -> void:
 		if X.S.busy:
 			return
 		w_state = "asking"
-		await X.say("c_e3_wreathAsk", {"npc": "flowerGirl"})
-		if X.key == "c_e3_wreath":
+		if await X.say("c_e3_wreathAsk", {"npc": "flowerGirl"}) and X.key == "c_e3_wreath":
 			w_state = "wait"
 			X.toast("story.ui.e3_wreathHold", "", 4.0)
 		return
@@ -639,8 +642,7 @@ func _lay() -> void:
 	var P = X.P()
 	if P:
 		P.play_action("interact", {"face": X.anchor("flowerGirl")})
-	await X.say("c_e3_lay")
-	if X.led("laid", false):
+	if await X.say("c_e3_lay") and X.led("laid", false):
 		_lay_bunch()
 		X.FB._hold(null)
 		X.S.save()

@@ -11,6 +11,7 @@ const X = preload("res://systems/story/client/ep2_lib.gd")
 
 const BOOKS := ["nicole", "herbs", "theory", "stars", "diary"]   # what she may have packed (c_e1_pack)
 const RING_R := 1.45       # a branch inside the stones
+const LOST_R := 26.0       # and one flung out of sight: it lies where it lay at first again
 const LIGHT_R := 2.2       # a fire landing this close lights the stack
 const EDGE := Vector2(1.0, 1.9)   # toasting: closer than .x is too hot, beyond .y not hot enough
 
@@ -49,14 +50,19 @@ static func _fire(S, ok: Callable) -> void:
 		homes.append([Vector3(x, y, z), a + 1.2])
 		var p = craft.spawn("log_short", Vector3(x, y, z), {"yaw": a + 1.2, "persistent": true}) if craft else null
 		parts.append(p)
-	# a branch that snaps (a bolt, a hard landing) is replaced where it first lay: the stack can always be built
+	# a branch that snaps (a bolt, a hard landing) or is gone down the road is replaced where it first lay: the stack can always
+	# be built
 	var spare := {"t": 0.0}
 	var restock := func():
 		if craft == null:
 			return
 		for k in parts.size():
 			var p = parts[k]
-			if p == null or not is_instance_valid(p) or not p.alive:
+			var here: bool = p != null and is_instance_valid(p) and p.alive
+			if here and X.flat(p.global_position, ring) > LOST_R and not (craft.mode == "hold" and craft._hold.get("body") == p):
+				craft.remove_part(p)
+				here = false
+			if not here:
 				parts[k] = craft.spawn("log_short", homes[k][0], {"yaw": homes[k][1], "persistent": true})
 	var st := {"miss": 0, "check": -1.0, "before": 0, "carry": false, "t": 0.0, "idle": 0.0, "last": 0}
 	var in_ring := func() -> int:
