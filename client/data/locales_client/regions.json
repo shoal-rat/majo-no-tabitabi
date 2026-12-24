@@ -640,5 +640,16 @@
   "regions.seal_rink.won": "{a} 比 {b}，赢了海豹。输的那只把脸埋进雪里，另外几只在拍手。",
   "regions.seal_rink.lost": "{a} 比 {b}，输给了海豹。它没多看一眼，又去叼下一只冰壶。",
   "regions.seal_rink.draw": "{a} 比 {b}，打平。两边都觉得是自己赢了。",
-  "regions.seal_rink.left": "走远了，这一局就到这里。海豹把冰壶推回了原处。"
+  "regions.seal_rink.left": "走远了，这一局就到这里。海豹把冰壶推回了原处。",
+  "regions.fireside.meet": "路边有个朝火开口的草顶棚子。壶还热着，柴垛是满的，人已经走了。",
+  "regions.fireside.meet.1": "山坡上支着草顶棚子，火烧得正好。上一个来的大概是染坊的人，壶把上留着半个蓝指印。",
+  "regions.fireside.meet.2": "雪地里也有一个棚子。最上面的柴是湿的，下面一层有人特意盖过，全干着。",
+  "regions.fireside.meet.3": "麦地边上的棚子。木板下面住着一窝田鼠，搬进来比谁都早。",
+  "regions.fireside.meet.4": "沙子每天往棚子里走几步，每天有人把它请出去。地板干干净净。",
+  "regions.fireside.meet.5": "棚子正对着老水渠。木板上有人数过桥拱，数了两遍，得数不一样。",
+  "regions.fireside.meet.6": "杉树这么高，棚子像谁掉在地上的一只鞋。火倒是一样旺。",
+  "regions.fireside.meet.7": "最西边的棚子。再往前是海滩和天，柴垛照样是满的。",
+  "regions.fireside.do.seeds": "摘葵花籽",
+  "regions.fireside.do.shrooms": "采萤茸",
+  "regions.fireside.all": "八处路边的火都坐过了。八把壶，没有一把是空的。"
 }

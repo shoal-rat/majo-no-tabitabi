@@ -147,12 +147,9 @@ static func in_combat() -> bool:
 	return C != null and C.get("in_combat") == true
 
 
-static func tab(id: String) -> bool:
-	var ui = G.sys("ui")
-	if ui == null or not ui.menu_open:
-		return false
-	var m = ui.scr("menu") if ui.has_method("scr") else null
-	return m != null and str(m.get("tab")) == id
+## Opening a page of the grimoire. The world stands still under it, so the page itself has to tell (ui:page).
+static func page(id: String) -> Array:
+	return ["ui:page", func(e): return str(e.get("id", "")) == id]
 
 
 static func _inv(id: String) -> int:
@@ -201,14 +198,14 @@ func _defaults() -> Array:
 		{"id": "earthwall", "ctx": func(_st): return knows("earth") and in_combat(),
 			"ev": ["spell:cast", func(e): return str(e.get("caster", "")) == "player" and str(e.get("spell", "")) == "earth"], "max": 14.0},
 		# the exploration loop
-		{"id": "map", "ctx": func(st): return left() and st.road_t > 25.0, "check": func(_st): return tab("map"), "max": 14.0},
-		{"id": "journal", "ctx": func(st): return left() and st.road_t > 120.0, "check": func(_st): return tab("journal"), "max": 14.0, "after": ["map"]},
+		{"id": "map", "ctx": func(st): return left() and st.road_t > 25.0, "ev": page("map"), "max": 14.0},
+		{"id": "journal", "ctx": func(st): return left() and st.road_t > 120.0, "ev": page("journal"), "max": 14.0, "after": ["map"]},
 		{"id": "pages", "ctx": func(st): return _flags().get("majo_named", false) == true and st.road_t > 200.0 and _pages() == 0,
 			"check": func(_st): return _pages() > 0, "max": 11.0, "after": ["journal"]},
 		{"id": "rings", "ctx": func(_st): return P().on_broom and _ring_near(), "check": func(_st): return _rings_running(), "max": 12.0},
 		{"id": "shop", "ctx": func(_st): return _flags().get("majo_repaired", false) == true and _inv("stardust") >= 120, "max": 11.0},
 		{"id": "wardrobe", "ctx": func(st): return _flags().get("majo_named", false) == true and st.road_t > 420.0,
-			"check": func(_st): return tab("wardrobe"), "max": 14.0, "after": ["journal"]},
+			"ev": page("wardrobe"), "max": 14.0, "after": ["journal"]},
 		# phones
 		{"id": "touch_look", "ctx": func(st): return G.sys("input") != null and G.sys("input").get("touch") == true and st.play_t > 3.0, "check": func(st): return st.look_acc > 180.0, "max": 14.0},
 	]

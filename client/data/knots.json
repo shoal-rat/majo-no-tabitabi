@@ -1,0 +1,17 @@
+{
+  "note": "The ten knots (systems/knots, docs/systems/knots.md). slots: what opens a loop on her broom. from: who or what gives a knot: region:<id> set right, named:<foe> beaten, byway:<id> ended, combos:<n> kinds of mixture known. Whoever gives one she has already gives the next one she lacks. price: at Toby's counter.",
+  "price": 90,
+  "slots": [{"flag": "majo_named"}, {"flag": "majo_finished"}, {"pages": 2}],
+  "knots": {
+    "return_wind": {"tint": "#6fbf95", "from": ["region:organ_shore", "named:crowfeather"]},
+    "goose": {"tint": "#c79a4a", "from": ["region:sky_stair", "combos:29"]},
+    "heron": {"tint": "#9fa8b0", "from": ["region:lampwick_fen", "named:greymane"]},
+    "borrowed_flame": {"tint": "#e08040", "from": ["region:cinder_crown", "named:redthroat"]},
+    "skimmer": {"tint": "#4fa7a5", "from": ["region:glass_flats", "byway:shy_boat"]},
+    "thin_ice": {"tint": "#7fb6d8", "from": ["named:whitecrown"]},
+    "stitch": {"tint": "#d9b250", "from": ["named:mossback", "combos:20"]},
+    "echo": {"tint": "#a57fc8", "from": ["combos:10"]},
+    "long_night": {"tint": "#5a62a8", "from": ["byway:good_night"]},
+    "empty_purse": {"tint": "#a5683f", "from": ["byway:two_bakers"]}
+  }
+}

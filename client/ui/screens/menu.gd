@@ -440,6 +440,7 @@ func select(id: String, quiet := false) -> void:
 		p.show_page()
 	_pane_t = 0.0
 	_paint_hints()
+	G.emit("ui:page", {"id": id})
 
 
 ## Resolve gestures at the actual canvas transform, including wide windows
