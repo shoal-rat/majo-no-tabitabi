@@ -61,7 +61,7 @@ func _posts() -> void:
 		var y: float = W.height_at(p.x, p.z)
 		_heights[i] = y
 		var lean := Basis(Vector3(sin(i * 2.1), 0, cos(i * 2.1)).normalized(), 0.02 + 0.03 * fposmod(i * 0.618, 1.0))
-		poles.append_array(sys.Place.row_of(Transform3D(lean * Basis(U, i * 1.7), Vector3(p.x, y, p.z))))
+		poles.append_array(sys.Place.row_of(Transform3D(lean * Basis(U, _free_side(p.boards)), Vector3(p.x, y, p.z))))
 		for j in p.boards.size():
 			boards.append_array(sys.Place.row_of(_board(i, j)))
 	var k = Kit.new()
@@ -83,6 +83,21 @@ func _posts() -> void:
 		k.bead(Vector3(0.030, 0.0, z), 0.012, 0.012, Forms.IRON, 4)
 		k.bead(Vector3(-0.030, 0.0, z), 0.012, 0.012, Forms.IRON, 4)
 	_many("boards", k.build(), boards, 0.0, true)
+
+
+## The way that is farthest from what the boards point at: there hangs the lantern, and hides none of them.
+static func _free_side(boards_: Array) -> float:
+	var out := 0.0
+	var most := -1.0
+	for i in 24:
+		var a := TAU * i / 24.0
+		var near := PI
+		for b: Array in boards_:
+			near = minf(near, absf(angle_difference(a, float(b[1]))))
+		if near > most:
+			most = near
+			out = a
+	return out
 
 
 ## Board j of post i: its +z runs the way it points.
@@ -119,7 +134,7 @@ func _steps(T) -> void:
 				last = y
 				var out := Vector3(d.x, 0, d.y) * (-1.0 if up > down else 1.0)      # it juts out downhill
 				var h := hash(Vector2i(int(p.x * 7.0), int(p.y * 7.0)))
-				var yaw := atan2(d.x, d.y) + 0.10 * sin(h * 0.013)
+				var yaw := atan2(d.x, d.y) + 0.10 * sin(h * 0.013) + PI * (h & 1)
 				var wide := 0.92 + 0.16 * sin(h * 0.0071)
 				var xf := Transform3D(Basis(U, yaw).scaled_local(Vector3(wide, 1.0, 1.0)), Vector3(p.x, y - 0.045, p.y) + out * 0.10)
 				var key := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
@@ -128,7 +143,7 @@ func _steps(T) -> void:
 				cells[key].append_array(sys.Place.row_of(xf))
 				steps += 1
 	var k = Kit.new()
-	Forms.crag(k, Vector3.ZERO, Vector3(0.78, 0.115, 0.33), 0.0, Forms.SLATE_STONE.lightened(0.10), 77, -1000.0, 1)
+	Forms.tread(k, Vector3(0.80, 0.12, 0.29), Forms.SLATE_STONE.lightened(0.06), 77)
 	var slab: ArrayMesh = k.build()
 	for key: Vector2i in cells:
 		_many("steps %d %d" % [key.x, key.y], slab, cells[key], SEEN, false)

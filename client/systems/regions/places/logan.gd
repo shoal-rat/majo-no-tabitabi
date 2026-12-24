@@ -42,7 +42,6 @@ var turn := Basis()
 var large := 1.0
 var half_ := Vector3.ONE                        # the rocking stone's half size
 var _stone_: Node3D
-var _bloom: Node3D
 var _t := -1.0                                  # s since it was set going, -1 it lies still
 var _hits := 0
 var _push := 1.0                                # which end goes down first
@@ -195,19 +194,13 @@ func sleep() -> void:
 func begin() -> void:
 	super()
 	_stone_ = root.get_node_or_null("stone")
-	_bloom = near_root.get_node_or_null("bloom") if near_root else null
 	_t = -1.0
 	_lay(0.0, 0.0)
 	_flowers()
 
 
 func _flowers() -> void:
-	if near_root == null:
-		return
-	var woken := bool(state().get("done", false))
-	for n in near_root.get_children():
-		if str(n.name).begins_with("bloom"):
-			n.visible = woken
+	show_sown("bloom", bool(state().get("done", false)))
 
 
 func _hand(end: float) -> void:

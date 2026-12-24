@@ -2,8 +2,9 @@ extends "res://systems/regions/place.gd"
 ## 镜湖, the Mirror Lake under the snow peak (docs/systems/regions.md): a round white temple on the isle with its stair
 ## down to the water, a boathouse and a long jetty on the north shore, lotus in the western shallows, a terrace over it
 ## all on the south slope. From the western beach she skips flat stones: the closer the ring round her hand is to the
-## fixed one when she lets go, the more the stone spins and the longer it runs. Five glass bells float out there; a
-## stone that touches the water beside one rings it, and when all five have rung the lake is hers.
+## fixed one when she lets go, the more the stone spins and the longer it runs; glints on the water show where it would
+## touch if she let go now. Five glass bells float out there; a stone that touches the water beside one rings it, and
+## when all five have rung the lake is hers.
 
 const F := Forms
 const ISLE := Vector2(214.0, 391.0)
@@ -13,13 +14,14 @@ const OUT := Vector2(0.56, 0.829)             # from the boathouse to deep water
 const JETTY := 31.0
 const BEACH := Vector2(11.0, 357.0)
 const VIEW := Vector2(152.0, 519.0)
-const BELLS := [[24.0, -0.10], [35.0, 0.30], [41.0, -0.34], [52.0, 0.06], [63.0, -0.16]]   # m from the beach, angle off its middle line
+const BELLS := [[27.0, -0.10], [35.0, 0.30], [41.0, -0.34], [52.0, 0.06], [63.0, -0.16]]   # m from the beach, angle off its middle line
 const MARBLE := Color("f1ece2")
 const VERDIGRIS := Color("63ad9f")
 const GOLD := Color("e2b25e")
 const NOTES := [1.0, 1.125, 1.265, 1.5, 1.687, 2.0, 2.25, 2.53, 3.0]
 const HOLD := 0.30             # radius of the fixed ring (m)
 const SWEEP := 1.15            # s for the moving one to go out and back
+const GLINTS := 12             # as many touches are shown
 
 var bells: Array = []          # [Vector3, ring 0..1 (fading), rung?]
 var phase := 0                 # 0 nothing in her hand, 1 a stone ready, 2 a stone on its way
@@ -31,8 +33,29 @@ var _vel := Vector3.ZERO
 var _stone: MeshInstance3D
 var _rings: Array = []
 var _bell_mm: MultiMeshInstance3D
+var _glints: MultiMeshInstance3D
+var _glint: StandardMaterial3D
 var _grip = null
 var _t := 0.0
+
+
+func make_materials() -> void:
+	var fade := GradientTexture2D.new()
+	fade.fill = GradientTexture2D.FILL_RADIAL
+	fade.fill_from = Vector2(0.5, 0.5)
+	fade.fill_to = Vector2(1.0, 0.5)
+	fade.width = 64
+	fade.height = 64
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+	fade.gradient = g
+	_glint = StandardMaterial3D.new()
+	_glint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_glint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glint.vertex_color_use_as_albedo = true
+	_glint.albedo_texture = fade
+	_glint.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 
 func _floor() -> float:
@@ -403,7 +426,8 @@ func _lamps(k) -> void:
 
 
 ## A clump of lotus round the origin at the water's level: leaves that float, leaves that stand, now and then a flower.
-func _clump(flowers: int, seed: int) -> ArrayMesh:
+## A group of lotus leaves with its flowers. plain: as it is drawn from afar, a leaf of three triangles, a flower of one ring.
+func _clump(flowers: int, seed: int, plain := false) -> ArrayMesh:
 	var k = Kit.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -414,10 +438,10 @@ func _clump(flowers: int, seed: int) -> ArrayMesh:
 		var c: Vector3 = k.radial(a) * r * 1.35 + Vector3.UP * up
 		var size := rng.randf_range(0.30, 0.46)
 		var tone := Color("5f9a55").lerp(Color("8dbb62"), rng.randf())
-		if up > 0.2:
-			k.beam(Vector3(c.x * 0.8, -0.5, c.z * 0.8), c, 0.022, Color("6d9b52"), k.GREEN)
+		if up > 0.2 and not plain:
+			F.blade(k, Vector3(c.x * 0.8, -0.3, c.z * 0.8), c * Vector3(0.2, 1, 0.2) + Vector3.UP * 0.3, 0.016, Color("6d9b52"))
 		var lean := Basis(Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized(), 0.0 if up < 0.2 else rng.randf_range(0.10, 0.34))
-		var n := 9
+		var n := 9 if not plain else 5
 		var from := rng.randf() * TAU
 		for q in n:
 			if up < 0.2 and q == n - 1:
@@ -429,14 +453,18 @@ func _clump(flowers: int, seed: int) -> ArrayMesh:
 			var m1: Vector3 = lean * (d1 * size * 0.55 + Vector3.UP * dish * 0.25)
 			var e0: Vector3 = lean * (d0 * size + Vector3.UP * dish)
 			var e1: Vector3 = lean * (d1 * size + Vector3.UP * dish)
-			k.face(c, c + m0, c + m1, c, tone.lightened(0.10), k.GREEN)
+			if plain:
+				F.tri(k, c, c + e0, c + e1, tone.lightened(0.03), k.GREEN)
+				continue
+			F.tri(k, c, c + m0, c + m1, tone.lightened(0.10), k.GREEN)
 			k.face(c + m0, c + e0, c + e1, c + m1, tone, k.GREEN)
 	for i in flowers:
 		var a := 1.1 + i * 2.7
 		var c: Vector3 = k.radial(a) * 0.36 + Vector3.UP * (0.52 + 0.22 * i)
-		k.beam(Vector3(c.x * 0.7, -0.5, c.z * 0.7), c, 0.02, Color("6d9b52"), k.GREEN)
-		k.bead(c + Vector3.UP * 0.05, 0.05, 0.05, Color("f0cf62"))
-		for ring in 3:
+		if not plain:
+			F.blade(k, Vector3(c.x * 0.7, -0.3, c.z * 0.7), c * Vector3(0.3, 1, 0.3) + Vector3.UP * 0.3, 0.014, Color("6d9b52"))
+			k.lathe(c, PackedVector2Array([Vector2(0.02, 0.0), Vector2(0.05, 0.05), Vector2(0.03, 0.09), Vector2(0.004, 0.09)]), Color("f0cf62"), 6)
+		for ring in [1] if plain else [0, 1, 2]:
 			var many: int = [8, 7, 5][ring]
 			for q in many:
 				var d: Vector3 = k.radial(TAU * (q + 0.5 * ring) / many)
@@ -473,7 +501,7 @@ func _lotus() -> void:
 				rows[pick].append_array(row_of(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.5)), Vector3(at.x, 0.03, at.y))))
 			z += gap
 	for i in 3:
-		sow("lotus %d" % i, _clump(i, 31 + i), rows[i], {"to": 190.0 if not low else 90.0, "cell": 40.0, "shadow": false})
+		sow("lotus %d" % i, _clump(i, 31 + i), rows[i], {"to": 190.0 if not low else 90.0, "cell": 90.0, "shadow": false, "lite": _clump(i, 31 + i, true), "fine": 48.0})
 
 
 ## Distance from the line the stones take over the water (m); large behind the beach.
@@ -484,16 +512,20 @@ func _off_line(p: Vector2) -> float:
 	return absf(v.cross(d)) - along * 0.16 if along > 0.0 and along < 90.0 else 99.0
 
 
-func _reeds() -> void:
+func _reed(plain := false) -> ArrayMesh:
 	var k = Kit.new()
-	for i in 9:
+	for i in 5 if plain else 9:
 		var d: Vector3 = k.radial(i * 2.4)
-		k.leaf(d * 0.10 * (i % 3), d * (0.18 + 0.06 * (i % 4)) + Vector3.UP * (1.15 + 0.28 * sin(i * 3.0)), 0.035, Color("7fa64a") if i % 2 else Color("a3b75c"), d)
-	for i in 3:
+		F.blade(k, d * 0.10 * (i % 3), d * (0.18 + 0.06 * (i % 4)) + Vector3.UP * (1.15 + 0.28 * sin(i * 3.0)), 0.045 if plain else 0.031, Color("7fa64a") if i % 2 else Color("a3b75c"), d)
+	for i in 1 if plain else 3:
 		var d: Vector3 = k.radial(i * 2.1 + 0.4)
 		var c: Vector3 = d * 0.16 + Vector3.UP * (1.42 - 0.13 * i)
-		k.beam(d * 0.05, c, 0.014, Color("93a854"), k.GREEN)
-		k.lathe(c - Vector3.UP * 0.04, PackedVector2Array([Vector2(0.012, 0), Vector2(0.034, 0.03), Vector2(0.034, 0.21), Vector2(0.008, 0.25), Vector2(0.005, 0.36)]), Color("7b4f2f"), 6)
+		F.blade(k, d * 0.05, c - d * 0.05, 0.010, Color("93a854"))
+		k.lathe(c - Vector3.UP * 0.04, PackedVector2Array([Vector2(0.012, 0), Vector2(0.034, 0.03), Vector2(0.034, 0.21), Vector2(0.006, 0.27)]), Color("7b4f2f"), 3 if plain else 5)
+	return k.build()
+
+
+func _reeds() -> void:
 	var rows := PackedFloat32Array()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 40
@@ -516,7 +548,7 @@ func _reeds() -> void:
 				continue
 			rows.append_array(row_of(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1, 1, 1) * rng.randf_range(0.75, 1.35)), Vector3(at.x, y - 0.05, at.y))))
 		z += gap
-	sow("reeds", k.build(), rows, {"to": 120.0 if not low else 60.0, "cell": 40.0, "shadow": false})
+	sow("reeds", _reed(), rows, {"to": 120.0 if not low else 60.0, "cell": 90.0, "shadow": false, "lite": _reed(true), "fine": 48.0})
 
 
 ## The stair as a slope to walk on.
@@ -582,6 +614,20 @@ func wake() -> void:
 		ring.visible = false
 		near_root.add_child(ring)
 		_rings.append(ring)
+	_glints = MultiMeshInstance3D.new()
+	var spots := MultiMesh.new()
+	spots.transform_format = MultiMesh.TRANSFORM_3D
+	spots.use_colors = true
+	var flat := PlaneMesh.new()
+	flat.size = Vector2(2.0, 2.0)
+	spots.mesh = flat
+	spots.instance_count = GLINTS * 2
+	spots.visible_instance_count = 0
+	_glints.multimesh = spots
+	_glints.material_override = _glint
+	_glints.custom_aabb = AABB(Vector3(BEACH.x - 90.0, -1.0, BEACH.y - 90.0), Vector3(180.0, 3.0, 180.0))
+	_glints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	near_root.add_child(_glints)
 	phase = 0
 	hotspot(on_ground(BEACH.x, BEACH.y, 0.8), 6.0, "regions.mirror_lake.take", use)
 	_grip = _hot[-1]
@@ -643,6 +689,7 @@ func sleep() -> void:
 	_rings.clear()
 	_stone = null
 	_bell_mm = null
+	_glints = null
 	_grip = null
 
 
@@ -659,11 +706,17 @@ func use() -> void:
 		_prompt("regions.mirror_lake.throw")
 		_sfx("step_stone", Vector3(BEACH.x, 1.0, BEACH.y), 0.7, 1.3)
 		return
+	P.act("cast_throw")
+	var way := _way(P.pos)
+	throw(way[0], way[1], way[2], spin_now())
+
+
+## Where the stone leaves her hand, which way and how steeply: as she looks.
+func _way(her: Vector3) -> Array:
 	var cam: Camera3D = near_root.get_viewport().get_camera_3d()
 	var look := -cam.global_basis.z if cam else Vector3(_aim().x, 0.0, _aim().y)
 	var flat := Vector2(look.x, look.z).normalized()
-	P.act("cast_throw")
-	throw(P.pos + Vector3(flat.x * 0.5, 1.05, flat.y * 0.5), flat, clampf(look.y + 0.14, 0.03, 0.30), spin_now())
+	return [her + Vector3(flat.x * 0.5, 1.05, flat.y * 0.5), flat, clampf(look.y + 0.14, 0.03, 0.30)]
 
 
 ## How good the moment is: 1 when the moving ring lies on the fixed one.
@@ -677,13 +730,41 @@ func _ring_r() -> float:
 
 func throw(from: Vector3, dir: Vector2, up: float, spin: float) -> void:
 	_spin = spin
-	var v := lerpf(13.0, 24.0, spin)
 	_pos = from
-	_vel = Vector3(dir.x * v, up * v * 0.5, dir.y * v)
+	_vel = _start(dir, up, spin)
 	hops = 0
 	phase = 2
 	_prompt("regions.mirror_lake.take")
 	_sfx("throw", from, 0.7, 1.2)
+
+
+static func _start(dir: Vector2, up: float, spin: float) -> Vector3:
+	var v := lerpf(13.0, 24.0, spin)
+	return Vector3(dir.x * v, up * v * 0.5, dir.y * v)
+
+
+## Its speed after it has touched the water; ZERO: too slow or too steep, it goes under.
+static func _off(v: Vector3, spin: float) -> Vector3:
+	var run := Vector2(v.x, v.z).length()
+	if run < 4.2 or -v.y / run > 0.62:
+		return Vector3.ZERO
+	var keep := lerpf(0.80, 0.90, spin)
+	return Vector3(v.x * keep, maxf(1.0, -v.y * 0.42) + run * 0.045, v.z * keep)
+
+
+## Where a stone let go like this would touch the water.
+func touches(from: Vector3, dir: Vector2, up: float, spin: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var p := from
+	var v := _start(dir, up, spin)
+	while out.size() < GLINTS:
+		var t := (v.y + sqrt(v.y * v.y + 19.6 * maxf(p.y, 0.0))) / 9.8
+		p = Vector3(p.x + v.x * t, 0.0, p.z + v.z * t)
+		v = _off(Vector3(v.x, v.y - 9.8 * t, v.z), spin)
+		if v == Vector3.ZERO or ground(p.x, p.z) >= -0.04:
+			break
+		out.append(p)
+	return out
 
 
 func _prompt(key: String) -> void:
@@ -718,6 +799,8 @@ func _show_rings(her: Vector3) -> void:
 		r.visible = on
 	if _stone:
 		_stone.visible = phase > 0
+	if _glints and not on:
+		_glints.multimesh.visible_instance_count = 0
 	if not on:
 		return
 	var cam: Camera3D = near_root.get_viewport().get_camera_3d()
@@ -731,7 +814,20 @@ func _show_rings(her: Vector3) -> void:
 	var face := cam.global_basis * Basis(Vector3.RIGHT, PI * 0.5)
 	_rings[0].global_transform = Transform3D(face.scaled(Vector3.ONE * HOLD), at)
 	_rings[1].global_transform = Transform3D(face.scaled(Vector3.ONE * _ring_r()), at)
-	_rings[1].material_override.albedo_color = Color(1.0, 0.86, 0.52, 0.95).lerp(Color(0.55, 1.0, 0.86, 1.0), smoothstep(0.75, 1.0, spin_now()))
+	var hue := Color(1.0, 0.86, 0.52, 0.95).lerp(Color(0.55, 1.0, 0.86, 1.0), smoothstep(0.75, 1.0, spin_now()))
+	_rings[1].material_override.albedo_color = hue
+	var way := _way(her)
+	var spots := touches(way[0], way[1], way[2], spin_now())
+	_glints.multimesh.visible_instance_count = spots.size() * 2
+	var gold := Color(1.0, 0.74, 0.30).lerp(Color(1.5, 1.06, 0.40), smoothstep(0.75, 1.0, spin_now()))
+	var along := Vector3(way[1].x, 0.0, way[1].y)
+	for i in spots.size():                                   # a streak on the water and a spark over it, larger the farther off
+		var far := spots[i].distance_to(her)
+		var spark := 0.12 + 0.0065 * far
+		_glints.multimesh.set_instance_transform(i * 2, Transform3D(Basis(along.cross(Vector3.UP) * (0.40 + 0.014 * far), Vector3.UP, along * (0.40 + 0.030 * far)), spots[i] + Vector3.UP * 0.05))
+		_glints.multimesh.set_instance_transform(i * 2 + 1, Transform3D(face.scaled(Vector3.ONE * spark), spots[i] + Vector3.UP * (0.12 + spark)))
+		_glints.multimesh.set_instance_color(i * 2, Color(gold, 0.55 - 0.03 * i))
+		_glints.multimesh.set_instance_color(i * 2 + 1, Color(gold, 0.95 - 0.045 * i))
 
 
 ## The stone's way over the water, in steps of at most 1/60 s.
@@ -753,10 +849,10 @@ func fly(dt: float) -> void:
 
 
 func _touch() -> void:
-	var run := Vector2(_vel.x, _vel.z).length()
+	var on := _off(_vel, _spin)
 	var ws = G.sys("water")
 	_pos.y = 0.0
-	if run < 4.2 or -_vel.y / run > 0.62:
+	if on == Vector3.ZERO:
 		if ws:
 			ws.ripple(_pos.x, _pos.z, 1.0)
 			ws.spray(_pos, 0.5)
@@ -764,8 +860,7 @@ func _touch() -> void:
 		_end()
 		return
 	hops += 1
-	var keep := lerpf(0.80, 0.90, _spin)
-	_vel = Vector3(_vel.x * keep, maxf(1.0, -_vel.y * 0.42) + run * 0.045, _vel.z * keep)
+	_vel = on
 	_pos.y = 0.012
 	if ws:
 		ws.ripple(_pos.x, _pos.z, 0.6)
