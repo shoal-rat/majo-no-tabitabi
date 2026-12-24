@@ -478,6 +478,8 @@ void fragment() {
 		bald = mv_bald(land_b.a, g2, mix(n3, 0.52 + 1.6 * stroke, calm), n4);
 		// (from afar the few bare spots of a rich meadow close; a stony land keeps its earth)
 		bald *= mix(0.85, 0.65 * (1.0 - smoothstep(0.5, 0.62, land_b.a)), smoothstep(12.0, 50.0, dist));
+		// (and from a hill away it shows where the land is worn: on its brows and steeper flanks, in broad soft tongues)
+		bald *= mix(1.0, 0.75 * smoothstep(0.03, 0.12, slope + 0.10 * (g1 - 0.42) + 0.04 * (swell - 0.5)), smoothstep(110.0, 260.0, dist));
 		vec3 sand_c = vec3(0.0), cold_c = vec3(0.0);
 		if (dune > 0.0) {
 			sand_c = mv_dunes(look_noise, v_wp, lay, g1, px, stroke, sand_n);
@@ -799,7 +801,9 @@ void fragment() {
 		// its own higher or lower than the next: never a course that runs round the mountain. Between them the stone is bedded,
 		// 3-8 m a bed, a shade paler or deeper than its neighbours, gone here and there.
 		vec2 at = q + (textureLod(ground_noise, q / 340.0 + 0.37, 4.0).rg - vec2(0.5, 0.42)) * vec2(6.0, 4.5) * big;
-		MvRock fr = mv_rock(at, aa, big, close_by);
+		float hewn = (1.0 - on_ground) * (1.0 - outcrop);
+		MvRock fr = mv_rock(at, aa, big, hewn, close_by);
+		fr.joint *= smoothstep(0.36, 0.5, 0.7 * zA.g + 0.3 * zA.r);   // (they open here and close there: never a net)
 		if (clay > 0.0) {   // (clay breaks into no blocks)
 			fr.tilt *= 1.0 - 0.65 * clay; fr.tone *= 1.0 - 0.75 * clay; fr.joint *= 1.0 - 0.9 * clay; fr.rim *= 1.0 - 0.8 * clay;
 		}
@@ -869,7 +873,7 @@ void fragment() {
 		} else {
 			float az = atan(wn.z, wn.x);
 			// (a wall turns in steps of 40 deg, every buttress on its own side of them)
-			az = mix(az, (floor(az / 0.698 + fr.part) + 0.5 - fr.part) * 0.698, 0.6 * steep) + 0.85 * fr.tilt.x * (1.0 - 0.6 * talus);
+			az = mix(az, (floor(az / 0.698 + fr.part) + 0.5 - fr.part) * 0.698, 0.25 * steep * (1.0 - hewn)) + 0.85 * fr.tilt.x * (1.0 - 0.6 * talus);
 			float ny = clamp(wn.y + 2.0 * fr.tilt.y * (1.0 - 0.6 * talus) + 0.6 * led - 0.2 * foot, -0.6, 0.93);
 			rn = vec3(cos(az), 0.0, sin(az)) * sqrt(1.0 - ny * ny) + vec3(0.0, ny, 0.0);
 		}
@@ -877,9 +881,13 @@ void fragment() {
 		// the painter's light: whatever the hour, a facet turned to the sun's side of its wall is pale and warm, one turned
 		// from it deep and cool, so the planes read under a frontal sun and in the wall's own shade
 		float relief = dot(rn - wn, mv_fog.xyz) * (1.0 + 1.4 * near);
-		vec3 lee = mix(vec3(0.92, 0.95, 1.0), vec3(0.61, 0.69, 0.9), smoothstep(-0.05, 0.3, dot(rn, mv_fog.xyz)));
-		rc *= mix(lee, vec3(1.18, 1.08, 0.95), smoothstep(-0.42, 0.34, relief));
-		rc *= max(1.0, 0.44 * plain / max(mv_lum(rc), 1e-3));   // (where foot, stain and lee meet it stays stone, no black hole)
+		vec3 lee = mix(vec3(0.94, 0.97, 1.0), vec3(0.74, 0.80, 0.94), smoothstep(-0.05, 0.3, dot(rn, mv_fog.xyz)));
+		rc *= mix(lee, vec3(1.15, 1.07, 0.96), smoothstep(-0.42, 0.34, relief));
+		// (the corners behind a pillar and the cracks in it: v_col.a. High up the stone is paler and colder, at the foot warm)
+		rc *= mix(vec3(1.0), vec3(0.50, 0.57, 0.74), hewn * (1.0 - v_col.a));
+		rc *= mix(vec3(1.05, 1.01, 0.94), vec3(0.94, 0.99, 1.09), smoothstep(90.0, 420.0, v_wp.y));
+		// (where foot, stain and lee meet it stays stone, no black hole; the dark stone of the lakes and gorges, too)
+		rc *= max(1.0, max(0.5 * plain, 0.105) / max(mv_lum(rc), 1e-3));
 		// grass and moss on the ledges and on what lies flat, little above the tree line
 		float high = smoothstep(175.0, 235.0, v_wp.y + (zA.r - 0.5) * 50.0);
 		float green = max(led * smoothstep(0.38, 0.54, zA.a - 0.17 + 0.12 * sty.w), smoothstep(0.55, 0.7, lay.y + 0.35 * fr.tilt.y + 0.45 * (zA.g - 0.42) + 0.4 * (zA.a - 0.67) + 0.5 * (zf - 0.5) * (1.0 - smoothstep(0.15, 0.6, aa))));
@@ -943,50 +951,22 @@ void fragment() {
 		float above = smoothstep(line - 19.0, line + 8.0, h) * zr;
 		if (above + mask > 0.0) {
 			float lain = mask * smoothstep(0.08, 0.26, v_wn.y) * zr;
-			// Wind scour exposes the ribs. Snow stays in vertical gullies and
-			// runs much lower on shelves than on the steep, sun-facing fins.
-			// (from afar the same at many times the size, or it breaks into dashes)
-			float afar = smoothstep(0.5, 1.2, face_px);
-			vec4 flake = vec4(0.0);
-			if (afar < 1.0) flake = (1.0 - afar) * tr_face(look_noise, v_wp, aw, vec2(0.103, 0.026), wp_dx, wp_dy);
-			if (afar > 0.0) flake += afar * tr_face(look_noise, v_wp, aw, vec2(0.0075, 0.0031), wp_dx, wp_dy);
-			float gust = dot(v_wn.xz, vec2(0.094,-0.084));
-			float chute = (flake.r - 0.5) * 0.49 + (g1 - 0.5) * 0.23 + (n2 - 0.5) * 0.09;
-			float crest = smoothstep(line - 4.0, line + 85.0, h);
-			float ledge = smoothstep(0.31, 0.44, v_wn.y + chute + gust + 0.14 * crest);
-			float glacial = above * ledge;
-			// Dark fractured ribs between wind-packed cornices. The highest
-			// point still carries snow on top, not down every exposed face.
-			float shelf = smoothstep(0.18,0.52,v_wn.y + chute + gust);
-			float cuts = sin(dot(xz,vec2(0.65,-0.49)) + h*0.38 + flake.r*5.2) * (1.0 - smoothstep(0.5, 1.6, face_px));   // (7 m apart: a net from afar)
-			float scour = smoothstep(-0.72,0.22,cuts+0.58*gust) * (1.0-shelf);
-			glacial *= 1.0 - 0.94*scour;
-			lain *= 1.0 - 0.72*scour;
-			float strata = smoothstep(0.33,0.69,flake.g+0.21*(flake.a-0.5)+0.127*cuts);
-			float wall = above * (1.0 - smoothstep(0.31,0.71,v_wn.y));
-			vec3 shale = mix(vec3(0.083,0.123,0.21),vec3(0.32,0.36,0.47),strata);
-			c = mix(c,shale*(0.76+0.38*flake.b),wall*(0.62+0.28*scour));
-			// Broken dipping seams and finer wind-driven rime. Only sample at
-			// walking distance on the upper headwall.
-			if (close_by && above > 0.02 && dist < 104.0) {
-				vec4 grain = tr_face(look_noise, v_wp, aw, vec2(0.41,0.23), wp_dx, wp_dy);
-				float near_k = above * (1.0-smoothstep(38.0,104.0,dist)) * (1.0-smoothstep(0.037,0.133,face_px));
-				float joint = abs(fract(0.47*flake.g+0.124*grain.g+0.089*h+dot(xz,vec2(-0.19,0.23)))-0.5);
-				float seam = (1.0-smoothstep(0.002,0.026,joint))*smoothstep(0.21,0.49,grain.r);
-				c *= 1.0 + near_k*(0.19*(grain.g-0.5) - 0.28*seam);
-				rock_n += (grain.rgg-0.5)*0.099*near_k;
-				glacial *= 1.0-0.24*wall*near_k*smoothstep(0.46,0.61,grain.r);
-			}
-			// At mountain scale the smaller ledges merge into snowfields.
-			// Keep the vertical ribs visible through the snow, even from the shore.
+			// Snow lies on what looks at the sky: ledges, heads and gullies, and up the crown on ever steeper faces. Its shapes
+			// are the mountain's (some 100 m of drift, longer down the fall line than across), its rim is torn by the brush:
+			// nothing in it is so small that the wall turns to cloth from afar.
+			vec4 drift = tr_face(look_noise, v_wp, aw, vec2(0.0083, 0.0034), wp_dx, wp_dy);
+			float gust = dot(v_wn.xz, vec2(0.094, -0.084));
 			float crown = smoothstep(line + 18.0, line + 438.0, h + 135.0 * (g2 - 0.5)) * zr;
-			float fold = clamp(v_wn.y + 0.41 * (g1 - 0.45) + 0.21 * gust + 0.09 * chute, -0.1, 1.0);
-			float pack = crown * smoothstep(0.04, 0.31, fold + 0.13 * crown);
-			map_snow_k = max(max(lain, glacial), pack);
-			map_snow_k = smoothstep(0.28, 0.72, map_snow_k + 1.3 * torn * step(0.02, map_snow_k));
-			vec3 ice = mix(vec3(0.42,0.68,0.9), vec3(0.94,0.98,1.0), smoothstep(0.06,0.52,v_wn.y + 0.22 * crest + chute));
-			ice = mix(ice*vec3(0.57,0.73,0.97), ice, smoothstep(0.08,0.67,v_wn.y+0.23+chute-scour*0.31));
-			c = mix(c, ice * (0.91 + 0.13 * flake.b), map_snow_k);
+			float lies = 1.35 * v_wn.y - 0.08 + 0.55 * (drift.r - 0.5) + 0.25 * (g1 - 0.45) + gust + 0.36 * crown;
+			map_snow_k = max(above * smoothstep(0.4, 0.5, lies), lain * smoothstep(0.1, 0.26, lies));
+			map_snow_k = smoothstep(0.3, 0.7, map_snow_k + 1.1 * torn * step(0.02, map_snow_k) * step(map_snow_k, 0.98));
+			// the bare stone between is colder up here, faces and joints stay; a dusting greys what leans back a little
+			float wall = above * (1.0 - smoothstep(0.31, 0.71, v_wn.y));
+			c = mix(c, mix(c, vec3(mv_lum(c)), 0.6) * vec3(0.62, 0.74, 0.98), 0.9 * wall);
+			c = mix(c, vec3(0.58, 0.67, 0.82), 0.3 * above * smoothstep(0.2, 0.45, lies) * smoothstep(0.45, 0.65, drift.g + 0.8 * torn));
+			// (blue where it lies steep or in a hollow, white on the crowns of the drifts)
+			vec3 cover = mix(vec3(0.60, 0.74, 0.94), vec3(0.95, 0.98, 1.0), smoothstep(0.1, 0.62, v_wn.y + 0.5 * (drift.b - 0.45) + 0.1 * crown));
+			c = mix(c, cover, map_snow_k);
 			rock_n *= 1.0 - map_snow_k;
 		}
 	}
@@ -1050,8 +1030,8 @@ void fragment() {
 			float thin = 0.72 - 0.46 * share, k = 0.9 * smoothstep(thin - aa, thin + aa, 0.45 * heads.b + 0.3 * heads.a + 0.25 * heads.g);
 			clumps = 0.38 * n3 + 0.32 * n4 + 0.3 * heads.r;
 			thin = 0.66 - 0.24 * drift.x - 0.35 * stroke;
-			aa = 0.04 + 0.08 * smoothstep(0.5, 4.0, px);
-			k = mix(k, 0.55 * smoothstep(thin - aa, thin + aa, clumps) * smoothstep(0.0, 0.12, drift.x), wash);
+			aa = 0.05 + 0.2 * smoothstep(0.2, 1.6, px);
+			k = mix(k, mix(0.55, 0.4, smoothstep(0.2, 1.6, px)) * smoothstep(thin - aa, thin + aa, clumps) * smoothstep(0.0, mix(0.12, 0.5, smoothstep(0.2, 1.6, px)), drift.x), wash);
 			vec3 petal = mix(fa.rgb, tr_land(lu, 7.0, 0.0).rgb, mix(step(heads.r, drift.y), drift.y, max(wash, 0.4)));
 			petal *= petal;
 			petal = mix(vec3(mv_lum(petal)), petal, mix(1.0, 0.85, wash));
@@ -1203,7 +1183,7 @@ void light() {
 			* mix(vec3(1.0), dot(ALBEDO, vec3(0.3, 0.5, 0.2)) * vec3(0.92, 0.975, 1.12) / max(ALBEDO, vec3(0.03)), (1.0 - lit) * mix(0.2 * (1.0 - min(v_lawn, 1.0)), 0.4, v_rock.x));
 		SPECULAR_LIGHT += mv_hemi_sky * vec3(0.44, 0.81, 0.68) * (0.026 + 0.046 * drift) * shade / PI;
 		// (and on rock and bare ground, the darker the more: black cinder in the shade is no hole in the picture)
-		SPECULAR_LIGHT += mv_hemi_sky * vec3(1.0, 0.82, 0.95) * mix(0.09, 0.02, smoothstep(0.02, 0.14, mv_lum(ALBEDO))) * (1.0 - lit) * (1.0 - min(v_lawn, 1.0)) * mix(1.0, v_rock.y, v_rock.x) / PI;
+		SPECULAR_LIGHT += mv_hemi_sky * vec3(1.0, 0.82, 0.95) * mix(0.13, 0.03, smoothstep(0.02, 0.2, mv_lum(ALBEDO))) * (1.0 - lit) * (1.0 - min(v_lawn, 1.0)) * mix(1.0, v_rock.y, v_rock.x) / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 #endif

@@ -13,6 +13,7 @@ extends RefCounted
 ## Nothing here runs per frame.
 
 const Wonders := preload("res://systems/world/wonder_detail.gd")
+const Crags := preload("res://systems/world/crags.gd")
 const WAYTREE := "waytree"
 const GROUP := 160.0
 const NEAR := 560.0
@@ -32,6 +33,8 @@ var ready_ok := false
 var crag := false
 var stats := {}
 var _wonders: Wonders
+var _crags: Array[Crags] = []
+var _crag_task := -1
 var _task := -1
 var _q := "high"
 # worker results
@@ -69,6 +72,9 @@ func setup(world, mp) -> void:
 				if ring is MultiMeshInstance3D and ring.material_override is ShaderMaterial:
 					ring.material_override.set_shader_parameter("map_snow",limit)
 	_task = WorkerThreadPool.add_task(_build)
+	for k in Crags.WALLS.size():
+		_crags.append(Crags.new(W, k, L.get("falls", [])))
+	_crag_task = WorkerThreadPool.add_group_task(func(k: int) -> void: _crags[k].build(), _crags.size())
 
 
 ## The G autoload, looked up (tools/map/bake.gd builds the landforms off-line, where there is none)
@@ -121,7 +127,7 @@ func _ground_look() -> void:
 
 
 func poll() -> void:
-	if not ready_ok and _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+	if not ready_ok and _task >= 0 and WorkerThreadPool.is_task_completed(_task) and WorkerThreadPool.is_group_task_completed(_crag_task):
 		settle()
 
 
@@ -139,6 +145,7 @@ func join_build() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		WorkerThreadPool.wait_for_group_task_completion(_crag_task)
 
 
 # =================================================================================================================
@@ -1549,13 +1556,11 @@ func _forest(zn: Dictionary) -> void:
 # main thread: nodes
 # =================================================================================================================
 
-func _attach() -> void:
-	var body := StaticBody3D.new()
-	body.name = "landform_solid"
-	root.add_child(body)
+## The rock of each group: a mesh near by, one for afar, what it is touched by. Returns the near triangles.
+func _rocks(groups: Dictionary, called: String, body: StaticBody3D) -> int:
 	var tris := 0
-	for k in _groups:
-		var g: Dictionary = _groups[k]
+	for k in groups:
+		var g: Dictionary = groups[k]
 		for lod in 2:
 			var a: Array = g.near if lod == 0 else g.far
 			if (a[0] as PackedVector3Array).is_empty():
@@ -1570,7 +1575,7 @@ func _attach() -> void:
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			var mi := MeshInstance3D.new()
-			mi.name = "rock_%d_%d_%s" % [k.x, k.y, "near" if lod == 0 else "far"]
+			mi.name = "%s_%d_%d_%s" % [called, k.x, k.y, "near" if lod == 0 else "far"]
 			mi.mesh = m
 			if lod == 0:
 				mi.visibility_range_end = NEAR
@@ -1587,6 +1592,27 @@ func _attach() -> void:
 			var cs := CollisionShape3D.new()
 			cs.shape = sh
 			body.add_child(cs)
+	return tris
+
+
+func _attach() -> void:
+	var body := StaticBody3D.new()
+	body.name = "landform_solid"
+	root.add_child(body)
+	var tris := _rocks(_groups, "rock", body)
+	for c: Crags in _crags:
+		stats["pillars"] = int(stats.get("pillars", 0)) + c.pillars
+		stats["pillar_tris"] = int(stats.get("pillar_tris", 0)) + _rocks(c.groups, "crag_" + str(c.wall.id).replace(" ", "_"), body)
+		stats["crag_ms"] = maxi(int(stats.get("crag_ms", 0)), c.ms)
+		stats["crag_trees"] = int(stats.get("crag_trees", 0)) + c.trees.size()
+		stats["crag_blocks"] = int(stats.get("crag_blocks", 0)) + c.blocks.size()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(c.wall.seed)
+		for t: Array in c.trees:
+			_tree(_pick(rng, t[0]), t[1], t[2], rng, 0.24, Color(), t[3])
+		for b: Array in c.blocks:
+			_rock(b[0], b[1], rng)
+	_crags.clear()
 	for c in _cyls:
 		var sh := CylinderShape3D.new()
 		sh.radius = float(c[4])
@@ -1688,8 +1714,8 @@ func _attach() -> void:
 	stats["groups"] = _groups.size()
 	stats["instances"] = ninst
 	stats["trunks"] = _cyls.size()
-	print("[landforms] %d rock groups (%d near tris), %d trees and blocks, %d water meshes, built in %d ms" % [
-		_groups.size(), tris, ninst, _water.size(), int(stats.get("build_ms", -1))])
+	print("[landforms] %d rock groups (%d near tris), %d pillars (%d tris, %d ms, %d trees, %d blocks), %d trees and blocks, %d water meshes, built in %d ms" % [
+		_groups.size(), tris, int(stats.get("pillars", 0)), int(stats.get("pillar_tris", 0)), int(stats.get("crag_ms", 0)), int(stats.get("crag_trees", 0)), int(stats.get("crag_blocks", 0)), ninst, _water.size(), int(stats.get("build_ms", -1))])
 	_groups.clear()
 	_inst.clear()
 	_water.clear()
