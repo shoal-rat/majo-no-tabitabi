@@ -29,6 +29,7 @@ func run(t_) -> void:
 	_bare()
 	_sheep()
 	await _rain()
+	_frame()
 	g.mode = mode
 	P.teleport(home)
 
@@ -184,4 +185,19 @@ func _rain() -> void:
 
 
 ## The world stands still under the menu's paper. A new size of the window empties that frame: it is drawn once more.
+func _frame() -> void:
+	var sky = g.sys("sky")
+	var mode: String = g.mode
+	var size: Vector2i = sky.view.size
+	g.mode = "menu"
+	sky._view_mode("menu")
+	t.eq(sky.view.render_target_update_mode, SubViewport.UPDATE_DISABLED, "under the menu nothing is drawn")
+	sky.view.size = size + Vector2i(16, 8)
+	t.eq(sky.view.render_target_update_mode, SubViewport.UPDATE_ONCE, "a new size: once more")
+	g.mode = mode
+	sky.view.size = size
+	sky._view_mode(mode)
+	t.eq(sky.view.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "and in the world always")
+
+
 ## Spray torn off a lake falls back onto the lake, however high it lies.
