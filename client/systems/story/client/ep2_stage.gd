@@ -85,8 +85,9 @@ var opened := ""                # the step whose opening lines (OPENS) have play
 const RACE_TIPS := [2, 5, 7]
 ## ep2-04's roof window on the flat roof behind the children's perch: as she flies up to them it rattles, bangs open and
 ## a neighbour shoots out across her way (aimed where she is going: keep straight and he clips her broom)
-## ep2-13's laundry lines: from the balcony rail across the west quarter's narrow street, to just short of its far wall
-const LAUNDRY_LINE := 6.3
+## ep2-13's three laundry lines, wall to wall over the west quarter's narrow street: from the seat back to its house, and
+## out to the house across (m)
+const LAUNDRY_LINES := [[0.45, 7.24], [0.55, 7.14], [0.65, 6.62]]
 const HATCH_MAN := "e2Hatchman"
 const HATCH_NEAR := 22.0     # m from the window: it goes off
 const HATCH_SPEED := 14.0    # m/s, his dash
@@ -1024,16 +1025,14 @@ func _build_town(n: Node3D) -> void:
 	X.box(Vector3(2.6, 0.16, 1.6), "stone", Vector3(0, -0.08, 0.1), lg)
 	_railing(2.6, 0.8, Vector3(0, 0, -0.66), 0.0, lg)
 	for k in 3:
-		var x0 := -3.0 + k * 3.0
-		var y0 := 1.4 + 0.3 * k
-		var a0 := Vector3(x0, y0, -0.6)
-		var b0 := Vector3(x0, y0 + 0.4, -0.6 - LAUNDRY_LINE)
+		var y0 := 1.75 + 0.3 * k                       # (over the head of her who stands there)
+		var a0 := Vector3(-3.0 + k * 3.0, y0, LAUNDRY_LINES[k][0])
+		var b0 := Vector3(a0.x, y0 + 0.4, -LAUNDRY_LINES[k][1])
 		var line := X.box(Vector3(0.02, 0.02, a0.distance_to(b0)), "paper", (a0 + b0) * 0.5, lg)
 		line.look_at_from_position(lg.to_global((a0 + b0) * 0.5), lg.to_global(b0), Vector3.UP)
-		for j in 4:
-			var t := 0.18 + j * 0.2
-			var c := a0.lerp(b0, t) + Vector3(0, -0.45, 0)
-			X.box(Vector3(0.7 if j % 2 else 1.1, 0.8 if j % 2 else 1.0, 0.04), ["cloth_b", "red", "plaster", "cloth"][(j + k) % 4], c, lg)
+		for j in 4:                                    # the wash hangs along its line
+			var c := a0.lerp(b0, 0.27 + j * 0.18) + Vector3(0, -0.45, 0)
+			X.box(Vector3(0.04, 0.8 if j % 2 else 1.0, 0.7 if j % 2 else 1.1), ["cloth_b", "red", "plaster", "cloth"][(j + k) % 4], c, lg)
 	# the grand inn's terrace: a table under a white cloth, two chairs
 	var gt := place("c_e2_terrace")
 	X.box(Vector3(1.2, 0.06, 1.2), "paper", Vector3(gt.x, gt.y + 0.76, gt.z), n)

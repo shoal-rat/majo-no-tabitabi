@@ -328,6 +328,16 @@ func _town_pieces(g) -> void:
 	var edge: Vector3 = stage.place("c_e2_scribeSeat") + Vector3(stage.WALL - 0.1, 0.5, 1.0)
 	var floor_hit: Dictionary = P.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(edge, edge + Vector3(0, -1, 0)))
 	t.ok(not floor_hit.is_empty(), "and its floor reaches the wall")
+	# the laundry's lines run from wall to wall (they began in the air over the balcony)
+	var lb := Transform3D(Basis(Vector3.UP, float(stage.S.layer.face("c_e2_laundry")) - PI), stage.place("c_e2_laundrySeat"))
+	W.settle(lb.origin)
+	await t.frames(2)
+	for k in 3:
+		var from := lb * Vector3(-3.0 + k * 3.0, 1.95 + 0.3 * k, -1.0)
+		for way: Array in [[1.0, 1.0 + stage.LAUNDRY_LINES[k][0]], [-1.0, stage.LAUNDRY_LINES[k][1] - 1.0]]:
+			var wall: Dictionary = P.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + lb.basis.z * way[0] * 12.0))
+			var gap: float = from.distance_to(wall.position) - float(way[1]) if wall else INF
+			t.ok(absf(gap) < 0.15, "line %d of the laundry is tied to a wall (%.2f m off)" % [k, gap])
 	if alone:
 		stage._drop("town")
 
