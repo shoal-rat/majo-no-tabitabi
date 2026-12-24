@@ -235,7 +235,7 @@ written.
 
 - **Turns.** At most two strike at arm's length and two from afar at the same time (`foe_roles.json` TURNS). Whoever has
   no turn steps back to 6.8 m and circles; its blow stays ready and comes as soon as there is room. A howl, a thread, a
-  raised slab is no blow and takes no turn. Because they do not strike all at once, each blow weighs 1.25 times (`weight`).
+  raised slab is no blow and takes no turn. Because they do not strike all at once, each blow weighs one and a half times (`weight`).
 - **One trick per kind**, never two within 2.2 s. Each is announced by a shape on the ground or in the air, a sound and a
   light, by its name over the foe, and each has an answer. The second time she meets one, a line of advice comes up; the
   first time she finds an answer it is written over the foe.
@@ -269,7 +269,7 @@ written.
 |---|---|---|
 | pg_wind | 拨弦: five strings of wind, plucked one after another | stand between two; a guard in time sends the note back |
 | pg_thunder | 引雷: a ring trails her for 2.9 s, then the bolt falls into it | lead it to his own feet |
-| pg_fire | 烛阵: five candles burn down in 5.2 s and go up in pillars | water, ice or wind puts one out: stand there; all five out leave it dazed |
+| pg_fire | 烛阵: five candles burn down in 5.2 s and go up in fire | water, ice or wind puts one out: stand there; all five out leave it dazed |
 | pg_earth | 起碑: four steles come up under her steps and stay about 10 s | keep moving; they are cover; thunder or stone breaks one, and the shards hit him if he is near |
 | pg_water | 藏莲: it sinks, three leaves lie on the grass, one breathes | strike that one |
 | pg_ice | 冰脊: three ridges of ice run at her | between two; fire stops one; its own charge ends in them |
