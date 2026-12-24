@@ -10,7 +10,7 @@ extends Control
 ##                lanes; smaller hits of one element on one target roll into ONE number while they keep coming
 ##                (≤ 0.55 s apart, ≤ 3 s), growing from a faint chip (< 12) to a full number.
 ##          word  a status word; the same word on the same target within 1 s becomes 「失衡 ×3」.
-##          call  her own moment (弹开了): small, beside her left shoulder.
+##          call  her own moment (弹开了): small, beside her left shoulder; the one before it moves up a row.
 ## Two stacks flank each target's name plate. Keep the centre free for
 ## the ward, status icons and enemy telegraphs, even during a long combo.
 
@@ -87,7 +87,7 @@ func _make() -> Dictionary:
 	return {"root": root, "box": box, "back": back, "front": front, "glyph": glyph, "mat": m, "alive": false,
 		"style": "num", "target": null, "tkey": 0, "el": "", "sum": 0.0, "count": 0, "last": 0.0, "born": 0.0, "end": 0.0,
 		"lane": -1, "lanes": 1, "text": "", "bump": -9.0, "pos": Vector3.ZERO, "color": Color.WHITE, "size": 0.84, "seed": 0.0,
-		"w": 0.0, "word": ""}
+		"w": 0.0, "word": "", "lift": 0.0, "lifted": 0.0}
 
 
 # ---- spawn ---------------------------------------------------------------------------------------------------------
@@ -162,6 +162,10 @@ func _word(pos: Vector3, s: String, col: Color, o: Dictionary, tgt, call: bool) 
 	e.word = s
 	if T != null:
 		T.words[s] = e
+	if call:                      # what she called out a moment ago makes room above
+		for x in _live:
+			if x.style == "call" and not is_same(x, e):
+				x.lift += 1.15 * maxf(1.0, e.size / maxf(x.size, 0.01))
 
 
 func _tinfo(tgt):
@@ -204,6 +208,8 @@ func _setup(e: Dictionary, pos: Vector3, s: String, col: Color, style: String, t
 	e.end = time + hold
 	e.size = sz
 	e.bump = -9.0
+	e.lift = 0.0
+	e.lifted = 0.0
 	e.seed = randf()
 	e.glyph.visible = style == "big"    # reserve its width before centring the text
 	e.lanes = 2 if style == "big" else 1
@@ -388,7 +394,8 @@ func step(rdt: float) -> void:
 				pop = lerpf(1.14, 1.0, k)
 				off.y += 0.1 * (1.0 - exp(-age * 6.0))
 			"call":
-				off = Vector2(-(0.5 * e.w * e.size + 0.12), 0.3 + 0.2 * (1.0 - exp(-age * 5.0)))
+				e.lifted = lerpf(e.lifted, e.lift, 1.0 - exp(-rdt * 16.0))
+				off = Vector2(-(0.5 * e.w * e.size + 0.12), 0.3 + 0.2 * (1.0 - exp(-age * 5.0)) + e.lifted * e.size)
 				pop = lerpf(1.18, 1.0, smoothstep(0.0, 0.14, age))
 			_:
 				var dur: float = e.end - e.born

@@ -2,8 +2,9 @@ class_name ErrandTravellers
 extends RefCounted
 ## The roadside travellers of the errands (web src/gameplay/errands-npc.js): journey-cast bodies (the innkeeper, her
 ## mother and father, the examining witch) as full Actors, recoloured per material slot (data ERRAND_NPCS tint: [regex
-## source, hex] multiplies the albedo of every material whose name matches) so the innkeeper's body becomes a farmer in
-## a blue skirt and the father's a painter in a grey coat. A traveller loads (threaded) within NPC_NEAR 140 m and is let
+## source, hex] multiplies the albedo of every material whose name matches; [regex, hex, true] is the colour itself: the
+## first slot that matches takes it, the others keep their relation to that one) so the innkeeper's body becomes a farmer
+## in a blue skirt and the father's a painter in a grey coat. A traveller loads (threaded) within NPC_NEAR 140 m and is let
 ## go beyond NPC_FAR 165 m, faces her within 7 m (not while sitting or walking), and speaks through the story's
 ## dialogue (systems/cast asks G.sys("errands").npc(id) for ids it does not know).
 ##
@@ -264,7 +265,7 @@ static func paint(a: Actor, rules) -> Array:
 	for r in rules:
 		var re := RegEx.new()
 		if re.compile(str(r[0])) == OK:
-			res.append([re, Color.hex((int(r[1]) << 8) | 0xff)])
+			res.append([re, Color.hex((int(r[1]) << 8) | 0xff), r.size() > 2 and r[2]])
 	var done := {}
 	for mi: MeshInstance3D in a.model.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null:
@@ -291,7 +292,11 @@ static func paint(a: Actor, rules) -> Array:
 			var c = own.get_shader_parameter("albedo")
 			var k: Color = hit[1]
 			if c is Color:
-				own.set_shader_parameter("albedo", Color(c.r * k.r, c.g * k.g, c.b * k.b, c.a))
+				if hit[2]:
+					hit[1] = Color(k.r / maxf(c.r, 0.02), k.g / maxf(c.g, 0.02), k.b / maxf(c.b, 0.02))
+					hit[2] = false
+					k = hit[1]
+				own.set_shader_parameter("albedo", Color(minf(c.r * k.r, 1.0), minf(c.g * k.g, 1.0), minf(c.b * k.b, 1.0), c.a))
 			# the ink outline pass stays shared (it only reads the base's thickness)
 			done[cur] = own
 			mi.set_surface_override_material(i, own)

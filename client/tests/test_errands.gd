@@ -329,6 +329,7 @@ func _stars() -> void:
 	t.ok(E.is_open("er_stars"), "named: the witch at the city road is out")
 	E.accept("er_stars")
 	t.eq(E.step_of("er_stars"), "stars", "find the stray stars")
+	await _stars_tracker()
 	var ws: Dictionary = sv.state.get("wilds", {})
 	sv.state["wilds"] = ws
 	ws["stars"] = {}
@@ -348,6 +349,34 @@ func _stars() -> void:
 	ws.stars[ids[5]] = true
 	g.emit("wilds:star", {"id": ids[5], "n": 6, "of": 30})
 	t.eq(E.step_of("er_stars"), "tell", "six: tell her")
+
+
+## "Find the stars" has no one place: it must not cover the main quest's objective everywhere, nor an errand with a place.
+func _stars_tracker() -> void:
+	var q0 = sv.state.get("quests")
+	var list0: Dictionary = E.estate().list.duplicate(true)
+	var w0 = sv.state.get("wilds")
+	sv.state["wilds"] = {}
+	sv.state["quests"] = {"mages": {"state": "active", "step": 0, "vars": {}}}
+	for id in list0:
+		if id != "er_stars":
+			E.estate().list.erase(id)
+	t.ok(not g.sys("quests").active().is_empty(), "a main quest is running")
+	await _place(Vector3(2220, 0, 50))
+	t.eq(E.tracker(), {}, "main quest running, no star near: the stars' errand keeps quiet")
+	var star: Dictionary = g.sys("wilds").star_list[0]
+	var at: Vector3 = P.pos
+	P.body.global_position = star.pos + Vector3(40, 0, 0)
+	t.eq(E.tracker().get("source_id"), "er_stars", "a star within reach: the errand speaks")
+	P.body.global_position = at
+	E.estate().list["er_stove"] = {"s": "active", "step": 0}
+	t.eq(E._tracked().e.id, "er_stove", "an errand with a place outranks the one without")
+	E.estate().list.erase("er_stove")
+	sv.state["quests"] = {}
+	t.eq(E.tracker().get("source_id"), "er_stars", "no quest running: the stars are the thing to do")
+	E.estate().list.merge(list0, true)
+	sv.state["quests"] = q0
+	sv.state["wilds"] = w0
 
 
 # ---- blocking, providers ------------------------------------------------------------------------------------------------------

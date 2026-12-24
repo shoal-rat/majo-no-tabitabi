@@ -79,7 +79,8 @@ func _numbers() -> void:
 			bad.append(s.id)
 	t.eq(bad, [], "every star is placed between the ground and 60 m over it (web resolveAt export)")
 	var it: Dictionary = C.ITEMS
-	t.eq(it.size(), 19, "19 ITEMS (web items.js)")
+	var road: Dictionary = g.data("byways/goods", {}).get("items", {})
+	t.eq(it.size() - road.size(), 19, "19 ITEMS (web items.js) besides the %d of the byways" % road.size())
 	t.eq(int(C.UPGRADES.hp.max), 5, "growth levels max 5 (web UPGRADES)")
 
 

@@ -49,7 +49,8 @@ answers whether it is raining at a point.
   within 50 m. The level follows "raining at the camera" at a rate of dt × 0.8. Off on the low tier.
 - **The lake clearing.** While the step is `lake` or the eclipse runs (and the trial lake exists), a window opens
   310–530 m round the lake: cover → min(cover, .31), rain × (1 − k), warmth → .74 (`sky.clearing`). The sky shows the
-  staged late-afternoon sun (`sky.lake_scene`, angle 2.69).
+  staged late-afternoon sun (`sky.lake_scene`, angle 2.69), unless `day_runs` is set: away from the lake a
+  [byway](byways.md) may need its evening.
 - **The eclipse** (moved from `story/eclipse.gd`, which is now the fallback). It begins when she flies over the lake on
   the broom during `lake` (< 266 m) or when the quest calls `story.begin_eclipse()`. The age runs 0 → 36 s in
   `flags.journey_eclipse_age` (saved; it advances in play, talk and cutscene). At 14 s: `journey_eclipse_peak` (the

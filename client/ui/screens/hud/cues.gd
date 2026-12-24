@@ -22,6 +22,9 @@ var defense := ""
 var defense_t := 1.0
 var defense_color := GOLD
 var hurt_t := 1.0
+var threat_t := 1.0            # a blow begun outside the picture: where it comes from, as long as it winds up
+var threat_s := 0.5
+var threat := Vector3.ZERO
 var incoming := Vector3.ZERO
 var damage := 0.0
 
@@ -44,6 +47,7 @@ func _mode(m: String) -> void:
 		hit_t = 1.0
 		defense_t = 1.0
 		hurt_t = 1.0
+		threat_t = 1.0
 		queue_redraw()
 
 
@@ -57,6 +61,10 @@ func cue(ev: Dictionary) -> void:
 			cast_s = 0.24 if cast == "denied" else (0.125 + power * 0.105)
 			if cast == "cover":
 				cast_s = 0.48
+		"threat":
+			threat_t = 0.0
+			threat_s = ev.strength
+			threat = ev.direction
 		"hurt":
 			hurt_t = 0.0
 			incoming = ev.direction
@@ -75,7 +83,7 @@ func cue(ev: Dictionary) -> void:
 
 
 func step(dt: float) -> void:
-	if minf(minf(cast_t, hit_t), minf(hurt_t, defense_t)) >= 1.0:
+	if minf(minf(cast_t, hit_t), minf(minf(hurt_t, threat_t), defense_t)) >= 1.0:
 		return
 	# A stop can change the global scale after this frame was sampled.
 	# Use the combat clock to avoid ageing the whole mark in one frame.
@@ -86,6 +94,7 @@ func step(dt: float) -> void:
 	hit_t = minf(1.0, hit_t + dt / hit_s)
 	defense_t = minf(1.0, defense_t + dt / 0.35)
 	hurt_t = minf(1.0, hurt_t + dt / 0.72)
+	threat_t = minf(1.0, threat_t + dt / threat_s)
 	queue_redraw()
 
 
@@ -98,6 +107,8 @@ func _draw() -> void:
 		_defend()
 	if hurt_t < 1.0 and G.camera:
 		_incoming()
+	if threat_t < 1.0 and G.camera:
+		_warn()
 
 
 func _stroke(p: Vector2, q: Vector2, col: Color, width: float, a: float) -> void:
@@ -180,11 +191,34 @@ func _defend() -> void:
 			_stroke(tip + Vector2(sign_x * 5.0, 0), tip + Vector2(sign_x * (6.0 + 10.0 * a), 0), IVORY, 2.0, a)
 
 
-func _incoming() -> void:
+## Where a direction in the world lies round the crosshair: ahead is up.
+func _bearing(v: Vector3) -> Vector2:
 	var right: Vector3 = G.camera.global_basis.x
 	right.y = 0.0
 	right = right.normalized()
-	var dir := Vector2(incoming.dot(right), incoming.dot(right.cross(Vector3.UP)))
+	return Vector2(v.dot(right), v.dot(right.cross(Vector3.UP)))
+
+
+## Two claws that close in on the side the blow will come from; they meet when it falls.
+func _warn() -> void:
+	var dir := _bearing(threat)
+	var angle := dir.angle()
+	var k := threat_t * threat_t
+	var a := minf(1.0, threat_t * 7.0) * (1.0 - smoothstep(0.86, 1.0, threat_t) * 0.6)
+	var r := 84.0
+	var open := lerpf(0.52, 0.06, k)
+	var tint := Color("#ffb04a").lerp(Color("#ff6a3a"), k)
+	for s: float in [-1.0, 1.0]:
+		var from := angle + s * open
+		draw_arc(CENTER, r, from, from + s * 0.30, 12, T.a(INK, 0.62 * a), 6.4, true)
+		draw_arc(CENTER, r, from, from + s * 0.30, 12, T.a(tint, a), 3.6, true)
+	var tip := CENTER + dir * (r + 10.0)
+	_stroke(tip + dir.orthogonal() * 6.0, tip - dir * 8.0, tint, 2.8, a)
+	_stroke(tip - dir.orthogonal() * 6.0, tip - dir * 8.0, tint, 2.8, a)
+
+
+func _incoming() -> void:
+	var dir := _bearing(incoming)
 	var angle := dir.angle()
 	var a := (1.0 - hurt_t * hurt_t) * (0.65 + 0.35 * damage)
 	var r := 92.0 - HK.ease_out(hurt_t * 4.0) * 13.0

@@ -98,6 +98,9 @@ static func think(e: Foe, dt: float) -> void:
 	var D := e.data
 	if D.revealed and D.costume.is_empty():
 		_set_visible(e, true)    # a rig that came in after the reveal
+	if D.has("quits"):
+		C.goals.quit(e, dt)
+		return
 	if not C.player_alive() or G.mode != "play" or C.calm:
 		if e.aggro:
 			e.aggro = false

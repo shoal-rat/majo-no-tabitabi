@@ -11,8 +11,11 @@ const IVORY := Color("#fff6dd")
 const STICK := 76.0
 const HOLD_WHEEL := 0.26
 const HOLD_SKIP := 0.75
+const Split := preload("res://systems/input/split.gd")
 # Distance from right/bottom edges, radius, glyph. Modes sharing a site
-# (jump / climb, dodge / sink, craft / battle) never overlap.
+# (jump / climb, dodge / sink, craft / battle) never overlap. The thread and
+# the time light carry the birds and the pillar of light as a second art:
+# hold the button, as with the keys; a small medal on the rim shows it.
 const KEYS := {
 	"attack": [114, 109, 61, "star"],
 	"cast": [253, 90, 52, "charm"],
@@ -28,8 +31,8 @@ const KEYS := {
 	"interact": [346, 312, 43, "check"],
 	"summon": [587, 74, 35, "shikigami"],
 	"ultimate": [559, 180, 38, "kinkan"],
-	"thread": [587, 74, 35, "stardust"],
-	"rewind": [559, 180, 38, "moon"],
+	"thread": [587, 74, 35, "thread"],
+	"rewind": [559, 180, 38, "rewind"],
 	"craftTurn": [559, 180, 34, "arrow"],
 	"craftTilt": [659, 180, 34, "pin"],
 	"craftNear": [659, 281, 34, "down"],
@@ -63,11 +66,14 @@ var _cool := 0.0
 var _charge := 0.0
 var _gauge := 0.0
 var _bread := 0
+var _food := "dango"        # the picture of the next bite
 var _element := ""
 var _tint := IVORY
 var _verb := ""
 var _mask := -1
 var _skip := 0.0
+var _hold := 0.0            # 0..1: a finger resting on a shared button is calling its second art
+var _birds := 0             # 1 out, 2 resting, 4 known
 var _mouse := -1
 var _pinch := -1
 var _mouse_at := Vector2.ZERO
@@ -170,10 +176,10 @@ func _allow(id: String, known: int, held: bool, fight: bool) -> bool:
 		"broom": return _riding or (p and p.ability("broom"))
 		"guard": return ui.model.ability("guard") or held
 		"lock": return fight
-		"summon": return ui.model.ability("shikigami") and not held
-		"ultimate": return ui.model.ability("kinkan") and not held
-		"thread": return not _riding and craft and craft.knows("thread") and (held or not ui.model.ability("shikigami"))
-		"rewind": return not _riding and not held and craft and craft.knows("rewind") and not ui.model.ability("kinkan")
+		"thread": return not _riding and craft and craft.knows("thread")
+		"rewind": return not _riding and not held and craft and craft.knows("rewind")
+		"summon": return ui.model.ability("shikigami") and not held and (_riding or not craft.knows("thread"))
+		"ultimate": return ui.model.ability("kinkan") and not held and (_riding or not craft.knows("rewind"))
 	return held and id in CRAFT
 
 
@@ -205,6 +211,15 @@ func update(dt: float) -> void:
 			else:
 				s.dialogue.skip()
 			release_all()
+	_hold = 0.0
+	for tap: String in Split.PAIRS:
+		if owners.has(tap) and fingers[owners[tap]].get("wait", false):
+			var f: Dictionary = fingers[owners[tap]]
+			_hold = minf(1.0, (_clock - float(f.time)) / Split.TIME)
+			queue_redraw()
+			if _hold >= 1.0:
+				f.wait = false
+				inp.sim_tap(Split.PAIRS[tap])
 	visible = not modal and not ui.wheel_open and G.mode in ["play", "talk", "cutscene"]
 	if not visible:
 		return
@@ -229,14 +244,19 @@ func update(dt: float) -> void:
 					_tint = slot.color
 		var charge: float = ui.model.charge()
 		var gauge: float = ui.model.gauge()
-		var bread: int = ui.model.inv("dango")
+		var bite: Dictionary = ui.model.food()
+		var bread: int = bite.n
 		var verb: String = hud.pr_tx.text if hud.pr_on else ""
-		if selected != _element or cd != _cool or charge != _charge or gauge != _gauge or bread != _bread or verb != _verb:
+		var bd: Dictionary = ui.model.birds()
+		var birds := (1 if bd.out > 0.0 else 0) + (2 if bd.wait > 0.0 else 0) + (4 if bd.known else 0)
+		if selected != _element or cd != _cool or charge != _charge or gauge != _gauge or bread != _bread or bite.icon != _food or verb != _verb or birds != _birds:
+			_birds = birds
 			_element = selected
 			_cool = cd
 			_charge = charge
 			_gauge = gauge
 			_bread = bread
+			_food = bite.icon
 			_verb = verb
 			queue_redraw()
 	var mask := 0
@@ -345,6 +365,9 @@ func _begin(id: String, at: Vector2) -> void:
 		_:
 			if id == "jump":
 				_jump_until = 0.0
+			if Split.PAIRS.has(id) and inp.split.shared(id):
+				fingers[owners[id]].wait = true
+				return
 			inp.sim_down(id)
 
 
@@ -407,7 +430,10 @@ func _finish(index: int, cancelled: bool) -> void:
 			elif not cancelled:
 				G.sys("spells").cycle(1)
 		_:
-			if cancelled:
+			if f.has("wait"):
+				if f.wait and not cancelled:
+					inp.sim_tap(id)
+			elif cancelled:
 				inp.cancel_touch(id)
 				if id == "cast" and G.has_sys("spells"):
 					G.sys("spells").cancel_charge()
@@ -520,12 +546,19 @@ func _disc(id: String, center: Vector2) -> void:
 		draw_colored_polygon(PackedVector2Array([top + Vector2.UP * 5, top + Vector2.RIGHT * 4, top + Vector2.DOWN * 5, top + Vector2.LEFT * 4]), ring)
 	if id == "cast" and _cool > 0.0:
 		draw_arc(center, r * 0.5, -PI * 0.5, TAU * _cool - PI * 0.5, 44, Color(INK, 0.8), r - 4.0, true)
-	var arc := _charge if id == "cast" else (_gauge if id == "ultimate" else (_skip if id == "skip" else 0.0))
+	var second: String = {"thread": "shikigami", "rewind": "kinkan"}.get(id, "")
+	if second != "" and not ui.model.ability(second):
+		second = ""
+	var arc := _charge if id == "cast" else (_gauge if id == "ultimate" or second == "kinkan" else (_skip if id == "skip" else 0.0))
+	if second != "" and active and _hold > 0.0:
+		arc = _hold
 	if arc > 0.0:
 		draw_arc(center, r + 3.0, -PI * 0.5, arc * TAU - PI * 0.5, 44, Color("#9affed"), 4.5, true)
 	var glyph: String = KEYS[id][3]
 	if id == "cast" and _element != "":
 		glyph = _element
+	elif id == "heal":
+		glyph = _food
 	var caption := id
 	if _riding:
 		match id:
@@ -554,7 +587,13 @@ func _disc(id: String, center: Vector2) -> void:
 			draw_line(p + Vector2(w * 0.31, w * 0.11 * dir), p + Vector2(0, -w * 0.2 * dir), col, 3.6, true)
 			p.y -= 9.0
 	else:
-		draw_texture_rect(Art.icon(glyph, w, Color.WHITE), Rect2(c - Vector2.ONE * w * 0.5, Vector2.ONE * w), false, ring)
+		draw_texture_rect(Art.icon(glyph, w, Color.WHITE), Rect2(c - Vector2.ONE * w * 0.5, Vector2.ONE * w), false, Color(1, 1, 1, ring.a) if Art.painted(glyph) else ring)
+	if second != "":
+		var ready := _gauge >= 0.999 if second == "kinkan" else _birds == 4
+		var at := center + Vector2(0.78, -0.78) * _radius(id)
+		draw_circle(at, 14.0, Color(INK, 0.96 * alpha), true, -1.0, true)
+		draw_arc(at, 14.0, 0, TAU, 32, Color(GOLD if ready else IVORY, alpha * (1.0 if ready else 0.4)), 1.6, true)
+		draw_texture_rect(Art.icon(second, 17, Color.WHITE), Rect2(at - Vector2(8.5, 8.5), Vector2(17, 17)), false, Color(GOLD if ready else IVORY, alpha * (1.0 if ready else 0.45)))
 	if tagged:
 		var f := Fonts.display(600)
 		var fs := roundi(clampf(r * 0.41, 15, 19))

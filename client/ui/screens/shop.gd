@@ -1,11 +1,15 @@
 extends Control
 ## The shop (web `src/ui/shop.js`): a parchment counter under a hanging sign (a night plaque with a brass frame on two
-## chains). Wares on the left, the chosen one on the right with its price and a red 买下; the purse and the keys at the
-## foot. Buying presses a wax seal (购) onto the page; too poor → the purse shakes and the line says so.
+## chains). Wares on the left, the chosen one on the right with what it does and a red 买下; the keeper's word for today,
+## the purse and the keys at the foot. Buying presses a wax seal (购) onto the page and lights the next pip of an
+## upgrade; too poor → the purse shakes and the line says how much is missing.
 ## open_shop(o) is awaitable (returns when the stall is left):
-##   {title, items: [{id, name, desc, price, icon, owned (int | bool), max}], currency: Callable -> int,
-##    on_buy: Callable(id) -> bool, currency_icon ("stardust" | "moontear")}
-## on_buy true and item.owned unchanged → the UI counts it up itself; owned true with no max = sold out.
+##   {title, items: [row], currency: Callable -> int, on_buy: Callable(id) -> bool, currency_icon ("stardust" | "moontear"),
+##    refresh: Callable -> [row] (the rows after a purchase: prices, levels and portions move), remark: String,
+##    news: Callable -> String (what the last bought news said, shown in place of the description)}
+## A row: {id, name, desc, price, icon, owned (int | bool), max, level (true: owned / max are levels, drawn as pips),
+##   next (what the next level gives), gives: [[icon, n], …] (what eating it brings), left (portions today), out,
+##   out_text}. Without refresh the UI counts owned up itself; owned true with no max = sold out.
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
@@ -19,6 +23,7 @@ const PAD_X := 46.0
 const LIST_W := 430.0
 const BODY_Y := 50.0          # under the sign: −24u + 56u + 18u
 const BODY_B := 488.0         # above the foot (570 − 24 − 36 − 12 − 10)
+const SAY_H := 40.0           # the keeper's word under the list
 const EASE := Vector4(0.2, 0.8, 0.2, 1.0)
 const STAMP := Vector4(0.3, 1.5, 0.5, 1.0)
 const ROW_SEL := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.13)
@@ -61,6 +66,7 @@ func open_shop(o: Dictionary = {}) -> void:
 	var S := {"o": o, "cur": str(o.get("currency_icon", o.get("currencyIcon", "stardust"))), "sel": 0, "done": false,
 		"t": 0.0, "out": -1.0, "shake": -1.0, "stamp_t": -1.0, "rows": [], "scroll": 0.0}
 	S.items = o.get("items", []) if o.get("items") is Array else []
+	S.pop = -1.0      # s since a pip was won
 	active = S
 	ui.enter_menu_mode()
 	ui.prompt("")
@@ -87,19 +93,41 @@ static func _owned(it: Dictionary) -> int:
 
 
 static func _sold_out(it: Dictionary) -> bool:
+	if it.has("out"):
+		return bool(it.out)
 	var mx = it.get("max")
 	if mx is int or mx is float:
 		return _owned(it) >= int(mx)
 	return mx == null and it.get("owned") is bool and it.owned == true
 
 
+## The small line under a name: the level (the pips stand before it), or how many she has and how many are left today.
 static func _own_text(it: Dictionary) -> String:
-	if _owned(it) == 0:
-		return ""
 	var mx = it.get("max")
-	if mx is int or mx is float:
-		return G.t("ui.shop.ownedMax", {"n": _owned(it), "max": int(mx)})
-	return G.t("ui.shop.owned", {"n": _owned(it)})
+	if it.get("level", false):
+		return G.t("gameplay.shop.level", {"lv": _owned(it), "max": int(mx)})
+	if it.has("tells"):
+		return G.t("client.shop.news.told" if it.get("out", false) else "client.shop.news.today")
+	var parts := PackedStringArray()
+	if _owned(it) > 0:
+		parts.append(G.t("ui.shop.ownedMax", {"n": _owned(it), "max": int(mx)}) if mx is int or mx is float
+			else G.t("ui.shop.owned", {"n": _owned(it)}))
+	if it.has("left"):
+		parts.append(G.t("client.shop.left", {"n": int(it.left)}) if int(it.left) > 0 else G.t("client.shop.none"))
+	return "　".join(parts)
+
+
+## Level pips: small diamonds, the won ones filled; `pop` 0..1 is the newest one landing.
+static func _pips(ci: CanvasItem, at: Vector2, n: int, mx: int, r: float, gap: float, pop := 1.0) -> void:
+	for i in mx:
+		var c := at + Vector2(r + i * gap, 0)
+		var k := r * (lerpf(2.1, 1.0, pop) if i == n - 1 else 1.0)
+		var quad := PackedVector2Array([c + Vector2(0, -k), c + Vector2(k * 0.78, 0), c + Vector2(0, k), c + Vector2(-k * 0.78, 0)])
+		if i < n:
+			ci.draw_colored_polygon(quad, T.BRASS3)
+			ci.draw_colored_polygon(PackedVector2Array([quad[0], quad[1], c]), T.BRASS2)
+		quad.append(quad[0])
+		ci.draw_polyline(quad, T.a(T.BRASS3, 1.0 if i < n else 0.55), 1.0, true)
 
 
 func _build(S: Dictionary) -> void:
@@ -122,17 +150,13 @@ func _build(S: Dictionary) -> void:
 	S.list_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	S.list_clip.clip_contents = true
 	S.list_clip.position = Vector2(PAD_X, BODY_Y)
-	S.list_clip.size = Vector2(LIST_W, BODY_B - BODY_Y)
+	S.list_clip.size = Vector2(LIST_W, BODY_B - BODY_Y - (SAY_H if _said(S) != "" else 0.0))
 	sheet.add_child(S.list_clip)
 	S.list = Control.new()
 	S.list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	S.list_clip.add_child(S.list)
-	var y := 0.0
-	for i in S.items.size():
-		var row := _build_row(S, i, y)
-		y += row.h
-		S.rows.append(row)
-	S.list.size = Vector2(LIST_W, y)
+	_fill(S)
+	_build_say(S)
 	# detail pane (its left hairline fades at both ends)
 	S.det = Control.new()
 	S.det.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -162,6 +186,36 @@ func _build(S: Dictionary) -> void:
 	_apply(S)
 
 
+func _fill(S: Dictionary) -> void:
+	for r in S.rows:
+		r.node.queue_free()
+	S.rows = []
+	var y := 0.0
+	for i in S.items.size():
+		var row := _build_row(S, i, y)
+		y += row.h
+		S.rows.append(row)
+	S.list.size = Vector2(LIST_W, y)
+
+
+static func _said(S: Dictionary) -> String:
+	return str(S.o.get("remark", ""))
+
+
+## The keeper's word for today, under the wares, between two small brass quotation strokes.
+func _build_say(S: Dictionary) -> void:
+	if _said(S) == "":
+		return
+	var top := BODY_B - SAY_H
+	U.drawer(S.sheet, Rect2(PAD_X + 14.0, top + 4.0, LIST_W - 28.0, SAY_H - 4.0), func(ci):
+		U.star(ci, Vector2(5, (SAY_H - 4.0) * 0.5), 8, T.a(T.BRASS3, 0.8)))
+	var l := U.label(S.sheet, _said(S), "hand", 15.0, T.INK2, 400, 0.02, false, 1.3)
+	l.clip_text = true
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.position = Vector2(PAD_X + 32.0, top + 4.0)
+	l.size = Vector2(LIST_W - 46.0, SAY_H - 4.0)
+
+
 func _build_sign(S: Dictionary) -> void:
 	var sheet: Control = S.sheet
 	var title := str(S.o.get("title", ""))
@@ -181,6 +235,7 @@ func _build_sign(S: Dictionary) -> void:
 			l.add_theme_constant_override("shadow_offset_y", 2)
 			l.add_theme_constant_override("shadow_outline_size", 4)
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sheet.add_child(row)                 # its fonts come with the tree: measure it there
 	var rs := row.get_combined_minimum_size()
 	# the label's trailing .3em is eaten by margin-right −.3em, the second star's margin-left −.3em
 	var w := maxf(340.0, rs.x + 108.0 - 24 * 0.3 * 2.0)
@@ -195,7 +250,7 @@ func _build_sign(S: Dictionary) -> void:
 		"ring_a": Vector2(0, 1), "ring_a_c": T.HAIR2, "ring_b": Vector2(1, 3), "ring_b_c": Color("#131b33"),
 		"ring_c": Vector2(4, 1), "ring_c_c": Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.32),
 		"sh_off": Vector2(0, 8), "sh_blur": 18.0, "sh_c": Color(0, 0, 0, 0.35)})
-	sheet.add_child(row)
+	sheet.move_child(row, -1)
 	row.size = rs
 	row.position = Vector2((SW - rs.x + 24 * 0.3) * 0.5, -24 + (56 - rs.y) * 0.5)
 
@@ -215,6 +270,9 @@ func _build_row(S: Dictionary, i: int, y: float) -> Dictionary:
 	r.pr = _price(n, int(it.get("price", 0)), 15, 14, S.cur)
 	r.strike = U.drawer(r.pr, Rect2(), func(ci): ci.draw_rect(Rect2(18, ci.size.y * 0.55, ci.size.x - 18, 1.2), T.INK))
 	r.strike.visible = false
+	r.pips = U.drawer(n, Rect2(), func(ci):
+		var row: Dictionary = S.items[r.i]
+		_pips(ci, Vector2(1, ci.size.y * 0.5), _owned(row), int(row.get("max", 0)), 4.6, 13.0, _pop(S) if S.sel == r.i else 1.0))
 	n.mouse_entered.connect(func():
 		r.hover_on = true
 		if S.sel != i:
@@ -230,12 +288,14 @@ func _build_row(S: Dictionary, i: int, y: float) -> Dictionary:
 
 
 func _layout_row(S: Dictionary, r: Dictionary) -> void:
-	r.own.text = _own_text(S.items[r.i])
+	var it: Dictionary = S.items[r.i]
+	r.own.text = _own_text(it)
+	var pw := 13.0 * int(it.get("max", 0)) + 6.0 if it.get("level", false) else 0.0
 	var nh: float = r.nm.get_minimum_size().y
 	var oh: float = r.own.get_minimum_size().y if r.own.text != "" else 0.0
 	r.own.visible = r.own.text != ""
 	var ch := maxf(24.0, nh + oh)
-	var h := ch + 20.0
+	var h := ch + 14.0
 	r.h = h
 	r.node.position = Vector2(0, r.y)
 	r.node.size = Vector2(LIST_W, h)
@@ -250,8 +310,12 @@ func _layout_row(S: Dictionary, r: Dictionary) -> void:
 	var ty := (h - nh - oh) * 0.5
 	r.nm.position = Vector2(tx, ty)
 	r.nm.size = Vector2(tw, nh)
-	r.own.position = Vector2(tx, ty + nh)
-	r.own.size = Vector2(tw, oh)
+	r.own.position = Vector2(tx + pw, ty + nh)
+	r.own.size = Vector2(tw - pw, oh)
+	r.pips.position = Vector2(tx, ty + nh)
+	r.pips.size = Vector2(pw, oh)
+	r.pips.visible = pw > 0.0
+	r.pips.queue_redraw()
 
 
 func _draw_row(ci: Control, r: Dictionary) -> void:
@@ -282,6 +346,7 @@ func _paint_rows(S: Dictionary) -> void:
 		var out := _sold_out(it)
 		r.poor = poor
 		r.out = out
+		r.pr.get_meta("lab").text = _price_text(it)
 		r.pr.get_meta("lab").add_theme_color_override("font_color", T.WINE if poor else T.INK)
 		r.strike.visible = out
 		r.node.modulate.a = 0.45 if out else 1.0
@@ -293,6 +358,14 @@ func _paint_rows(S: Dictionary) -> void:
 		r.node.position.y = y
 		y += r.h
 	S.list.size = Vector2(LIST_W, y)
+
+
+static func _price_text(it: Dictionary) -> String:
+	return str(int(it.get("price", 0))) if int(it.get("price", 0)) > 0 else G.t("client.shop.free")
+
+
+static func _pop(S: Dictionary) -> float:
+	return 1.0 if S.pop < 0.0 else FX.tw(S.pop, 0.0, 0.42, STAMP)
 
 
 func _select(S: Dictionary, i: int, quiet: bool) -> void:
@@ -344,17 +417,24 @@ func _detail(S: Dictionary, i: int) -> void:
 	nm.size = Vector2(W, nm.get_minimum_size().y)
 	y += nm.size.y + 2.0
 	var ot := _own_text(it)
+	var levels: bool = it.get("level", false)
 	if ot != "":
-		var ow := U.label(D, ot, "display", 12, T.BRASS3, 600, 0.16, false, 1.5)
-		ow.position = Vector2(0, y)
-		ow.size = Vector2(W, 18)
+		var px := 0.0
+		if levels:
+			px = 16.0 * int(it.max) + 8.0
+			S.big = U.drawer(D, Rect2(0, y, px, 18), func(ci): _pips(ci, Vector2(1, 9), _owned(it), int(it.max), 6.0, 16.0, _pop(S)))
+		var ow := U.label(D, ot, "display", 12, T.BRASS3, 600, 0.08, false, 1.5)
+		ow.position = Vector2(px, y)
+		ow.size = Vector2(W - px, 18)
 		y += 18.0
-	y += 10.0
+	y += 8.0
+	y = _effects(D, it, y, W) + 4.0
 	# the foot of the pane: [price · 买下] then the message line (20u, margin-top 8u)
 	var msg_y: float = D.size.y - 20.0
 	var act_h := 36.0
 	var act_y := msg_y - 8.0 - act_h
-	var ds := U.label(D, str(it.get("desc", "")), "body", 15.5, T.INK2, 400, 0.03, false, 1.9)
+	var told: String = str(S.o.news.call()) if it.get("out", false) and S.o.get("news") is Callable and it.has("tells") else ""
+	var ds := U.label(D, told if told != "" else str(it.get("desc", "")), "body", 15.5, T.INK2, 400, 0.03, false, 1.75)
 	U.wrap(ds, TextServer.AUTOWRAP_ARBITRARY)
 	ds.clip_text = true
 	ds.position = Vector2(0, y)
@@ -363,10 +443,14 @@ func _detail(S: Dictionary, i: int) -> void:
 	act.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	act.add_theme_constant_override("separation", 18)
 	D.add_child(act)
-	var pr := _price(act, int(it.get("price", 0)), 20, 18, S.cur)
-	pr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var out := _sold_out(it)
-	var b := U.button(act, G.t("ui.shop.soldOut") if out else G.t("ui.shop.buy"), "" if out else S.cur, false, true, 15)
+	if not out:
+		var pr := _price(act, int(it.get("price", 0)), 20, 18, S.cur)
+		pr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pr.get_meta("lab").text = _price_text(it)
+		if _purse(S) < int(it.get("price", 0)):
+			pr.get_meta("lab").add_theme_color_override("font_color", T.WINE)
+	var b := U.button(act, str(it.get("out_text", G.t("ui.shop.soldOut"))) if out else G.t("ui.shop.buy"), "" if out else S.cur, false, true, 15)
 	b.custom_minimum_size = b.size   # the widget sizes itself; tell the row
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if out:
@@ -381,6 +465,28 @@ func _detail(S: Dictionary, i: int) -> void:
 	S.msg = U.label(D, "", "body", 13.5, T.WINE, 400, 0.04, false, 1.5)
 	S.msg.position = Vector2(0, msg_y)
 	S.msg.size = Vector2(W, 20)
+
+
+## What it does, as numbers: hearts and spirit for a meal; "最大体力 120 → 140" for the next level of an upgrade.
+func _effects(D: Control, it: Dictionary, y: float, W: float) -> float:
+	var gives: Array = it.get("gives", [])
+	var next := str(it.get("next", ""))
+	if gives.is_empty() and next == "":
+		return y
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	D.add_child(row)
+	row.position = Vector2(0, y)
+	for g in gives:
+		var ic := U.icon(row, str(g[0]), 16, T.WINE if g[0] == "heart" else T.MANA2)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var n := U.label(row, "+%d" % int(g[1]), "display", 15, T.INK, 600, 0.0, false, 1.3)
+		n.custom_minimum_size.x = n.get_minimum_size().x + 10.0
+	if next != "":
+		U.label(row, next, "display", 15, T.INK, 600, 0.02, false, 1.3)
+	row.size = Vector2(W, 22)
+	return y + 26.0
 
 
 func _build_foot(S: Dictionary) -> void:
@@ -460,8 +566,18 @@ func _buy(S: Dictionary, i: int) -> void:
 	if not ok:
 		_poor(S)
 		return
-	if _owned(it) == before:
+	var fresh = S.o.get("refresh")
+	if fresh is Callable and fresh.is_valid():
+		var n: int = S.items.size()
+		S.items = fresh.call()
+		if S.items.size() != n:
+			_fill(S)
+		i = mini(i, S.items.size() - 1)
+	elif _owned(it) == before:
 		it["owned"] = before + 1
+	if it.get("level", false):
+		S.pop = 0.0
+		_sfx("levelup", 0.5)
 	_sfx("buy")
 	_sfx("ui_select", 0.6)
 	ui.toast(G.t("ui.shop.bought", {"name": str(it.get("name", ""))}), {"icon": str(it.get("icon", it.get("id", ""))), "dur": 2.2})
@@ -473,8 +589,9 @@ func _buy(S: Dictionary, i: int) -> void:
 
 func _poor(S: Dictionary) -> void:
 	_sfx("ui_error", 0.7)
-	if S.msg:
-		S.msg.text = G.t("ui.shop.poor")
+	if S.msg and S.sel < S.items.size():
+		var short: int = int(S.items[S.sel].get("price", 0)) - _purse(S)
+		S.msg.text = G.t("client.shop.short", {"n": short}) if short > 0 else G.t("ui.shop.poor")
 	S.shake = 0.0
 
 
@@ -515,6 +632,15 @@ func _apply(S: Dictionary, rdt := 0.0) -> void:
 			r.k = move_toward(r.k, want, rdt / 0.15) if rdt > 0.0 else want
 			r.hover = move_toward(r.hover, hv, rdt / 0.15) if rdt > 0.0 else hv
 			r.deco.queue_redraw()
+	# the newly won pip lands from twice its size
+	if S.pop >= 0.0:
+		S.pop += rdt
+		if S.pop > 0.5:
+			S.pop = -1.0
+		if S.sel < S.rows.size():
+			S.rows[S.sel].pips.queue_redraw()
+		if S.get("big") != null and is_instance_valid(S.big):
+			S.big.queue_redraw()
 	# purse shake: −6 5 −4 2 0 (u) over .4 s
 	if S.shake >= 0.0:
 		S.shake += rdt
@@ -562,11 +688,15 @@ func gallery(scene: String) -> bool:
 	if scene != "shop":
 		return false
 	var items := []
-	for d in [["dango", 12, null, null], ["sun_tea", 18, null, null], ["moon_mochi", 30, 1, 3]]:
-		var it := {"id": d[0], "name": G.t("gameplay.item.%s.name" % d[0]), "desc": G.t("gameplay.item.%s.desc" % d[0]), "price": d[1], "icon": d[0]}
-		if d[2] != null:
-			it["owned"] = d[2]
-			it["max"] = d[3]
+	for d in [["dango", 12, 2, -1], ["grilled_fish", 12, 0, 3], ["sun_tea", 18, 1, 0]]:
+		var it := {"id": d[0], "name": G.t("gameplay.item.%s.name" % d[0]), "desc": G.t("gameplay.item.%s.desc" % d[0]), "price": d[1],
+			"icon": d[0], "owned": d[2], "gives": [["heart", 30]]}
+		if d[3] >= 0:
+			it["left"] = d[3]
+			it["out"] = d[3] == 0
 		items.append(it)
-	open_shop({"items": items, "currency": func(): return 40})
+	for d in [["hp", "amulet", 2, 300, G.t("client.shop.next.hp", {"from": 140, "to": 160})], ["broom", "straw", 0, 100, G.t("client.shop.next.broom", {"from": 0, "to": 8})]]:
+		items.append({"id": d[0], "name": G.t("gameplay.upgrade.%s.name" % d[0]), "desc": G.t("gameplay.upgrade.%s.desc" % d[0]),
+			"price": d[3], "icon": d[1], "owned": d[2], "max": 5, "level": true, "next": d[4]})
+	open_shop({"title": G.t("gameplay.shop.city_shop"), "items": items, "currency": func(): return 240, "remark": G.t("client.shop.city.day0")})
 	return true

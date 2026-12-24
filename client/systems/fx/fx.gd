@@ -680,13 +680,13 @@ func _ground_y(x: float, z: float, y: float) -> float:
 	return y
 
 
-func flourish(kind: String, p: Vector3, axis: Vector3, radius: float, life: float, a := "", b := "") -> void:
+func flourish(kind: String, p: Vector3, axis: Vector3, radius: float, life: float, a := "", b := "", vel := Vector3.ZERO) -> void:
 	if not _ready_ok:
 		return
 	var cam := _cam()
 	if cam and cam.global_position.distance_squared_to(p) > Circles.FAR * Circles.FAR:
 		return
-	work.play(kind,p,axis,radius,life,a,b)
+	work.play(kind,p,axis,radius,life,a,b,vel)
 
 
 func _on_clash(e) -> void:
@@ -724,7 +724,8 @@ func _flight(e) -> void:
 	if not p or not p.get("pos") is Vector3:
 		return
 	var f := Vector3(sin(p.yaw),0,cos(p.yaw))
-	flourish("wings", p.pos + UP * 0.52, f, 1.84, 0.57, "wind", "sun")
+	# the air under the first beat goes along with her: left where it was, it would sweep through the lens behind her
+	flourish("wings", p.pos + UP * 0.52, f, 1.62, 0.5, "shikigami", "shikigami", p.vel * 0.88)
 
 
 func _rewinding(e) -> void:

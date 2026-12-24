@@ -44,6 +44,8 @@ const CUTS := {"c_e2_dawnRoof": ["innRoom", "c_e2_innLadder"], "c_e2_bill": ["in
 const OPENS := {"c_e2_think": ["c_e2_think_a", ""], "c_e2_lastSlot": ["c_e2_brooch_a", "oldWitch"],
 	"c_e2_kidsChase": ["c_e2_kidsChase_a", "e2KidA"]}
 
+var scale_parts := {}          # the jeweller's scale: {beam, pans, stone, weights} (ep2_hands.gd)
+var pane_dust: Node3D = null   # the dust on the grand inn's skylight
 var S
 var step := ""
 ## ids the running scene moves itself (the stage leaves them alone)
@@ -282,6 +284,8 @@ func _drop(k: String) -> void:
 		_bedroll = null
 	if k == "gate":
 		_pennant = null
+		scale_parts = {}
+		pane_dust = null
 	if k == "inn":
 		_lamp = null
 	if k == "gorge":
@@ -695,16 +699,33 @@ func _build_gate(n: Node3D) -> void:
 	X.box(Vector3(0.9, 0.95, 0.6), "darkwood", Vector3(0, 0.475, 0), sn)
 	X.cyl(0.09, 0.12, 0.05, 10, "brass", Vector3(0, 0.98, 0), sn)
 	X.cyl(0.018, 0.018, 0.5, 6, "brass", Vector3(0, 1.25, 0), sn)
-	X.box(Vector3(0.62, 0.025, 0.025), "brass", Vector3(0, 1.5, 0), sn)
+	var beam := Node3D.new()      # ep2_hands.gd swings it
+	beam.position = Vector3(0, 1.5, 0)
+	sn.add_child(beam)
+	X.box(Vector3(0.62, 0.025, 0.025), "brass", Vector3.ZERO, beam)
+	X.box(Vector3(0.012, 0.16, 0.012), "brass", Vector3(0, -0.09, 0.016), beam)      # the pointer
+	scale_parts = {"beam": beam, "pans": [], "weights": [], "stone": null}
 	for sx in [-0.3, 0.3]:
-		X.cyl(0.002, 0.002, 0.3, 3, "brass", Vector3(sx, 1.35, 0), sn)
-		X.cyl(0.13, 0.11, 0.025, 12, "brass", Vector3(sx, 1.2, 0), sn)
+		var pan := Node3D.new()
+		pan.position = Vector3(sx, 0, 0)
+		beam.add_child(pan)
+		scale_parts.pans.append(pan)
+		X.cyl(0.002, 0.002, 0.3, 3, "brass", Vector3(0, -0.15, 0), pan)
+		X.cyl(0.13, 0.11, 0.025, 12, "brass", Vector3(0, -0.3, 0), pan)
+	scale_parts.stone = X.sphere(0.045, "glow", Vector3(0, -0.25, 0), scale_parts.pans[0])
+	scale_parts.stone.visible = false
+	for k in 3:
+		var w := X.cyl(0.026 - 0.004 * k, 0.03 - 0.004 * k, 0.06 - 0.012 * k, 10, "iron", Vector3(-0.055 + 0.055 * k, -0.257 - 0.006 * k, 0.02 * (k % 2)), scale_parts.pans[1])
+		w.visible = false
+		scale_parts.weights.append(w)
 	X.solid_box(Vector3(0.9, 1.0, 0.6), sc + Vector3(0, 0.5, 0), n)
 	# the grand inn's roof hatch (ep2-06)
 	var h := place("c_e2_grandHatch")
 	X.box(Vector3(1.5, 0.22, 1.2), "darkwood", h + Vector3(0, 0.11, 0), n)
 	X.box(Vector3(1.3, 0.06, 1.0), "wood", h + Vector3(0, 0.25, 0), n)
 	X.box(Vector3(0.28, 0.05, 0.06), "brass", h + Vector3(0.45, 0.3, 0), n)
+	X.box(Vector3(0.66, 0.012, 0.74), "water", h + Vector3(-0.12, 0.285, 0), n)
+	pane_dust = X.box(Vector3(0.67, 0.012, 0.75), "ash", h + Vector3(-0.12, 0.29, 0), n)      # until she blows it off
 	X.solid_box(Vector3(1.5, 0.3, 1.2), h + Vector3(0, 0.15, 0), n)
 	# the yard's apple crates (ep2-08 moves them with the thread; the scene spawns the movable ones); the drainpipe from
 	# the crash roof's eave down the wall into the yard's corner, a puddle and wet leaves at its mouth

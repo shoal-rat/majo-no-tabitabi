@@ -10,7 +10,7 @@ The first broom ride teaches the call and landing. Advanced cards can resume onc
 
 Each row in `systems/windbells/roads.gd` holds a horizontal ellipse and one or two surveyed polylines. A sleeping bell covers all flight altitudes. At 117 m beyond the edge the rider gets advance notice and an unnamed boundary on the map. Leaving restores the normal controls. Neither an encounter nor a detour changes the tracked quest. Only entering the boundary, or loading existing progress for that place, records its name.
 
-The mount check and both sides of the movement tick enforce the boundary. The return wind catches a mounted rider without spending stamina or requiring wings. Descent slows from 18 m/s to 3 m/s, with 6 m/s steering. Over open water or a steep face a one-time radial search looks for dry ground in the same pass. When found, the wind carries the rider to that bank before releasing her. A save during this crossing records the bank. Normal gliding and falls use the player's regular rules.
+The mount check and both sides of the movement tick enforce the boundary. The return wind catches a mounted rider without spending stamina or requiring wings. It sets a witch who glides on her own [wings](player.md#wings-of-light) down in the same way, and lends none inside: asking for them says whose wind sleeps there. Descent slows from 18 m/s to 3 m/s, with 6 m/s steering. Over open water or a steep face a one-time radial search looks for dry ground in the same pass. When found, the wind carries the rider to that bank before releasing her. A save during this crossing records the bank. Normal gliding and falls use the player's regular rules.
 
 ## Five approaches
 

@@ -13,6 +13,7 @@ extends RefCounted
 ##                   her whisper (card e2_whisper) and two night cards answer who, how and when
 
 const X = preload("res://systems/story/client/ep2_lib.gd")
+const Hands = preload("res://systems/story/client/ep2_hands.gd")
 
 
 static func play(S, step: Dictionary, ok: Callable) -> void:
@@ -25,6 +26,8 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 			X.card("e2_tiles")
 		"c_e2_mender":
 			await X.say("c_e2_mender_a", {"npc": "e2Mender"})
+			if ok.call():
+				await Hands.tiles(S, ok)
 			X.card("e2_back")
 		"c_e2_guardRule":
 			await X.say("c_e2_guard_a", {"npc": "gateGuard"})

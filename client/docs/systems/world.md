@@ -152,12 +152,17 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
 API (`G.sys("world")`): `height_at(x, z)`, `ground_normal(x, z)`, `anchor(name)` (Vector3.INF if unknown),
 `anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `grass_clear_zones()` (room
 floors from the room shells, the water bodies and the web's settlements, city box, crown ring, flower sea and farm
-ring, where the look's grass stays off or short: look.md "Grass"), `set_flooded(on)`,
+ring, where the look's grass stays off or short: look.md "Grass"), `set_grass_zone(id, zone | null)` (one more of
+those for a thing that comes and goes: a stall, an oven somebody uses), `set_flooded(on)`,
 `settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `ground_ready(x, z)` (the terrain
 heightfield and the chunk's colliders there are in), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
 `material(id)`, `material_factory`. `reach(pos)` settles a place only if it is not loaded yet;
 `fit(pos, radius = 0.4, height = 1.6)` says whether there is room for a body with its feet at `pos` (an upright capsule
 touches no solid; ask only where `ground_ready`).
+
+Putting something up in the country: `fit` sees what is solid; `loose(x, z, r)` returns the footprints of what has no body
+(field walls, fences, hedges, bales, crops, bushes, logs) round a place, `off(things, x, z)` the distance to the nearest.
+They are read from the chunk files: once per place, not per frame.
 
 Look hook: set `material_factory = func(row: Dictionary) -> Material` (systems/look does it in its setup() with
 `Look.world_material`). Setting it after chunks loaded re-resolves the materials of everything loaded. `row` is a `materials.json` row; for instance parts it also has `"instanced": true`, `"card": bool` and

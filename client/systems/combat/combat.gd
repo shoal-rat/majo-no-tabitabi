@@ -56,6 +56,7 @@ var shots: Array:
 var struggle:
 	get: return beams.struggle if beams else null
 var encounters: CombatEncounters
+var goals: Goals
 var spawner: CombatSpawner
 var trials: CombatTrials
 var trial:
@@ -82,6 +83,7 @@ var _scale_seen := 1.0
 var _guard_on := false
 var _guard_t := -9.0
 const Feedback := preload("res://systems/combat/feedback.gd")
+const Goals := preload("res://systems/combat/goals.gd")
 var feedback: Feedback
 var contacts := preload("res://systems/combat/contacts.gd").new()
 var _rq := PhysicsRayQueryParameters3D.new()
@@ -112,6 +114,7 @@ func setup() -> void:
 	combo = CombatCombo.new(self)
 	spawner = CombatSpawner.new(self)
 	encounters = CombatEncounters.new(self)
+	goals = Goals.new(self, encounters)
 	trials = CombatTrials.new(self)
 	spar = CombatSpar.new(self)
 	guardians = CombatGuardians.new(self)
@@ -126,6 +129,7 @@ func setup() -> void:
 		CombatPacing.her_hit(self, ev))
 	G.on("player:respawn", func(_e):
 		_shots.end_evade()
+		CombatTricks.clear()
 		for e in enemies:
 			if not e.persistent:
 				e.aggro = false)
@@ -280,6 +284,7 @@ func damage(e, amount: float, info: Dictionary = {}) -> float:
 		var ds = e.def.get("damage_scale")
 		if ds is Callable and ds.is_valid():
 			n *= float(ds.call(e, info))
+		n *= CombatTricks.soften(e, n, info)
 		if e.material == "shade":
 			n *= 1.0 + 0.3 * clampf(e.light, 0.0, 1.0)
 		if e.exposed_t > 0.0 and not dot:
@@ -367,6 +372,7 @@ func damage(e, amount: float, info: Dictionary = {}) -> float:
 	var odm = e.def.get("on_damaged")
 	if odm is Callable and odm.is_valid():
 		odm.call(e, n, info)
+	CombatTricks.on_hurt(e, n, info)
 	# the killing blow does not stagger, rally or trigger an affix
 	if not e.dead and e.hp > 0.0:
 		CombatWards.poise_hit(self, e, n, info, countered)
@@ -484,9 +490,6 @@ func kill(e: Foe, by := "hit", o: Dictionary = {}) -> void:
 			fx.burst("hit_sun", pos, {"scale": 1.2})
 		G.emit("enemy:killed", {"enemy": e, "type": e.type, "pos": pos, "by": by})
 		stats_kills += 1
-		var sv = G.sys("save")
-		if sv and sv.has_method("bump_stat"):
-			sv.bump_stat("kills", 1)
 		if not o.get("no_drop", false):
 			_drop(e, pos)
 		_combat_t = time
@@ -715,7 +718,7 @@ func _return_to_teacher(e: Foe):
 
 
 func _lockable(e) -> bool:
-	if e == null or e.dead or (e is Foe and (e.dormant or (e.def.get("disguise", false) and not e.aggro))):
+	if e == null or e.dead or (e is Foe and (e.dormant or e.hidden or (e.def.get("disguise", false) and not e.aggro))):
 		return false
 	var limit := float(e.lock_range) if float(e.get("lock_range")) > 0.0 else 35.0
 	return (e.pos as Vector3).distance_squared_to(player.pos) <= limit * limit
@@ -923,6 +926,8 @@ func volatile_blast(at: Vector3) -> void:
 
 func _on_element_applied(ev) -> void:
 	_shots.dispel(ev)
+	if ev is Dictionary:
+		CombatTricks.on_element(ev)
 	# bright sun magic scatters shades
 	if not (ev is Dictionary) or ev.get("element") != "sun" or ev.get("team") != "player" or not (ev.get("pos") is Vector3) or float(ev.get("radius", 0.0)) < 3.0:
 		return
@@ -938,9 +943,11 @@ func _on_element_applied(ev) -> void:
 
 func clear() -> void:
 	feedback.clear()
+	CombatTricks.clear()
 	spar.abort()
 	trials.abort()
 	guardians.clear()
+	goals.clear()
 	encounters.clear()
 	_shots.clear()
 	beams.clear()
@@ -1004,7 +1011,7 @@ func _process(_dt: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if not (dt > 0.0) or G.mode == "boot":
+	if not (dt > 0.0) or G.mode == "boot" or G.mode == "menu":       # under a menu a fight stands still: no clock, no shot, no blow
 		return
 	time += dt
 	frame += 1
@@ -1020,13 +1027,15 @@ func _physics_process(dt: float) -> void:
 	if G.mode == "play" and inp and inp.has_method("pressed") and inp.pressed("lock"):
 		cycle_lock()
 	var lt = lock_target
-	if lt != null and (lt.dead or (lt is Foe and lt.def.get("disguise", false) and not lt.aggro) or player == null
+	if lt != null and (lt.dead or (lt is Foe and (lt.hidden or lt.def.get("disguise", false) and not lt.aggro)) or player == null
 			or (lt.pos as Vector3).distance_to(player.pos) > (float(lt.lock_range) + 10.0 if float(lt.get("lock_range")) > 0.0 else 45.0)):
 		lock_target = null
 	calm = story_calm or (G.mode != "play")
 	skim = skimming()
 	encounters.update(dt)
+	goals.update(dt)
 	_update_enemies(dt)
+	CombatTricks.update(dt)
 	_track_cover(dt)
 	_shots.update(dt)
 	beams.update(dt)

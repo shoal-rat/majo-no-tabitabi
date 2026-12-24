@@ -116,6 +116,10 @@ func _pick(q, p: Vector3, detour: Dictionary, errand: String, pins: Array) -> Di
 	if detour.has("pin"):
 		var pin: Dictionary = detour.pin
 		return {"id": pin.id, "pos": pin.pos - Vector3.UP * 2.25, "marker": pin, "text": detour.card.objective}
+	# a followed byway speaks for itself; where it asks her to look around, nothing is given away (its circle closes in)
+	var byways = G.sys("byways")
+	if byways and byways.followed():
+		return byways.search_goal()
 	var er = G.sys("errands")
 	var ferry = er.ferry if er else null
 	if ferry and not ferry.done and ferry.stage() != "" and p.distance_to(ferry.home) < 52.0 and ferry.route == "":

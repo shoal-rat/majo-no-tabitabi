@@ -26,6 +26,7 @@ func run(t) -> void:
 		r.Q.debug_skip_to("apprentice", STEP)
 		await r.f(12)
 		await _roof(r, b)
+		r.Q.debug_skip_to("apprentice", "c_e1_chase")     # past the ice on the path: spring
 		await r.f(12)
 		r.ok(room == b.props.shelter and room.is_visible_in_tree() and not b.year.roof.is_visible_in_tree(),
 			"the timber stays when the thaw takes the drifts away")
@@ -96,5 +97,5 @@ func _roof(r, b) -> void:
 		await Lesson._gust(r,at,aim,0.25)
 		await r.f(10)
 	await r.read(func(): return r.step() != STEP)
-	r.eq(r.step(),"c_e1_chase","continue with the pursuit after all three runs")
+	r.eq(r.step(),"c_e1_winterRime","after all three runs, the ice in front of the door")
 	r.eq(int(b.lget("ep1_eave")),1,"the ending remembers the icicle before the reload")

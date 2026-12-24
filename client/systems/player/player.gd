@@ -36,6 +36,8 @@ const SWIM_DEPTH := 1.05
 const GLIDE_SPEED := 9.5
 const GLIDE_SINK := 2.3
 const GLIDE_TURN := 2.1
+const BITE := 1.2             # s between two bites of the eat key
+const LightWings := preload("res://systems/player/light_wings.gd")
 const RADIUS := 0.4
 const HEIGHT := 1.6
 ## terrain rising more than 2.2 × the horizontal step is a wall (web integrate): atan(2.2)
@@ -153,6 +155,7 @@ var sink_warn := 0.0
 var dive_dip := 0.0
 var bank_t := 0.0
 var wings_lift := 0.0
+var wings_tail := 0.0          # -1 the wind in her face .. 1 a gust at her back (what the wings show of it)
 var squash := 0.0
 var squash_v := 0.0
 var step_vis := 0.0
@@ -165,6 +168,8 @@ var _tread_time := 0.0
 var bank := 0.0
 var pitch := 0.0
 var prev_speed := 0.0
+var _way := 0.0               # metres since the last note in the save's tally
+var _bite_t := 0.0            # until the next bite
 var acc_f := 0.0
 var sprint_on := false
 var auto_fwd := false
@@ -186,7 +191,7 @@ var _broom_col: SpringBoneCollisionCapsule3D   # the shaft for her cloth / hair 
 var _twigs_col: SpringBoneCollisionCapsule3D   # the twig bundle behind her, likewise
 var _seat_lift: SeatLift                      # lifts the coat's roots over the shaft while she rides
 var _seat_drape: SeatLift                     # after the springs: her cloth over the broom, not through it
-var _wings: Node3D
+var _wings: LightWings
 var _prev_pos := Vector3.ZERO
 var _cur_pos := Vector3.ZERO
 var _prev_yaw := 0.0
@@ -285,7 +290,7 @@ func _build_body() -> void:
 	_broom_holder.visible = false
 	_tilt.add_child(_broom_holder)
 	_tag_rider(_broom_holder)
-	_wings = PlayerProps.wings()
+	_wings = LightWings.new()
 	_tilt.add_child(_wings)
 
 
@@ -920,9 +925,10 @@ func mount_broom() -> bool:
 
 
 func land_on_wind(bank_target := Vector3.INF) -> void:
-	if not on_broom:
+	if on_broom:
+		broom.dismount("wind")
+	elif not gliding:
 		return
-	broom.dismount("wind")
 	set_state("glide")
 	wind_landing = true
 	wind_bank = bank_target
@@ -1015,11 +1021,19 @@ func revive(at = null) -> void:
 
 
 func respawn() -> void:
-	var gp = G.sys("gameplay")
-	if gp and gp.has_method("respawn_player"):
-		gp.respawn_player()
 	if dead:
+		_tally("deaths", 1.0)
 		revive(safe)
+
+
+## The journey's running totals (save.state.stats): metres travelled, falls. The end card reads them.
+func _tally(key: String, n: float) -> void:
+	var sv = G.sys("save")
+	if sv == null or not sv.started:
+		return
+	if not (sv.state.get("stats") is Dictionary):
+		sv.state["stats"] = {}
+	sv.state.stats[key] = float(sv.state.stats.get(key, 0.0)) + n
 
 
 func _die(o: Dictionary = {}) -> void:
@@ -1149,6 +1163,11 @@ func _physics_process(dt: float) -> void:
 	# Resolve sound on the same contact phase as the boots, using actual
 	# travel after the physics sweep. A held key at a wall is silent.
 	var metres := Vector2(_cur_pos.x - _prev_pos.x, _cur_pos.z - _prev_pos.z).length()
+	if metres < 2.0 and G.mode == "play":   # (more in one tick is a script carrying her, not travel)
+		_way += metres
+		if _way > 20.0:
+			_tally("distance", _way)
+			_way = 0.0
 	var step := footsteps.advance(metres, dt,
 		state == "ground" and not on_slide and not holding and not dead and dodge_t <= 0.0,
 		actor is Actor and actor._move_back)
@@ -1219,11 +1238,16 @@ func _tick(dt: float) -> void:
 	if I.jump_p and not on_broom:
 		buffer = BUFFER
 	jump_held_t = jump_held_t + dt if I.jump_h else 0.0
-	var bells = G.sys("windbells") if on_broom or I.broom else null
-	if bells and on_broom:
+	var bells = G.sys("windbells") if on_broom or gliding or I.broom else null
+	if bells and (on_broom or gliding):
 		bells.catch_broom(self)
 	if I.broom:
 		toggle_broom()
+	_bite_t = maxf(0.0, _bite_t - dt)
+	if I.heal and _bite_t <= 0.0 and (state == "ground" or state == "air"):
+		var bag = G.sys("collect")
+		if bag and bag.eat():
+			_bite_t = BITE
 	match state:
 		"broom":
 			_BIN.mx = I.mx; _BIN.my = I.my; _BIN.up = I.jump_h; _BIN.down = I.down; _BIN.boost = I.sprint
@@ -1319,7 +1343,7 @@ func _step_ground_air(dt: float, I: Dictionary, pace: float) -> void:
 		if air_jumps > 0:
 			jumped = _air_jump(I)
 		elif ability("wings"):
-			_start_glide()
+			_start_glide(true)
 	if state == "air" and not jumped:
 		if not I.jump_h and vel.y > 0.0 and not jump_cut:
 			jump_cut = true
@@ -1712,10 +1736,23 @@ func _land(fall_speed: float) -> void:
 		sfx("land", clampf(fell / 15.0, 0.3, 1.0))
 		if fell > 24.0 and not was_glide:
 			take_damage(roundf((fell - 24.0) * 3.0), {"source": "fall"})
+	elif was_glide:
+		# the wings set her down: a soft knee, a ring of dust from the last beat
+		squash_v -= 0.55
+		fx("dust", pos + Vector3(0, 0.08, 0), {"power": 0.42, "scale": 0.8})
+		sfx("land", 0.3)
+		if dodge_t <= 0.0 and Vector2(vel.x, vel.z).length() < 3.0:
+			act("land_soft", {"restart": true, "next": "move"})
 
 
-func _start_glide() -> void:
+func _start_glide(asked := false) -> void:
 	if state != "air" or not stam.can():
+		return
+	# where a bell still sleeps the wind lends nothing; it says so only when she asks for the wings outright
+	var bells = G.sys("windbells")
+	if bells and bells.locked_at(pos) >= 0:
+		if asked:
+			bells.allow_mount(pos, "client.arts.wings.block")
 		return
 	set_state("glide")
 	vel.y = maxf(vel.y, -3.0)
@@ -1737,13 +1774,16 @@ func _step_glide(dt: float, I: Dictionary) -> void:
 	vel.x = Broom.damp(vel.x, sin(yaw) * fwd, 2.4, dt)
 	vel.z = Broom.damp(vel.z, cos(yaw) * fwd, 2.4, dt)
 	var lift := 0.0
+	var tail := 0.0
 	var el = G.sys("elements")
 	if not wind_landing and el and el.has_method("wind_at"):
 		var w: Vector3 = el.wind_at(pos + Vector3(0, 1, 0))
 		lift = maxf(0.0, w.y)
+		tail = w.x * sin(yaw) + w.z * cos(yaw)
 		vel.x += w.x * 0.6 * dt
 		vel.z += w.z * 0.6 * dt
 	wings_lift = Broom.damp(wings_lift, clampf(lift / 8.0, 0.0, 1.0), 3.0, dt)
+	wings_tail = Broom.damp(wings_tail, clampf(tail / 7.0, -1.0, 1.0), 4.0, dt)
 	var sink := -(GLIDE_SINK * (1.6 if I.sprint else 1.0) * (3.2 if I.down else 1.0))
 	if wind_landing and wind_bank.is_finite():
 		# Ease onto the nearest shelf in one continuous glide. Slow down before
@@ -2058,4 +2098,4 @@ func _process(dt: float) -> void:
 		if _seat_lift.w > 0.001:
 			_seat_lift.shaft = (actor as Actor).skeleton.global_transform.affine_inverse() * hx
 			_seat_drape.shaft = _seat_lift.shaft
-	PlayerProps.wings_update(_wings, dt, gliding and not wind_landing, bank, wings_lift)
+	_wings.update(dt, gliding and not wind_landing, self)

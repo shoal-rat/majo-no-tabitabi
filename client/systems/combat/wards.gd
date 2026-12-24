@@ -135,7 +135,7 @@ static func update_ward(C, e: Foe, dt: float) -> void:
 	else:
 		w.fill = minf(1.0, w.fill + dt * 1.2)
 	w.hit = maxf(0.0, w.hit - dt * 4.0)
-	var show: bool = not e.dead and not e.dormant and w.fill > 0.001
+	var show: bool = not e.dead and not e.dormant and not e.hidden and w.fill > 0.001
 	var r := maxf(e.radius * 1.5, e.height * 0.62)
 	C.fx.set_shell(w.shell, Vector3(e.pos.x, e.pos.y + e.height * 0.52, e.pos.z), r, e.height, w.fill, w.hit,
 		clampf(1.0 - w.hp / w.max, 0.0, 1.0) * 0.8, show)
@@ -266,18 +266,29 @@ static func affix_event(C, e: Foe, kind: String, args: Array) -> void:
 
 
 static func _blink(C, e: Foe) -> void:
-	if e.dead or C.time - e._blink_t < 3.5 or randf() > 0.45:
+	if e.dead or C.time - e._blink_t < 3.5 or randf() > 0.45 or C.player == null:
 		return
 	e._blink_t = C.time
-	var P = C.player
-	if P == null:
-		return
+	var at := blink_spot(C, e)
+	if not at.is_finite():
+		return                        # walled in on all sides: it stays where it is
 	C.fx.burst("summon", e.center(), {"color": Color("#c39bff"), "scale": 0.8})
-	var a := randf() * TAU
-	var r := 5.0 + randf() * 3.0
-	e.pos.x = P.pos.x + cos(a) * r
-	e.pos.z = P.pos.z + sin(a) * r
-	e.pos.y = C.ground_at(e.pos.x, e.pos.z, P.pos.y + 3.0) + (e.hover if e.fly else 0.0)
+	e.pos = at + Vector3.UP * (e.hover if e.fly else 0.0)
 	e.vel = Vector3.ZERO
 	C.fx.burst("summon", e.center(), {"color": Color("#c39bff"), "scale": 0.8})
 	C.sfx("teleport", {"pos": e.pos, "vol": 0.6})
+
+
+## Open ground 5 to 8 m from her that e can blink to: room for its body and nothing solid between the two. INF: none.
+static func blink_spot(C, e: Foe) -> Vector3:
+	var pp: Vector3 = C.player_pos()
+	for k in 8:
+		var a := randf() * TAU
+		var r := 5.0 + randf() * 3.0
+		var at := Vector3(pp.x + cos(a) * r, 0.0, pp.z + sin(a) * r)
+		at.y = C.ground_at(at.x, at.z, pp.y + 3.0)
+		if not e.fly and C.is_water(at.x, at.z):
+			continue
+		if C.encounters.room(e.def, at) and C.clear_segment(pp + Vector3.UP * 1.2, at + Vector3.UP * (e.height * 0.6 + (e.hover if e.fly else 0.0))):
+			return at
+	return Vector3.INF

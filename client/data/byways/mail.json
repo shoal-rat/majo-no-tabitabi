@@ -1,0 +1,22 @@
+[
+	{ "id": "pepin", "when": { "byway": "fog_post" } },
+	{ "id": "ottilie", "when": { "byway": { "id": "fog_post", "after_h": 20 } }, "gift": { "items": { "sun_tea": 1 } } },
+	{ "id": "lucie", "when": { "byway": { "id": "loose_pages", "after_h": 24 } }, "gift": { "items": { "gran_loaf": 1 } } },
+	{ "id": "quint", "when": { "byway": { "id": "lantern_load", "after_h": 24 } }, "gift": { "dust": 20 } },
+	{ "id": "nora", "when": { "byway": { "id": "mill_song", "after_h": 24 } }, "gift": { "dust": 20 } },
+	{ "id": "bruno", "when": { "byway": { "id": "more_sheep", "after_h": 24 } }, "gift": { "items": { "apple": 2 } } },
+	{ "id": "bakers", "when": { "byway": { "id": "two_bakers", "after_h": 24 } }, "gift": { "items": { "bread_basket": 1 } } },
+	{ "id": "vera", "when": { "byway": { "id": "walking_stones", "after_h": 24 } }, "gift": { "dust": 25 } },
+	{ "id": "cecile", "when": { "byway": { "id": "borrowed_rain", "after_h": 24 } }, "gift": { "items": { "berry": 3 } } },
+	{ "id": "lotta", "when": { "byway": { "id": "blue_tail", "after_h": 24 } }, "gift": { "items": { "button_biscuit": 1 } } },
+	{ "id": "otto", "when": { "byway": { "id": "three_sketches", "after_h": 30 } }, "gift": { "items": { "paint_nuts": 1 } } },
+	{ "id": "simon", "when": { "byway": { "id": "shy_boat", "after_h": 26 } }, "gift": { "items": { "salt_mussels": 1 } } },
+	{ "id": "ruben", "when": { "byway": { "id": "white_crown", "after_h": 28 } }, "gift": { "dust": 15 } },
+	{ "id": "etta", "when": { "byway": { "id": "hive_ledger", "after_h": 30 } }, "gift": { "dust": 15 } },
+	{ "id": "far_keeper", "when": { "byway": { "id": "good_night", "after_h": 26 } }, "gift": { "dust": 20 } },
+	{ "id": "bern", "when": { "byway": { "id": "yesterday_fish", "after_h": 32 } }, "gift": { "dust": 15 } },
+	{ "id": "tobias", "when": { "byway": { "id": "crossroad_soup", "after_h": 30 } }, "gift": { "items": { "crossroad_bowl": 1 } } },
+	{ "id": "far_bank", "when": { "byway": { "id": "tide_choir", "after_h": 28 } }, "gift": { "dust": 20 } },
+	{ "id": "ludwig", "when": { "byway": { "id": "unseen_dog", "after_h": 26 } }, "gift": { "dust": 15 } },
+	{ "id": "greta", "when": { "byway": { "id": "borrowed_sun", "after_h": 30 } }, "gift": { "items": { "sun_apple": 2 } } }
+]

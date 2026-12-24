@@ -2,8 +2,9 @@ extends Control
 ## 手记 — the journal page of the grimoire (web `src/ui/menu.js` createJournal): four sub-pages on one row
 ## (托付 quests · 见闻 lore · 元素笔记 notes · 旅途见闻 wilds) over a scrolling list, the entry's detail on the right.
 ## Quests: filter chips 全部 / 进行中 / 已了 (key F), grouped under a chapter line per episode (data/gen/episodes.json)
-## in story order, active first and main first inside; opens on the first quest still under way.
-## Keys: ← → sub-page, ↑ ↓ entry, F filter. Sources: ui.providers.journal / lore (web shapes), notes from the save
+## in story order, active first and main first inside, the byways (menu/roadside.gd) in a chapter of their own after the
+## episode under way; opens on what she follows, else on the bookmark, the first leaf.
+## Keys: ← → sub-page, ↑ ↓ entry, F filter, Enter follow, X set aside. Sources: ui.providers.journal / lore (web shapes), notes from the save
 ## (elementNotes), wilds from the wilds system (menu/wilds.gd).
 
 const T = preload("res://ui/theme/mv_tok.gd")
@@ -13,6 +14,7 @@ const K = preload("res://ui/screens/menu/kit.gd")
 const Bookmark = preload("res://ui/screens/menu/bookmark.gd")
 const Notes = preload("res://ui/screens/menu/notes.gd")
 const Wilds = preload("res://ui/screens/menu/wilds.gd")
+const Roadside = preload("res://ui/screens/menu/roadside.gd")
 
 const MODES: Array[String] = ["quests", "lore", "notes", "wilds"]
 const FILTERS: Array[String] = ["all", "active", "done"]
@@ -140,10 +142,11 @@ func show_page() -> void:
 	render()
 
 
-func render() -> void:
+## keep: the id of the entry to stay on.
+func render(keep := "") -> void:
 	if sp.is_empty():
 		return
-	var quests := K.provider(ui, "journal")
+	var quests := K.provider(ui, "journal") + (Roadside.rows() if not ui.model.sample.has("journal") else [])
 	var lore := K.provider(ui, "lore")
 	var st: Dictionary = ui.model.state()
 	sub_tabs.quests.set_text(G.t("ui.journal.quests"), str(quests.size()))
@@ -192,7 +195,7 @@ func render() -> void:
 	for q in data:
 		if heads.has(q):
 			var ch: Dictionary = heads[q]
-			K.chapter(list_box, ch.title, G.t("ui.journal.chapterCount", {"n": ch.done, "of": ch.of}), ch.done == ch.of, first)
+			K.chapter(list_box, ch.title, ch.count, ch.done == ch.of, first)
 		first = false
 		var r := K.row(list_box)
 		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -211,19 +214,35 @@ func render() -> void:
 				K.seal(r.box, G.t("ui.seal.main" if q.get("main", false) else "ui.seal.side"), not q.get("main", false)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				K.row_title(r, str(q.get("title", "")), done)
 				r.done = done
-				K.row_chip(r, G.t("ui.journal.done" if done else "ui.journal.active"), not done)
+				if Roadside.followed(q):
+					K.row_icon(r, "pin", 15.0, T.WINE)
+				K.row_chip(r, Roadside.chip(q), not done and not q.get("aside", false))
 			_:
 				K.row_icon(r, "ema", 16.0, T.INK2)
 				K.row_title(r, str(q.get("title", "")))
 		rows.append(r)
 	var start := 0
 	if mode == "quests":
+		var best := 0
 		for i in data.size():
-			if data[i].get("state") != "done":
+			var q: Dictionary = data[i]
+			var k := 3 if keep != "" and str(q.get("id", "")) == keep else 2 if Roadside.followed(q) else 1 if q.get("state") != "done" else 0
+			if k > best:
+				best = k
 				start = i
-				break
 	scroller.scroll_vertical = 0
 	nav = K.nav(rows, _detail, scroller).bind(start)
+	_show_row(rows[start])
+
+
+## A list built this frame has no heights yet: its row comes into view as soon as it has.
+func _show_row(row) -> void:
+	for i in 2:
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+	if is_instance_valid(row) and row.is_inside_tree():
+		U.reveal(scroller, row)
 
 
 ## quests after the filter, grouped by episode in story order: [{title, list, done, of}]; quests of no episode last
@@ -237,7 +256,7 @@ func _chapters(quests: Array) -> Array:
 	var eps: Array = G.data("episodes", {}).get("EPISODES", [])
 	var by_ep := {}
 	for q in quests:
-		var ek := ""
+		var ek := "road" if q.get("road", false) else ""
 		for e in eps:
 			if (e.get("quests", []) as Array).has(q.get("id", "")):
 				ek = str(e.id)
@@ -246,9 +265,18 @@ func _chapters(quests: Array) -> Array:
 			by_ep[ek] = []
 		by_ep[ek].append(q)
 	var out := []
+	var here := 0                # the byways stand after the last episode that is under way
 	for e in eps:
 		if by_ep.has(e.id):
 			_add_chapter(out, G.t(e.title) if e.get("title", "") != "" else str(e.id), by_ep[e.id])
+			if by_ep[e.id].any(func(q): return q.get("state") != "done"):
+				here = out.size()
+	if by_ep.has("road"):
+		var road := []
+		_add_chapter(road, G.t("byways.ui.section"), by_ep.road)
+		for c in road:
+			c.count = G.t("byways.ui.count", {"n": by_ep.road.filter(func(q): return q.has("byway") and q.state == "active" and not q.aside).size(), "of": G.sys("byways").MAX_ACTIVE})
+			out.insert(here, c)
 	if by_ep.has(""):
 		_add_chapter(out, G.t("ui.journal.looseChapter"), by_ep[""])
 	return out
@@ -272,7 +300,7 @@ func _add_chapter(out: Array, title: String, all: Array) -> void:
 				(fin if q.get("state") == "done" else act).append(q)
 	list = act + fin
 	if list.size():
-		out.append({"title": title, "list": list, "done": done, "of": all.size()})
+		out.append({"title": title, "list": list, "done": done, "of": all.size(), "count": G.t("ui.journal.chapterCount", {"n": done, "of": all.size()})})
 
 
 func _detail(i: int) -> void:
@@ -290,6 +318,9 @@ func _detail(i: int) -> void:
 		return
 	if mode == "wilds":
 		Wilds.detail(flow, q)
+		return
+	if q.get("road", false):
+		Roadside.detail(flow, q, _objective, _changed)
 		return
 	var v := K.det_flow(flow)
 	if mode == "lore" and q.get("id") == "c_e1_page":
@@ -316,6 +347,8 @@ func _detail(i: int) -> void:
 				for o in obs:
 					if bool(o.get("done", false)) == complete:
 						_objective(v, str(o.get("text", "")), complete)
+				if not complete:
+					Roadside.buttons(v, q, _changed)
 	else:
 		K.ghost(flow, "ema", true)
 		K.kick(v, [G.t("ui.journal.lore")])
@@ -352,6 +385,13 @@ func _objective(v: Control, text: String, done: bool) -> void:
 	K.para(h, text, "body", 15.0, T.INK3 if done else T.INK, 400, 0.0, 1.6)
 
 
+## Something about the entry she looks at is different now: the page again, on the same entry.
+func _changed() -> void:
+	var at := str(data[nav.i].get("id", "")) if nav else ""
+	render(at)
+	menu.refresh_hints()
+
+
 func _ask_clue() -> void:
 	var story = G.sys("story")
 	if not story or story.current_id() not in ["c_e1_geckos", "c_e1_greens"] or not story.layer:
@@ -384,6 +424,9 @@ func keys(inp) -> void:
 			else:
 				Bookmark.locate(menu, q.main_at if q.main_at != null else q.side_at)
 			return
+		if mode == "quests" and (inp.confirm(true) and Roadside.toggle(data[nav.i]) or inp.code_pressed("KeyX") and Roadside.set_aside(data[nav.i])):
+			_changed()
+			return
 		nav.keys(inp)
 
 
@@ -391,6 +434,9 @@ func hints() -> Array:
 	var out := [["ui.menu.hintMove", {"up": "↑", "down": "↓"}], ["ui.menu.hintSub", {"key": "← →"}]]
 	if mode == "quests":
 		out.append(["ui.journal.hintFilter", {"key": "X" if ui.input.using_pad else "F"}])
+		if Roadside.rows().size():
+			out.append(["byways.ui.hintFollow", {"key": "A" if ui.input.using_pad else "Enter"}])
+			out.append(["byways.ui.hintAside", {"key": "RS" if ui.input.using_pad else "X"}])
 	return out
 
 

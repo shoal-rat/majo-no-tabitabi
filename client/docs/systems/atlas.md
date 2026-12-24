@@ -39,7 +39,8 @@ triangles (including a dig or flood). The lower-left triangle uses the
 two edge gradients. On the other triangle add the fourth corner residual
 times `max(0, u+v-1)`. Roots extend 52 mm into the ground. Reject a height
 delta over 0.91 m from the field, steep cells, the road centre, rooms,
-the city, floodwater and authored beds. A little submerged shingle is allowed.
+the city, floodwater and authored beds, and the plots of the pedlar's wagon, the
+stone-lidded wells and the hour plates. A little submerged shingle is allowed.
 One RNG draw per cell keeps a hole from rearranging the rest of the hillside.
 
 What grows on open ground is the land's ([lands.md](lands.md)): its set of

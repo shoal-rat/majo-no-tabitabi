@@ -101,6 +101,23 @@ Events: `craft:mode {mode}`, `craft:grab`, `craft:release`, `craft:tie`, `craft:
 unpaid}`, `flora:chop {id, k}`, `flora:fell {id, pos, dir}`, `prop:broken {type, pos, quat, by}`. Listens:
 `spell:cast` (her wind on sails), `prop:broken` (remembered for the rewind).
 
+### Shared keys
+
+The thread shares its key with the paper birds, the rewind with the gathered light ([arts](arts.md)). `systems/input/split.gd`
+decides which one a press means:
+
+| {summon} / {ultimate} | on foot | on the broom |
+|---|---|---|
+| only the craft art known, or the other cannot be used now (birds already out, light not gathered) | the thread / the rewind, on the press | nothing |
+| both possible | tap = thread / rewind on release, held 0.35 s = birds / pillar | birds / pillar, on the press |
+| only the spell art known | birds / pillar, on the press | the same |
+
+`spells.key_arts(tap)` answers each tick what the key could mean; `craft.hands_free` is its part of the question. Any release
+before 0.35 s is a tap, so no press is lost. The ring at the reticle fills while the finger decides. Pad: left stick click
+and the right arm of the cross (straight-ahead flight in the saddle). Touch: the same two buttons, held; a medal on the rim
+shows the second art. Tests and touch name the art they mean (`sim_tap("thread")`, `sim_tap("summon")`) and are not split.
+Rebinding {summon} or {ultimate} moves its partner along.
+
 ### Threading a light object
 
 The reticle first honours a direct hit on a movable part. Otherwise it scores candidates within hand range by

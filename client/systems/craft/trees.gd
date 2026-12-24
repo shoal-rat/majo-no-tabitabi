@@ -286,6 +286,16 @@ func char_at(pos: Vector3) -> bool:
 	return true
 
 
+## The standing trees burnt black within r of pos get their colours back over dur seconds. Returns how many.
+func unchar(pos: Vector3, r: float, dur: float) -> int:
+	var n := 0
+	for rec: Dictionary in wrecks.values():
+		if rec.state == "char" and Vector2(rec.t.x - pos.x, rec.t.z - pos.z).length() < r:
+			restore(rec, dur)
+			n += 1
+	return n
+
+
 # ---- the world's instances ------------------------------------------------------------------------------------------
 
 func _holder(key: String) -> Node:

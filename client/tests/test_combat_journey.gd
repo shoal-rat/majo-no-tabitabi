@@ -105,13 +105,16 @@ func _numbers() -> void:
 			for k in mini(a.size(), b.size()):
 				same = same and str(a[k][0]) == str(b[k][0]) and int(a[k][1]) == int(b[k][1])
 	t.ok(same, "trial rounds = web ROUNDS")
-	t.eq(E.camps.size(), 23, "23 camps")
+	t.eq(E.camps.size(), 27, "23 camps of the web, 4 goal camps of our own")
 	t.eq(E.elites.size(), 5, "5 named elites")
 	var r = CombatEncounters.Rng.new(2207)
 	var got := "%.9f %.9f %.9f" % [r.next(), r.next(), r.next()]
 	t.eq(got, "0.402506802 0.161431329 0.462854309", "mulberry32(2207) = the web's")
-	t.eq(CombatTrials.fmt_time(30.0), g.t("ui.time.zero"), "fmtTime under a minute")
-	t.eq(CombatTrials.fmt_time(185.0), g.t("ui.time.m", {"m": 3}), "fmtTime minutes")
+	# (the web wrote whole minutes: a record of 1:03 read "1 minute" and could never be told from 1:58)
+	t.eq(CombatTrials.fmt_time(30.04), "0:30.0", "a trial's time reads like a stopwatch")
+	t.eq(CombatTrials.fmt_time(185.46), "3:05.5", "with tenths")
+	t.eq(CombatTrials.fmt_time(185.96, false), "3:05", "the running clock drops them and never runs ahead")
+	t.eq(CombatTrials.fmt_time(59.97), "1:00.0", "a carry goes into the minute")
 
 
 # ---- placement -------------------------------------------------------------------------------------------------------
@@ -307,7 +310,7 @@ func _elites() -> void:
 			any_elite = any_elite or e.elite
 		E.despawn_group(plain)
 	t.ok(not any_elite, "plain camps never roll an elite")
-	# a named elite: greymane, wolf hp ×12, three wolves with him, remembered once beaten
+	# a named elite: greymane, wolf hp ×7 (foe_roles.json NAMED: he has a move of his own now, not twelve lives), three wolves with him, remembered once beaten
 	var gm := _by_id(E.elites, "greymane")
 	E.spawn_elite(gm)
 	var boss = null
@@ -321,7 +324,7 @@ func _elites() -> void:
 	if boss == null:
 		E.despawn_group(gm)
 		return
-	t.eq(boss.max_hp, roundf(240.0 * 12.0), "greymane hp ×12")
+	t.eq(boss.max_hp, roundf(240.0 * 7.0), "greymane hp ×7")
 	t.ok(boss.elite and boss.affixes == ["pack", "frenzy"] and boss.data.get("pack_leader", false), "pack + frenzy, leads the pack")
 	t.eq(escorts, 3, "three wolves with him")
 	t.ok(gm.spawned and E.stats().elites.has("greymane"), "stats list him")

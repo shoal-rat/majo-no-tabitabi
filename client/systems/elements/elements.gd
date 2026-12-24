@@ -1190,6 +1190,13 @@ func _tree_ignite(t: Dictionary, power: float) -> void:
 	ignite(r, power)
 
 
+## Every burning tree within r of pos goes out.
+func quench_trees(pos: Vector3, r: float) -> void:
+	for t in _tree_r.values():
+		if Vector2(t.pos.x - pos.x, t.pos.z - pos.z).length() < r:
+			extinguish(t)
+
+
 func _tree_burnt(r) -> void:
 	var cr = G.sys("craft")
 	if cr and cr.has_method("char_tree"):
@@ -1462,7 +1469,7 @@ func _update_reactors(dt: float) -> void:
 	if _foe_spread_t <= 0.0:
 		_foe_spread_t = C.SPREAD_EVERY
 		for r in _foe_r.values():
-			if not r.dead and r.foe != null and is_instance_valid(r.foe) and st(r, "burning") > 0.0:
+			if not r.dead and r.foe != null and is_instance_valid(r.foe) and not r.foe.get("dead") and st(r, "burning") > 0.0:
 				r.refresh()
 				_spread_from(r)
 	_foe_gc_t -= dt

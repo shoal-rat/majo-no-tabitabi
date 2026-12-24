@@ -50,6 +50,7 @@ func _place(e: Foe, origin: Vector3, tint: Color, lane: float) -> void:
 	mi.global_position = origin
 	MvDrawParam.put(mi, "tint", tint)
 	MvDrawParam.put(mi, "lane", lane)
+	MvDrawParam.put(mi, "hollow", 0.0)
 	MvDrawParam.put(mi, "progress", 0.0)
 	mi.visible = true
 	_live.append({"mi": mi, "ref": weakref(e), "seq": e.attack_id})
@@ -66,6 +67,24 @@ func disc(C, e: Foe, at: Vector3, radius: float, tint: Color) -> void:
 			_point(C, at, dir * radius, Vector2(0.5 + 0.5 * dir.x, 0.5 + 0.5 * dir.z))
 	_grid(rows, segments)
 	_place(e, at, tint, 0.0)
+
+
+## The ground between two circles. `span`: seconds from the start of the attack until this band goes off, which may be
+## after the first blow, so that several bands can burst one after another.
+func band(C, e: Foe, at: Vector3, r0: float, r1: float, tint: Color, span: float) -> void:
+	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segments := 48
+	for j in 4:
+		for i in segments + 1:
+			var a := TAU * i / segments
+			var r := lerpf(r0, r1, j / 3.0)
+			var dir := Vector3(sin(a), 0, cos(a))
+			_point(C, at, dir * r, Vector2(0.5, 0.5) + Vector2(dir.x, dir.z) * (0.5 * r / r1))
+	_grid(3, segments)
+	_place(e, at, tint, 0.0)
+	var h := _live.back() as Dictionary
+	h["span"] = span
+	MvDrawParam.put(h.mi, "hollow", maxf(0.001, r0 / r1))
 
 
 ## A single connected route. Use the same body sweep as the charge and
@@ -128,6 +147,12 @@ func step() -> void:
 		var e: Foe = h.ref.get_ref()
 		if e == null or e.dead or e.dormant or e.attack_id != h.seq or e.atk == null:
 			_release(i)
+			continue
+		if h.has("span"):
+			if e.atk.t >= h.span:
+				_release(i)
+			else:
+				MvDrawParam.put(h.mi, "progress", e.atk.t / h.span)
 			continue
 		if e.atk.fired:
 			# As the paws pass, erase the lane behind them. The faint

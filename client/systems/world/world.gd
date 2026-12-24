@@ -5,6 +5,8 @@ extends Node
 ##
 ##   height_at(x, z) -> float        ground height (the web's heightAt on its 2 m grid; the flooded state is applied)
 ##   terrain_top_at(x, z) -> float  the higher of the LOD 0 face and height_at for stone foundations
+##   loose(x, z, r) -> Array / off(things, x, z) -> float   the field walls, fences, hedges, crops and bushes round a place,
+##                                   which have no body, and how far a point is from the nearest
 ##   ground_normal(x, z) -> Vector3
 ##   anchor(name) -> Vector3         JOURNEY_ANCHORS + world anchors (y = the topmost surface); Vector3.INF if unknown
 ##   water_level_at(x, z) -> float   sea level where the ground is below it, a rock pool's level inside it, else -INF
@@ -192,6 +194,7 @@ var bake_fixes := preload("res://systems/world/bake_fixes.gd").new()   # what is
 const Woods := preload("res://systems/world/woods.gd")
 var woods := Woods.new()
 var _fix_zones: Array = []       # data/world_fixes.json "grass_clear": paved ground the bake's clearings miss
+var _camps: Dictionary = {}      # set_grass_zone: id -> zone
 var _fit: Dictionary = {}        # proto -> "x" | "z": long props pitched to the ground along that axis (world_fixes "fit")
 var _flora_tag := -1             # colliders.json tag index of the trees' trunk cylinders
 var _anchor_fix: Dictionary = {}  # anchor name -> {x, y, z}: world_fixes "anchors", web places moved clear of a wall / tree
@@ -545,6 +548,52 @@ func terrain_top_at(x: float, z: float) -> float:
 	return bilinear + minf(u * v, (1.0 - u) * (1.0 - v)) * diagonal
 
 
+## What the bake has scattered that has no body of its own, so fit() does not see it.
+const LOOSE := ["flora_drywall", "flora_fence", "flora_hedge", "flora_haybale", "flora_wheat", "flora_hawthorn", "flora_gorse",
+	"flora_bush1", "flora_bush3", "flora_bushBerry", "flora_logMoss", "flora_log1", "flora_fallen1", "flora_stump",
+	"flora_boulder3", "flora_boulder4", "flora_boulder5"]
+
+## The ground that field walls, fences, hedges, bales, standing crops, bushes and logs take up within r metres of (x, z): for
+## each its place, its two axes and its box in them, for off(). Read from the chunk files: for putting a place up, not per frame.
+func loose(x: float, z: float, r: float) -> Array:
+	var out := []
+	for j in range(floori((z - r + HALF) / CHUNK), floori((z + r + HALF) / CHUNK) + 1):
+		for i in range(floori((x - r + HALF) / CHUNK), floori((x + r + HALF) / CHUNK) + 1):
+			var key := "%d_%d" % [i, j]
+			var fl := _use_flooded(key) and _fl_inst.has(key)
+			var row: Dictionary = _fl_inst[key] if fl else _inst.get(key, {})
+			var f: FileAccess = null
+			for b in row.get("blocks", []):
+				var box = _protos.get(b.proto, {}).get("box")
+				if not b.proto in LOOSE or not box is Dictionary:
+					continue
+				if f == null:
+					f = FileAccess.open(DIR + ("flooded/" if fl else "") + "instances/" + str(row.file), FileAccess.READ)
+				if f == null:
+					break
+				var stride := int(b.stride)
+				f.seek(int(b.offset))
+				var buf := fix_block(key, b.proto, f.get_buffer(int(b.count) * stride * 4).to_float32_array(), stride)
+				for o in range(0, buf.size(), stride):
+					var at := Vector2(buf[o + 3], buf[o + 11])
+					if absf(at.x - x) < r and absf(at.y - z) < r:
+						var u := Vector2(buf[o], buf[o + 8])
+						var v := Vector2(buf[o + 2], buf[o + 10])
+						out.append([at, u.normalized(), v.normalized(), Vector2(box.min[0], box.max[0]) * u.length(), Vector2(box.min[2], box.max[2]) * v.length()])
+	return out
+
+
+## How far (x, z) is from the nearest of them; 0 on top of one.
+static func off(things: Array, x: float, z: float) -> float:
+	var best := INF
+	for q in things:
+		var d := Vector2(x, z) - (q[0] as Vector2)
+		var u := d.dot(q[1])
+		var v := d.dot(q[2])
+		best = minf(best, Vector2(maxf(maxf(q[3].x - u, u - q[3].y), 0.0), maxf(maxf(q[4].x - v, v - q[4].y), 0.0)).length())
+	return best
+
+
 func ground_normal(x: float, z: float) -> Vector3:
 	var e := 1.0
 	return Vector3(height_at(x - e, z) - height_at(x + e, z), 2.0 * e, height_at(x, z - e) - height_at(x, z + e)).normalized()
@@ -584,6 +633,7 @@ func grass_clear_zones() -> Array:
 	if _floors.is_empty():
 		_floors = _room_floors() + _web_clearings() + _fix_zones
 	var out: Array = _floors.duplicate()
+	out.append_array(_camps.values())
 	var water = G.sys("water")
 	if water and "bodies" in water:
 		for b: Dictionary in water.bodies:
@@ -854,6 +904,15 @@ func placed_cylinders(key: String, raw: Array) -> Array:
 	if woods.ok:
 		woods.cylinders(self, key, out)
 	return out
+
+
+## A place that comes and goes (the pedlar's wagon) keeps the grass down: a zone as in grass_clear_zones(), null lifts it.
+func set_grass_zone(id: String, zone) -> void:
+	if zone == null:
+		_camps.erase(id)
+	else:
+		_camps[id] = zone
+	_grass_clear_refresh()
 
 
 func _grass_clear_refresh(_payload = null) -> void:

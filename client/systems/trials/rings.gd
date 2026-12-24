@@ -5,8 +5,10 @@ extends RefCounted
 ## the broom starts the clock. The next ring glows (the others dim to 0.15), a compass marker (layer "race") points to
 ## it, the HUD tracker shows the time every 0.1 s. Best time + best medal in state.wilds.rings[id] = {best, medal}
 ## (medal 0 gold .. 3 none); a better medal pays the difference of RING_PAY. Given up when she is off the broom > 4 s,
-## > 320 m from the next ring or > 300 s. Not right after a finish (3 s). Events race:start {id} /
-## race:finish {id, time, best, medal} | {id, time: null, aborted: true} (the web names; quests re-push their tracker).
+## > 320 m from the next ring or > 300 s. Not right after a finish (3 s). Events race:start {id, kind} /
+## race:finish {id, kind, time, best, medal} | {id, kind, time: null, aborted: true} (the web names; quests re-push their tracker).
+## A course she has a medal on has more to it (kind): "night" backwards through the lit last ring, "rival" against the letter
+## carrier, and her best run as a ghost: ring_company.gd. Their records are kept under "<id>:<kind>", with the best run's trace.
 ##
 ## The gate (web makeWitchRing): the sculpted willow hoop (sculpt ring_willow, hoop radius 3.6 m, scaled to the course
 ## radius) and a soft gold additive glow inside it (a thin core torus + a halo fading inward, vertex colours). Strength
@@ -20,10 +22,12 @@ const OFF_BROOM := 4.0
 const FAR := 320.0
 const SLOW := 300.0
 const REARM := 3.0
+const Company := preload("res://systems/trials/ring_company.gd")
 
 var T                       # the trials system
 var courses: Array = []     # [{def, rings: [{pos, normal, node, glow, pulse, active}], len}]
-var run = null              # {c, t, next, off_t}
+var run = null              # {c, kind, key, seq (its rings in the order they are flown), dir (1 | -1 against their normals), t, next, off_t}
+var company                 # ring_company.gd: the ghost, the night lights, the letter carrier
 var time := 0.0
 var _hud_t := 0.0
 var _last_end := -99.0
@@ -68,6 +72,7 @@ func build(parent: Node3D) -> void:
 		for i in range(1, pts.size()):
 			length += (pts[i] as Vector3).distance_to(pts[i - 1])
 		courses.append({"def": def, "rings": rings, "len": length})
+	company = Company.new(self)
 
 
 # ---- the gate ----------------------------------------------------------------------------------------------------------
@@ -195,22 +200,24 @@ func idle() -> void:
 	for c in courses:
 		for i in c.rings.size():
 			var r: Dictionary = c.rings[i]
-			r.node.visible = run == null and i == 0
+			r.node.visible = run == null and (i == 0 or i == c.rings.size() - 1 and company.lit(c))
 			_set_active(r, true)
 
 
 func start() -> void:
 	if run != null:
 		finish(false, "far")
+	if company:
+		company.reset()
 	idle()
 	_prev = Vector3.INF
 
 
-func crossed(r: Dictionary, from: Vector3, to: Vector3, radius: float) -> bool:
+func crossed(r: Dictionary, from: Vector3, to: Vector3, radius: float, dir := 1.0) -> bool:
 	var rp: Vector3 = r.pos
 	if to.distance_to(rp) < radius * 0.9:
 		return true
-	var n: Vector3 = r.normal
+	var n: Vector3 = r.normal * dir
 	var d0: float = (from - rp).dot(n)
 	var d1: float = (to - rp).dot(n)
 	if d0 > 0.0 or d1 < 0.0:
@@ -219,23 +226,38 @@ func crossed(r: Dictionary, from: Vector3, to: Vector3, radius: float) -> bool:
 	return from.lerp(to, f).distance_to(rp) < radius * 1.2
 
 
-func begin(c: Dictionary) -> void:
-	run = {"c": c, "t": 0.0, "next": 1, "off_t": 0.0}
-	for i in c.rings.size():
-		c.rings[i].node.visible = true
-		_set_active(c.rings[i], i == 1)
+func _entered(c: Dictionary, r: Dictionary, p: Vector3, dir: float) -> bool:
+	return absf(p.x - r.pos.x) < 30.0 and absf(p.z - r.pos.z) < 30.0 and crossed(r, _prev, p, float(c.def.radius), dir)
+
+
+func begin(c: Dictionary, kind := "") -> void:
+	var seq: Array = c.rings
+	if kind == "night":
+		seq = c.rings.duplicate()
+		seq.reverse()
+	run = {"c": c, "kind": kind, "key": str(c.def.id) + (":" + kind if kind != "" else ""), "seq": seq, "dir": -1.0 if kind == "night" else 1.0,
+		"t": 0.0, "next": 1, "off_t": 0.0}
+	for i in seq.size():
+		seq[i].node.visible = true
+		_set_active(seq[i], i == 1)
 	for o in courses:
 		if o != c:
 			for r in o.rings:
 				r.node.visible = false
-	var r0: Dictionary = c.rings[0]
+	var r0: Dictionary = seq[0]
 	_pass_pulse(r0)
 	T.sfx("race_ring", {"pos": r0.pos})
 	T.sfx("whoosh", {"vol": 0.6})
-	T.toast(T.tt("toast.ringStart", {"name": T.tt("ring." + str(c.def.id))}), {"icon": "flag", "dur": 2.6})
-	G.emit("race:start", {"id": str(c.def.id)})
+	T.toast(T.tt("toast.ringStart", {"name": _name(str(c.def.id), kind)}), {"icon": "flag", "dur": 2.6})
+	company.begin(run)
+	G.emit("race:start", {"id": str(c.def.id), "kind": kind})
 	_marker()
 	_hud()
+
+
+static func _name(id: String, kind: String) -> String:
+	var s := G.t("gameplay.wilds.ring." + id)
+	return s if kind == "" else G.t("byways.rings." + kind, {"name": s})
 
 
 func _marker() -> void:
@@ -245,7 +267,7 @@ func _marker() -> void:
 	if run == null:
 		ui.set_markers([], "race")
 		return
-	var rings: Array = run.c.rings
+	var rings: Array = run.seq
 	if run.next < rings.size():
 		var r: Dictionary = rings[run.next]
 		ui.set_markers([{"id": "ring_next", "pos": r.pos, "icon": "race", "color": "#ffd27a", "kind": "quest",
@@ -259,17 +281,17 @@ func _hud() -> void:
 	var c: Dictionary = run.c
 	var n: int = run.next
 	var mx: int = c.rings.size() - 1
-	var r = rec(str(c.def.id))
+	var r = rec(run.key)
 	var best = r.get("best") if r else null
 	var obj: String = T.tt("ringHud", {"n": n - 1, "max": mx, "t": "%.1f" % run.t})
 	if best is float or best is int:
 		obj += T.tt("ringBest", {"t": "%.1f" % float(best)})
-	ui.set_tracker({"title": T.tt("ring." + str(c.def.id)), "objective": obj, "progress": float(n - 1) / mx})
+	ui.set_tracker({"title": _name(str(c.def.id), run.kind), "objective": obj, "progress": float(n - 1) / mx})
 
 
 func pass_ring() -> void:
 	var c: Dictionary = run.c
-	var r: Dictionary = c.rings[run.next]
+	var r: Dictionary = run.seq[run.next]
 	_pass_pulse(r)
 	_set_active(r, false)
 	var fx = G.sys("fx")
@@ -280,8 +302,8 @@ func pass_ring() -> void:
 	if cam and cam.has_method("fov_kick"):
 		cam.fov_kick(0.2)
 	run.next += 1
-	if run.next < c.rings.size():
-		_set_active(c.rings[run.next], true)
+	if run.next < run.seq.size():
+		_set_active(run.seq[run.next], true)
 		_marker()
 		_hud()
 	else:
@@ -298,25 +320,37 @@ func finish(ok: bool, reason := "far"):
 	if ui:
 		ui.set_tracker({})
 		ui.set_markers([], "race")
+	company.end(R)
 	idle()
 	var id := str(R.c.def.id)
 	if not ok:
 		T.toast(T.tt("toast.ringLost." + reason), {"icon": "flag", "dur": 3.0})
-		G.emit("race:finish", {"id": id, "time": null, "aborted": true})
+		G.emit("race:finish", {"id": id, "kind": R.kind, "time": null, "aborted": true})
 		_refresh_quests()
 		return null
 	var tm := roundf(float(R.t) * 100.0) / 100.0
-	var md: Array = R.c.def.medals
+	var md: Array = R.c.def.medals.map(func(x): return float(x) * company.slack(R.kind))
 	var tier := 0 if tm <= float(md[0]) else (1 if tm <= float(md[1]) else (2 if tm <= float(md[2]) else 3))
+	if R.kind == "rival":
+		tier = 3 if company.ahead else 0      # a race has a first and a second, no times
 	var w = T.wstate()
-	var prev = rec(id)
+	var prev = rec(R.key)
 	var had := int(prev.get("medal", 3)) if prev and (prev.get("medal") is float or prev.get("medal") is int) else 3
 	var prev_best = prev.get("best") if prev else null
 	var best := minf(float(prev_best), tm) if (prev_best is float or prev_best is int) else tm
 	if w:
-		w["rings"][id] = {"best": best, "medal": float(mini(had, tier))}
+		w["rings"][R.key] = {"best": best, "medal": float(mini(had, tier))}
+		if R.kind != "rival":
+			var kept: Dictionary = company.trace() if best == tm else (prev if prev else {})
+			for k in ["trace", "dt"]:
+				if kept.has(k):
+					w["rings"][R.key][k] = kept[k]
 	var dust := 0
-	if tier < had:
+	var B = G.sys("byways")
+	if R.kind != "":
+		if B:
+			B.jobs.pay("ring_%s_%s" % [id, R.kind], 0, false, tier < 3)
+	elif tier < had:
 		var pay: Dictionary = T.wd().get("RING_PAY", {})
 		var tab := [int(pay.get("gold", 100)), int(pay.get("silver", 60)), int(pay.get("bronze", 35)), 0]
 		dust = tab[tier] - tab[had]
@@ -324,11 +358,15 @@ func finish(ok: bool, reason := "far"):
 		T.pay({"dust": dust}, T.player_pos() + Vector3(0, 1.2, 0))
 	var medal = MEDALS[tier] if tier < 3 else null
 	var line: String = T.tt("toast.ringDone", {"t": "%.1f" % tm, "medal": T.tt("medal." + (medal if medal else "none"))})
+	if R.kind == "rival":
+		line = G.t("byways.rings." + ("lost" if company.ahead else "won"), {"t": "%.1f" % tm})
 	if prev_best != null and tm < float(prev_best):
 		line += T.tt("toast.ringRecord")
 	T.toast(line, {"icon": "flag", "dur": 5.0})
+	if R.kind == "" and had == 3 and tier < 3:
+		T.toast(G.t("byways.rings.more"), {"icon": "flag", "dur": 7.0})
 	T.sfx("levelup" if medal else "ui_chime")
-	G.emit("race:finish", {"id": id, "time": tm, "best": best, "medal": medal})
+	G.emit("race:finish", {"id": id, "kind": R.kind, "time": tm, "best": best, "medal": medal})
 	T.markers_dirty = true
 	_refresh_quests()
 	return {"time": tm, "best": best, "medal": medal}
@@ -357,21 +395,23 @@ func update(dt: float, playing: bool) -> void:
 		_prev = p
 		if not playing:
 			return
+	company.update(dt, p)
 	if run == null:
-		# the first ring starts the course (on the broom, not right after a finish)
+		# the first ring starts the course (on the broom, not right after a finish), at night the last one starts it backwards
 		if P.on_broom and time - _last_end > REARM:
 			for c in courses:
-				var r: Dictionary = c.rings[0]
-				if absf(p.x - r.pos.x) > 30.0 or absf(p.z - r.pos.z) > 30.0:
-					continue
-				if crossed(r, _prev, p, float(c.def.radius)):
-					begin(c)
+				if _entered(c, c.rings[0], p, 1.0):
+					begin(c, "rival" if company.asked == str(c.def.id) else "")
+				elif company.lit(c) and _entered(c, c.rings.back(), p, -1.0):
+					begin(c, "night")
+				if run != null:
 					break
 		_prev = p
 		return
 	run.t += dt
-	var rings: Array = run.c.rings
-	if run.next < rings.size() and crossed(rings[run.next], _prev, p, float(run.c.def.radius)):
+	company.fly(run, p, dt)
+	var rings: Array = run.seq
+	if run.next < rings.size() and crossed(rings[run.next], _prev, p, float(run.c.def.radius), run.dir):
 		pass_ring()
 	_prev = p
 	if run == null:
@@ -410,6 +450,17 @@ func journal() -> Array:
 		out.append({"id": id, "name": T.tt("ring." + id), "from": T.lm_name(str(c.def.start)),
 			"best": r.get("best") if r else null, "medal": MEDALS[int(m)] if (m is float or m is int) and int(m) < 3 else null,
 			"len": roundi(float(c.len)), "medals": c.def.medals})
+		for kind in ["night", "rival"]:
+			var v = rec(id + ":" + kind)
+			if v == null:
+				continue
+			var won := int(v.medal) < 3
+			var row := {"id": id + ":" + kind, "name": _name(id, kind), "from": T.lm_name(str(c.def.start)), "best": v.get("best"),
+				"medal": MEDALS[int(v.medal)] if won else null, "len": roundi(float(c.len)),
+				"medals": c.def.medals.map(func(x): return snappedf(float(x) * company.slack(kind), 0.1))}
+			if kind == "rival":        # a first and a second, no medals
+				row.merge({"medals": [], "word": G.t("byways.rings.row." + ("won" if won else "lost"), {"t": "%.1f" % float(v.best)})}, true)
+			out.append(row)
 	return out
 
 
@@ -418,7 +469,7 @@ func running() -> String:
 
 
 func next_ring():
-	return run.c.rings[run.next] if run != null and run.next < run.c.rings.size() else null
+	return run.seq[run.next] if run != null and run.next < run.seq.size() else null
 
 
 func ring(id: String, i: int):

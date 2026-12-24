@@ -49,7 +49,7 @@ static func install(T: Dictionary) -> void:
 		"mult": {"fire": 1.3}, "clips": {"idle": "Idle", "move": "Walk", "run": "Gallop", "attack": "Attack_Headbutt", "kick": "Attack_Kick",
 			"hit": "Idle_HitReact_Left", "death": "Death", "leap": "Gallop_Jump"},
 		"on_spawn": func(e): CombatWards.add_ward(C, e, "ice", roundf(e.max_hp * 0.5), {"regen": 14.0}),
-		"think": func(e, dt): stag_think(e, dt)}
+		"think": func(e, dt): stag_think(e, dt), "on_crash": func(e): CombatTricks.crashed(e)}
 	T["embersnake"] = {"asset": "sculpt_embersnake", "scale": 0.82, "material": "flesh", "hp": 470, "radius": 0.8, "height": 2.3,
 		"speed": 2.8, "sight": 16, "immune": ["burning", "fire"], "drops": {"stardust": [6, 9], "heart": 0.4}, "poise": 185,
 		"stagger_t": 1.5, "mult": {"water": 1.3, "ice": 1.2},
@@ -62,8 +62,11 @@ static func install(T: Dictionary) -> void:
 
 static func paper_think(e: Foe, dt: float) -> void:
 	var lv = e.parts.get("leaves")
-	if lv is Node3D:
-		lv.rotation.x = sin(C.time * (9.0 if e.atk != null else 4.0) + e.id) * 0.25
+	if lv is Array:
+		# the three leaves open and close about the spine; quicker when it is about to strike
+		var beat := sin(C.time * (13.0 if e.atk != null else 5.0) + e.id)
+		for i in lv.size():
+			lv[i].rotation.y = (i - 1) * 0.62 + (0.30 if i != 1 else 0.10) * beat
 	if CombatTypes.front(e, dt) != "fight":
 		return
 	var P = C.player
@@ -326,7 +329,8 @@ static func wolf_think(e: Foe, dt: float) -> void:
 			CombatTypes.circle(e, 7.0, sp * 0.45, dt, 1.0 if (int(floor(C.time / 3.0)) + e.id) % 2 else -1.0)
 	else:
 		var side := 1.0 if rank % 2 else -1.0
-		var ang := fy + PI + side * (0.75 + 0.25 * (rank >> 1))
+		# after a howl they come straight from behind
+		var ang := fy + PI + side * (0.28 if CombatTricks.quick(e) else 0.75 + 0.25 * (rank >> 1))
 		CombatTypes.go_toward(e, P.pos.x + sin(ang) * 6.5, P.pos.z + cos(ang) * 6.5, sp * (1.0 if d > 14.0 else 0.85), dt, 0.8)
 		e.face(P.pos.x, P.pos.z, dt, 6.0)
 	CombatTypes.anim(e, e.move.length_squared() > 0.2, true)
@@ -348,7 +352,7 @@ static func wolf_damaged(e: Foe, _n: float, info: Dictionary) -> void:
 		C.sfx("growl", {"pos": e.pos, "pitch": 0.6, "vol": 1.0})
 		for i in 2:
 			var a := randf() * TAU
-			var w: Foe = C.spawn("wolf", Vector3(e.pos.x + cos(a) * 18.0, NAN, e.pos.z + sin(a) * 18.0), {"aggro": true, "camp": e.camp})
+			var w: Foe = C.spawn("wolf", C.encounters.place("wolf", e.pos.x + cos(a) * 18.0, e.pos.z + sin(a) * 18.0), {"aggro": true, "camp": e.camp})
 			if w:
 				w.encounter = e.encounter
 
@@ -595,7 +599,8 @@ static func stag_think(e: Foe, dt: float) -> void:
 		return
 	var d := CombatTypes.dist_p(e)
 	e.cd -= CombatTypes.haste_dt(e, dt)
-	if e.cd <= 0.0 and d > 6.0 and d < 20.0 and randf() < 0.6:
+	if e.cd <= 0.0 and d > 6.0 and d < 20.0 and (D.get("charge_next", false) or randf() < 0.6):
+		D["charge_next"] = false
 		stag_charge(e)
 		return
 	if e.cd <= 0.0 and d < 6.5:
