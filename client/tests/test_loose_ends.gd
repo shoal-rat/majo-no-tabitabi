@@ -25,6 +25,7 @@ func run(t_) -> void:
 	_trees()
 	_dial()
 	_cairn()
+	_sea()
 	g.mode = mode
 	P.teleport(home)
 
@@ -116,6 +117,24 @@ func _cairn() -> void:
 
 
 ## Behind the title the ground is laid over many frames: the sea waits for it.
+func _sea() -> void:
+	var water = g.sys("water")
+	var world = g.sys("world")
+	var tex = world._data_tex
+	var booted: bool = g.booted_ok
+	world._data_tex = null
+	g.booted_ok = false
+	water._build_flow()
+	t.ok(g.booted.is_connected(water._build_flow), "no ground yet: the sea asks again when all of it stands")
+	world._data_tex = tex
+	g.booted_ok = booted
+	if g.booted.is_connected(water._build_flow):
+		g.booted.disconnect(water._build_flow)
+	water.mat.set_shader_parameter("data_tex", null)
+	water._build_flow()
+	t.ok(water.mat.get_shader_parameter("data_tex") == tex and tex != null, "then it knows how deep it is")
+
+
 ## Paved ground stays bare while she walks: the rings that hold nothing are not drawn, at any step.
 ## The wool is laid out for every new flock (a second journey bakes them again).
 ## Rain on its way has no badge on the map, only its name.
