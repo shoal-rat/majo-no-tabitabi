@@ -368,7 +368,7 @@ func _ring(heads := "PCB", r := 0.095, head_r := 0.034, grey := false) -> ArrayM
 		var along := Vector3(out.z, 0, -out.x)
 		var s := 1.0 if i % 2 else -1.0
 		var d := (along * 0.75 + out * 0.65 * s + U * (0.30 + 0.25 * sin(i * 2.1))).normalized()
-		frond(out * r + U * 0.003, d * head_r * (1.25 + 0.25 * sin(i * 3.7)), head_r * 0.30, BLADE if i % 2 else STALK, 0.12, U)
+		frond(out * r + U * 0.003, d * head_r * (1.55 + 0.30 * sin(i * 3.7)), head_r * 0.40, BLADE if i % 2 else STALK, 0.12, U)
 	for i in n:
 		var a := TAU * i / n + 0.05 * sin(i * 4.3)
 		var out := radial(a)

@@ -18,6 +18,7 @@ const PLAYED := ["girl", "stopped", "contraband", "inn", "dawnGate", "field", "p
 const GREY_TINT := ["grey", "field", "rain"]
 const BOUQUET_STEPS := ["crown", "stopped", "contraband"]
 const FlowerSea = preload("res://systems/look/flower_sea.gd")
+const Posy := preload("res://systems/story/kit/posy.gd")
 const SEA_HEADS := "flowerSea:heads"
 const SEA_STEMS := "flowerSea:stems"
 const BLACK := Color(0, 0, 0)
@@ -1078,27 +1079,8 @@ func _build() -> void:
 
 ## Her flowers wrapped in the girl's shawl, knotted at the stems (held against the chest).
 func _make_bouquet() -> Node3D:
-	var g := Node3D.new()
-	g.name = "bouquet"
-	var shawl := CylinderMesh.new()
-	shawl.top_radius = 0.15
-	shawl.bottom_radius = 0.06
-	shawl.height = 0.34
-	shawl.radial_segments = 10
-	shawl.rings = 1
-	_mesh(g, shawl, _mat(0xeae4d0, "cloth"))
-	_mesh(g, _sphere, _mat(0xc85a5e, "cloth"), Vector3(0, -0.16, 0), Vector3(0.07, 0.05, 0.07))
-	var petal := [0xd8303a, 0x4f6fd0, 0xf0c43a]
-	for i in 17:
-		var a := i * 2.39996
-		var r := 0.04 + 0.1 * sqrt(i / 17.0)
-		var x := cos(a) * r
-		var z := sin(a) * r
-		var y := 0.2 + 0.07 * (1.0 - r / 0.14)
-		_mesh(g, _cyl, _mat(0x5d8a3e, "paint"), Vector3(x * 0.8, y - 0.06, z * 0.8), Vector3(0.007, 0.12, 0.007))
-		_mesh(g, _sphere, _mat(petal[i % 3], "paint"), Vector3(x, y, z), Vector3(0.045, 0.028, 0.045))
+	var g := Posy.stand(_root, Posy.bouquet(), "bouquet")
 	g.visible = false
-	_root.add_child(g)
 	return g
 
 

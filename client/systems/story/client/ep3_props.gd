@@ -217,25 +217,3 @@ func curtain(parent: Node3D, w: float, h: float, strands: int, hex: int, hex2: i
 		var o := mesh(pivot, box, m1 if i % 2 else m2, Vector3(0, -len * 0.5, fmod(i * 0.11, 0.2) - 0.1), Vector3(w / strands * 1.25, len, 0.05))
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return g
-
-
-## A ring of flowers on a twisted green stem (the crown, the wreath): a detached Node3D to attach to a bone.
-## heads: [hex] cycled round the ring; r m; n heads.
-func ring(heads: Array, r: float, n: int, stem := 0x4f7a3a, head_r := 0.035) -> Node3D:
-	ensure()
-	var o := Node3D.new()
-	o.name = "e3_ring"
-	var sm := mat(stem, "paint")
-	for k in 16:
-		var a := TAU * k / 16.0
-		mesh(o, sphere, sm, Vector3(cos(a) * r, sin(a * 3.0) * 0.006, sin(a) * r), Vector3(0.022, 0.016, 0.022))
-	for k in n:
-		var a := TAU * (k + 0.5) / n
-		var hm := mat(int(heads[k % heads.size()]), "paint")
-		var c := Vector3(cos(a) * r, 0.012, sin(a) * r)
-		mesh(o, sphere, hm, c, Vector3(head_r, head_r * 0.6, head_r))
-		mesh(o, sphere, mat(0xf3d36a, "paint"), c + Vector3(0, head_r * 0.45, 0), Vector3.ONE * head_r * 0.35)
-	for c in o.get_children():
-		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return o
-

@@ -4,6 +4,7 @@ extends "res://systems/world/atelier_mesh.gd"
 ## painted into the corners (COLOR). Every point also knows which way "out" is (CUSTOM0), so that the ink line
 ## (render/prop_ink.gdshader) follows the free edge of a petal or a page as well as the outline of a solid piece.
 ##   var k := Handwork.new() · k.sheet(…) · k.put(parent, "Name") → MeshInstance3D      one surface: its paint and its ink
+##   (parent null: for a hand or a head, Actor.attach() hangs it there)
 ## Models are built once on the main thread; share the mesh (build()) and stand() it as often as it is needed.
 
 const INK := preload("res://render/prop_ink.gdshader")
@@ -52,7 +53,8 @@ static func stand(parent: Node3D, mesh: Mesh, title: String, inked := true) -> M
 	o.material_override = paint()
 	if inked:
 		o.material_overlay = ink()
-	parent.add_child(o)
+	if parent:
+		parent.add_child(o)
 	return o
 
 
