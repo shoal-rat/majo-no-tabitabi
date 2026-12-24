@@ -2,18 +2,25 @@ extends RefCounted
 ## Lays the pieces of house_kit.gd on the houses and joins them into a few still meshes, so that a square of the town is
 ## one draw with its own cull box and range and no two houses need share a piece. The layers: the roofs; what people keep
 ## outside (balconies, washing, signs, things by the walls); the trim round the windows; the fine parts of all three,
-## leaves and slats, which only show near by; and the shadow of the first two, in a tenth of their triangles.
-## Where they go: data/city_parts.json and data/village_parts.json (tools/world/city_parts.py and village_parts.py, tested
-## there by rays against the bake) and, for the City's windows, the recipes of facades.gd. A worker thread builds the arrays, prepare() hangs up a few meshes a frame.
+## leaves and slats, which only show near by; the shadow of the first two, in a tenth of their triangles; and the roofs from
+## over the way (Crest: their large faces, which take over ACROSS metres off).
+## A square is there only while the camera is within its range and AHEAD: what one sees to 24 m need not fill the memory
+## for a whole town.
+## Where the pieces go: data/city_parts.json and data/village_parts.json (tools/world/city_parts.py and village_parts.py,
+## tested there by rays against the bake) and, for the City's windows, the recipes of facades.gd. A worker thread sorts them
+## into squares and builds the arrays, the nearest first; prepare() hangs up a few meshes a frame.
 ## See docs/systems/districts.md "City fronts".
 const DATA := ["res://data/city_parts.json", "res://data/village_parts.json"]
 const Kit := preload("res://systems/world/house_kit.gd")
-const SQUARES := [2, 8, 10, 10, 4]  # to a side of a chunk, by layer
-const NAMES := ["Roofline", "Lived", "Trim", "Fine", "Shade"]
-const BITE := 20000                 # triangles hung up in one frame
+const SQUARES := [4, 8, 10, 10, 4, 4]  # to a side of a chunk, by layer
+const NAMES := ["Roofline", "Lived", "Trim", "Fine", "Shade", "Crest"]
+const BITE := 20000                 # triangles hung up in one frame, and about as many built in one task
+const AHEAD := 56.0                 # metres beyond its range at which a square is built; twice as far off it goes again
+const STEP := 4.0                   # metres the camera moves before the squares of a chunk are looked at again
 const ROW := 7                      # x, y, z, yaw, measure, roof pigment 0xRRGGBB, seed 0 .. 255
 const DRY := 1 << 17                # left out of the water's mirror
-enum {ROOF, LIFE, TRIM, FINE, SHADE}
+enum {ROOF, LIFE, TRIM, FINE, SHADE, CREST}
+const PART := [0, 0, 0, 1, 2, 3]    # which part of a piece (house_kit.gd take()) a layer shows
 ## Piece in the data -> [layer, variants, step the measure is rounded to]
 const PIECES := {
 	"stack": [ROOF, 3, 0.35], "dormer": [ROOF, 12, 0.1], "finial": [ROOF, 6, 0.0], "vane": [ROOF, 4, 0.0], "mast": [ROOF, 4, 0.0],
@@ -33,19 +40,36 @@ const SOLID := {"crates": [Vector3(1.30, 0.86, 0.56), Vector3(0.02, 0.43, 0.36)]
 const TOWER := 1.22                  # radius of a stair tower: a round pillar, 3 m higher than its measure
 ## Balcony sets that fill the floor: nobody else stands or lands there.
 const FULL := ["bal_linen", "bal_parlour", "bal_herbs", "bal_witch"]
-## Metres at which each layer goes, by tier. 0: not built.
-const REACH := {"low": [180.0, 0.0, 0.0, 0.0, 0.0], "med": [240.0, 60.0, 32.0, 18.0, 80.0], "high": [300.0, 74.0, 40.0, 24.0, 130.0],
-	"ultra": [600.0, 150.0, 80.0, 46.0, 180.0]}
+## Metres at which each layer goes, by tier; the Crest begins where the Roofline ends. 0: not built.
+const REACH := {"low": [40.0, 0.0, 0.0, 0.0, 0.0, 180.0], "med": [50.0, 60.0, 32.0, 18.0, 80.0, 240.0],
+	"high": [64.0, 74.0, 40.0, 24.0, 130.0, 300.0], "ultra": [110.0, 150.0, 80.0, 46.0, 180.0, 600.0]}
 
 var towers: Dictionary = {}         # house of data/city_houses.json -> where a stair tower stands along its back
 var piers: Dictionary = {}          # house -> its faces with a buttress at either end
 var _rows: Dictionary = {}
 var _hash: Dictionary = {}
-var _cache: Dictionary = {}         # piece, variant, measure -> arrays; the worker's own
-var _jobs: Array[Dictionary] = []
+var _cache: Dictionary = {}         # piece, variant, measure -> its parts and their boxes; the worker's own
+var _lots: Array[Dictionary] = []   # what hangs under one node: its pieces, the squares they lie in, where the camera was last
+var _made: Array[Array] = []        # meshes on their way from the worker: [lot, square, arrays, lamps, their sizes]
+var _task := -1
+var _turn := 0
 var _reach: Array = []
 var _slab: Array = []
 var _full: Dictionary = {}          # the middles of the FULL balconies by the metre
+
+
+## A square of one layer: its pieces (numbers in the lot's put), their box in the world, its mesh while it is up.
+class Square:
+	var layer := 0
+	var put := PackedInt32Array()
+	var tris := 0
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	var node: MeshInstance3D
+
+	func hold(box: AABB) -> void:
+		lo = lo.min(box.position)
+		hi = hi.max(box.end)
 
 
 ## Arrays that grow piece by piece.
@@ -124,7 +148,7 @@ func hang(local: Node3D, rows: Dictionary, fittings: Array, origin: Vector3, mat
 	if _reach.is_empty():
 		_reach = REACH.get(str(G.quality.get("name")), REACH.high)
 	_solids(local, rows, origin)
-	_jobs.append({"local": local, "rows": rows, "fit": fittings, "origin": origin, "material": material, "task": -1, "out": []})
+	_lots.append({"local": local, "rows": rows, "fit": fittings, "origin": origin, "material": material, "put": [], "squares": [], "eye": Vector3.INF, "sorted": false})
 
 
 ## Whether somebody's furniture takes the floor round a point of a balcony.
@@ -145,84 +169,215 @@ func lived_in(at: Vector3) -> bool:
 	return false
 
 
-## Each frame: start the next chunk, hang up what is built. all: finish everything now.
-func prepare(all := false) -> void:
+## Each frame: hang up what is built, then the next squares the camera has come near to. all: everything within reach of
+## `at` (or of the camera) now.
+func prepare(all := false, at := Vector3.INF) -> void:
+	if _task >= 0:
+		if not all and not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 	var left := BITE
-	while not _jobs.is_empty() and (all or left > 0):
-		var job := _jobs[0]
-		if int(job.task) < 0 and not job.has("done"):
-			job.task = WorkerThreadPool.add_task(_build.bind(job), false, "house parts")
-		if not job.has("done"):
-			if not all and not WorkerThreadPool.is_task_completed(job.task):
+	while not _made.is_empty() and (all or left > 0):
+		left -= _hang(_made.pop_front())
+	if _lots.is_empty() or not _made.is_empty():
+		return
+	for i in range(_lots.size() - 1, -1, -1):
+		if not is_instance_valid(_lots[i].local):
+			_lots.remove_at(i)
+	var eye := at
+	if not at.is_finite():
+		if not G.camera:
+			return
+		eye = G.camera.global_position
+	for k in _lots.size():
+		_turn = (_turn + 1) % _lots.size()
+		var lot := _lots[_turn]
+		if not lot.sorted:
+			lot.sorted = true
+			if not all:
+				_task = WorkerThreadPool.add_task(_sort.bind(lot), false, "house parts")
 				return
-			WorkerThreadPool.wait_for_task_completion(job.task)
-			job.done = true
-		if job.out.is_empty() or not is_instance_valid(job.local):
-			_jobs.pop_front()
+			_sort(lot)
+		if eye.distance_squared_to(lot.eye) < STEP * STEP:
 			continue
-		var next: Array = job.out.pop_back()
-		_hang(job, next)
-		left -= maxi(1500, next[2][Mesh.ARRAY_INDEX].size() / 3)
+		var due := _due(lot, eye)
+		lot.eye = eye if all or due.is_empty() else Vector3.INF
+		if all:
+			_build(lot, due)
+			while not _made.is_empty():
+				_hang(_made.pop_front())
+			continue
+		if not due.is_empty():
+			var some: Array[Square] = []
+			for q in due:
+				some.append(q)
+				left -= q.tris
+				if left <= 0:
+					break
+			_task = WorkerThreadPool.add_task(_build.bind(lot, some), false, "house parts")
+		return                                      # one lot a frame
 
 
-func _hang(job: Dictionary, piece: Array) -> void:
-	var layer: int = piece[0]
+## The squares of a lot that are not up and should be, the nearest first. Those left far behind go.
+func _due(lot: Dictionary, eye: Vector3) -> Array[Square]:
+	var out: Array[Square] = []
+	var way := {}
+	for q: Square in lot.squares:
+		var d: float = eye.distance_to(eye.clamp(q.lo, q.hi)) - _reach[q.layer]
+		if q.node == null:
+			if d < AHEAD:
+				way[q] = d
+				out.append(q)
+		elif d > 2.0 * AHEAD:
+			q.node.queue_free()
+			q.node = null
+	if out.size() > 1:
+		out.sort_custom(func(a: Square, b: Square): return way[a] < way[b])
+	return out
+
+
+## How many chunks still wait for squares within the camera's reach.
+func pending() -> int:
+	if _task >= 0:
+		return 1
+	var n := _made.size()
+	if G.camera:
+		for lot in _lots:
+			n += int(not lot.sorted or not (lot.eye as Vector3).is_finite())
+	return n
+
+
+## Hang up one square; gives its triangles.
+func _hang(made: Array) -> int:
+	var lot: Dictionary = made[0]
+	var q: Square = made[1]
+	if not is_instance_valid(lot.local):
+		return 0
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, piece[2])
-	if not piece[3].is_empty():
-		mesh.set_meta("lamps", piece[3])       # systems/world/lamps.gd casts their light
-		mesh.set_meta("lamp_sizes", piece[4])
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[2])
+	if not made[3].is_empty():
+		mesh.set_meta("lamps", made[3])        # systems/world/lamps.gd casts their light
+		mesh.set_meta("lamp_sizes", made[4])
 	var node := MeshInstance3D.new()
-	node.name = "%s_%d" % [NAMES[layer], piece[1]]
+	node.name = "%s_%d" % [NAMES[q.layer], (lot.squares as Array).find(q)]
 	node.mesh = mesh
-	node.material_override = job.material
+	node.custom_aabb = AABB(q.lo - lot.origin, q.hi - q.lo)
+	node.material_override = lot.material
 	node.extra_cull_margin = 0.4
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if layer == SHADE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = _reach[layer] + 0.5 * mesh.get_aabb().size.length()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q.layer == SHADE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var half := 0.5 * q.lo.distance_to(q.hi)
+	node.visibility_range_end = _reach[q.layer] + half
 	node.visibility_range_end_margin = 10.0
+	if q.layer == CREST:
+		node.visibility_range_begin = _reach[ROOF] + half
+		node.visibility_range_begin_margin = 10.0
 	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	if layer != ROOF:
+	if q.layer == SHADE:
+		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	if not q.layer in [ROOF, CREST]:
 		node.layers = DRY
-	(job.local as Node3D).add_child(node)
+	(lot.local as Node3D).add_child(node)
+	q.node = node
+	return maxi(1500, q.tris)
 
 
-func _build(job: Dictionary) -> void:
-	var heaps := {}
+## On the worker: which pieces lie in which square of each layer.
+func _sort(lot: Dictionary) -> void:
 	var kit := Kit.new()
-	for piece: String in job.rows:
+	var by := {}
+	for piece: String in lot.rows:
 		if not PIECES.has(piece):
 			continue
 		var spec: Array = PIECES[piece]
 		if _reach[spec[0]] == 0.0:
 			continue
-		var v = job.rows[piece]                         # numbers from a file or packed ones
+		var v = lot.rows[piece]                         # numbers from a file or packed ones
 		for k in range(0, v.size(), ROW):
-			var at := Vector3(v[k], v[k + 1], v[k + 2]) - (job.origin as Vector3)
 			var m := snappedf(v[k + 4], spec[2]) if float(spec[2]) > 0.0 else 0.0
-			var which := int(v[k + 6]) % int(spec[1])
-			var id := "%s %d %.2f" % [piece, which, m]
-			if not _cache.has(id):
-				_cache[id] = kit.make(piece, which, m)
 			var pig := int(v[k + 5])
-			_lay(heaps, spec[0], _cache[id], Transform3D(Basis(Vector3.UP, v[k + 3]), at),
+			_put(lot, by, spec[0], _piece(kit, piece, int(v[k + 6]) % int(spec[1]), m),
+				Transform3D(Basis(Vector3.UP, v[k + 3]), Vector3(v[k], v[k + 1], v[k + 2]) - (lot.origin as Vector3)),
 				Color8(pig >> 16, pig >> 8 & 255, pig & 255).srgb_to_linear() * 0.9, v[k + 6] * 0.031)
 	if _reach[TRIM] > 0.0:
 		if _slab.is_empty():
 			_slab = _open_box(kit)
-		var pipes = job.rows.get("pipe", [])
-		for f: Array in job.fit:                        # [transform, pigment] a slab, [transform, null, variant] a flower box
+		var pipes = lot.rows.get("pipe", [])
+		for f: Array in lot.fit:                        # [transform, pigment] a slab, [transform, null, variant] a flower box
 			var at: Transform3D = f[0]
 			if f[1] == null:
-				if _behind_pipe(at, pipes, job.origin):
-					continue
-				var id := "box %d" % f[2]
-				if not _cache.has(id):
-					_cache[id] = kit.make("box", f[2])
-				_lay(heaps, TRIM, _cache[id], at)
+				if not _behind_pipe(at, pipes, lot.origin):
+					_put(lot, by, TRIM, _piece(kit, "box", f[2], 0.0), at)
 			else:
-				_heap(heaps, TRIM, at.origin).slab(_slab, at, f[1])
-	for id: Vector2i in heaps:
-		job.out.append([id.x, id.y, heaps[id].arrays(), heaps[id].lamps, heaps[id].sizes])
+				var q := _square(by, TRIM, at.origin)
+				q.put.append(lot.put.size())
+				q.tris += _slab[4].size() / 3
+				q.hold(Transform3D(at.basis, at.origin + lot.origin) * AABB(Vector3(-0.5, -0.5, 0.0), Vector3.ONE))
+				lot.put.append(f)
+	for id: Vector2i in by:                             # a roof and its crest change places at one distance
+		if id.x == CREST and by.has(Vector2i(ROOF, id.y)):
+			var near: Square = by[Vector2i(ROOF, id.y)]
+			near.hold(AABB(by[id].lo, by[id].hi - by[id].lo))
+			by[id].hold(AABB(near.lo, near.hi - near.lo))
+	lot.squares = by.values()
+	lot.erase("fit")
+
+
+## One piece of the kit: its parts (house_kit.gd take()) and the box round each.
+func _piece(kit: Kit, piece: String, which: int, m: float) -> Array:
+	var id := "%s %d %.2f" % [piece, which, m]
+	if not _cache.has(id):
+		var made: Array = kit.make(piece, which, m)
+		var boxes := []
+		for part: Array in made.slice(0, 4):
+			var box := AABB()
+			if not part[0].is_empty():
+				box.position = part[0][0]
+				for p: Vector3 in part[0]:
+					box = box.expand(p)
+			boxes.append(box)
+		made.append(boxes)
+		_cache[id] = made
+	return _cache[id]
+
+
+## Note a piece in its square of every layer it has a part in.
+func _put(lot: Dictionary, by: Dictionary, layer: int, piece: Array, at: Transform3D, roof := Color.WHITE, seed := 0.0) -> void:
+	for part in [[layer, 0], [FINE, 1], [SHADE, 2], [CREST, 3]]:
+		var to: int = part[0]
+		if _reach[to] == 0.0 or piece[part[1]][0].is_empty() or to == SHADE and layer == TRIM or to == CREST and layer != ROOF:
+			continue
+		var q := _square(by, to, at.origin)
+		q.put.append(lot.put.size())
+		q.tris += piece[part[1]][4].size() / 3
+		q.hold(Transform3D(at.basis, at.origin + lot.origin) * (piece[6][part[1]] as AABB))
+	lot.put.append([at, piece, roof, seed])
+
+
+func _square(by: Dictionary, layer: int, at: Vector3) -> Square:
+	var n: int = SQUARES[layer]
+	var id := Vector2i(layer, clampi(int((at.x + 128.0) * n / 256.0), 0, n - 1) + n * clampi(int((at.z + 128.0) * n / 256.0), 0, n - 1))
+	if not by.has(id):
+		by[id] = Square.new()
+		by[id].layer = layer
+	return by[id]
+
+
+## On the worker: the meshes of some squares.
+func _build(lot: Dictionary, some: Array[Square]) -> void:
+	for q in some:
+		var heap := Heap.new()
+		var part: int = PART[q.layer]
+		for i in q.put:
+			var row: Array = lot.put[i]
+			if row[1] is Color:
+				heap.slab(_slab, row[0], row[1])
+				continue
+			heap.add(row[1][part], row[0], row[2], row[3])
+			if part == 0 and not row[1][4].is_empty():
+				heap.lamps.append_array((row[0] as Transform3D) * (row[1][4] as PackedVector3Array))
+				heap.sizes.append_array(row[1][5])
+		_made.append([lot, q, heap.arrays(), heap.lamps, heap.sizes])
 
 
 ## Where a rain pipe runs down, nobody hangs a box.
@@ -234,24 +389,6 @@ static func _behind_pipe(at: Transform3D, pipes, origin: Vector3) -> bool:
 			if absf(q.x) < 0.5 + 0.12 / at.basis.x.length() and absf(q.z) < 0.4:
 				return true
 	return false
-
-
-func _lay(heaps: Dictionary, layer: int, piece: Array, at: Transform3D, roof := Color.WHITE, seed := 0.0) -> void:
-	for part in [[layer, 0], [FINE, 1], [SHADE, 2]]:
-		if _reach[part[0]] > 0.0 and not piece[part[1]][0].is_empty() and not (part[0] == SHADE and layer == TRIM):
-			_heap(heaps, part[0], at.origin).add(piece[part[1]], at, roof, seed)
-	if not piece[3].is_empty():
-		var heap := _heap(heaps, layer, at.origin)
-		heap.lamps.append_array(at * (piece[3] as PackedVector3Array))
-		heap.sizes.append_array(piece[4])
-
-
-func _heap(heaps: Dictionary, layer: int, at: Vector3) -> Heap:
-	var n: int = SQUARES[layer]
-	var id := Vector2i(layer, clampi(int((at.x + 128.0) * n / 256.0), 0, n - 1) + n * clampi(int((at.z + 128.0) * n / 256.0), 0, n - 1))
-	if not heaps.has(id):
-		heaps[id] = Heap.new()
-	return heaps[id]
 
 
 ## One metre each way, its back in the wall left open: x and y about the middle, z 0 .. 1.
@@ -297,7 +434,5 @@ func _solids(local: Node3D, rows: Dictionary, origin: Vector3) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		for job in _jobs:
-			if int(job.task) >= 0 and not job.has("done"):
-				WorkerThreadPool.wait_for_task_completion(job.task)
+	if what == NOTIFICATION_PREDELETE and _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)

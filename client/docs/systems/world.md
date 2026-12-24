@@ -301,7 +301,10 @@ The baked world is generated, so the client corrects it at load (systems/world);
 - `cuts`: `{chunk: [{wm, box, why}]}`. The triangles of one bake material inside a box go, from the picture and from the
   city's collision shell (`systems/world/bake_fixes.gd`, once per chunk as it streams in): the little roofs of 21 oriels
   that came up through the floor of the balcony above them, and a flower trough that stood in the basin of the square's
-  fountain.
+  fountain. `data/cut_runs.json` (`tools/world/cut_runs.gd`, run it after a world bake or a change to the cuts) knows these
+  triangles by their number in the imported mesh and in the welded one its shadow is drawn from, so they fall into one point
+  where they lie, in the video memory. Reading a mesh back from there to look for them stopped the frame for 13 ms, 88 ms in
+  the chunk of the market. A mesh the table does not know is still cut that way.
 - `kits` and `solids`: what the bake draws without anything to stop a walker. A kit is a thing's boxes and cylinders in
   its own frame, in the order of the collision bake's rows; `solids` says where one stands. The market stalls of the
   city's square have only their counter as a box in the bake: posts, barrel, sacks, crate and awning come from here, and

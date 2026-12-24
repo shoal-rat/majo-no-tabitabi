@@ -285,6 +285,11 @@ City of Magic's fronts). It has no relief: what reads as age is large shapes of 
   flower beds: plain green lumps found by their pigment.
 - **Shade** (`mv_eave`, `mv_shade`): what an eave, a balcony or an awning takes of the sky, by metres under it, and the
   dark foot of a wall. It works on the light, not on the pigment, so a lamp still brightens it.
+- **The painted normal** of `render/toon` and `render/ornament` goes to `light()` as `v_bent`, not to `NORMAL`: whatever
+  feeds `NORMAL` is worked out a second time in the pass the ambient occlusion reads ("The ground, near and far"), and here
+  that was the whole wall. It is handed on at full length, as the engine does with `NORMAL`: between two corners of a round
+  roof it is shorter, and the roof would shine in half the width. The occlusion goes by the mesh. Indirect light (`sdfgi`,
+  `ssil`: ultra) would lose the relief for good, so there `Look.wall_brush` sets `PAINTED_DEPTH` and both write it.
 
 **By night** a window's lamp fills its room, glows through the curtains and licks the reveal and the sill
 (`render/rooms.gdshaderinc`, see [districts.md](districts.md) "Windows"); each lantern pools by its size
