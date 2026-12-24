@@ -4,6 +4,7 @@ extends RefCounted
 ##   walls     a day's work taken up from far off: the lizards sit on walls that were not there yet
 ##   once      one mistake counts once: a step while she listens, a run at the shy boat, a fire left alone that still is hot
 ##   glints    whoever has looked into both wrong trees is led to the right one
+##   ride      somebody speaks to her in the boat: afterwards she still sits in it
 ##   ice       ice that begins a step off the rock does not throw the traveller into the water
 ##   hours     the sun leaves the mirror, the night is already there, the lamps are lit at dusk
 ##   catch     the day's catch is the day's catch as soon as it is landed
@@ -35,6 +36,7 @@ func run(t_) -> void:
 	await _walls()
 	await _once()
 	await _glints()
+	await _ride()
 	await _ice()
 	await _hours()
 	await _lamps()
@@ -167,6 +169,28 @@ func _glints() -> void:
 	o._peek(2)
 	await H.R.wait(0.3)
 	t.ok(o._t > 0.0, "both wrong ones: glints lead to the last")
+
+
+func _ride() -> void:
+	await _none()
+	B.marks.put("shy_boat", 1, "loose")
+	await H.go(Places.at({"p": [-1190, 591.4]}), {"snap": true, "free": true})
+	t.ok(await H.R.until(func(): return B.marks.piece("shy_boat", "boat") != null, 8.0), "the boat lies at the landing")
+	var b = B.marks.piece("shy_boat", "boat")
+	b._board()
+	await H.R.wait(1.0)
+	var said := [false]
+	(func():
+		await g.sys("story").dialogue.play([{"who": "narrator", "text": "……"}], {"id": "test_ride"})
+		said[0] = true).call()
+	t.ok(await H.R.until(func():
+		g.sys("ui").input.press("Enter")
+		return said[0], 8.0), "a line is said on the way")
+	await H.R.wait(0.5)
+	t.ok(b._riding and not P.control and g.mode == "play", "she still sits: no step, no broom in mid-water (control %s)" % P.control)
+	b._leave(false)
+	t.ok(P.control and not b._riding, "ashore she has her legs again")
+	B.marks.drop("shy_boat")
 
 
 func _ice() -> void:
