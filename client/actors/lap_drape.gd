@@ -21,16 +21,15 @@ const LEGS := [[Vector3(0.072, -0.038, -0.003), Vector3(0.085, -0.099, 0.322), 0
 	[Vector3(-0.050, -0.012, -0.012), Vector3(0.050, -0.012, -0.012), 0.086, 0.086], [Vector3(-0.035, 0.055, -0.008), Vector3(0.035, 0.055, -0.008), 0.088, 0.088]]
 const STOPS := [[Vector3(0.409, -0.145, -0.119), Vector3(-0.671, -0.145, 0.274), 0.036, 0.036], [Vector3(0.305, -0.185, -0.243), Vector3(-0.508, -0.072, 0.562), 0.036, 0.036],
 	[Vector3(0.111, 0.105, -0.035), Vector3(0.142, -0.085, -0.094), 0.045, 0.045]]
-# What the coat goes round when she rolls: thighs, shins, hips (their radius, m), and how close it comes to them.
+# What the coat goes round when the wind presses it on her: thighs, shins, hips (their radius, m), and how close it comes to them.
 const LIMBS := [0.078, 0.078, 0.060, 0.060, 0.100]
 const SNUG := 0.022
-const LAPPED := Vector2(0.45, 1.45)       # bend of the hips (rad) from which her skirt is on her way to lie in her lap, and where it does
 const WAYS := 48                          # round her
 const STRIDE := 0.012                     # m along the cloth
 const LONG := 36                          # steps
 var weight := 0.0
-var tumble := 0.0      # she rolls (0..1): nothing hangs, all of it stays closed round her legs
-var tucked := 0.0      # … and as far as her knees are up at her chest it lies in her lap (actor.gd lays the fold)
+var press := 0.0       # the wind carries her (wind_step.gd): nothing hangs, all of it lies closed round her legs
+var trail := Vector3.ZERO   # … and its hem lags behind them that far (m, her frame)
 var on_bench := false
 var on_ground := false
 var frame_time := 0.0
@@ -327,14 +326,12 @@ func _spread(sk: Skeleton3D) -> void:
 			up = face
 
 
-## A roll: head over heels a skirt that hangs from the belt opens like a flower. Every pleat turns with the thigh it lies on and
-## closes on it; once the knees are up it is the fold of the broom, turned on with the thighs.
+## The dodge: every pleat turns with the thigh it lies on and closes on it.
 func _close(sk: Skeleton3D) -> void:
 	var inv := sk.get_bone_global_pose(_hip).affine_inverse()
 	var left := _flex(inv, sk, _left, _knee_l)
 	var right := _flex(inv, sk, _right, _knee_r)
-	tucked = smoothstep(LAPPED.x, LAPPED.y, 0.5 * (left + right)) * tumble
-	var much := smoothstep(0.0, 1.0, tumble)
+	var much := smoothstep(0.0, 1.0, press)
 	for j in COUNT:
 		var d := _directions[j]
 		var bend := lerpf(right, left, smoothstep(-0.49, 0.54, d.x))
@@ -353,7 +350,7 @@ static func _flex(inv: Transform3D, sk: Skeleton3D, hip: int, knee: int) -> floa
 	return atan2(d.z, -d.y)
 
 
-## Her coat goes from the waist to the heels by the shortest way round her, whichever way is up.
+## Her coat goes from the waist to the heels by the shortest way round her.
 func _wrap(sk: Skeleton3D, much: float) -> void:
 	var hip := sk.get_bone_global_pose(_hip)
 	var side := hip.basis.x.normalized()
@@ -367,7 +364,7 @@ func _wrap(sk: Skeleton3D, much: float) -> void:
 	for ids: PackedInt32Array in _coat:
 		var root := sk.get_bone_global_rest(ids[0]).origin - sk.get_bone_global_rest(_hip).origin
 		var way := Vector2(root.x, root.z).normalized()
-		var goal := heels + side * (0.09 * way.x) + behind * (0.08 * way.y)
+		var goal := heels + side * (0.09 * way.x) + behind * (0.08 * way.y) + trail
 		for k in ids.size():
 			var g := sk.get_bone_global_pose(ids[k])
 			var reach := sk.get_bone_rest(ids[mini(k + 1, ids.size() - 1)]).origin
@@ -394,8 +391,8 @@ func _wrap(sk: Skeleton3D, much: float) -> void:
 
 func reset() -> void:
 	_fold.fill(0.0)
-	tumble = 0.0
-	tucked = 0.0
+	press = 0.0
+	trail = Vector3.ZERO
 	air = Vector3.ZERO
 	_wind = Vector3.ZERO
 
@@ -406,10 +403,8 @@ func drape(sk: Skeleton3D) -> void:
 	if _bones.is_empty():
 		return
 	_drape(sk)
-	if tumble > 0.001 and not _festival:
+	if press > 0.001 and not _festival:
 		_close(sk)
-	else:
-		tucked = 0.0
 
 
 func _drape(sk: Skeleton3D) -> void:

@@ -1697,12 +1697,13 @@ func _start_dodge(I: Dictionary) -> bool:
 	iframes = DODGE_IFRAMES
 	var cb = G.sys("combat")
 	var locked: bool = cb != null and cb.get("lock_target") != null
+	var faced := yaw
 	if I.wish > 0.0 and not locked:
 		yaw = atan2(dx, dz)
 	if air:
 		air_dodge = false
 		vel.y = maxf(vel.y, 2.2)
-	act("dodge", {"restart": true, "speed": 2.2 if air else 1.75})
+	act("dodge", {"restart": true, "speed": 2.2 if air else 1.75, "way": dodge_dir.rotated(Vector3.UP, -yaw), "whip": angle_difference(yaw, faced)})
 	fx("dash", pos + Vector3(0, 0.7, 0), {"dir": dodge_dir})
 	G.emit("player:dodge", {"dir": dodge_dir, "air": air})
 	sfx("dodge")

@@ -255,7 +255,6 @@ func use_pose_palette() -> void:
 
 
 var lap: Lap
-var tumble := 0.0      # 0..1: in a roll, when her clothes stay closed round her (lap_drape.gd, voile_drape.gd)
 var _seat_panels: Array[MeshInstance3D] = []
 var _seat_keys := PackedInt32Array()
 
@@ -263,7 +262,7 @@ var _seat_keys := PackedInt32Array()
 func seated_fold(weight: float) -> void:
 	if _seat_panels.is_empty():
 		return
-	var f := maxf(smoothstep(0.01, 0.78, weight) * (1.0 - smoothstep(0.0, 1.0, _fold)), lap.tucked)
+	var f := smoothstep(0.01, 0.78, weight) * (1.0 - smoothstep(0.0, 1.0, _fold))
 	if is_equal_approx(lap.weight, f):
 		return
 	lap.weight = f
@@ -1069,6 +1068,8 @@ func play(state: String, o: Dictionary = {}) -> bool:
 		current = state
 		busy = not loop
 		progress = 0.0
+		if state == "dodge" and pose:
+			pose.wind_step.begin(o.get("way", Vector3.BACK), float(o.get("whip", 0.0)))
 		if loop:
 			_loop_state = state
 		return true
@@ -1513,11 +1514,11 @@ class SpringStep extends Node:
 func _process(dt: float) -> void:
 	if not _climb_panels.is_empty():
 		_gather(dt)
-	if pose and pose.motion:
-		var rolls := current == "dodge" and busy
-		tumble = move_toward(tumble, 1.0 if rolls else 0.0, dt * (16.0 if rolls else 6.0))
+	if pose:
+		pose.wind_step.advance(current, dt)
 		if lap:
-			lap.tumble = tumble
+			lap.press = pose.wind_step.press
+			lap.trail = pose.wind_step.trail
 	_gust_springs(dt)
 	if tree == null:
 		return
