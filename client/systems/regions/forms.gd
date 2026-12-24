@@ -690,26 +690,36 @@ static func drift(k, a: Vector3, b: Vector3, r: float, seed: int, roots := true)
 
 
 ## A rock basin with sea water left in it: a bowl of radius ~r in a rough rim. Returns [water level, its triangles, the
-## radius a round sheet of water may have without coming out anywhere].
-static func basin(k, at: Vector3, r: float, seed: int, high := 0.36, ground := Callable()) -> Array:
+## radius a round sheet of water may have without coming out anywhere]. sinter: a warm spring has built it, pale, and outside it
+## goes down in three scalloped steps.
+static func basin(k, at: Vector3, r: float, seed: int, high := 0.36, ground := Callable(), sinter := false) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var ph := [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
 	var ts := [0.0, 0.16, 0.30, 0.42, 0.52, 0.60, 0.67, 0.74, 0.82, 0.90, 1.02, 1.22]
 	var hs := [-0.46, -0.45, -0.38, -0.25, -0.09, 0.05, 0.13, 0.16, 0.12, 0.00, -0.26, -0.80]
 	var cols := [Color("f0dcc0"), Color("eed6bc"), Color("ebc4b2"), Color("e3a6a4"), Color("cfa09c"), Color("b3aa9c"), Color("b7b0a2"), Color("c2bbab"), Color("beb6a5"), Color("b2a995"), Color("b5a98f"), Color("cbb893")]
-	var n := 44
+	var steps := {}                                         # rings that stand over each other share their scallops
+	if sinter:
+		ts = [0.0, 0.16, 0.30, 0.42, 0.52, 0.60, 0.67, 0.73, 0.775, 0.79, 0.88, 0.90, 1.01, 1.03, 1.22]
+		hs = [-0.46, -0.45, -0.38, -0.25, -0.09, 0.05, 0.13, 0.16, 0.13, -0.01, -0.03, -0.18, -0.20, -0.36, -0.80]
+		cols = [Color("dfe9dd"), Color("e2e9da"), Color("e9e8d4"), Color("eee4cc"), Color("efe0c4"), Color("f3e8d2"), Color("f8f0de"), Color("fbf4e4"), Color("f6ecd6"), Color("dcc39c"), Color("f1e4c9"), Color("d6b98e"), Color("eaddc0"), Color("cbb189"), Color("b9a585")]
+		steps = {8: 0, 9: 0, 10: 1, 11: 1, 12: 2, 13: 2}
+	var n := 44 if not sinter else 66
 	var deep := clampf(r / 1.7, 0.75, 1.3)
 	var pts := []
 	for j in ts.size():
 		var ring := PackedVector3Array()
-		var free := 1.0 if j < 8 else 2.4                    # the outer foot is more ragged than the rim
+		var free := 1.0 if j < 8 else 2.4 if not sinter else 1.0 + 0.2 * (j - 8)      # the outer foot is more ragged than the rim
 		for i in n:
 			var a := TAU * i / n
 			var out_: float = 1.0 + free * (0.050 * sin(a * 2.0 + ph[0]) + 0.030 * sin(a * 3.0 + ph[1])) + 0.022 * sin(a * 5.0 + ph[2]) * free
 			var up: float = float(hs[j]) * (deep if j < 5 else 1.0)
-			if j >= 6 and j <= 10:
-				up += 0.05 * sin(a * 4.0 + ph[3] + j * 0.5) + 0.035 * sin(a * 9.0 + ph[1] + j * 1.7)
+			if steps.has(j):
+				out_ += 0.030 * absf(sin(a * (5.5 + steps[j]) + ph[steps[j]])) - 0.012
+				up += 0.030 * sin(a * 3.0 + ph[3] + steps[j])
+			elif j >= 6 and j <= 10:
+				up += (0.05 * sin(a * 4.0 + ph[3] + j * 0.5) + 0.035 * sin(a * 9.0 + ph[1] + j * 1.7)) * (0.4 if sinter else 1.0)
 			ring.append(at + Vector3(cos(a), 0, sin(a)) * r * float(ts[j]) * out_ + U * (high + up))
 			if j == ts.size() - 1 and ground.is_valid():     # on a slope its foot goes down to where the ground is
 				ring[i].y = minf(ring[i].y, float(ground.call(ring[i].x, ring[i].z)) - 0.30)
@@ -726,9 +736,9 @@ static func basin(k, at: Vector3, r: float, seed: int, high := 0.36, ground := C
 				nn = -nn
 			var ang := TAU * i / n
 			var weed := smoothstep(0.35, 0.8, sin(ang * 3.0 + ph[0]) * 0.6 + sin(ang * 7.0 + ph[2]) * 0.4) if j >= 5 and j <= 10 else 0.0
-			var c: Color = cols[j].lerp(Color("8a9a4a"), weed * 0.62)
+			var c: Color = cols[j].lerp(Color("8a9a4a"), weed * 0.62) if not sinter else cols[j].lerp(Color("d99a55"), weed * 0.45)
 			var tone := 0.96 + 0.07 * sin(ang * 6.0 + j * 2.1 + ph[1])
-			k.point(pts[j][i], nn, Color(c.r * tone, c.g * tone, c.b * tone), WORN, 0.0)
+			k.point(pts[j][i], nn, Color(c.r * tone, c.g * tone, c.b * tone), WORN, 1.0 if sinter else 0.0)
 			if j:
 				var q := (i + 1) % n
 				var a0 := first + (j - 1) * n + i
