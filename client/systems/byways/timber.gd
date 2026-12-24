@@ -75,7 +75,7 @@ static func pile(run, at: Vector3, yaw: float, gone := 0) -> void:
 		part(run, "bw_deck", at + b * Vector3(1.15, 0.08 + i * 0.105, -1.2), b * Basis(Vector3.UP, 0.05 * sin(i * 2.0)))
 
 
-## A part that is no more (it fell out of the world while she was far off) lies on the pile again: two beams, six planks.
+## A part that is no more (a plank flung against the quay by a beam breaks) lies on the pile again: two beams, six planks.
 static func refill(run, at: Vector3, yaw: float) -> void:
 	run.things = run.things.filter(func(p): return is_instance_valid(p))
 	var beams: int = run.things.filter(func(p): return p.type == "bw_beam").size()

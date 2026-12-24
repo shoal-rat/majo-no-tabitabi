@@ -147,8 +147,8 @@ func _barrow() -> void:
 	t.ok(Places.flat(B.people.npcs.get_npc("bw_mona").pos, o._node.global_position) < 2.5, "… with her hands on it")
 
 
-## The craft throws away what fell out of the world (she let go of a beam and was far off in the same breath): the bakers' pile
-## is whole again before she needs it.
+## What a swinging beam flings against the quay breaks, and the craft throws the pieces away: the bakers' pile is whole again
+## before she needs it.
 func _beams() -> void:
 	var row: Dictionary = B.quests.two_bakers.nodes.span.all[0]
 	await _at("two_bakers", "span", Places.at(row.a), 12.0)
@@ -158,7 +158,7 @@ func _beams() -> void:
 	for i in [0, 1, 7]:
 		g.sys("craft").remove_part(r.things[i])
 	await H.R.wait(2.5)
-	t.ok(kinds.call().count("bw_beam") == 2 and kinds.call().count("bw_deck") == 6, "… also after two beams and a plank fell out of the world (%s)" % [kinds.call()])
+	t.ok(kinds.call().count("bw_beam") == 2 and kinds.call().count("bw_deck") == 6, "… also after two beams and a plank broke (%s)" % [kinds.call()])
 	var far: float = 0.0
 	for p in r.things:
 		far = maxf(far, Places.flat(p.global_position, Places.at(row.pile)))
