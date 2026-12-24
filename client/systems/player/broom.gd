@@ -207,7 +207,8 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 	# in rising air a lean to one side becomes a circle inside the column; the lens comes round with her
 	carried = damp(carried, smoothstep(0.25, 0.6, absf(mx)) if _round > 0.0 and my >= 0.0 else 0.0, 4.0, dt)
 	if carried > 0.001:
-		want_bank = lerpf(want_bank, moving * signf(mx) * atan(_round * maxf(cruise * 0.78, absf(speed)) / 21.0), carried)
+		moving = lerpf(moving, 1.0, carried)          # slow as the circle is, she leans all the way into it
+		want_bank = lerpf(want_bank, signf(mx) * atan(_round * maxf(cruise * 0.78, absf(speed)) / 21.0), carried)
 		steering *= 1.0 - carried
 	look = damp(look, -want_bank, 22.0, dt)
 	bank = damp(bank, want_bank, 5.6, dt)
@@ -220,7 +221,7 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 	if braking:
 		strafe = move_toward(strafe, mx * 2.25, 23.0 * dt)
 	else:
-		strafe = damp(strafe, mx * (6.5 - 4.2 * fast), 5.0, dt)
+		strafe = damp(strafe, mx * (6.5 - 4.2 * fast) * (1.0 - 0.7 * carried), 5.0, dt)
 
 
 ## Under a roof she pivots over the saddle before accelerating. Countersteer
