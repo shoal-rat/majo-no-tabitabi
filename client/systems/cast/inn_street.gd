@@ -164,6 +164,8 @@ func _serve(n) -> void:
 	var grip := smoothstep(0.046, 0.172, minf(sheltered, 1.0 - sheltered))
 	var weight := smoothstep(0.022, 0.144, minf(sheltered, 1.0 - sheltered))
 	var phase := clampf((sheltered - 0.164) / 0.672, 0.0, 1.0) * 3.0
+	# the walk under the load stands almost straight: a little lower, both legs reach the ground a sidestep apart
+	n.pos.y -= 0.016 * weight
 	for side in HANDS:
 		var left: bool = side == "L"
 		var s := 1.0 if left else -1.0

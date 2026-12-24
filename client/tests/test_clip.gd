@@ -15,6 +15,7 @@ var _cloth: Array = []     # [{mi, verts, idx, bones, weights, bind_bone, bind_p
 const CLOTH := ["elaina_overcoat", "elaina_turnback", "elaina_hemWelt", "traveller_coat", "traveller_skirt",
 		"akari_beach_shirt", "akari_skirt", "akari_swim_neckline", "akari_swim_waist", "GarmentRelief",
 		"voile_pleats", "voile_linen", "voile_ruffle", "voile_ribbon", "voile_piping", "voile_sheen"]
+const Lap := preload("res://actors/lap_drape.gd")
 var verbose := false
 
 
@@ -114,6 +115,11 @@ func _bind(check_shirt: bool) -> void:
 				bb.append(_sk.find_bone(nm) if nm != "" else sk.get_bind_bone(b))
 				bp.append(sk.get_bind_pose(b))
 			e.surface = s
+			e.seat = (e.verts as PackedVector3Array).size()      # where the skirt's lining begins (lap_drape.gd): the cloth she sits on
+			if mi.name == &"traveller_skirt" and s == 0:
+				var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+				while e.seat > 0 and absf(uv[e.seat - 1].y - Lap.DARK.y) < 0.0001 and uv[e.seat - 1].x < 0.05:
+					e.seat -= 1
 			e.tuck = mi.find_blend_shape_by_name(&"seatTuck")
 			if e.tuck >= 0:
 				e.fold = m.surface_get_blend_shape_arrays(s)[e.tuck][Mesh.ARRAY_VERTEX]
@@ -159,8 +165,8 @@ func _skin_all() -> void:
 		e.out = out
 
 
-## Coat / skirt triangles the segment a-b (skeleton space) passes through.
-func _crossings(a: Vector3, b: Vector3, hat := false) -> int:
+## Coat / skirt triangles the segment a-b (skeleton space) passes through; pressed: without the cloth she sits on.
+func _crossings(a: Vector3, b: Vector3, hat := false, pressed := false) -> int:
 	var n := 0
 	for e in _cloth:
 		if e.mi.name == "akari_body" or (e.mi.name as String).contains("hat") != hat:
@@ -168,6 +174,8 @@ func _crossings(a: Vector3, b: Vector3, hat := false) -> int:
 		var out: PackedVector3Array = e.out
 		var idx: PackedInt32Array = e.idx
 		for k in range(0, idx.size(), 3):
+			if pressed and idx[k] >= int(e.seat):
+				continue
 			var hit = Geometry3D.segment_intersects_triangle(a, b, out[idx[k]], out[idx[k + 1]], out[idx[k + 2]])
 			if hit != null:
 				n += 1
@@ -253,7 +261,9 @@ func _ride(outfit: String) -> void:
 					missed += 1
 		var c := {"shaft": 0, "twigs": 0}
 		for l in _broom_lines():
-			var nl := _crossings(l[0], l[1])
+			# She sits on the branch, with the lining of her skirt between them since it has one: the branch presses into that cloth
+			# from below as it does into her thighs. Its heart and its underside are out in the open.
+			var nl := _crossings(l[0], l[1], false, l.size() > 3 and l[3].y >= 0.0)
 			c[l[2]] += nl
 			if verbose and nl > 0 and l.size() > 3:
 				print("    ^ shaft surface line at %s" % [l[3]])

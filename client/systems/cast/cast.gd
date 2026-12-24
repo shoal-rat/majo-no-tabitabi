@@ -553,7 +553,7 @@ func tick(dt: float) -> void:
 		else:
 			n.sep = Vector3.ZERO
 		var resting: bool = not airborne and (a.current == "sit" or a.current == "sit_ground")
-		if resting and (n.wand or yard_seat) and not n.folds:
+		if resting and (n.wand or yard_seat or n.asset == "char_saya") and not n.folds:
 			n.folds = BenchCloth.new()
 			n.folds.install(a)
 		if n.folds:

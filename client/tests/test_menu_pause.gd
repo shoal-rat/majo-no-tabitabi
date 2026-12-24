@@ -276,6 +276,7 @@ func _long_page() -> void:
 		var seen := func(): return page.get_global_rect().grow(1.0).encloses(last[0].get_global_rect())
 		t.ok(not seen.call(), "a long page: its last line is past the foot")
 		t.ok(menu._long and menu.foot_hint.get_child_count() > 0, "a long page: the foot of the menu names the keys")
+		t.ok(page.get_v_scroll_bar().size.x >= 4.0, "a long page: its bar can be seen (%s)" % page.get_v_scroll_bar().size)
 		for i in 6:
 			ui.input.press("PageDown")
 			await t.frames(2)
