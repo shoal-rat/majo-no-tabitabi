@@ -9,10 +9,13 @@ extends "res://systems/regions/place.gd"
 const F := Forms
 const U := Vector3.UP
 const Shore := preload("res://systems/regions/shore.gd")
+const Talus := preload("res://systems/regions/talus.gd")
 const WELL := Vector2(1418.0, 527.0)
 const FLOOR := Vector3(1406.4, 0.58, 530.8)    # the platform over the edge of the well
 const ROUND := 3.0                             # its radius
 const LAND := Vector3(1386.6, 0.0, 534.3)
+const FOOT := [Vector2(1399.0, 498.6), Vector2(1408.4, 500.0), Vector2(1411.5, 505.7), Vector2(1415.9, 511.6), Vector2(1419.3, 516.0), Vector2(1424.4, 519.0), Vector2(1428.6, 522.0),
+	Vector2(1430.4, 526.0), Vector2(1430.2, 531.0), Vector2(1428.2, 535.2), Vector2(1423.1, 540.1), Vector2(1417.1, 542.5), Vector2(1408.5, 541.7), Vector2(1400.3, 538.9), Vector2(1394.9, 537.9), Vector2(1390.0, 538.6)]     # a few steps before the cliff's foot, round from the north
 const LAUNCH := Vector2(1402.2, 525.6)
 const BRIDGE_X := 953.2                        # the rope with bells, upstream of the Listening Bridge's north arch
 const ROPE := [396.4, 413.6]                   # its ends (z), at the piers
@@ -250,6 +253,9 @@ func near() -> void:
 		var y := maxf(h0, -1.0)
 		foot.append_array(F.crag(k, Vector3(x, y + s * 0.28, z), Vector3(s, s * 0.80, s * 0.86), r[0] * 1.7, F.SLATE_STONE.lerp(Color("7f8f62"), 0.18), int(r[0]), 0.22, 2))
 	solid_faces(foot)
+	var talus := Talus.new(self, PackedVector2Array(FOOT), {"sides": [1.0], "reach": 15.0, "seed": 5})
+	surface("talus", talus.arrays, {"finish": "rock", "to": 420.0})
+	solid_faces(talus.faces)
 	_green()
 
 
@@ -259,11 +265,7 @@ func _platform(k) -> void:
 	var a := on_ground(LAND.x, LAND.z, 0.10)
 	var e := FLOOR + Vector3(-ROUND * 0.93, 0, ROUND * 0.36)
 	F.walkway(k, PackedVector3Array([a, Vector3(1393.0, 0.50, 533.4), e]), 1.35, false, 2.6)
-	var n := 19
-	for i in n:                                              # the floor's planks run towards the well
-		var q := lerpf(-ROUND, ROUND, (i + 0.5) / n)
-		var long := 2.0 * sqrt(maxf(0.05, ROUND * ROUND - q * q))
-		k.block(FLOOR + Vector3(0, k.jitter(-0.006, 0.006), q), Vector3(long, 0.05, ROUND * 2.0 / n - 0.018), F.DRIFT.darkened(k.jitter(0.0, 0.20)), Basis(), F.WOOD)
+	F.round_floor(k, FLOOR + U * 0.025, ROUND, 19, F.DRIFT)      # its planks run towards the well
 	for i in 28:                                             # its rim
 		var p: Vector3 = FLOOR + k.radial(TAU * i / 28.0) * ROUND
 		var q: Vector3 = FLOOR + k.radial(TAU * (i + 1) / 28.0) * ROUND
@@ -399,7 +401,7 @@ func _green() -> void:
 		elif h > -0.45 and h < 0.10 and rng.randf() < 0.42:
 			iris.append_array(row_of(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)), Vector3(p.x, h, p.y))))
 	sow("butterburs", _butterbur(), burs, {"to": 120.0 if not low else 70.0, "cell": 40.0})
-	sow("ferns", _fern(), ferns, {"to": 85.0 if not low else 45.0, "cell": 40.0, "shadow": false})
+	sow("ferns", F.fern(), ferns, {"to": 85.0 if not low else 45.0, "cell": 40.0, "shadow": false})
 	sow("irises", _iris(), iris, {"to": 80.0 if not low else 45.0, "cell": 40.0, "shadow": false})
 
 
@@ -430,28 +432,6 @@ func _butterbur() -> ArrayMesh:
 			k.face(top, m0, m1, top, col.lightened(0.10), k.GREEN)
 			k.face(m0, o0, o1, m1, col, k.GREEN)
 			k.face(m1, o1, o0, m0, col.lightened(0.14), k.GREEN)
-	return k.build()
-
-
-func _fern() -> ArrayMesh:
-	var k = Kit.new()
-	k.rng.seed = 12
-	for i in 8:
-		var a := TAU * i / 8.0 + 0.2 * (i % 2)
-		var out: Vector3 = k.radial(a)
-		var side: Vector3 = k.radial(a + PI * 0.5)
-		var long: float = 0.62 + 0.16 * (i % 3)
-		var last := U * 0.02
-		for j in range(1, 8):
-			var t := j / 7.0
-			var p: Vector3 = out * long * t + U * (0.46 * sin(t * 2.3) * long)
-			var w := 0.135 * long * sin(PI * minf(1.0, t * 0.92 + 0.10)) + 0.012
-			var col := Color("4d8a4a").lerp(Color("96c169"), t)
-			for s in [-1.0, 1.0]:
-				var tip: Vector3 = p + side * s * w + out * 0.035 - U * 0.02
-				k.face(last, last.lerp(p, 0.62), tip, tip, col, k.GREEN)
-				k.face(tip, tip, last.lerp(p, 0.62), last, col.lightened(0.08), k.GREEN)
-			last = p
 	return k.build()
 
 

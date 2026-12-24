@@ -126,6 +126,7 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `part(name, {from, to, finish, shadow})` | a kit (`systems/world/wonder_mesh.gd`): one mesh, one draw, filled in world coordinates |
 | `surface(name, arrays, {…})`, `sow(name, mesh, rows, {to, cell})` | ready-made arrays; many copies of a small mesh in cells |
 | `Forms` (`forms.gd`) | hut, steps, bench, parasol, path_lamp, signpost, punt, stepping stones, and the colours they share |
+| `Talus` (`talus.gd`) | what has fallen from a wall: a slope along its foot that covers the tents where a cliff drops a whole step of the 2 m height grid; it takes a line before the wall, follows the foot by itself, and says where the foot runs (`feet`) for blocks and ferns |
 | `solid…`, `solid_faces` | collision of the near part, asked for in `near()` (set in one a frame) or `wake()`; not in `far()`, which nobody touches |
 | `pool(x, z, r, level)` | still water at its own height |
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
@@ -133,7 +134,9 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `state()`, `done()` | the save's row; done() tells the quest and reward layer once |
 
 Finishes for kit pieces beside the ones in `render/ornament.gdshader`: 22 straw thatch (`render/thatch.gdshaderinc`), 30 dry
-stone (`render/drystone.gdshaderinc`), 31 a painted board under a roof, with a little light of its own. Budget: at most 6 draws and 60 k triangles from afar, 20 draws and 150 k triangles
+stone (`render/drystone.gdshaderinc`), 31 a painted board under a roof, with a little light of its own. Sawn wood is 9
+(`WOOD`): every `block` and `beam` of it tells the shader where along and across the board a point lies, so the grain runs the
+long way of each and no two are of one piece; a surface made with `face` gets the same from `grain()`. Budget: at most 6 draws and 60 k triangles from afar, 20 draws and 150 k triangles
 near (the sown plants beside that, each cell one draw within 60 m).
 
 `far()` and `near()` run on a worker thread while tests and captures wait for it on the main thread. So they must not `load()`
@@ -155,7 +158,8 @@ under hanging turf. `height_at` gives the paddy's floor there, so whoever asks f
 stair stand five sluices, one to a course of five rows; each turns its own course and its neighbours from empty to full or
 back. When all five are full the whole hill is one mirror, and stays so. The country's footpaths run on over the paddies on
 dams (`_lay_dams()`): slabs between two strips of turf, faced with field stones, a hand over the highest bank they cross; to the
-next row they climb by steps that begin in good time (0.62 rise over run). No rice, spill or bank grass stands in their way.
+next row they climb by steps that begin in good time (0.62 rise over run). They go round the turf isles, end at the tea bench's
+lawn, and where two meet they have one height. No rice, spill or bank grass stands in their way.
 
 **灯芯泽, the Lampwick Fen.** Eleven rushes 28 to 46 m tall stand in the tarn in the middle (`giant_rush.gd`,
 `render/lamp_rush.gdshader`); the pith of a rush was a lamp's wick once, and after dark five of them burn with a cold flame
@@ -187,8 +191,9 @@ furrows of the bark (`render/old_wood.gdshader`) and stays there, and from then 
 **千轮杉, the Thousand-Ring** (`places/thousand_ring.gd`), is 74 m of bole broken off by a storm and 99 m to the tips of the
 cedars that have seeded themselves on it. It is one mesh in polar form, `outer(a, y)` and `inner(a, y)`, with the openings cut in
 the shader and their throats and lips modelled; the trees on its limbs are the grove's own, hung in the air. Also in the gorge:
-a fallen cedar that carries her across and can be flown through, roots that arch over the paths, nurse logs with a row of young
-trees, shafts of sun that stand where the sun stands (`render/light_shaft.gdshader`), wisps of mist that drift down the brook
+at the walls' feet a slope of what has come down (`Talus`) with mossy blocks in heaps and ferns between them (`_foot()`, none
+where a path goes up), a fallen cedar that carries her across and can be flown through, roots that arch over the paths, nurse
+logs with a row of young trees, shafts of sun that stand where the sun stands (`render/light_shaft.gdshader`), wisps of mist that drift down the brook
 (`steam.gd wisps()`, `render/wisp.gdshader`: upright cards, thinner at noon). What is fastened to a trunk asks the tree for its
 girth there (`tree_kit.gd girth(species, up, tall)`).
 
@@ -222,9 +227,8 @@ its vat therefore dyes the lengths behind it, a ribbon of the mast, every eighth
 bobbin down to the yard, and a streamer on the hill. The cloth gives way to her (`her`) and fills with a cast of wind (`gust`).
 From the Spindle's foot a course of cloth gates leads the broom through the Slot, out between floats on the sea and up to the
 bell on the saddle; the best time is kept, nothing depends on it.
-Along both feet of the Slot lies what has come down from its walls (`_talus()`): between the way's flat floor and a wall as steep as
-a house the height grid's 2 m triangles stand up like a row of tents. The slope starts a step before the first of them, lies over
-all of them up to about 3 m, is solid, and leaves a bay where the red earth is dug. The cone that stands alone in the neck above
+Along both feet of the Slot lies what has come down from its walls (`Talus`): it starts a step before the first of the height
+grid's tents, lies over them up to about 3 m, is solid, and leaves a bay where the red earth is dug. The cone that stands alone in the neck above
 it still wears the stone that kept the rain off it.
 
 **白梳滩, the White Combs** (`places/white_combs.gd`, `places/buried_hamlet.gd`, `places/salt_sledges.gd`, `sand_sail.gd`):
@@ -304,7 +308,7 @@ id is one of the map's coves (`regions.json` `coves`) takes its place, size and 
 | 彩沙湾 downs_cove | five fans of coloured sand, a stall with bottles | fill a bottle in layers of her own choice; the last five stay on the plank | Alum Bay |
 | 暖石汤 warmstone_bath | three basins the warm water has built itself (`basin(…, sinter)` in `forms.gd`: a rim in scalloped steps), a roofed footbath, three capybaras | sit with her feet in the water: a quarter of a minute makes her whole | Baishuitai, the footbaths under Aso |
 | 琉璃浪 glass_slope | a tongue of lava that shot off a ledge, curled over and stood still as glass: 68 m from shoulder to lip end, thick and blue in the back, clear in the lip, froth of pumice, tears on threads (`render/wave_glass.gdshader`, opaque: how far light has run in it is baked into UV2) | walk or fly through the barrel: each of its 36 flutes has its note; a gust plays it from end to end, fire wakes the heat it was born with | Lipari, Landmannalaugar |
-| 墨湾 ink_cove | black sand between black walls, raked in rings round three stones (`render/raked_sand.gdshader`), a board of nine lines by nine laid out in shell | play five in a row against the crab it belongs to (`five.gd`); a wave clears the board | Reynisfjara, Punaluʻu |
+| 墨湾 ink_cove | black sand between black walls, raked in rings round three stones (`render/raked_sand.gdshader`), cobbles where it goes under the water, a board of nine lines by nine laid out in shell | play five in a row against the crab it belongs to (`five.gd`); a wave clears the board | Reynisfjara, Punaluʻu |
 | 千轮杉 thousand_ring | the oldest tree, see the Hollow Cedars above | read the ten rings that tell something; sit on the bracket fungus outside the knot-hole | the Jomon cedar and Wilson's stump on Yakushima, fire-hollowed redwoods |
 | 苔泉 moss_spring | a pool under mossy boulders, bamboo pipes, a hollowed stone, a jar buried upside down | pour a ladle of water on the pebbles and hear it drip in the jar: four ladles, four lines of the holed stones' tune (`jar_song.gd`) | the water basins and buried jars of Kyoto's gardens |
 | 采石人的小屋 stone_bothy | a turf-roofed house whose gable is laid of short columns with their ends outward; eight splinters of basalt on a beam | strike them: every stroke is the next note of the tune, at her own pace; when the hall is hers the sea gives the line back | the blackhouses of Lewis, Stolpen, the musical stones of Skiddaw |
