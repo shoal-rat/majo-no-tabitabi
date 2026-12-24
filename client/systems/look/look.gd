@@ -174,6 +174,7 @@ func _exit_tree() -> void:
 
 func setup() -> void:
 	quality = G.quality
+	_let_go()
 	apply_quality(quality)
 	seasons = SEASONS.new()
 	add_child(seasons)
@@ -190,6 +191,19 @@ func setup() -> void:
 		var scene: PackedScene = load("res://scenes/look_test.tscn")
 		if scene and G.world_root:
 			G.world_root.add_child(scene.instantiate())
+
+
+## The materials dressed for a journey that is over: one whose source nobody holds any more can never be asked for again.
+static func _let_go() -> void:
+	var rows := []
+	for src in _converted:
+		rows.append([weakref(src), _converted[src]])
+	_converted.clear()
+	for r in rows:
+		var src = r[0].get_ref()
+		if src:
+			_converted[src] = r[1]
+	Faces.let_go()
 
 
 ## Apply a tier row of data/quality.json to the viewport and the sky / post (G.quality by default).
