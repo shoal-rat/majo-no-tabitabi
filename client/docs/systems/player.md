@@ -236,6 +236,8 @@ whole stems from their roots in a narrow corridor in front of them. Branches and
 open around the line of sight. Ordinary rigs, mirrors and the free camera keep their own framing.
 Web numbers: pivot 1.42 / 1.25 broom / 0.55 swim; distance 5.2 foot, 5.6 air or swim, 6.6 glide,
 4.55 + 2.8·drive − 0.55·skim on the broom, 3.4 aiming, +1.4 locked on; FOV 60 + 13·drive (+2 sprinting) + kick.
+In a fast fall she gets at most 1.4 m ahead of the pivot (`FALL_SLACK`; rising 3 m), so she stays in the picture down to the
+landing.
 
 ## Input — `G.sys("input")`
 
