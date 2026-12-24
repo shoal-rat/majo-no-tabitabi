@@ -242,6 +242,12 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			var flare := smoothstep(1.06, 0.95, p.y) * smoothstep(0.02, -0.04, p.z)
 			p.z -= 0.014 * flare
 			p.x *= 1.0 + 0.05 * flare
+			# Over the shoulder and before the arm it lies on the shirt. It stood 2-3 cm off it: a lowered arm drew the shirt away
+			# below and left a hollow strap in the air.
+			var out := absf(p.x)
+			var lie := smoothstep(0.050, 0.085, out) * smoothstep(1.17, 1.24, p.y) * (1.0 - 0.45 * smoothstep(0.100, 0.118, out))
+			p.z *= 1.0 - (0.30 if p.z > 0.0 else 0.05) * lie
+			p.y -= 0.008 * smoothstep(1.235, 1.28, p.y) * smoothstep(0.045, 0.075, out)
 		&"father_blouse":
 			var inset := 1.0 - smoothstep(0.134, 0.179, x)
 			var yoke := smoothstep(1.079, 1.194, p.y)

@@ -209,4 +209,13 @@ func _process_modification_with_delta(dt: float) -> void:
 			centre = centre.lerp((_at[i - 1] + _at[i + 1]) * 0.5, ROUND)
 			q = q.slerp((_lie[i - 1] as Quaternion).slerp(_lie[i + 1], 0.5), ROUND)
 			wide_i = wide_i.lerp((_wide[i - 1] + _wide[i + 1]) * 0.5, ROUND)
+			if stride > 0.001:             # but never in on a leg in mid stride
+				var half := Vector2(_cut[i].rx, _cut[i].rz)
+				var c := Vector2(centre.x, centre.z)
+				var c0 := Vector2(_at[i].x, _at[i].z)
+				var hi := (c + wide_i * half).max(c0 + _wide[i] * half)
+				var lo := (c - wide_i * half).min(c0 - _wide[i] * half)
+				c = c.lerp(0.5 * (hi + lo), stride)
+				centre = Vector3(c.x, lerpf(centre.y, _at[i].y, stride), c.y)
+				wide_i = wide_i.lerp(0.5 * (hi - lo) / half, stride)
 		sk.set_bone_pose(_rows[i], Transform3D(Basis(q).scaled_local(Vector3(wide_i.x, 1.0, wide_i.y)), centre))
