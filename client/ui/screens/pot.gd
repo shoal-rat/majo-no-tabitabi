@@ -67,7 +67,7 @@ func _build(ui, f, colour: Callable) -> void:
 	_name.position = Vector2(PAD + 194, 26)
 	_name.size = Vector2(W - PAD * 2.0 - 194, 28)
 	_does = U.label(_sheet, "", "body", 14.5, T.INK2, 400, 0.03, false, 1.5)
-	U.wrap(_does)
+	U.wrap(_does, TextServer.AUTOWRAP_WORD_SMART)
 	_does.position = Vector2(PAD + 194, 56)
 	_does.size = Vector2(W - PAD * 2.0 - 194, 46)
 	_grid = Control.new()

@@ -41,7 +41,7 @@ static func show(ui, k, id: String, tied: bool) -> void:
 	name.position = Vector2(132, 28)
 	var after := "tied" if tied else ("no_loop" if k.loops() == 0 else "kept")
 	var does := U.label(c, G.t("knots.%s.does" % id) + G.t("knots.got." + after), "body", 13, T.INK2, 400, 0.02, false, 1.45)
-	U.wrap(does)
+	U.wrap(does, TextServer.AUTOWRAP_WORD_SMART)
 	does.position = Vector2(132, 57)
 	does.size = Vector2(tw, 56)
 	CER.sfx("cloth_rustle", 0.7)
