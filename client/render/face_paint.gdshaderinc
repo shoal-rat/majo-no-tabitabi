@@ -201,11 +201,12 @@ vec3 face_skin(vec4 line, vec2 uv, vec3 at, vec3 base, vec3 hair, vec3 key, vec4
 	vec3 c = base;
 	if (f_more.x > 0.0) {
 		// a short beard: chin, jaw and lip in the brows' colour, thinning out toward the cheek hair by hair
-		float hairs = 0.0011 * sin(sx * 5200.0 + 0.9 * sin(p.y * 1300.0)) + 0.0007 * sin(sx * 8900.0 + 2.0);
+		// hairs of unequal length in uneven groups: an even row of them is a comb
+		float hairs = 0.0014 * sin(sx * 5200.0 + 0.9 * sin(p.y * 1300.0)) * (0.5 + 0.5 * sin(sx * 730.0 + 1.1)) + 0.0009 * sin(sx * 8900.0 + 2.0) * (0.5 + 0.5 * sin(sx * 1170.0)) + 0.0010 * sin(sx * 410.0 + 0.6);
 		float rise = 1.3370 + 0.62 * max(p.x - 0.0130, 0.0) + 9.0 * max(p.x - 0.0420, 0.0) * max(p.x - 0.0420, 0.0);
 		float beard = (1.0 - smoothstep(-0.0036, 0.0020, p.y - rise + hairs)) * face_edge(1.0 - length((p - vec2(0.0, 1.3475)) / vec2(0.0150, 0.0078)), 0.10);
 		float lip = abs(p.y - 1.3575 + 0.0022 * (p.x / 0.0135) * (p.x / 0.0135)) - 0.0027 * (1.0 - 0.72 * p.x / 0.0165) + hairs * 0.5;
-		beard = max(beard, face_edge(lip, 0.0008) * (1.0 - smoothstep(0.0150, 0.0182, p.x)) * smoothstep(0.0002, 0.0012, p.x + 0.0006));
+		beard = max(beard, 0.62 * face_edge(lip, 0.0019) * (1.0 - smoothstep(0.0110, 0.0180, p.x)) * smoothstep(-0.0006, 0.0040, p.x));
 		c = mix(c, mix(base * 0.72, hair, 0.60), clamp(beard * f_more.x, 0.0, 1.0));
 	}
 	// cheeks: a wash of peach; strokes only when she beams or blushes
