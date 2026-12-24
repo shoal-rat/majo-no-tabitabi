@@ -55,8 +55,9 @@ client-only upgrades (GI, volumetrics, view distance, density). The web repo sta
   in n processes at once (3 need about 6 GB). Details: `docs/systems/ci.md` "The test runner".
 - `tools/audit/play/<sweep>.gd`: players that try to break the running game by its real inputs and say what they found
   (`tools/godot.sh --headless --fixed-fps 60 --path . -s res://tools/audit/play/<sweep>.gd -- --nosave`): `pages` (every
-  page in every state of `states.gd`), `mash` (keys, pad or touch at random), `saves`, `settings`, `money`, `fights`,
-  `long` (what climbs in an hour); `frames` photographs the pages and the HUD at one window size. Options: their headers.
+  page in every state of `states.gd`), `moments` (she falls or is spoken to in each of them), `mash` (keys, pad or touch
+  at random), `texts` (every text in every shape of window), `saves`, `settings`, `money`, `fights`, `long` (what climbs
+  in an hour); `frames` photographs the pages and the HUD at one window size. Options: their headers.
 - `tools/shot.sh <name> [frames] [-- args]`: a real GPU render, off-screen window, saves `.tmp/shots/<name>.png`.
   Systems read `G.params` to set up the shot (position, camera, time of day).
 - `tools/trailer/take.sh <shot>`: one trailer take from a shot file (`tools/trailer/shots/*.gd`, API in

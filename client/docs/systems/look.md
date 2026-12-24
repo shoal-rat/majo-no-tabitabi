@@ -564,7 +564,8 @@ three pattern reads, one drift and one fine read within 85 m, about 60 ALU; one 
 **Crop fields.** The bake merged the countryside's painted parcels into one mesh (material "flora-fields") and lost
 the web's per-parcel field attribute, so they drew white. The toon shader paints them again from the web's own plan
 (`render/tex/fields.json`): a 16 m grid of up to four parcels per cell, each parcel's lavender / wheat / barley / hay
-/ poppy rows along its own axis (web flora/fields.js), ragged at the edge. The web's numbers are colours for the eye, so they
+/ poppy rows along its own axis (web flora/fields.js), ragged at the edge. A footpath goes through a parcel, not under it, and
+close by poppies are single heads round a dark eye. The web's numbers are colours for the eye, so they
 are darkened to light (`pow 1.75`), and a row of lavender is a file of cushions with dark between them, not a band.
 
 **Banks and slopes (web grass.js gGround, terrain/shader.js).** No blades on steep ground (`1 − smoothstep(.17, .27,
@@ -737,7 +738,7 @@ Every steep slope, crag, tower, arch and floating isle wears one painted rock (`
   it, within ~20 m torn by single tufts (in round cushions where one can stand; on a steep wall and from afar by the wall's own
   strokes, which run down it), its lip in the light and a little of its shade on the stone (the lawn's rim over
   bare rock likewise), here and there a garden hanging a few metres down from a ledge, loose stones of the same rock where it lies no steeper than they do (up to
-  about 50°, drawn in the face's own plane; on a talus close together, in grit), a dark wet foot with weed at the sea, a hand's breadth to a metre of wet stone where a wall stands in a river and moss in
+  about 50°, drawn in the face's own plane; on a talus close together, in grit), a dark wet foot with weed where the sea stands within 9 m of the wall, a hand's breadth to a metre of wet stone where a wall stands in a river and moss in
   its joints above that, wet rock where a fall runs. On the fire mountain rain has cut gullies straight down the flanks and the
   last lava lies in dark tongues on some ribs between them (the same gullies as in `systems/world/dykes.gd`: trees hold
   there and nowhere else on the steep), and no joint opens in its cinder; its dykes and their blocks are black basalt in

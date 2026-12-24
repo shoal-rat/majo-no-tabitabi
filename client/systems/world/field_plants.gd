@@ -310,11 +310,15 @@ func shingle() -> void:
 		var b := Basis(U, i * 1.81).scaled_local(Vector3(1.0, 0.71, 0.73))
 		var tint := Color("7e8183").lerp(Color("ebcd9f"), 0.5 + 0.5 * sin(3.8 * i))
 		var since := _tri.size()
+		var from := _p.size()
 		if i < 4:
 			lathe(p, PackedVector2Array([Vector2(r, -r * 0.6), Vector2(r, r * 0.37), Vector2(r * 0.76, r * 0.78),
 				Vector2(0.001, r)]), tint, 6, BRASS, b)
 		else:
 			lathe(p, PackedVector2Array([Vector2(r, -r * 0.4), Vector2(r * 0.86, r * 0.6), Vector2(0.001, r)]), tint, 5, BRASS, b)
+		for v in range(from, _p.size()):      # knocked about: no two sides of a stone are alike (a point moves by its place alone)
+			var q := _p[v] - p
+			_p[v] = p + q * (1.0 + 0.17 * sin(q.x * 3.1 / r + i * 2.3) * cos(q.z * 2.7 / r - i) + 0.09 * sin(q.y * 5.0 / r + q.x * 4.0 / r + i))
 		if i > 5:
 			fine(since)
 

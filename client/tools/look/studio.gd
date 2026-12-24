@@ -129,7 +129,7 @@ func _who(R, uv: Vector2) -> String:
 		var what: String = m.shader.resource_path.get_file() if m is ShaderMaterial and m.shader else m.get_class() if m else "-"
 		hits.append([from.distance_to(hit), "%7.0f m  %-24s %s  box %s" % [from.distance_to(hit), what, str(g.get_path()).right(80), box]])
 	hits.sort_custom(func(a, b): return a[0] < b[0])
-	return "\n".join(hits.slice(0, 40).map(func(h): return h[1]))
+	return "\n".join(hits.slice(0, 90).map(func(h): return h[1]))
 
 
 ## Triangles the current view submits, by who draws them: the `top` largest groups. Whole MultiMeshes count when their

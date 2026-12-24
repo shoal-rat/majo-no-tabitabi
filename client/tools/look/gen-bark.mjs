@@ -31,18 +31,19 @@ function noise(seed, nx, ny) {
     return mix(mix(q(i, j), q(i + 1, j), s), mix(q(i, j + 1), q(i + 1, j + 1), s), t);
   };
 }
-// tiling cells, nx by ny of them: distance to the border between the two nearest, the nearest one's number, offset in it
+// tiling cells, nx by ny of them: distance to the border between the two nearest, the nearest one's number, offset in it,
+// how level that border runs, and the border's own number (`pair`, the same from both sides)
 function cells(seed, nx, ny, jit) {
   const R = rng(seed), pts = Array.from({ length: nx * ny }, (_, k) => [(k % nx) + 0.5 + (R() - 0.5) * jit + (Math.floor(k / nx) % 2) * 0.5, Math.floor(k / nx) + 0.5 + (R() - 0.5) * jit, R()]);
   return (u, v) => {
-    const x = u * nx, y = v * ny; let a = 9, b = 9, id = 0, ox = 0, oy = 0, qx = 0, qy = 0;
+    const x = u * nx, y = v * ny; let a = 9, b = 9, id = 0, id2 = 0, ox = 0, oy = 0, qx = 0, qy = 0;
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
       const cx = Math.floor(x) + i, cy = Math.floor(y) + j, p = pts[wrap(cy, ny) * nx + wrap(cx, nx)];
       const dx = p[0] - wrap(cx, nx) + cx - x, dy = p[1] - wrap(cy, ny) + cy - y, d = Math.hypot(dx, dy);
-      if (d < a) { b = a; qx = -ox; qy = -oy; a = d; id = p[2]; ox = -dx; oy = -dy; } else if (d < b) { b = d; qx = dx; qy = dy; }
+      if (d < a) { b = a; id2 = id; qx = -ox; qy = -oy; a = d; id = p[2]; ox = -dx; oy = -dy; } else if (d < b) { b = d; id2 = p[2]; qx = dx; qy = dy; }
     }
     const ex = qx + ox, ey = qy + oy;   // from this cell's middle to its neighbour's
-    return { edge: b - a, id, ox, oy, level: Math.abs(ey) / Math.max(1e-6, Math.hypot(ex, ey)) };
+    return { edge: b - a, id, ox, oy, level: Math.abs(ey) / Math.max(1e-6, Math.hypot(ex, ey)), pair: ((id + id2) * 977.31) % 1 };
   };
 }
 
@@ -76,13 +77,15 @@ const LAYERS = [
       return [mix(s, 0.22, dark), 1 - 0.5 * dark, 1 - dark];
     };
   })(),
-  (() => {   // broad scales with flaking rims
-    const big = cells(31, 5, 4, 0.8), flake = cells(32, 13, 13, 0.9);
+  (() => {   // long scales of all sizes: a third of the cracks between them gape, a third are hair lines, a third have closed
+    const big = cells(36, 11, 4, 0.92), flake = cells(32, 25, 13, 0.98), bend = noise(34, 13, 9), tone = noise(35, 9, 4);
     return (u, v) => {
-      const x = u + (warpX(u, v) - 0.5) * 0.09, y = v + (warpY(u, v) - 0.5) * 0.09, a = big(x, y), b = flake(x, y + 0.2);
-      const deep = Math.max(smooth(0.02, 0.24, a.edge), smooth(0.7, 1.0, a.level) * 0.55), rim = Math.max(smooth(0.0, 0.3, b.edge), smooth(0.5, 0.9, b.level) * 0.7);
-      const s = mix(0.26, (0.70 + 0.24 * a.id) * mix(0.84, 1.05, rim) * (0.90 + 0.16 * fine(u, v)) * mix(1.06, 0.92, clamp(a.oy + 0.5)), deep);
-      return [s, deep * (0.75 + 0.25 * rim), mix(0.2, 1, deep)];
+      const w = bend(u, v) - 0.5, x = u + (warpX(u, v) - 0.5) * 0.12 + w * 0.030, y = v + (warpY(u, v) - 0.5) * 0.14 + w * 0.045, a = big(x, y), b = flake(x + 0.21, y);
+      const gape = smooth(0.15, 0.85, a.pair) * mix(1, 0.5, smooth(0.6, 0.95, a.level)), shut = smooth(0.24, 0.16, a.pair);
+      const deep = Math.max(smooth(0.0, 0.06 + 0.25 * gape, a.edge), shut * 0.92), rim = Math.max(smooth(0.0, 0.16, b.edge), smooth(0.35, 0.55, b.pair) * 0.95);
+      const lip = smooth(0.30, 0.04, a.edge) * (1 - shut) * clamp(0.5 - 1.6 * a.oy);        // the upper rim lifts off and is light
+      const s = mix(0.24, (0.56 + 0.36 * a.id + 0.24 * (tone(u, v) - 0.5)) * mix(0.80, 1.0, rim) * (0.92 + 0.16 * fine(u, v)) + 0.16 * lip, deep);
+      return [s, deep * (0.72 + 0.20 * rim + 0.08 * lip), mix(0.12, 1, Math.max(deep, 0.75 * (1 - gape)))];
     };
   })(),
   (() => {   // smooth skin: long soft flutes and short level lines

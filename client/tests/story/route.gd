@@ -25,6 +25,7 @@ var fly := false          # route mode: fly / walk instead of teleporting
 var checkpoints: Array = []   # [{name, step, quest}] saved and reloaded
 var teleports := 0            # route mode: places the route had to make (a step's own scene may move her; that is not counted)
 var log_lines: PackedStringArray = []
+var patience := INF           # s without a word or anything to press after which a scene's hands try it anew (tests/careless/acts.gd)
 
 
 ## The last frame's game time (process delta, time scale included), read by the autopilot and wait().

@@ -394,12 +394,15 @@ func fade(alpha: float, dur: float) -> void:
 		ui.fade(alpha, dur, Color.BLACK)
 
 
-func wait(sec: float) -> void:
+## A short beat. → false when the journey changed under it (a load, a skip): whoever waited has nothing more to do.
+func wait(sec: float) -> bool:
+	var ses: int = S.session
 	await get_tree().create_timer(sec, false).timeout
+	return ses == S.session
 
 
 ## A beat that takes the controls: lines (and an optional camera), then play again. Returns false when the journey changed
-## under it (a load, a skip).
+## under it (a load, a skip). `still`: she stands, `opens`: a scene's first words; both find the story's hour (beats.relight).
 func say(id: String, o := {}) -> bool:
 	var ses: int = S.session
 	var was_busy: bool = S.busy
@@ -410,6 +413,10 @@ func say(id: String, o := {}) -> bool:
 		if p.on_broom and p.broom:
 			p.broom.speed = 0.0
 			p.broom.vy = maxf(p.broom.vy, 0.0)
+	if o.get("still", false) or o.get("opens", false):
+		await S.beats.relight()
+		if ses != S.session:
+			return false
 	await S.dialogue.play(id, {"npc": str(o.get("npc", "")), "cam": o.get("cam", true), "keep_cam": o.get("keep_cam", false)})
 	if ses != S.session:
 		return false

@@ -37,6 +37,7 @@ func run(tt) -> void:
 	await _fighting()
 	await _clocks()
 	await _pages()
+	await _long_page()
 	await _prompt()
 	await _talk()
 	await _veil()
@@ -254,6 +255,36 @@ func _until(cond: Callable, sec: float) -> bool:
 			return false
 		await t.process_frame
 	return true
+
+
+## A page longer than its paper is read to its last line with the keys its foot names.
+func _long_page() -> void:
+	ui.open_menu("journal")
+	await t.frames(SETTLE)
+	var menu = ui.screens.menu
+	var pane = menu.panes.journal
+	var steps := []
+	for i in 30:
+		steps.append({"text": "step %d" % i, "done": i > 0})
+	pane.data = [{"id": "x", "title": "x", "desc": "x", "state": "active", "main": true, "objectives": steps}]
+	pane._detail(0)
+	await t.frames(6)
+	var page = pane.K.long_page(pane.sp.det)
+	var last: Array = pane.sp.det.find_children("*", "", true, false).filter(func(n): return "text" in n and n.text == "step 29")
+	t.ok(page != null and last.size() == 1, "a long page: more than its paper holds")
+	if page and last.size() == 1:
+		var seen := func(): return page.get_global_rect().grow(1.0).encloses(last[0].get_global_rect())
+		t.ok(not seen.call(), "a long page: its last line is past the foot")
+		t.ok(menu._long and menu.foot_hint.get_child_count() > 0, "a long page: the foot of the menu names the keys")
+		for i in 6:
+			ui.input.press("PageDown")
+			await t.frames(2)
+		t.ok(seen.call(), "a long page: PgDn brings its last line up")
+		ui.input.press("PageUp")
+		await t.frames(2)
+		t.ok(not seen.call(), "a long page: PgUp goes back")
+	ui.close_menu()
+	await t.frames(2)
 
 
 # ---- what a pause used to hide -----------------------------------------------------------------------------------------
