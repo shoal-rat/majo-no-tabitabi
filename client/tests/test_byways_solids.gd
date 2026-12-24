@@ -67,6 +67,13 @@ func _cottage(id: String, piece) -> void:
 			var y: float = (to.affine_inverse() * hit.position).y if hit else 0.0
 			worst = maxf(worst, absf(y - _top(drawn, p)))
 	t.ok(worst < 0.3, "%s: its roof holds her where it is drawn (%.2f m off)" % [piece._node.name, worst])
+	var door: float = [-0.9, 0.55, 0.7][int(piece.d.arg)]
+	var foot := 1.0
+	for v in drawn:
+		if absf(v.x - door) < 0.7 and v.z > z + 0.25 and v.z < z + 0.8:
+			foot = minf(foot, v.y)
+	var step: Vector3 = to * Vector3(door, foot, z + 0.55)
+	t.ok(step.y < W.height_at(step.x, step.z), "%s: the stone before its door stands on the ground" % piece._node.name)
 
 
 func _faces(n: Node3D) -> PackedVector3Array:

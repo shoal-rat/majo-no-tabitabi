@@ -272,6 +272,7 @@ static func cottage(i = 0) -> Node3D:
 			k.block(Vector3(door + x, 0.96, hd + 0.05), Vector3(0.16, 2.02, 0.34), BEAM.darkened(0.12), Basis.IDENTITY, WOOD)
 		k.block(Vector3(door, 1.98, hd + 0.05), Vector3(1.40, 0.16, 0.36), BEAM.darkened(0.12), Basis.IDENTITY, WOOD)
 		k.block(Vector3(door, -0.06, hd + 0.55), Vector3(1.35, 0.16, 0.62), STONE.lightened(0.08), Basis.IDENTITY, ROCK)
+		k.block(Vector3(door, -0.62, hd + 0.52), Vector3(1.20, 0.98, 0.54), STONE.darkened(0.12), Basis.IDENTITY, ROCK)      # on a slope it stands on this
 		# the window, its shutters open for a sun that does not come
 		k.block(Vector3(win, 1.10, hd - 0.10), Vector3(1.04, 0.92, 0.04), Color("3d4350") if i0 != 1 else Color("8d8478"), Basis.IDENTITY, GLASS if i0 != 1 else 0)
 		for q in [[Vector3(win, 1.60, hd + 0.10), Vector3(1.24, 0.10, 0.20)], [Vector3(win, 0.60, hd + 0.14), Vector3(1.30, 0.09, 0.30)], [Vector3(win - 0.56, 1.10, hd + 0.10), Vector3(0.09, 0.94, 0.18)], [Vector3(win + 0.56, 1.10, hd + 0.10), Vector3(0.09, 0.94, 0.18)]]:
