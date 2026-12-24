@@ -185,9 +185,12 @@ func _fault(where: String, a: String, what: String) -> void:
 ## She has the game back within a few seconds, whatever she did.
 func _sane(where: String, a: String) -> void:
 	await R.t.process_frame
+	var since: float = R.game_time()
 	var fine := func() -> bool:
 		if g.mode == "talk" or R.S.dialogue.active or ui.ceremony_active:     # a new art has its page when it is quiet, also now
 			ui.input.press("Space")
+		elif ui.is_open and R.game_time() - since > 3.0:                      # whatever she opened by mistake she closes
+			ui.input.press("Escape")
 		return g.mode == "play" and not P.dead and (P.control or Lens.open()) and Engine.time_scale in [1.0, _pace] and not R.t.paused and not ui.is_open
 	# a scene that begins again is read to its end, however long: what counts is that it goes on
 	var words = ui.scr("dialogue")
