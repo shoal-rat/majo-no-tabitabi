@@ -4,8 +4,8 @@ shader_type spatial;
 // wet hem upward. The sun shines through, and whoever walks between the lengths pushes them aside.
 // UV: x across 0..1, y 0 where it is held .. 1 its free end. COLOR.r how much of the wind it takes, g its pattern (0 none).
 // INSTANCE_CUSTOM: x which of the eight colours, y a phase of its own 0..1, z the way it hangs: 0 a length, 1 a streamer,
-// 2 a pennant, 3 the liquor of a vat, 4 the cloth of a gate, 5 thread wound on a bobbin, 6 a band held at both ends; w how far it is torn loose (gates:
-// how lately it was passed).
+// 2 a pennant, 3 the liquor of a vat, 4 the cloth of a gate, 5 thread wound on a bobbin, 6 a band held at both ends; w of a
+// gate's cloth: how lately it was passed, of a length: 1 a sample of last year's, long since dyed.
 render_mode world_vertex_coords, cull_disabled, depth_draw_opaque, diffuse_lambert, specular_disabled;
 #include "res://render/look.gdshaderinc"
 #include "res://render/key_light.gdshaderinc"
@@ -15,12 +15,13 @@ uniform vec3 dye[8];                    // linear
 uniform float have[8];                  // 0 undyed .. 1 dyed through
 uniform vec4 her = vec4(0.0, -999.0, 0.0, 0.0);   // where she walks, w how fast (0..1)
 uniform float gust = 0.0;               // a sudden wind through the whole yard, 0..1
-uniform vec3 raw = vec3(0.840, 0.735, 0.560);
+uniform vec3 raw = vec3(0.875, 0.800, 0.660);
 
 varying vec3 v_wp;
 varying vec4 v_i;
 varying float v_fold;
 varying float v_pat;
+varying vec3 v_a;                       // along the pole
 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz, across = MODEL_MATRIX[0].xyz, down = -MODEL_MATRIX[1].xyz;
@@ -32,7 +33,7 @@ void vertex() {
 	float fold = 0.0;
 	if (way == 0 || way == 4) {
 		// a length: folds fall from the pole, a slow swing of the whole and ripples that run down it
-		float at = v * tall, side = dot(w3, n), torn = INSTANCE_CUSTOM.w;
+		float at = v * tall, side = dot(w3, n), torn = way == 4 ? INSTANCE_CUSTOM.w : 0.0;
 		fold = sin(u * 15.0 + ph) * 0.030 * (1.0 - 0.55 * v) + sin(u * 7.0 - ph * 2.0) * 0.035;
 		float swing = blow * (0.055 * at * v * (0.75 + 0.55 * sin(t * 0.9 + ph + o.x * 0.21 + o.z * 0.17)));
 		float run = sin(at * 1.45 - t * 2.6 + ph + u * 1.1) * 0.085 + sin(at * 3.1 - t * 4.1 + ph * 3.0 - u * 2.3) * 0.030;
@@ -78,6 +79,7 @@ void vertex() {
 	v_i = INSTANCE_CUSTOM;
 	v_fold = fold;
 	v_pat = COLOR.g;
+	v_a = a;
 }
 
 float petal5(vec2 q) {                  // a flower of five petals, 0 at its edge
@@ -87,7 +89,7 @@ float petal5(vec2 q) {                  // a flower of five petals, 0 at its edg
 
 void fragment() {
 	int k = clamp(int(v_i.x * 8.0 + 0.02), 0, 7), way = int(v_i.z + 0.5);
-	float got = have[k], dist = length(VERTEX);
+	float got = max(have[k], way == 0 ? v_i.w : 0.0), dist = length(VERTEX);
 	vec3 col = dye[k], c = raw;
 	vec4 nz = texture(look_noise, vec2(UV.x * 0.7 + v_i.y * 3.0, UV.y * 1.7 + v_i.y));
 	if (way == 3) {
@@ -128,15 +130,23 @@ void fragment() {
 			}
 			c = mix(c, raw * 1.08, clamp(mark, 0.0, 1.0) * inked * 0.88 * (1.0 - smoothstep(30.0, 60.0, dist)));
 		}
+		if (way == 0 && v_i.w > have[k]) c = mix(c, raw * 0.96, 0.24 * (1.0 - have[k]));      // (a year in the sun)
 		c *= 1.0 + 1.6 * v_fold;                                                              // the hollows of the folds
 		float slub = texture(look_noise, vec2(UV.x * 0.9 + v_i.y, UV.y * 38.0)).b;                          // the weave: a thicker thread here and there
 		c *= mix(1.0, 0.95 + 0.10 * slub, 1.0 - smoothstep(2.0, 7.0, dist));
 		// folds: broad soft ones that run down from the pole
 		float pleat = sin(UV.x * 21.0 + v_i.y * 6.28 + 1.2 * sin(UV.y * 2.1 + v_i.y * 9.0)) * 0.5 + sin(UV.x * 9.0 - v_i.y * 4.0) * 0.5;
-		if (way == 0 || way == 4) c *= mix(vec3(0.84, 0.85, 0.91), vec3(1.07, 1.05, 1.0), smoothstep(-0.75, 0.6, pleat));
+		if (way == 0 || way == 4) {
+			c *= mix(vec3(0.84, 0.85, 0.89), vec3(1.07, 1.05, 1.0), smoothstep(-0.75, 0.6, pleat));
+			// and each turns one side to the sun
+			float turn = 0.46 * cos(UV.x * 21.0 + v_i.y * 6.28 + 1.2 * sin(UV.y * 2.1 + v_i.y * 9.0)) + 0.26 * cos(UV.x * 9.0 - v_i.y * 4.0);
+			NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(v_a, 0.0)).xyz * turn * (FRONT_FACING ? 1.0 : -1.0) * (1.0 - smoothstep(60.0, 160.0, dist)));
+		}
 		if (way == 4) EMISSION = c * v_i.w * 0.55;
 	}
 	ALBEDO = c;
+	// (its own shadow map holds the cloth itself: what comes through is asked for a hand's breadth nearer to the sun)
+	if (way != 3 && way != 5) LIGHT_VERTEX = VERTEX + mat3(VIEW_MATRIX) * mv_fog.xyz * 0.28;
 	ROUGHNESS = 1.0;
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -153,10 +163,11 @@ void light() {
 		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp);
 		float front = smoothstep(-0.05, 0.75, ndl), through = (v_i.z > 2.5 && v_i.z < 3.5) || v_i.z > 4.5 ? 0.0 : smoothstep(0.0, 0.8, -ndl);
 		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
-		// light that has come through the cloth is the cloth's own colour, once more
-		vec3 lit = LIGHT_COLOR * sh * (front + through * (0.30 + 0.95 * ALBEDO));
-		// (and what lies in shade still has the bright yard behind it)
-		vec3 glow = mv_ambient_at(n, front, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(vec3(1.0), vec3(1.72, 1.52, 1.27), (1.0 - front) * mv_light.y);
+		// half of the sun behind it comes through, warm, in the cloth's own colour once more
+		vec3 lit = LIGHT_COLOR * sh * (front + through * vec3(1.07, 1.0, 0.88) * (0.14 + 0.56 * ALBEDO));
+		// (and what lies in shade still has the bright yard behind it, and the warm sand below)
+		vec3 glow = mv_ambient_at(n, front, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * mix(vec3(1.0), vec3(1.76, 1.55, 1.30), (1.0 - front) * mv_light.y);
+		if (v_i.z < 0.5 || abs(v_i.z - 4.0) < 0.5) glow += LIGHT_COLOR * vec3(0.150, 0.118, 0.076) * UV.y * UV.y * mv_light.y;
 		DIFFUSE_LIGHT += (lit + glow) / PI;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);

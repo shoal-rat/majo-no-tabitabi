@@ -778,7 +778,7 @@ func drift(dt: float) -> void:
 	var burning := 0.0
 	for v in lit:
 		burning += v / RUSHES.size()
-	mist_mat.set_shader_parameter("thick", _thick * maxf(maxf(_night_, early), 0.16 + 0.34 * float(w.get("overcast", 0.0))))
+	mist_mat.set_shader_parameter("thick", _thick * maxf(maxf(_night_, early), 0.44 + 0.30 * float(w.get("overcast", 0.0))))
 	mist_mat.set_shader_parameter("glow", Vector4(C.x, C.y, burning * _night_, 62.0))
 	_glow.light_energy = 5.5 * burning * _night_
 	_glow.visible = _night_ > 0.05

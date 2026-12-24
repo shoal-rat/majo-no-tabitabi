@@ -141,7 +141,7 @@ for (const c of rd(W + 'instances.json').chunks) {
 	const b = fs.readFileSync(W + 'instances/' + c.file);
 	for (const k of c.blocks) {
 		const t = isTree(k.proto), s = BUSH.includes(k.proto), hd = k.proto === 'flora_hedge', wl = k.proto === 'flora_drywall' || k.proto === 'flora_fence'; if (!(t || s || hd || wl) || k.stride !== 20) continue;
-		for (let i = 0; i < k.count; i++) { const o = k.offset + i * 80, f = (q) => b.readFloatLE(o + q * 4), x = f(3), z = f(11); if (wl) { const l = Math.hypot(f(0), f(8)) || 1, key = `${Math.floor(x / 4)},${Math.floor(z / 4)}`; (walls.get(key) ?? walls.set(key, []).get(key)).push([x, z, f(0) / l, f(8) / l, l * 1.35]); } else if (hd) hedges.push([x, z]); else baked.push({ x, z, s: Math.hypot(f(1), f(5), f(9)), id: k.proto, tree: t }); }
+		for (let i = 0; i < k.count; i++) { const o = k.offset + i * 80, f = (q) => b.readFloatLE(o + q * 4), x = f(3), z = f(11); if (wl) { const l = Math.hypot(f(0), f(8)) || 1, key = `${Math.floor(x / 4)},${Math.floor(z / 4)}`; (walls.get(key) ?? walls.set(key, []).get(key)).push([x, z, f(0) / l, f(8) / l, l * (k.proto === 'flora_fence' ? 1.57 : 1.35)]); } else if (hd) hedges.push([x, z]); else baked.push({ x, z, s: Math.hypot(f(1), f(5), f(9)), id: k.proto, tree: t }); }
 	}
 }
 const trees = baked.filter((q) => q.tree);
@@ -253,7 +253,7 @@ function holds(x, z, evergreen) {
 const cellOK = (k, steep, near) => !(near ? tight[k] || Hc[k] < 1.0 : site(k)) && slope[k] < steep && Hc[k] < 176;
 /** Plants one tree of height h (m) unless something is in the way. close: how far crowns keep apart, 1 = they just touch. */
 function plant(x, z, sp, h, close, why, near = false) {
-	const k = cell(x, z), s = h / tall(sp), r = crown(sp) * s; if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 8 || !cellOK(k, KIT[sp].evergreen ? 1.35 : 0.8, near) || (!near && roadside(k)) || tileOf(x, z) === HOME || !holds(x, z, KIT[sp].evergreen) || !room(x, z, r, close) || walled(x, z, 0.55 + (KIT[sp].trunkR ?? 0.3) * s)) return false;
+	const k = cell(x, z), s = h / tall(sp), r = crown(sp) * s; if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 8 || !cellOK(k, KIT[sp].evergreen ? 1.35 : 0.8, near) || (!near && roadside(k)) || tileOf(x, z) === HOME || !holds(x, z, KIT[sp].evergreen) || !room(x, z, r, close) || walled(x, z, 1.5 + Math.max(0, (KIT[sp].trunkR ?? 0.3) * s - 0.3))) return false;
 	stand(x, z, r); add.push({ x, z, sp, s, why }); return true;
 }
 for (const q of trees) if (stays(q)) stand(q.x, q.z, crown(q.id.slice(6)in KIT ? q.id.slice(6) : 'broad1') * q.s);
@@ -353,7 +353,7 @@ for (const k of shuffled([...sd.keys()].filter((q) => sd[q] > 22 && land(q) && s
 const shrubs = [];
 {
 	const near = new Map(), sk = (x, z) => key(Math.floor(x / 4) + 1024, Math.floor(z / 4) + 1024), free = (x, z, r) => { for (const u of [-4, 0, 4]) for (const v of [-4, 0, 4]) for (const q of near.get(sk(x + u, z + v)) ?? []) if (Math.hypot(q[0] - x, q[1] - z) < r) return false; return true; };
-	const bush = (x, z, s) => { const k = cell(x, z); if (shrubs.length >= 9800 || !cellOK(k, 0.7) || roadside(k) || tileOf(x, z) === HOME || !holds(x, z, false) || !free(x, z, 1.5) || !room(x, z, 0.4, 0)) return; const c = sk(x, z); (near.get(c) ?? near.set(c, []).get(c)).push([x, z]); shrubs.push({ x, z, sp: BUSH[noise(x, z, 60, 51) > 0.5 ? 2 : noise(x, z, 34, 52) > 0 ? 0 : 1].slice(6), s }); };
+	const bush = (x, z, s) => { const k = cell(x, z); if (shrubs.length >= 9800 || !cellOK(k, 0.7) || roadside(k) || tileOf(x, z) === HOME || !holds(x, z, false) || !free(x, z, 1.5) || !room(x, z, 0.4, 0) || walled(x, z, 0.55 + 0.3 * s)) return; const c = sk(x, z); (near.get(c) ?? near.set(c, []).get(c)).push([x, z]); shrubs.push({ x, z, sp: BUSH[noise(x, z, 60, 51) > 0.5 ? 2 : noise(x, z, 34, 52) > 0 ? 0 : 1].slice(6), s }); };
 	for (const q of baked) if (!q.tree && stays(q)) { const c = sk(q.x, q.z); (near.get(c) ?? near.set(c, []).get(c)).push([q.x, q.z]); }
 	for (const g of groves) for (let i = 0, n = Math.round(range(1, 6)), t = rnd() * 6.3; i < n; i++) { const r = Math.sqrt(g[2]) * range(2.2, 3.6); bush(g[0] + Math.cos(t + i * 0.35) * r, g[1] + Math.sin(t + i * 0.35) * r, range(1.1, 2.0)); }
 	for (const q of lone) if (rnd() < 0.6) for (let i = 0, n = Math.round(range(2, 5)), t = rnd() * 6.3; i < n; i++) bush(q[0] + Math.cos(t + i * 0.5) * range(2.5, 6), q[1] + Math.sin(t + i * 0.5) * range(2.5, 6), range(1, 1.7));

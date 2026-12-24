@@ -27,6 +27,7 @@ const SPRAY := 3
 const BRASS := 4
 const GREEN := 5
 const LENS := 6
+const TIMBER := 9          # sawn wood, its grain running the long way of every board
 const BRUSH := 28          # joinery and pottery under a brush (render/ornament.gdshader)
 
 var _p := PackedVector3Array()
@@ -90,6 +91,7 @@ func gradient(a: Vector3, b: Vector3, c: Vector3, d: Vector3, inner: Color, oute
 
 func block(p: Vector3, size: Vector3, col: Color, frame := Basis.IDENTITY, kind := BASE, v := 0.0) -> void:
 	var basis := frame.scaled_local(size * 0.5)
+	var first := _p.size()
 	for k in 3:
 		var x := basis[(k + 1) % 3]
 		var y := basis[(k + 2) % 3]
@@ -97,6 +99,21 @@ func block(p: Vector3, size: Vector3, col: Color, frame := Basis.IDENTITY, kind 
 		face(c - x - y, c + x - y, c + x + y, c - x + y, col, kind, v, v)
 		c = p - basis[k]
 		face(c + x - y, c - x - y, c - x + y, c + x + y, col, kind, v, v)
+	if kind == TIMBER:
+		grain(first, p, basis[size.max_axis_index()].normalized())
+
+
+## Every point of a board from `first` on says where it lies on it: UV.y metres along, alpha half metres across (0.5 its
+## middle). Each board begins at another spot of the wood.
+func grain(first: int, middle: Vector3, along: Vector3) -> void:
+	var own := 40.0 + fposmod(middle.dot(Vector3(7.31, 3.17, 5.13)), 40.0)      # (below 0 is bark: a beam may be 80 m long)
+	for i in range(first, _p.size()):
+		var at := _p[i] - middle
+		var across := along.cross(_n[i])
+		if across.length_squared() < 0.05:                       # the sawn end
+			across = axis_basis(along).x
+		_uvs[i].y = own + at.dot(along)
+		_colors[i].a = clampf(0.5 + 0.5 * at.dot(across.normalized()), 0.0, 1.0)
 
 
 func axis_basis(y: Vector3) -> Basis:

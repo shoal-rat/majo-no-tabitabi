@@ -31,9 +31,9 @@ func _lay() -> void:
 		beds.append([mid, way.normalized(), a, c])
 
 
-## How thick a tree's bole is so high over its foot (m).
+## How far from a tree's middle a rope lies so high over its foot (m): it is drawn tight over the ribs and the roots' first swell.
 static func _girth(tree: Array, up: float) -> float:
-	return TreeKit.girth("cedar", up, float(tree[1]))
+	return TreeKit.girth("cedar", up, float(tree[1])) * (1.04 + 0.34 * exp(-1.6 * (up - 1.0))) + 0.01
 
 
 func near() -> void:

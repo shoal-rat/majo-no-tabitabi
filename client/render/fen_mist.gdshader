@@ -38,9 +38,10 @@ void fragment() {
 	float behind = VERTEX.z - vp.z / vp.w;
 	d *= smoothstep(0.0, 1.0, behind / soft);
 	d *= smoothstep(1.5, 13.0, dist);
-	float near_wicks = exp(-dot(world_pos.xz - glow.xy, world_pos.xz - glow.xy) / (glow.w * glow.w)) * glow.z;
-	// far off it is one with the air over the land; near by it keeps a cooler shade in its hollows
-	ALBEDO = mix(vec3(0.62, 0.70, 0.80), vec3(0.90, 0.92, 0.94), smoothstep(0.30, 0.72, bank)) * mix(1.0, 0.86, layer * 0.0 + mv_sky.y);
+	vec2 off = world_pos.xz - glow.xy;
+	float near_wicks = exp(-dot(off, off) / (glow.w * glow.w)) * glow.z;
+	// far off it is one with the air over the land; near by it is the blue of the water it rises from
+	ALBEDO = mix(vec3(0.46, 0.62, 0.84), vec3(0.78, 0.87, 0.96), smoothstep(0.30, 0.72, bank)) * mix(1.0, 0.86, layer * 0.0 + mv_sky.y);
 	EMISSION = shine * near_wicks * (0.4 + 0.9 * bank);
 	ALPHA = clamp(d, 0.0, 0.34);
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);

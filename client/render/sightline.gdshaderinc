@@ -14,7 +14,7 @@ bool mv_cast_cut(vec3 view_pos, vec2 frag, vec3 base, mat4 inv_view, uint layers
 	// A seated neighbour's brim can enclose the lens as the player
 	// crosses behind them. Only soften the very near foreground.
 	bool behind = mv_follow_focus.w > 0.0 && -mv_follow_focus.z > 2.25;
-	if (mv_near_cut(view_pos, frag, behind ? 1.31 : mv_near.w)) return true;
+	if (mv_near_band(view_pos, frag, behind ? 1.31 : mv_near.w, 0.35)) return true;
 	if (mv_follow_focus.w <= 0.0 || behind) return false;
 	vec3 offset = mat3(inv_view) * mv_follow_focus.xyz;
 	vec3 relative = (base - inv_view[3].xyz) - offset;

@@ -95,6 +95,7 @@ func _board(i: int, j: int) -> Transform3D:
 # ---- the steps -------------------------------------------------------------------------------------------------------
 func _steps(T) -> void:
 	var cells := {}
+	var paddies = W._mp.cut_of("sky_stair")                   # there the path runs on a dam (places/sky_stair.gd)
 	steps = 0
 	for l: Dictionary in T.lines:
 		if l.over:
@@ -108,6 +109,8 @@ func _steps(T) -> void:
 			var n := maxi(1, int(a.distance_to(b) / 0.10))
 			for q in n:
 				var p := a.lerp(b, float(q) / n)
+				if paddies and paddies.w_at(p.x, p.y) > 0.06:
+					continue
 				var y: float = W.height_at(p.x, p.y)
 				var up: float = W.height_at(p.x + d.x * 0.9, p.y + d.y * 0.9)
 				var down: float = W.height_at(p.x - d.x * 0.9, p.y - d.y * 0.9)

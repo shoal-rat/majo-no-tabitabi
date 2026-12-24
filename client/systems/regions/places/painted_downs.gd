@@ -7,6 +7,7 @@ extends "res://systems/regions/place.gd"
 
 const F := Forms
 const Dyes := preload("res://systems/regions/dyes.gd")
+const Talus := preload("res://systems/regions/talus.gd")
 const U_ := Vector3.UP
 const YARD := Vector2(1552.0, 712.0)
 const LINE_END := Vector3(1543.8, 10.6, 709.5)     # x, m over the yard's floor, z: where the pennants arrive
@@ -227,6 +228,13 @@ func _fallen() -> void:
 					var g := foot - out * s * rng.randf_range(0.5, 1.3)
 					tufts.append_array(row_of(Transform3D(Basis(U_, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.15)), on_ground(g.x, g.y, -0.04))))
 	sow("fallen clay", _clod(), heaps, {"finish": "rock", "to": 190.0, "cell": 90.0})
+	var line := PackedVector2Array()
+	for q: Array in way:
+		line.append(Vector2(q[0], q[2]))
+	var red := Vector2(_pockets[2].x, _pockets[2].z)          # (the red earth is dug at its foot)
+	var talus := Talus.new(self, line, {"keep": func(p: Vector2) -> float: return smoothstep(1.3, 3.0, p.distance_to(red))})
+	surface("talus", talus.arrays, {"finish": "rock", "to": 420.0})
+	solid_faces(talus.faces)
 	var k := Kit.new()
 	k.rng.seed = 21
 	for i in 22:                                             # a tussock with rosy plumes
@@ -235,8 +243,16 @@ func _fallen() -> void:
 		var tall: float = 0.55 + 0.75 * k.rng.randf()
 		var tip := Vector3(sin(a) * far_out, tall, cos(a) * far_out)
 		k.limb(Vector3(sin(a) * 0.07, 0, cos(a) * 0.07), Vector3(tip.x * 0.35, tall * 0.66, tip.z * 0.35), tip, 0.012, 0.003, 3, Color("a8a35a").lerp(Color("d6bf7c"), k.rng.randf()))
-		if i % 3 == 0:
-			k.limb(tip * 0.97, tip + Vector3(tip.x * 0.2, 0.13, tip.z * 0.2), tip + Vector3(tip.x * 0.55, 0.24, tip.z * 0.55), 0.034, 0.006, 4, Color("e3a3a0").lerp(Color("f1d3c0"), k.rng.randf()))
+		if i % 3 == 0:                                        # the head: a dozen fine hairs that hang over to one side
+			var rose := Color("e3a3a0").lerp(Color("f1d3c0"), k.rng.randf())
+			var way_out := Vector3(tip.x, 0, tip.z).normalized()
+			for q in 12:
+				var from := tip * lerpf(0.86, 1.04, q / 11.0)
+				var to := from + (way_out * 0.55 + U_ * lerpf(0.75, 0.25, q / 11.0) + k.radial(q * 2.4) * 0.45).normalized() * lerpf(0.20, 0.11, q / 11.0)
+				var half := (to - from).cross(k.radial(q * 1.7)).normalized() * 0.009
+				var mid := from.lerp(to, 0.45) + U_ * 0.012
+				k.face(from, mid + half, to, mid - half, rose.lightened(0.05 * (q % 3)))
+				k.face(from, mid - half, to, mid + half, rose.lightened(0.05 * (q % 3)))
 	sow("plumes", k.build(), tufts, {"to": 130.0, "cell": 90.0, "shadow": false})
 
 
@@ -306,6 +322,10 @@ func near() -> void:
 	F.bench(k, top + Vector3(5.2, 0, 3.4), atan2(5.2, 3.4), 1.9, Dyes.ink(5))
 	solid_box(Transform3D(F.basis(atan2(5.2, 3.4)), top + Vector3(5.2, 0.25, 3.4)), Vector3(1.9, 0.5, 0.5))
 	F.basket(k, top + Vector3(3.9, 0, -2.4), 0.4, 1.1)
+	# the lone cone in the neck still wears the stone that kept the rain off it
+	F.crag(k, Vector3(1398.1, 44.45, 809.9), Vector3(1.75, 0.60, 1.40), 0.7, Color("b98550"), 5)
+	F.crag(k, Vector3(1398.4, 45.15, 810.1), Vector3(0.80, 0.34, 0.70), 2.1, Color("c89a66"), 6, -1000.0, 1)
+	solid_cylinder(Vector3(1398.1, 43.9, 809.9), 1.4, 1.1)
 	# the saddle over the sea: a seat under a cloth, the bell that ends the course
 	var s := on_ground(SADDLE.x, SADDLE.y)
 	F.bench(k, s + Vector3(-1.6, 0, 3.4), PI, 1.9, Dyes.ink(2))

@@ -140,7 +140,9 @@ By night the Moon is the key light, and the land has a lit side, a shaded side a
 
 ## Fog
 
-- `fog_d` = .37 / km × (.74 + overcast × .85 + rain × 1.23) × the look's fog. The environment's exponential fog is
+- `fog_d` = .37 / km × (.74 + overcast × .85 + rain × 1.23) × the look's fog × the land's own air (`R.breath.x` of
+  `systems/regions`, 1 outside the regions; its `yzw` tint the haze colour, and a land with thicker air keeps more of its fog
+  on a clear day: `mv_paint.x` × (1 − .9 × (`breath.x` − 1))). The environment's exponential fog is
   `fog_d` × 2.2; the look shaders draw the same fog with a near fade (`mv_fog` = key direction + `fog_d`,
   `mv_air` in `render/look.gdshaderinc`, look.md "The air"). Every material that does not write `FOG` keeps the
   environment's fog.

@@ -37,10 +37,13 @@ func run(t) -> void:
 		for b in p.near_root.find_children("*", "CollisionShape3D", true, false):
 			shapes += 1
 		t.ok(shapes > 0, "%s has solid ground and walls (%d shapes)" % [id, shapes])
+		if p.near_root.has_node("talus"):
+			_slope(t, g, id, p.near_root.get_node("talus").mesh.surface_get_arrays(0))
 		R.settle(Vector3(float(c[0]) + 2400.0 * (1.0 if float(c[0]) < 0.0 else -1.0), 60.0, float(c[1])))
 		t.ok(p.near_state == 0 and p.near_root == null, id + " goes when she has left")
 		t.eq(Vector2i(p.draws, p.tris), before, id + " leaves nothing behind")
 	_pay(t, g, R)
+	_airs(t, g, R)
 	if R.places.has("sky_stair"):
 		_stair(t, g, R)
 	for s: Dictionary in R.sites:
@@ -94,6 +97,46 @@ func _pay(t, g, R) -> void:
 	g.off("region:done", fn)
 
 
+## What lies at the walls' feet (systems/regions/talus.gd) leans on them: nothing hangs across a gap or stands free in the air.
+func _slope(t, g, id: String, a: Array) -> void:
+	var W = g.sys("world")
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var tri: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var free := []
+	for i in range(0, tri.size(), 3):
+		var m := (at[tri[i]] + at[tri[i + 1]] + at[tri[i + 2]]) / 3.0
+		var held: bool = W.terrain_top_at(m.x, m.z) > m.y - 1.0
+		for e in 16:
+			if held:
+				break
+			var d := Vector2.from_angle(TAU * e / 8.0) * (0.8 if e < 8 else 1.8)
+			held = W.terrain_top_at(m.x + d.x, m.z + d.y) > m.y - 1.0
+		if not held:
+			free.append(m.snappedf(0.1))
+	t.ok(tri.size() > 300 and free.is_empty(), "%s: the slope leans on its walls (%d triangles, %d do not: %s)" % [id, tri.size() / 3, free.size(), free.slice(0, 4)])
+
+
+## Each land has its air, thicker or clearer than the country's, and it stays behind when she leaves.
+func _airs(t, g, R) -> void:
+	var her: Node3D = g.sys("player").body
+	var home := her.global_position
+	var here: String = R.here
+	for q in [["lampwick_fen", 1.5], ["cinder_crown", 1.4], ["hollow_cedars", 1.3], ["sky_stair", 0.7]]:
+		var c: Array = R.places[q[0]].row.centre
+		her.global_position = Vector3(float(c[0]), 60.0, float(c[1]))
+		R._process(0.01)
+		t.ok(R.here == q[0] and absf(R.breath.x - q[1]) < 0.01, "%s: air %.2f times as thick" % [q[0], R.breath.x])
+		if q[0] == "lampwick_fen":
+			t.ok(R.breath.w > R.breath.y + 0.03, "blue over the fen %s" % R.breath)
+		elif q[0] == "cinder_crown":
+			t.ok(R.breath.y > R.breath.w + 0.03, "warm grey round the crown %s" % R.breath)
+	her.global_position = home
+	R._process(0.01)
+	t.ok(R.breath.is_equal_approx(R.air.get(R.here, Vector4.ONE)), "and the land's own at home again")
+	R.settle(home)
+	R.here = here
+
+
 func _stair(t, g, R) -> void:
 	var p = R.places.sky_stair
 	var W = g.sys("world")
@@ -117,6 +160,7 @@ func _stair(t, g, R) -> void:
 	t.ok(bad.is_empty(), "no ground shows through the paddies, and who asks for the ground gets the paddy (%s)" % [bad.slice(0, 5)])
 	for a: Array in p._axles:
 		t.ok(a[0].y - a[1] < p._deck(a[0].x, a[0].z) + 0.5, "a wheel reaches down into its basin")
+	_dams(t, W, p)
 	t.eq(p.gates.size(), 5, "five sluices stand on the stair")
 	# the water can be brought to stand full everywhere, and stays
 	var full := 0
@@ -131,6 +175,28 @@ func _stair(t, g, R) -> void:
 		t.ok(p.course_full(q), "course %d stays full" % q)
 	p.state().erase("done")
 	p.state().erase("turned")
+
+
+## The country's footpaths go on across the paddies: on dams, out of the water, by steps she can climb.
+func _dams(t, W, p) -> void:
+	var long := 0.0
+	var wet := []
+	var steep := []
+	var hollow := []
+	for deck: PackedVector3Array in p._dams:
+		long += deck.size() * 0.5
+		for i in range(1, deck.size()):
+			var d := deck[i]
+			if p.T.w_at(d.x, d.z) > 0.5 and d.y < W.height_at(d.x, d.z) + p.T.BRIM:
+				wet.append(d.snappedf(0.1))
+			if absf(d.y - deck[i - 1].y) > 0.33:
+				steep.append(d.snappedf(0.1))
+			if i % 4 == 0 and absf(_floor(W, d.x, d.z, d.y + 1.5) - d.y) > 0.12:
+				hollow.append("%s meets %.1f" % [d.snappedf(0.1), _floor(W, d.x, d.z, d.y + 1.5)])
+	t.ok(long > 450.0, "dams carry the footpaths over the paddies (%d, %d m)" % [p._dams.size(), long])
+	t.ok(wet.is_empty(), "they stand over the water (%s)" % [wet.slice(0, 3)])
+	t.ok(steep.is_empty(), "no step on them is too high (%s)" % [steep.slice(0, 3)])
+	t.ok(hollow.is_empty(), "they bear her (%d: %s)" % [hollow.size(), hollow.slice(0, 3)])
 
 
 ## The lake: its jetty and landing stand over water, a good throw runs far and a poor one does not, five bells make it hers.
@@ -186,6 +252,7 @@ func _floor(W, x: float, z: float, from: float) -> float:
 func _rain(t, g, R) -> void:
 	var p = R.places.rain_bridge
 	var W = g.sys("world")
+	W.set_process(false)   # she stands elsewhere: the banks may not be put away again while the rays go down
 	R.settle(Vector3(p.X, p.DECK, 416.0))
 	W.settle(Vector3(p.X, p.DECK, 416.0))
 	for i in 3:
@@ -203,6 +270,7 @@ func _rain(t, g, R) -> void:
 		last = y
 	t.ok(worst < 0.12, "the walk is even (%.2f m)" % worst)
 	t.ok(step < 1.0, "and meets both banks (largest step in 1 m: %.2f m)" % step)
+	W.set_process(true)
 	for i in p.PIERS.size():
 		var low := 1e9
 		for x in [-2.6, 0.0, 2.6]:
@@ -373,6 +441,13 @@ func _silver(t, g, p) -> void:
 	P.speed = 0.0
 	_run_for(p, 45.0, p._heart)
 	t.ok(p._gone < 0.0, "and come back when all is still")
+	p._up = false
+	p._phase = 4.0
+	P.speed = P.WALK
+	_run_for(p, 2.5, p._heart)
+	t.ok(p._gone < 0.0 and p._warn < 0.1, "a walk is not heard while the old one's head is down")
+	P.speed = 0.0
+	_run_for(p, 3.0, p._heart)
 	_run_for(p, 9.0, p._heart)
 	p._sit_down()
 	_run_for(p, 9.0, p._heart)
