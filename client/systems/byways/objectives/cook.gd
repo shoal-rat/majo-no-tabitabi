@@ -2,7 +2,7 @@ extends "res://systems/byways/objective.gd"
 ## cook — a pot over a fire, by feel: {mark (whose stall or prop is the pot, props_table.gd), stand, eye, look, steps: [{fn (what
 ## goes in), say, lo, hi, secs}, …], over (a line: it boils over)}. The key fans the fire for as long as it is held, without it
 ## the fire sinks. Between the two ticks what is in the pot gets done; too cold and nothing happens, too hot and it boils
-## over. The last step may want the fire left alone (lo 0).
+## over. The last step may want the fire left alone (lo 0): the heat of the step before does not count against her while it sinks.
 
 const Table := preload("res://systems/byways/props_table.gd")
 const Strip := preload("res://systems/byways/strip.gd")
@@ -13,6 +13,7 @@ var _armed := false
 var _heat := 0.2
 var _way := 0.0
 var _boil := 0.0
+var _down := false             # the heat has been under the upper tick in this step
 var _t := 0.0
 var _hiss := 0.0
 var _strip
@@ -53,6 +54,7 @@ func _begin() -> void:
 	var s: Dictionary = d.steps[_step()]
 	_way = 0.0
 	_boil = 0.0
+	_down = false
 	B.toast(str(s.say), run)
 	_in = Props.make(str(s.fn))
 	holder().add_child(_in)
@@ -104,10 +106,11 @@ func tick(dt: float, near: bool) -> int:
 	if hold and _hiss <= 0.0:
 		_hiss = 0.42
 		B.sfx("whoosh", {"pos": pot.global_position, "vol": 0.22, "pitch": 1.7})
+	_down = _down or _heat <= hi
 	if _heat >= lo and _heat <= hi:
 		_way += dt / float(s.secs)
 		_boil = maxf(0.0, _boil - dt)
-	elif _heat > hi:
+	elif _heat > hi and (hold or _down):
 		_boil += dt
 		if _boil > 1.1:
 			_boil = 0.0

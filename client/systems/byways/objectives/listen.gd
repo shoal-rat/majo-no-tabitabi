@@ -4,6 +4,7 @@ extends "res://systems/byways/objective.gd"
 ## Near it the music and the country step back; she stands still, and it is heard.
 
 var _t := 0.0
+var _still := false            # she stands and listens (whoever stirs has missed it once, not once a frame)
 var _loop
 var _call := 0.0
 var _warm := 0.0
@@ -31,11 +32,13 @@ func tick(dt: float, near: bool) -> int:
 	if there and P.speed < 0.6 and not P.on_broom and P.grounded:
 		if _t <= 0.0:
 			B.sfx("swish", {"vol": 0.35, "pitch": 0.6})
+		_still = true
 		_t += dt
 		_warm = minf(1.0, _warm + dt)
 	else:
-		if _t > 0.6:
+		if _still and _t > 0.6:
 			miss()
+		_still = false
 		_t = maxf(0.0, _t - dt * 2.0)
 	if _t >= num("hold", 2.5):
 		B.burst("sparkle_hang", p + Vector3(0, 1.2, 0), {"scale": 0.9, "color": Color("#ffe6a8")})
