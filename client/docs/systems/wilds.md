@@ -72,7 +72,7 @@ opens hold a [knot](knots.md) too), and what she has set going there goes on for
 | 远西石堆 `chain_fires` | three baskets of fire in a wind that never stops: each needs 8 s in the lee until its coals are white | a pillar of earth to windward, a plank, or she stands there herself | three fires by night |
 | 西岸石堆 `chain_slates` | three slates wet at once under the moon; she throws herself from one to the next and into the glass float on the cairn | the night after rain, or a moon of her own, by day too | the glass shines, and on clear nights the way of the light |
 | 海边栈桥 `chain_bell` | the star thread pulls the drowned bell up as far as the water; ice under it; pull again; ring it | anything that floats will bear it; any knock will ring it | the bell hangs and rings when the wind gets up, the lighthouse has answered |
-| 芦苇池 `chain_frogs` | warm water, fog; a frog calls from one of five stones and jumps on when she has found him, three times | rain brings him out as well; his call throws rings that can be seen in the fog | he sings with all the others every evening |
+| 芦苇池 `chain_frogs` | warm water, fog; a frog calls from one of five stones and jumps on when she has found him, three times | rain brings him out as well; his throat lights up when he calls and throws rings that can be seen in the fog | he sings with all the others every evening |
 
 The rule (`Chain.hear(on, at)`, `Chain.tick(dt)`) and the two calculations (`stream`: where a breath of wind goes between boards;
 `in_lee`: whether something stands to windward) are in `chain_rules.gd`, without a world. A row of `data/wilds_extra.json` has the

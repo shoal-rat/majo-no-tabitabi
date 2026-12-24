@@ -139,7 +139,8 @@ near (the sown plants beside that, each cell one draw within 60 m).
 `far()` and `near()` run on a worker thread while tests and captures wait for it on the main thread. So they must not `load()`
 anything and must not ask a mesh for its arrays (`get_mesh_arrays` of a SphereMesh, `surface_get_arrays`): both wait for the main
 thread, and the two stand still for good. Load in `make_materials()`; `orb()` and `band()` make small round shapes,
-`normal_at(x, z)` tells how the ground leans and `lying(n, yaw)` lays a thing down on it.
+`tube(r, high, sides)` a round wall, `sheet(frame, size)` one square with its UV, `mist_sheets(mid, wide, ups, few)` the layers
+`render/fen_mist.gdshader` lies on; `normal_at(x, z)` tells how the ground leans and `lying(n, yaw)` lays a thing down on it.
 
 `data/regions.json` is written by hand: for each region `air` (fog, tint), `ways` (lines the woods keep open) and `trees`
 ([x, z, species, height]) that belong to its places; `tools/map/gen-woods.mjs` reads the last two. Names and lines of text are
