@@ -14,6 +14,7 @@ uniform float opening = 0.0;
 uniform sampler3D cloud_billow : filter_linear_mipmap, repeat_enable;
 varying vec3 v_wp;
 varying vec3 v_n;               // outward from its own billow
+varying vec3 v_form;            // and from the greater mass it sits on: the light goes by that, or the heap falls apart into balls
 varying vec4 v_state;           // the light the other heads let through, how open it lies, how much of the billow is there,
                                 // how far its growth stands out
 
@@ -33,23 +34,32 @@ void vertex() {
 	float lumps = clamp(r / 11.0, 0.5, 2.8);
 	v_wp = at + u * vec3(1.0, 0.9, 1.0) * there * (r + growth(c + u * r, 0.5) * lumps);
 	vec3 key = mv_fog.xyz, p = c + u * r;
-	float free = 1.0, open = 1.0;
+	float free = 1.0, open = 1.0, close = 1e9, head = 0.0;
+	vec3 hub = middle;
 	for (int i = 0; i < HEADS; i++) {
 		vec3 v = heads[i].xyz - p;
 		float R = heads[i].w, far = dot(v, key), off = length(v);
-		if (distance(heads[i].xyz, c) < 0.5) continue;   // its own
+		if (distance(heads[i].xyz, c) < 0.5) {   // its own
+			head = 1.0;
+			continue;
+		}
+		if (off - R < close) {
+			close = off - R;
+			hub = heads[i].xyz;
+		}
 		if (far > 0.0) free *= mix(1.0, smoothstep(0.55, 1.10, length(v - key * far) / R), smoothstep(0.0, 0.5 * R, far));
 		open *= mix(0.42, 1.0, smoothstep(-0.10 * R, 0.42 * R, off - R));
 	}
 	v_state = vec4(free, open, there, lumps);
 	v_n = u;
+	v_form = normalize(mix(u, normalize(p - mix(hub, middle - vec3(0.0, 30.0, 0.0), head) + vec3(0.0, 1e-3, 0.0)), 0.60 - 0.20 * head));
 	VERTEX = (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * u);
 }
 
 void fragment() {
 	const vec3 K[4] = vec3[](vec3(1.0, -1.0, -1.0), vec3(-1.0, -1.0, 1.0), vec3(-1.0, 1.0, -1.0), vec3(1.0, 1.0, 1.0));
-	vec3 u = normalize(v_n), to = v_wp - CAMERA_POSITION_WORLD, key = mv_fog.xyz, g = vec3(0.0);
+	vec3 u = normalize(v_n), form = normalize(v_form), to = v_wp - CAMERA_POSITION_WORLD, key = mv_fog.xyz, g = vec3(0.0);
 	float far = length(to), e = max(0.7, far * 0.004), lod = clamp(log2(far / 260.0), 0.0, 3.0);
 	vec3 dir = to / far;
 	for (int i = 0; i < 4; i++) g += K[i] * growth(v_wp + K[i] * e, lod);
@@ -60,11 +70,11 @@ void fragment() {
 		for (int i = 0; i < 4; i++) f += K[i] * growth((v_wp + K[i] * e * 0.4) * 3.3 + 71.0, lod);
 		g += f * (0.30 * near / (4.0 * e * 0.4 * 3.3));
 	}
-	vec3 n = normalize(u - 0.95 * min(v_state.w, 2.0) * (1.0 - 0.45 * grey) * (g - u * dot(g, u)));
+	vec3 n = normalize(form - 0.95 * min(v_state.w, 2.0) * (1.0 - 0.45 * grey) * (g - u * dot(g, u)));
 	float rim = dot(u, -dir), crest = clamp(0.86 + growth(v_wp, lod) * 0.075, mix(0.40, 0.70, grey), 1.0);
-	float sun = smoothstep(-0.20, 1.16, mix(dot(u, key), dot(n, key), 0.62)) * v_state.x * crest * mix(0.72, 1.0, v_state.y);
+	float sun = smoothstep(-0.20, 1.16, mix(dot(form, key), dot(n, key), 0.55)) * v_state.x * crest * mix(0.72, 1.0, v_state.y);
 	float behind = max(dot(dir, key), 0.0);
-	sun += 0.75 * behind * behind * (1.0 - smoothstep(0.05, 0.55, rim)) * v_state.x;      // against the light the edges glow
+	sun += 0.75 * behind * behind * (1.0 - smoothstep(0.05, 0.55, rim)) * v_state.x * smoothstep(0.55, 0.95, v_state.y);      // against the light its outline glows
 	float sky = mix(v_state.y, 1.0, 0.5 * grey) * (0.62 + 0.38 * n.y) * crest * mix(0.62, 1.0, smoothstep(0.0, 34.0, v_wp.y)) + 0.22 * grey;
 	vec3 air = mv_dome(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)));
 	vec3 c = cloud_colour(vec3(0.5 * sun * (1.0 - 0.5 * grey), clamp(sky, 0.0, 1.0), cloud_code(far)), air);
