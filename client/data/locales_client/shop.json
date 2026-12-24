@@ -47,6 +47,8 @@
   "client.shop.news.free": "税官吃过你的东西，这回不收钱",
   "client.shop.news.today": "一天只讲一段",
   "client.shop.news.told": "今天的讲完了",
+  "client.shop.knot.today": "一天只带一根",
+  "client.shop.knot.told": "今天这根归你了",
   "client.shop.city.hello": [
     {
       "who": "innkeeper",
@@ -135,6 +137,7 @@
   "client.pedlar.hello.clouds": "要变天了。我赌傍晚下雨，税官赌现在。",
   "client.pedlar.opt.shop": "「今天卖什么？」",
   "client.pedlar.opt.talk": "「聊两句。」",
+  "client.pedlar.opt.knots": "「借个台子，换根绳结。」",
   "client.pedlar.opt.leave": "「路过而已。」",
   "client.pedlar.chat.mill": [
     {

@@ -34,6 +34,9 @@ spell book, for reading.
 for 90, another one every day, once there is a loop for it. A save from before the knots finds those she has already earned
 at the bottom of her satchel, in one line.
 
+A new one shows itself on a card in the lower third of the picture (`ui/screens/knot_card.gd`, 6.6 s, no key). It waits until
+nobody talks, fights or speaks on the coach's slip, which has the same place; the travel notes' tips wait for the card.
+
 ## Effects on the length of roads
 
 No road may get shorter by more than 5 %. `skimmer` is worth 3.5 % at most, by night, over 500 m with a tank of 160, and 0.2 % by

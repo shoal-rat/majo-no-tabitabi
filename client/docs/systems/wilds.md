@@ -113,11 +113,12 @@ she is set down before the counter. He sells
 
 - something fresh (six), the dish of the place (three), a cup (two, a quarter cheaper in the rain),
 - one trinket: the first level of an upgrade she does not have yet, one a day; the higher levels stay in the city,
+- one [knot](knots.md) she lacks, another one every day, once her broom has a loop for it,
 - the news of the road (25): marks up to three stars near his stop on her map, or a place she has never seen.
 
-What he says changes with the place, the rain, the night and what they have talked about before. The horse takes a carrot
-or an apple out of her bag once a day, and the news is free for the rest of that day. After the first talk a small wagon on
-the map shows where he stands.
+Whoever has knots may change them at his counter. What he says changes with the place, the rain, the night and what they have
+talked about before. The horse takes a carrot or an apple out of her bag once a day, and the news is free for the rest of that
+day. After the first talk a small wagon on the map shows where he stands.
 
 The wagon, the horse's oats, the barrel, the crates and the stool are one mesh (`pedlar_cart.gd`, about 17,100 triangles, one
 surface), and what lies on the counter is what he still has. A worker cuts it, again when something is sold; the main
@@ -133,8 +134,9 @@ the errands' travellers.
 Another system can put a ware on either counter: `collect.add_stock("pedlar", {"item": "sun_tea", "price": 14, "n": 3})`
 returns its key, `drop_stock` takes it away again. Such rows are saved.
 
-`state.shop = {day, sold: {"shop.key": n}, extra: {shop: {key: row}}, city, met, fed, treated, talked, told}`, every field
-optional; old saves start without it.
+`state.shop = {day, sold: {"shop.key": n}, knot, extra: {shop: {key: row}}, city, met, fed, treated, talked, told}`, every field
+optional; old saves start without it. `knot` is the one of the [knots](knots.md) she bought today: it stays on his cloth, crossed
+out, until the shelves are filled again.
 
 Everything that is paid once (the table below, the errands, the regions' own tasks, 30 at each of the seven places of the
 [arts](arts.md)) comes to about 4,940 stardust; the four upgrades cost 5,940 up to level 5. So the order in which she buys
