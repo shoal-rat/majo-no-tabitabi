@@ -17,13 +17,13 @@ extends RefCounted
 ## Where walls are dressed. at, r: the circle; wide: a pillar's width (m); beds: metres from break to break; proud: how far
 ## it stands out, in widths; rise: a wall lower than this gets none; tall: the share of the wall a pillar climbs; dip: the
 ## beds' fall (x, z; metres a metre); step: how much of every break is ledge on a wall that leans; wet: they stand in a lake
-## or a river as well; ways: above this height stones line the paths; litter: so many small stones are tried on the ground
-## round it. The painted downs in the south have none: they are clay, and rain rounds clay off.
+## or a river as well; ways: above this height stones line the paths; litter: so many heaps of scree are tried on the
+## ground round it. The painted downs in the south have none: they are clay, and rain rounds clay off.
 const WALLS := [
 	{"id": "frostwatch", "at": Vector2(64, -954), "r": 500.0, "wide": Vector2(36, 84), "beds": Vector2(48, 104), "proud": Vector2(0.17, 0.27),
 		"rise": 60.0, "tall": Vector2(0.35, 0.95), "dip": Vector2(0.16, 0.05), "step": 0.0, "top": 640.0, "seed": 11, "ways": 40.0},
 	{"id": "tarn rim", "at": Vector2(92, -608), "r": 62.0, "wide": Vector2(5, 12), "beds": Vector2(4, 9), "proud": Vector2(0.2, 0.34),
-		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17, "litter": 3800},
+		"rise": 8.0, "tall": Vector2(0.6, 1.0), "dip": Vector2(0.09, 0.05), "step": 0.35, "top": 110.0, "seed": 17, "litter": 90},
 	{"id": "chalk coast", "at": Vector2(-980, 600), "r": 230.0, "wide": Vector2(20, 46), "beds": Vector2(18, 44), "proud": Vector2(0.16, 0.28),
 		"rise": 28.0, "tall": Vector2(0.5, 1.0), "dip": Vector2(0.07, -0.03), "step": 0.3, "top": 200.0, "seed": 23},
 	{"id": "table", "at": Vector2(1180, -590), "r": 350.0, "wide": Vector2(30, 72), "beds": Vector2(56, 130), "proud": Vector2(0.14, 0.24),
@@ -236,14 +236,17 @@ func build() -> void:
 				q += Vector2.from_angle(rng.randf() * TAU) * (size + rng.randf_range(2.0, 6.0))
 	if wall.has("ways"):
 		_beside(rng)
-	for i in int(wall.get("litter", 0)):     # small scree all over the ground before it, thick here and thin there
-		var q := c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * (r + 45.0)
-		if sin(q.x * 0.13 + 2.0 * sin(q.y * 0.07)) * sin(q.y * 0.11 + 1.7) < rng.randf_range(-0.7, 0.5):
+	for i in int(wall.get("litter", 0)):     # heaps of scree on the ground before it: large stones in the middle, small ones round them
+		var mid := c + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * (r + 45.0)
+		var wide := rng.randf_range(1.8, 6.5)
+		if _lie(mid).length() > 1.0 or W.height_at(mid.x, mid.y) < 1.0:
 			continue
-		var at := Vector3(q.x, W.height_at(q.x, q.y), q.y)
-		var size := 0.13 + 1.15 * pow(rng.randf(), 2.8)
-		if _open(q.x, q.y) and _lie(q).length() < 1.0 and not _in_the_way(at, Vector2.RIGHT, 0.0, 0.0):
-			blocks.append([at, size])
+		for k in int(wide * rng.randf_range(3.0, 7.0)):
+			var t := sqrt(rng.randf())
+			var q := mid + Vector2.from_angle(rng.randf() * TAU) * wide * t
+			var at := Vector3(q.x, W.height_at(q.x, q.y), q.y)
+			if _open(q.x, q.y) and not _in_the_way(at, Vector2.RIGHT, 0.0, 0.0):
+				blocks.append([at, (0.13 + 1.2 * pow(rng.randf(), 2.6)) * (1.2 - 0.75 * t)])
 	for b: Array in blocks:
 		_stone(b[0], b[1], rng)
 	ms = Time.get_ticks_msec() - t0
