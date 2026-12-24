@@ -128,6 +128,7 @@ var mirror: Node3D
 var paper: Node3D
 var spare_hat: Node3D
 var _in_hand := {}                # prop -> [who holds it, where in front of them]
+var _brim := {}                    # her mother's hands on the spare hat's brim (actor_pose.gd reach)
 var purse: Node3D
 var _turn := {"on": false, "sum": 0.0, "last": 0.0}
 var bread_set: Node3D
@@ -1384,6 +1385,11 @@ func _attach(n: Node3D, who: String, at: Vector3, on: bool) -> void:
 	if on:
 		_in_hand[n] = [who, Transform3D(Basis.IDENTITY, at)]
 		_hands_tick()
+	elif n == spare_hat:
+		var npc = _C().get_npc(who) if _C() else null
+		for side: String in _brim:
+			if npc and is_instance_valid(npc.actor) and is_same(npc.actor.reach[side], _brim[side]):
+				npc.actor.reach[side] = null
 
 
 func _hands_tick() -> void:
@@ -1395,8 +1401,9 @@ func _hands_tick() -> void:
 		if holder:
 			n.global_transform = holder.global_transform * (_in_hand[n][1] as Transform3D)
 			if n == spare_hat and is_instance_valid(npc.actor):
-				npc.actor.reach.R = n.global_transform * Vector3(-0.25, -0.01, -0.06)
-				npc.actor.reach.L = n.global_transform * Vector3(0.25, -0.01, -0.06)
+				for side: String in _brim:
+					_brim[side].target = n.global_transform * (_brim[side].at as Vector3)
+					npc.actor.reach[side] = _brim[side]
 
 
 ## Her mother holds it out by the brim in both hands.
@@ -1405,11 +1412,7 @@ func show_spare_hat(on: bool) -> void:
 		return
 	if on and spare_hat.get_child_count() == 0:
 		_copy_hat()
-	_attach(spare_hat, "mother", Vector3(0.0, 0.98, 0.34), on)
-	var npc = _C().get_npc("mother") if not on and _C() else null
-	if npc and is_instance_valid(npc.actor):
-		npc.actor.reach.R = null
-		npc.actor.reach.L = null
+	_attach(spare_hat, "mother", Vector3(0.0, 0.98, 0.40), on)
 
 
 ## The spare is the very hat she has on: its cloth and its colours as they are at this moment, set down on the brim.
@@ -1429,6 +1432,20 @@ func _copy_hat() -> void:
 	var box := upright * cloth.get_aabb()
 	o.transform = Transform3D(Basis(), -Vector3(0.0, box.position.y, 0.0)) * upright
 	spare_hat.add_child(o)
+	# where the brim is widest, a little towards her who holds it: palms inwards, the fingers under it, the thumbs on top
+	var edge := {"R": Vector3.ZERO, "L": Vector3.ZERO}
+	for i in cloth.get_surface_count():
+		for v: Vector3 in cloth.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			var p1 := o.transform * v
+			var side := "R" if p1.x < 0.0 else "L"
+			if absf(p1.z + 0.08) < 0.06 and absf(p1.x) > absf(edge[side].x):
+				edge[side] = p1
+	for side: String in edge:
+		var s := -1.0 if side == "R" else 1.0
+		var along := Vector3(-0.42 * s, 0.10, 0.90).normalized() * s
+		var back := Vector3(0.80 * s, -0.60, 0.0).slide(along).normalized()
+		_brim[side] = {"w": 1.0, "at": edge[side] - Vector3(0.035 * s, 0.0, 0.0), "target": Vector3.ZERO, "grip": Vector3(0.085 * s, -0.022, 0.0),
+			"palm": Basis(along, back, along.cross(back)), "curl": 0.55}
 
 
 ## Turn all the way round in front of the mirror (her own yaw summed while within 2 m of it).
