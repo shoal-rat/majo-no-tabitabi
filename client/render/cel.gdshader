@@ -278,6 +278,9 @@ void fragment() {
 #ifdef MV_COVERAGE
 			// the engine's edge filter makes one soft pixel of it: (alpha - 0.35 - 0.5) / fwidth(alpha) + 0.5
 			ALPHA = clamp(0.85 - 0.1 * edge, 0.0, 1.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+			ALPHA = clamp(0.5 - edge / max(fwidth(edge), 0.02), 0.0, 1.0);   // no such filter there: cut along the shape
+#endif
 			ALPHA_SCISSOR_THRESHOLD = 0.35;
 			ALPHA_ANTIALIASING_EDGE = 0.5;
 			ALPHA_TEXTURE_COORDINATE = UV * 0.001;

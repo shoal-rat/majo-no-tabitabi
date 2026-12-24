@@ -1057,18 +1057,23 @@ function short() {
   return S;
 }
 
-/** Cropped and rough: short tufts all over that rise from the skin and lie over one another every way, the forehead high. */
+/** Cropped and rough: tufts leave a whorl at the back, run forward over one another and end over the forehead in points of uneven
+ *  length, swept to his right; on his left they turn back over the temple. A few slim ones stand off the outline. */
 function spikes() {
-  const { S, L, roots } = man(7013);
-  const line = (th) => 52 + 8 * smooth(10, 30, Math.abs(th)) + 6 * smooth(40, 60, Math.abs(th)), run = brushed(S, L, line);
-  roots(16, line, 18);
-  // rows from the back to the front, each over the roots of the one before; the tips stand up and lean to either side
-  for (const [from, n, reach, up] of [[122, 8, 44, -2], [90, 9, 50, 0], [56, 10, 54, 1], [0, 12, 62, 2]]) {
-    for (let i = 0; i < n; i++) {
-      const a = mix(72, -72, i / (n - 1)) + S.j(-4, 4);
-      run(a, { from, reach: reach * S.j(0.75, 1.15), w: S.j(12, 15), arc: 0.3, fan: 0.7, tone: [0.7, 0.45, 0.85, 0.55, 0.75][(i * 3 + n) % 5], up: up + S.j(-2, 3), aside: S.j(-0.10, 0.10) + 0.16, stand: S.j(0, 0.8), taper: [0.45, 1], depth: S.j(0.85, 1) });
-    }
-  }
+  const { S, L, roots, dark, flicks } = man(7013, [168, 16]);
+  roots(12, (th) => 53 + 4 * smooth(-10, 20, th) - 3 * smooth(26, 44, th) + 9 * smooth(44, 60, Math.abs(th)), 18);
+  for (const a of [64, 40, 16, -8, -32, -56]) L([[a + 20, 22, 9], [a + 8, 40, 15], [a - 4, 57, 9]], { w: 19, tile: 5, v: [0, 0.65], taper: [0.55, 1], tip: 0.05, tone: 0.3, depth: 0.4, batch: dark });
+  const M = (way, w, tone, o = {}) => L(way.map(([a, b, c]) => [a + S.j(-2.5, 2.5), b + S.j(-1.5, 1.5), c + S.j(-1, 1)]), { ...WHOLE, v: [0, 0.66], taper: [0.46, 1], w, tone, tile: any(S, [1, 5, 0]), cols: 5, swell: 0.12, depth: S.j(0.85, 1), dense: 0.15, root: 0.4, ...o });
+  // tips in rows, [th, ph, how far the tip stands off]: the lowest first, each row over the roots of the one before
+  const row = (tips, back, from, lift, w) => tips.forEach(([a, b, up = 0], i) => M([[a + back, from, lift - 9], [a + back * 0.55, mix(from, b, 0.4), lift], [a + back * 0.18, mix(from, b, 0.78), lift - 2 + up * 0.4], [a, b, lift - 13 + up]], w * S.j(0.85, 1.15), [0.5, 0.85, 0.38, 0.7, 0.95, 0.45][(i * 5) % 6]));
+  for (const [way, tone] of [[[[52, 24, 18], [70, 44, 27], [80, 62, 22], [87, 80, 10]], 0.75], [[[40, 32, 18], [56, 46, 26], [68, 60, 20], [76, 74, 9]], 0.45], [[[-64, 26, 18], [-76, 46, 27], [-84, 66, 21], [-92, 85, 9]], 0.8], [[[-46, 32, 18], [-62, 48, 27], [-74, 64, 21], [-82, 79, 9]], 0.5]]) M(way, 14, tone);
+  row([[46, 60, 2], [35, 66], [23, 61, 3], [12, 71], [0, 64, 2], [-11, 74, 1], [-24, 66, 3], [-36, 76], [-50, 69, 3], [-62, 80]], 30, 31, 26, 12.5);
+  row([[62, 53, 8], [42, 47, 7], [22, 54, 6], [3, 47, 9], [-15, 56, 6], [-35, 49, 9], [-56, 58, 7], [-78, 52, 9]], 38, 17, 31, 13);
+  // the whorl: a dark layer over it, tufts that go down behind it, then the ones that run forward over their roots
+  for (const a of [110, 145, 180, -145, -110]) L([[a + 180, 6, 17], [a, 8, 20], [a, 26, 23], [a, 46, 20]], { w: 17, tile: 5, tone: 0.35, depth: 0.5, taper: [0.7, 1], batch: dark });
+  for (const [a, b, w, tone] of [[128, 40, 14, 0.75], [-132, 42, 14, 0.45], [152, 48, 15, 0.4], [-158, 46, 15, 0.8], [178, 38, 14, 0.6]]) M([[a + 150, 12, 20], [a + 90, 4, 26], [a, 14, 28], [a, mix(14, b, 0.6), 28], [a + 6, b, 24]], w, tone, { root: 0.3 });
+  row([[96, 36, 7], [54, 30, 6], [14, 36, 8], [-26, 31, 6], [-62, 38, 8], [-104, 34, 6]], 46, 8, 30, 12.5);
+  flicks(1);
   return S;
 }
 
@@ -1088,15 +1093,19 @@ function brushed(S, L, edge) {
 /** Combed straight back from a peaked hairline: broad locks leave thin points at the skin, stand up and run side by side over the head. */
 function back() {
   const { S, L } = man(7012, [180, 14]);
-  const edge = (th) => 57 - 9 * smooth(4, 26, Math.abs(th)) + 17 * smooth(34, 66, Math.abs(th)), run = brushed(S, L, edge);
-  // the hairline: fine dark hairs that go up and back
-  for (let i = 0; i < 32; i++) {
-    const th = mix(66, -66, i / 31) + S.j(-1.5, 1.5), e = edge(th) + S.j(-1.5, 1.5);
-    L([[th, e, skin(e) + 0.2], [th, e - 5, skin(e - 5) + 3.5], [th * 0.98, e - 13, skin(e - 13) + 8], [th * 0.96, e - 24, 18]], { w: S.j(4, 6.5), cols: 3, tile: 7, tone: S.j(0.2, 0.45), depth: 0.35, root: 0.25, v: [0.05, 0.75], dull: true });
+  const edge = (th) => 60 - 13 * smooth(3, 28, Math.abs(th)) + 19 * smooth(34, 66, Math.abs(th)), run = brushed(S, L, edge);
+  // the sides are combed back too, from the corner of the forehead over the ear
+  for (const t of [-1, 1]) for (const [way, w, tone] of [[[[52, 60, 0.6], [62, 61, 11], [80, 66, 20], [100, 78, 18], [118, 92, 10]], 14, 0.65], [[[57, 68, 0.6], [67, 69, 9], [84, 77, 15], [102, 90, 7]], 12, 0.42], [[[62, 77, 0.6], [71, 79, 6], [84, 86, 10], [97, 97, 4]], 10, 0.75]])
+    L(way.map(([x, y, z]) => [t * x, y, z]), { ...WHOLE, v: [0, 0.66], taper: [0.5, 1], w, tone, tile: 1, root: 0.3, rise: 0.2, depth: 0.8, dense: 0.1 });
+  // the locks set in broad and flat, side by side, or the hairline is a row of fingers; slimmer ones run over the seams
+  const tones = [0.78, 0.45, 0.92, 0.6, 0.38, 0.85, 0.5];
+  for (let i = 0; i < 13; i++) run(mix(74, -74, i / 12) + S.j(-2, 2), { reach: i % 2 ? 90 : 110, w: S.j(18, 21), root: 0.50, rise: 0.26, swell: 0.06, arc: 0.16, fan: 0.4, tone: tones[i % 7], depth: i % 2 ? 0.85 : 1, up: i % 2 ? -1 : 0, aside: 0.16, wave: [S.j(1.2, 2.2), 0.8, S.R()] });
+  for (const [a, w, tone] of [[58, 9, 0.9], [36, 10, 0.5], [13, 9, 0.95], [-9, 11, 0.6], [-31, 9, 0.85], [-54, 10, 0.5]]) run(a, { reach: 84, w, root: 0.2, arc: 0.16, fan: 0.3, tone, up: 2, aside: 0.20, wave: [S.j(1.5, 2.5), 0.9, S.R()] });
+  // a few fine hairs leave the skin before the locks and break the line
+  for (let i = 0; i < 22; i++) {
+    const th = mix(68, -68, i / 21) + S.j(-2.5, 2.5), e = edge(th) + S.j(0, 2.5);
+    L([[th, e, skin(e) + 0.2], [th * 0.99, e - 4, skin(e - 4) + 5], [th * 0.98, e - S.j(8, 12), 15]], { w: S.j(2.4, 4), cols: 3, tile: 7, tone: S.j(0.35, 0.7), depth: 0.6, root: 0.3, v: [0.05, 0.75] });
   }
-  const tones = [0.75, 0.45, 0.95, 0.6, 0.35, 0.85, 0.5];
-  for (let i = 0; i < 13; i++) run(mix(74, -74, i / 12) + S.j(-2, 2), { reach: i % 2 ? 86 : 108, w: S.j(17, 20), arc: 0.24, fan: 0.6, tone: tones[i % 7], depth: i % 2 ? 0.85 : 1, up: i % 2 ? -1 : 0.5, wave: [S.j(0.8, 1.8), 0.7, S.R()] });
-  for (const [a, w, tone] of [[52, 10, 0.9], [24, 12, 0.55], [2, 10, 0.95], [-20, 12, 0.7], [-46, 10, 0.9]]) run(a, { reach: 70, w, arc: 0.28, fan: 0.6, tone, up: 2.5 });
   return S;
 }
 
