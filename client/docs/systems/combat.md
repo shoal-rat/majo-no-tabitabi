@@ -376,8 +376,8 @@ All from the web (main 2.1.0); the test files check the ones marked ✓.
 | froststag 霜角鹿 | 520 | 210 | 1.6 s | 4.6 | 18 | ice ward 50 % of hp, regen 14/s, fire ×1.3 |
 | embersnake 余烬蛇 | 470 | 185 | 1.5 s | 2.8 | 16 | fire ward 50 % of hp, regen 13/s, water ×1.3, ice ×1.2 |
 | caster 拦路魔法使 | 440 | 175 | 1.3 s | 3.8 | 22 | volleys + six signature casts, counter-casts, shield, sidestep ✓ |
-| raider 黑帚强盗 | 640 | 130 | 1.3 s | 3.6 | 30 | on the broom: swoop 10 (knock 6); wind / thunder / heavy / a stagger knock him off (stun 2.2 s, open 3.5 s, back up after 8–11 s) ✓ |
-| thief 扒手魔女 | 64 | 22 | — | 4.4 | — | sneaks at 6.6 m/s, grabs 22 % (6–45) or a dango, flees at 17.5 m/s; a catch gives it back +15 ✓ |
+| raider 黑帚强盗 | 640 | 130 | 1.3 s | 3.6 | 30 | on the broom: swoop 10 (knock 6); wind / thunder / heavy / a stagger knock him off (stun 2.2 s, open 3.5 s, back up after 8–11 s); on foot he casts ✓ |
+| thief 扒手魔女 | 64 | 22 | — | 4.4 | — | sneaks at 6.6 m/s, grabs 22 % (6–45) or a dango, flees at 17.5 m/s; a catch gives it back +15, a fall into deep water too; when the story goes on first the purse is left as it was ✓ |
 | antiquarian 古玩商 (+ guard, lead) | 95 / 125 / 175 | | | 3.25 / 3.45 / 3.35 | | disguised; revealed by her outfit "elaina" within 10.2 m, a spell within 14 m or a hit; traps r 1.65 m after 0.7 s for 10 / 12 / 15; leash 18 m; height gate 2.8 m ✓ |
 
 - Damage pipeline (`damage`): iframes → `damage_scale` → shade light → exposed ×1.5 → ward routing (the countering

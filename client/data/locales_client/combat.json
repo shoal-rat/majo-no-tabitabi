@@ -25,6 +25,7 @@
   "combat.turned": "穿不过去",
   "combat.cracked": "裂了",
   "combat.stolen": "你的{el}被抢走了",
+  "combat.thief.let_go": "扒手回头看了一眼，丢下东西跑了。数了数，一样没少。",
   "combat.answer.wall": "烧穿了",
   "combat.answer.wall_wind": "吹散了",
   "combat.answer.wall_guard": "撞散了",

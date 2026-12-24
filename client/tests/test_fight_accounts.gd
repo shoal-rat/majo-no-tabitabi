@@ -1,0 +1,135 @@
+extends RefCounted
+## What a fight owes her and whom it counts (systems/combat, systems/spells): the thief's purse, a spell that never left her
+## hand, an element that was stolen, foes that are born or called in the middle of it, and a raider on foot.
+
+var t
+var g
+var C
+var P
+var S
+var E
+var base := Vector3.ZERO
+
+
+func run(t_) -> void:
+	t = t_
+	await t.boot()
+	g = t.root.get_node("G")
+	C = g.sys("combat")
+	P = g.sys("player")
+	S = g.sys("spells")
+	E = C.encounters
+	var before := [g.mode, C.camps_enabled, C.story_calm, P.pos, S.selected]
+	g.mode = "play"
+	C.camps_enabled = false
+	C.story_calm = false
+	g.params["god"] = true
+	g.params["nohitstop"] = true
+	S.learn_all()
+	base = Vector3(1240.0, C.land_at(1240.0, -120.0), -120.0)      # open grass
+	P.teleport(base)
+	await g.sys("world").settle(base)
+	await _ticks(4)
+	await _purse()
+	C.clear()
+	g.sys("input").sim_release_all()
+	g.mode = before[0]
+	C.camps_enabled = before[1]
+	C.story_calm = before[2]
+	g.params.erase("god")
+	g.params.erase("nohitstop")
+	P.teleport(before[3])
+	S.selected = before[4]
+
+
+func _ticks(n: int) -> void:
+	for i in n:
+		await t.physics_frame
+
+
+func _at(x: float, z: float) -> Vector3:
+	return Vector3(base.x + x, NAN, base.z + z)
+
+
+## A foe that does nothing by itself.
+func _still(e: Foe) -> Foe:
+	for k in ["trick_t", "cd", "big_cd", "swoop_cd", "ccd"]:
+		e.data[k] = 999.0
+	e.cd = 999.0
+	return e
+
+
+# ---- the pickpocket ------------------------------------------------------------------------------------------------------
+
+func _dust() -> int:
+	return CombatRogues.item_count("stardust")
+
+
+func _purse() -> void:
+	CombatRogues.add_item("stardust", 100 - _dust())
+	CombatRogues.add_item("dango", 1 - CombatRogues.item_count("dango"))
+	var e: Foe = C.spawn("thief", _at(0, 10))
+	CombatRogues._grab(e)
+	t.eq([_dust(), int(e.data.loot)], [78, 22], "the thief has 22 of her 100")
+	C.kill(e, "water")                                       # foe.gd: deep water washes ground foes away
+	t.eq(_dust(), 115, "a thief who falls into deep water leaves the purse, as one who is caught")
+	CombatRogues.add_item("stardust", -_dust())
+	e = C.spawn("thief", _at(0, 10))
+	CombatRogues._grab(e)
+	t.eq(CombatRogues.item_count("dango"), 0, "a poor purse costs her the dango")
+	C.kill(e, "water")
+	t.eq([_dust(), CombatRogues.item_count("dango")], [15, 2], "and it comes back with one more")
+	CombatRogues.add_item("stardust", 100 - _dust())
+	e = C.spawn("thief", _at(0, 10))
+	CombatRogues._grab(e)
+	C.story_calm = true
+	for i in 90:
+		await t.physics_frame
+		if e.dead:
+			break
+	C.story_calm = false
+	t.ok(e.dead, "the story sends the thief away")
+	t.eq(_dust(), 100, "but not with the purse")
+	t.ok(g.has_text("combat.thief.let_go"), "and says so")
+	CombatRogues.add_item("dango", -CombatRogues.item_count("dango"))
+	C.clear()
+	await _ticks(2)
+
+
+# ---- what a spell costs --------------------------------------------------------------------------------------------------
+
+## A talk opens between the gesture and the spell.
+func _lit() -> bool:
+	var inp = g.sys("input")
+	inp.sim_release_all()
+	S._cd.clear()
+	P.mana = P.max_mana
+	await _ticks(3)
+	S.select("sun")
+	inp.sim_down("cast")
+	for i in 60 * 4:
+		await t.physics_frame
+		if S.beaming:
+			return true
+	return false
+
+
+## The beam is paid by the second; where the bill is not presented it goes out.
+## Crowfeather has her fire: a narrow dodge does not bring it back, it only readies what she still has.
+# ---- born and called in the middle of it ---------------------------------------------------------------------------------
+
+func _camp(id: String, kinds: Array) -> Dictionary:
+	var c: Dictionary = E.make_group({"id": id, "x": base.x, "z": base.z + 12.0, "r": 6.0, "kinds": kinds, "respawn": 200.0, "plain": true})
+	E.spawn_group(c, kinds)
+	c.spawned = true
+	for e: Foe in c.alive:
+		_still(e)
+	return c
+
+
+func _split(e: Foe) -> void:
+	C.damage(e, e.max_hp * 0.4, {"element": "wind", "source": P})
+
+
+# ---- the raider ----------------------------------------------------------------------------------------------------------
+
