@@ -1356,8 +1356,6 @@ func _build_home() -> void:
 	spare_hat = Node3D.new()
 	add_child(spare_hat)
 	spare_hat.visible = false
-	_mi(spare_hat, _cone(0.15, 0.42), "hat", Vector3(0, 0.22, 0))
-	_cyl(spare_hat, 0.33, 0.33, 0.012, "hat", Vector3(0, 0.01, 0), 16)
 	mirror = Node3D.new()
 	add_child(mirror)
 	var m := _at("c_e1_mirror")
@@ -1396,11 +1394,41 @@ func _hands_tick() -> void:
 		n.visible = holder != null
 		if holder:
 			n.global_transform = holder.global_transform * (_in_hand[n][1] as Transform3D)
+			if n == spare_hat and is_instance_valid(npc.actor):
+				npc.actor.reach.R = n.global_transform * Vector3(-0.25, -0.01, -0.06)
+				npc.actor.reach.L = n.global_transform * Vector3(0.25, -0.01, -0.06)
 
 
+## Her mother holds it out by the brim in both hands.
 func show_spare_hat(on: bool) -> void:
-	if spare_hat:
-		_attach(spare_hat, "mother", Vector3(0.0, 0.98, 0.32), on)
+	if not spare_hat:
+		return
+	if on and spare_hat.get_child_count() == 0:
+		_copy_hat()
+	_attach(spare_hat, "mother", Vector3(0.0, 0.98, 0.34), on)
+	var npc = _C().get_npc("mother") if not on and _C() else null
+	if npc and is_instance_valid(npc.actor):
+		npc.actor.reach.R = null
+		npc.actor.reach.L = null
+
+
+## The spare is the very hat she has on: its cloth and its colours as they are at this moment, set down on the brim.
+func _copy_hat() -> void:
+	var p = _P()
+	var worn: MeshInstance3D = p.actor.find_child("akari_witch_hat", true, false) if p and p.get("actor") is Node3D else null
+	var sk := worn.get_node_or_null(worn.skeleton) as Skeleton3D if worn and worn.mesh is ArrayMesh else null
+	var head := sk.find_bone("J_Bip_C_Head") if sk else -1
+	var cloth := worn.bake_mesh_from_current_skeleton_pose() if head >= 0 else null
+	if not cloth or cloth.get_surface_count() == 0:
+		return
+	var o := MeshInstance3D.new()
+	o.mesh = cloth
+	for i in cloth.get_surface_count():
+		o.set_surface_override_material(i, worn.get_active_material(i))
+	var upright := sk.get_bone_global_pose(head).affine_inverse()
+	var box := upright * cloth.get_aabb()
+	o.transform = Transform3D(Basis(), -Vector3(0.0, box.position.y, 0.0)) * upright
+	spare_hat.add_child(o)
 
 
 ## Turn all the way round in front of the mirror (her own yaw summed while within 2 m of it).
