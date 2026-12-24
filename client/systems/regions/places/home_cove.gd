@@ -75,7 +75,7 @@ func near() -> void:
 
 func wake() -> void:
 	hulls.clear()
-	var gone: Array = state().get("out", [])
+	var gone := numbers("out")
 	for i in 3:
 		var n: Node3D = near_root.get_node_or_null("boat%d" % i)
 		if n == null:
@@ -100,7 +100,7 @@ func sleep() -> void:
 func begin() -> void:
 	if near_root == null:
 		return
-	var gone: Array = state().get("out", [])
+	var gone := numbers("out")
 	for i in hulls.size():
 		hulls[i][2] = 1.0 if gone.has(i) else 0.0
 		hulls[i][3] = hulls[i][2]
@@ -168,12 +168,10 @@ func _cast(e) -> void:
 
 func _launched(i: int) -> void:
 	hulls[i][3] = 1.0
-	var st := state()
-	var gone: Array = st.get("out", [])
+	var gone := numbers("out")
 	if gone.has(i):
 		return
 	gone.append(i)
-	st["out"] = gone
 	sound("splash_big", beach(float(BOATS[i].u), -2.0), 0.6, 1.0, 0.7)
 	say("done" if gone.size() >= 3 else "one", {"n": gone.size()})
 	if gone.size() >= 3:

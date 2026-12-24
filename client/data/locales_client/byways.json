@@ -200,7 +200,7 @@
   },
   {
    "who": "bw_lucie",
-   "text": "……趁姐姐还没醒，我们现在就烤一炉吧。"
+   "text": "……趁姐姐还没发现，我们现在就烤一炉吧。"
   },
   {
    "who": "elaina",
@@ -300,7 +300,7 @@
   },
   {
    "who": "bw_lucie",
-   "text": "那就趁她还没醒，现在就试。面团我昨晚就偷出来了，五个，在篮子里睡着呢。",
+   "text": "那就趁她还没发现，现在就试。面团我昨晚就偷出来了，五个，在篮子里睡着呢。",
    "label": "go"
   },
   {
@@ -2969,6 +2969,12 @@
   },
   {
    "who": "bw_vera",
+   "text": "到钟点了。洼地在那边，蹲下去就别动，咳嗽留到天亮。",
+   "goto": "end",
+   "if": "bwhour:22-3"
+  },
+  {
+   "who": "bw_vera",
    "text": "我这儿有第二条毯子。上一个助手留下的，他等到一半就走了。",
    "choices": [
     {
@@ -4920,7 +4926,7 @@
  ],
  "byways.name.bw_ruben": "鲁本",
  "byways.white_crown.title": "白角的药",
- "byways.white_crown.place": "石门以东的草地",
+ "byways.white_crown.place": "西野石棚以东的草地",
  "byways.white_crown.desc": "书上说白角磨粉能治咳嗽。白角长在一头鹿头上，鹿不同意。",
  "byways.white_crown.said": "咳。你看地上，它路过的地方都留着字。我不识鹿的字。",
  "byways.white_crown.said.stag": "打不过就跑。它追不远。它自己也难受。",
@@ -6506,7 +6512,7 @@
    "text": "「你那根发带捞着了，缠在一条鱼上。鱼不肯给。」"
   }
  ],
- "byways.name.bw_tobias": "托比亚斯",
+ "byways.name.bw_tobias": "约纳斯",
  "byways.name.bw_hanne": "汉娜",
  "byways.crossroad_soup.title": "岔路口的汤",
  "byways.crossroad_soup.place": "南边荒野的旧岔路口",
@@ -6521,7 +6527,7 @@
  "byways.crossroad_soup.n.gift": "往锅里放一样你自己的东西",
  "byways.crossroad_soup.n.cook": "照着火候，把汤煮好",
  "byways.crossroad_soup.hint.cook": "按住是扇火，松开火就小下去。圆点停在两道线中间，锅里的东西才熟。",
- "byways.crossroad_soup.n.fork": "跟托比亚斯喝一碗",
+ "byways.crossroad_soup.n.fork": "跟约纳斯喝一碗",
  "byways.crossroad_soup.got.cap": "土一湿，地底下顶出一圈小伞来。下雨才撑伞，倒是很讲道理。",
  "byways.crossroad_soup.got.onion": "风一过，满地的草都弯了腰，只有它叮叮当当地响。",
  "byways.crossroad_soup.got.root": "地皮裂开一道缝，一只炭薯探出头来，烫的，像刚睡醒。",
@@ -6534,7 +6540,7 @@
  "byways.crossroad_soup.end.leave": "他走的时候放了一根萝卜，喝了一碗，添了一根柴。",
  "byways.crossroad_soup.end.stay": "火可以灭了。它没有灭。",
  "byways.crossroad_soup.keep.leave": "岔路口的锅边，换了一位「只是路过」的人。每天可以去喝一碗，味道天天不一样。",
- "byways.crossroad_soup.keep.stay": "托比亚斯还在岔路口。每天可以去喝一碗，味道天天不一样。",
+ "byways.crossroad_soup.keep.stay": "约纳斯还在岔路口。每天可以去喝一碗，味道天天不一样。",
  "byways.ui.trade": "「放{item}」",
  "byways.ui.pocket": "「看看口袋里还有什么」",
  "byways.prompt.forage": "摘下来",
@@ -6644,7 +6650,7 @@
   },
   {
    "who": "narrator",
-   "text": "托比亚斯一夜添了三回柴，每回都先往新路那头看一眼。",
+   "text": "约纳斯一夜添了三回柴，每回都先往新路那头看一眼。",
    "do": "result:rest",
    "label": "sit"
   }
@@ -6726,7 +6732,7 @@
   },
   {
    "who": "narrator",
-   "text": "托比亚斯喝了一口，放下碗，过了一会儿，又端起来。"
+   "text": "约纳斯喝了一口，放下碗，过了一会儿，又端起来。"
   },
   {
    "who": "bw_tobias",
@@ -7711,6 +7717,8 @@
  "byways.borrowed_sun.n.bench": "晾着的床单亮了，过去看看",
  "byways.borrowed_sun.n.window": "米洛的窗户亮了，过去看看",
  "byways.borrowed_sun.up": "光从五百米高的地方掉下来，落在小镜子上，叮地一下。",
+ "byways.borrowed_sun.dark": "云把太阳挡住了。镜子里只有一块灰天，转到哪边都一样。",
+ "byways.borrowed_sun.darkYard": "太阳让云挡住了，岩顶上没有光下来。先等等云。",
  "byways.borrowed_sun.end.bench": "一块桌子那么大的太阳，三户人家轮着坐。",
  "byways.borrowed_sun.end.window": "每天中午，一扇窗户里有太阳，也有影子。",
  "byways.borrowed_sun.keep.bench": "天晴的日子，每天中午院子里有一块太阳，长椅周围开了花。坐一坐，格蕾塔会塞给你一把苹果干。",
@@ -8080,7 +8088,7 @@
  "byways.job_trays.window.8": "「我订的是昨天的茶。」「这是明天的。」他掐着指头算了算，觉得划得来。",
  "byways.job_trays.window.9": "窗台上已经排着六只旅店的杯子。「正要还呢。」她说。每家都这么说。",
  "byways.job_trays.end.done": "九只杯子，送到了{kept}只。老板把托盘举到灯下照了照，照数付钱。",
- "byways.job_trays.keep.done": "工钱{paid}颗星尘。明天的风会再大一点。",
+ "byways.job_trays.keep.done": "工钱{paid}颗星屑。明天的风会再大一点。",
  "byways.job_roofs.title": "屋顶上的赛跑",
  "byways.job_roofs.place": "魔法使之国的屋顶",
  "byways.job_roofs.desc": "屋顶上的孩子输了不服，赢了也不服。",
@@ -8096,8 +8104,8 @@
  "byways.job_roofs.hint.bell": "往下冲的时候早一点拐弯。",
  "byways.job_roofs.end.first": "你先到了。「刚才那阵风是帮你的。」那孩子说，「下回轮到它帮我。」",
  "byways.job_roofs.end.second": "那孩子先到，坐在屋檐上晃着腿，等你问是怎么飞的。你没问。还是说了。",
- "byways.job_roofs.keep.first": "工钱{paid}颗星尘，是从一只旧袜子里数出来的。下回那孩子会飞得更快。",
- "byways.job_roofs.keep.second": "工钱照付，{paid}颗星尘。那孩子说，这叫参加费。",
+ "byways.job_roofs.keep.first": "工钱{paid}颗星屑，是从一只旧袜子里数出来的。下回那孩子会飞得更快。",
+ "byways.job_roofs.keep.second": "工钱照付，{paid}颗星屑。那孩子说，这叫参加费。",
  "byways.job_stones.title": "验石头",
  "byways.job_stones.place": "魔法使之国，珠宝店的柜台",
  "byways.job_stones.desc": "珠宝店的价钱牌全空着，要等石头验完了才写。",
@@ -8120,7 +8128,7 @@
  "byways.job_stones.cracked.first": "叮。四颗认得自己的来历，一颗裂了。",
  "byways.job_stones.cracked.second": "又裂了一颗。它想不起自己是从哪儿来的。",
  "byways.job_stones.end.done": "真石头把这一生又过了一遍，没什么意见。裂开的两颗上个月才出炉，没经过事。",
- "byways.job_stones.keep.done": "工钱{paid}颗星尘。裂了的也有价钱牌，老板写的是「玻璃」。",
+ "byways.job_stones.keep.done": "工钱{paid}颗星屑。裂了的也有价钱牌，老板写的是「玻璃」。",
  "byways.job_geckos.title": "壁虎搬家",
  "byways.job_geckos.place": "家乡，面包房四周",
  "byways.job_geckos.desc": "面包房的墙整天是暖的，壁虎也知道。点火之前，得请它们挪一挪。",
@@ -8141,7 +8149,7 @@
  "byways.job_geckos.got.4": "第四只早就在看你了。",
  "byways.job_geckos.got.5": "第五只是自己爬上来的。",
  "byways.job_geckos.end.done": "壁虎在院子那头的木箱里住了一晚，第二天又都回到了墙上。面包师说正好，明天也有活干了。",
- "byways.job_geckos.keep.done": "工钱{paid}颗星尘，另加烤炉边上的一小块地方，随时可以来取暖。",
+ "byways.job_geckos.keep.done": "工钱{paid}颗星屑，另加烤炉边上的一小块地方，随时可以来取暖。",
  "byways.job_lunch.title": "伙计的午饭",
  "byways.job_lunch.place": "家乡，面包房门口",
  "byways.job_lunch.desc": "面包师只会做面包。伙计们想喝口汤。",
@@ -8175,7 +8183,7 @@
  "byways.job_lunch.put": "你把{item}放了进去。这锅汤从此有了自己的想法。",
  "byways.job_lunch.putPocket": "口袋里只有一小撮面粉。也算。",
  "byways.job_lunch.end.done": "伙计们喝完了，没说好喝，也没说不好喝，只问明天还有没有。",
- "byways.job_lunch.keep.done": "工钱{paid}颗星尘。锅底给你留了一口。",
+ "byways.job_lunch.keep.done": "工钱{paid}颗星屑。锅底给你留了一口。",
  "byways.dlg.job_lunch_odd": [
   {
    "who": "narrator",

@@ -7,7 +7,7 @@ const F := Forms
 const U_ := Vector3.UP
 const LINES := Vector2(-0.02, 5.0)     # where one writes
 const ROUNDS := 3
-const HALF_DAY := 700.0         # s of play until there is an answer
+const HALF_DAY := 700.0         # s of the game's clock until there is an answer
 const PETAL := [Color("ffd3df"), Color("ffc2d3"), Color("fff0f2"), Color("f7aac2")]
 
 var _t := 0.0
@@ -151,17 +151,12 @@ func _round() -> int:
 	return int(state().get("round", 0))
 
 
-func _now() -> float:
-	var sv = G.sys("save")
-	return float(sv.state.playTime) if sv and sv.state is Dictionary and sv.state.has("playTime") else 0.0
-
-
 func _wrote() -> bool:
 	return state().get("at") != null
 
 
 func _answered() -> bool:
-	return _wrote() and _now() - float(state().at) > HALF_DAY
+	return _wrote() and clock() - float(state().at) > HALF_DAY
 
 
 func _may_write() -> bool:
@@ -178,7 +173,7 @@ func _write(i: int) -> void:
 	if _wrote():                                             # the last one has been answered and read
 		st["round"] = _round() + 1
 	st["choice"] = i
-	st["at"] = _now()
+	st["at"] = clock()
 	st["read"] = false
 	_fresh = 0.0
 	var P = G.sys("player")

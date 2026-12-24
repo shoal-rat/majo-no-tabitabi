@@ -718,7 +718,7 @@ func tick(dt: float, her: Vector3) -> void:
 ## The light of the wells on their walls and under the steam.
 func drift(_dt: float) -> void:
 	var sky = G.sys("sky")
-	var n := clampf(float(sky.weather.get("night", 0.0)) + 0.35 * float(sky.weather.get("dusk", 0.0)), 0.0, 1.0) if sky else 0.0
+	var n := clampf(float(sky.weather.get("night", 0.0)) + 0.35 * float(sky.info.get("dusk", 0.0)), 0.0, 1.0) if sky else 0.0
 	if absf(n - _night_) > 0.004 or (n == 0.0 and _night_ != 0.0):
 		_night_ = n
 		steam_mat.set_shader_parameter("glow", 0.62 * n)

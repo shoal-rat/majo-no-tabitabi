@@ -71,7 +71,7 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
   colours come back; a burn drains in 6 steps, a crater in 3; a broken part re-forms from 12 shards where it broke.
 - **Lessons** (`lessons.gd`): LEARN by `quests.passed(quest, step)` (banner + toast, or a quiet toast for a save past
   the beat); BEATS through `onboarding.add`; SITES: Fran's woodpile spawns its parts within 70 m once the thread is
-  hers; a mend site within 120 m is remembered as a broken `lantern_post` with rubble, and mending it stands a fixed
+  hers, and beyond 160 m they go again, except what she holds, has tied or has with her; a mend site within 120 m is remembered as a broken `lantern_post` with rubble, and mending it stands a fixed
   post, marks `state.craft.sites[id]` and pays its reward.
 
 ## API — `G.sys("craft")`

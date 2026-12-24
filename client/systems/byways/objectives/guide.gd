@@ -48,9 +48,10 @@ func _float(dt: float) -> void:
 
 func tick(dt: float, near: bool) -> int:
 	var P = pl()
-	_hold_light(P)
-	if not near:
+	if not near:                   # the bay is far: she has put it out
+		_dim()
 		return 0
+	_hold_light(P)
 	if _dock >= 0.0:
 		return _alongside(dt)
 	_t += dt
@@ -139,6 +140,7 @@ func _alongside(dt: float) -> int:
 func _hold_light(P) -> void:
 	var f := Vector3(sin(P.yaw), 0.0, cos(P.yaw))
 	var at: Vector3 = P.visual_pos + (f * 1.35 + Vector3(0, 0.62, 0) if P.on_broom else f.cross(Vector3.UP) * 0.42 + f * 0.2 + Vector3(0, 1.0, 0))
+	_lamp.visible = true
 	_lamp.global_position = at
 	_lamp.rotation.z = 0.08 * sin(B.time * 2.0)
 	Props.set_flame(_lamp, 1.0, B.time)
@@ -149,10 +151,15 @@ func _hold_light(P) -> void:
 		_light.pos = at - Vector3(0, 0.3, 0)
 
 
-func exit(_how: String) -> void:
+func _dim() -> void:
+	_lamp.visible = false
 	if _light:
 		_light.remove()
 	_light = null
+
+
+func exit(_how: String) -> void:
+	_dim()
 
 
 func targets() -> Array:

@@ -40,6 +40,8 @@ func run(t_) -> void:
 	_spots()
 	await _day()
 	await _circle_broom()
+	_told()
+	await _fades()
 	await _circle_wings()
 	await _isle()
 	await _slope()
@@ -154,16 +156,37 @@ func _day() -> void:
 	t.ok(c.power > 0.6, "the charcoal kiln goes on at night (%.2f)" % c.power)
 
 
+## The side from which the land leaves the way in free: the lowest of eight.
+func _open_side(s) -> float:
+	var best := 0.0
+	var low := INF
+	for k in 8:
+		var yaw := TAU * k / 8.0
+		var top := -INF
+		for d in range(10, 100, 10):
+			top = maxf(top, W.height_at(s.at.x - sin(yaw) * d, s.at.z - cos(yaw) * d))
+		if top < low - 0.5:
+			low = top
+			best = yaw
+	return best
+
+
 ## On the broom, at cruise from outside: over the rim she leans to one side and holds it.
 func _circle_broom() -> void:
 	fair(13.0)
+	S.sky.stop()
+	S.sky._wait = 1e9                  # nobody crosses her way meanwhile: a storm brings its own weather and takes the pinned one away
 	for row: Array in [["home", 1.0], ["home", -1.0], ["bath", 1.0]]:        # the widest sort and the narrowest
 		var s = spot(row[0])
 		var side: float = row[1]
+		var yaw := _open_side(s)
+		var way_in := Vector3(sin(yaw), 0, cos(yaw))
 		if P.on_broom:
 			P.broom.dismount("dive")
-		put(s.at + Vector3(0, 34, -70), 0.0)
-		P.vel = Vector3(0, 0, 15)
+		put(s.at - way_in * 70.0 + Vector3(0, 34, 0), yaw)
+		await W.settle(s.at)
+		put(s.at - way_in * 70.0 + Vector3(0, 34, 0), yaw)
+		P.vel = way_in * 15.0
 		P.set_state("air")
 		P.mount_broom()
 		P.broom.speed = 15.0
@@ -173,7 +196,7 @@ func _circle_broom() -> void:
 		while way < 600:
 			await t.physics_frame
 			way += 1
-			if P.pos.z > s.at.z - s.r * 0.6:
+			if (P.pos - s.at).dot(way_in) > -s.r * 0.6:
 				break
 		I.sim_move(side, 1)
 		var y0: float = P.pos.y
@@ -188,7 +211,8 @@ func _circle_broom() -> void:
 			turned += angle_difference(last, P.yaw) * -side
 			last = P.yaw
 		I.sim_move(0, 0)
-		print("SAY broom column ", s.id, ", side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1), "; in after ", snappedf(way / 60.0, 0.1), " s, ", snappedf(y0 - s.at.y, 0.1), " m over its foot of ", s.h, ", never lower over the ground than ", snappedf(low, 0.1), ", power ", snappedf(s.power, 0.01))
+		print("SAY broom column ", s.id, ", side ", side, ": up ", snappedf(P.pos.y - y0, 0.1), " m in 14 s, out ", snappedf(out, 0.1), " of ", s.r, ", turns ", snappedf(turned / TAU, 0.01), ", at ", snappedf(P.speed, 0.1), " m/s, mana ", snappedf(P.mana, 0.1), "; in after ", snappedf(way / 60.0, 0.1), " s, ", snappedf(y0 - s.at.y, 0.1), " m over its foot of ", s.h, ", never lower over the ground than ", snappedf(low, 0.1), ", power ", snappedf(s.power, 0.01), ", rain ", snappedf(S.weather("rain"), 0.01))
+		t.ok(way < 60 * 5, "nothing stands in the way in (%.1f s)" % (way / 60.0))
 		t.ok(P.state == "broom", "she is still on it (%s)" % P.state)
 		t.ok(P.pos.y - y0 > 60.0, "fourteen seconds of circling without the climb key: 60 m and more (%.1f)" % (P.pos.y - y0))
 		t.ok(out < s.r * 0.85, "the circle stays well inside the column (%.1f of %.0f)" % [out, s.r])
@@ -201,6 +225,50 @@ func _circle_broom() -> void:
 		t.eq(S.round_turn(P.pos, P.broom.course, 12.0, side), 0.0, "but in a fight a step aside stays one")
 		C.in_combat = was
 	t.ok(int(S.met_n("air")) >= 1, "the journal knows")
+	t.eq(S.met_n("round"), 1, "and so does she, now that she has been carried round")
+
+
+## She is told how to stay in, and told again while she only flies through; not at every one, and not for ever.
+func _told() -> void:
+	var was: Dictionary = S.wstate().met
+	S.wstate().met = {}
+	var s = spot("home")
+	for i in 5:
+		S._tip_t = 0.0
+		S._enter(s)
+		S._enter(s)
+	t.eq(S.met_n("told"), S.TIPS, "three times and no more")
+	S.wstate().met = {"round": 1}
+	S._tip_t = 0.0
+	S._enter(s)
+	t.eq(S.met_n("told"), 0, "whoever has been carried round needs no word")
+	S.wstate().met = was
+
+
+## What one sees of a column comes and goes; it never stands there from one picture to the next.
+func _fades() -> void:
+	fair(13.0)
+	var s = spot("home")
+	put(s.at + Vector3(150, 60, 0), 0.0)
+	var most := 0.0
+	var shown := 0.0
+	for leg in 2:
+		if leg == 1:                             # over the land to where two others are the nearest
+			put(spot("heart").at + Vector3(0, 60, 40), 0.0)
+		var i: int = S.signs._slots.find(s)
+		var last: float = S.signs._show[i] if i >= 0 else 0.0
+		for n in 150:
+			await t.process_frame
+			var j: int = S.signs._slots.find(s)
+			var now: float = S.signs._show[j] if j >= 0 else 0.0
+			if leg == 0:
+				most = maxf(most, now - last)
+				shown = maxf(shown, now)
+			last = now
+	t.ok(shown > 0.8, "its birds are there (%.2f)" % shown)
+	t.ok(most < 0.12, "and they came by and by (%.3f a frame at most)" % most)
+	t.eq(S.signs._slots.find(s), -1, "far away it is none of those in sight")
+	t.ok(S.signs._slots.any(func(x): return x != null), "others are")
 
 
 func _circle_wings() -> void:

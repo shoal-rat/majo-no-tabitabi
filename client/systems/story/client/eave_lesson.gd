@@ -82,7 +82,8 @@ func stop() -> void:
 		result.emit({})
 
 
-func reset(in_lesson: bool) -> void:
+## done: the lesson is over and its work stays done (the ice before the door comes next).
+func reset(in_lesson: bool, done := false) -> void:
 	stop()
 	_timing.clear()
 	_miss_cd = 0.0
@@ -90,7 +91,7 @@ func reset(in_lesson: bool) -> void:
 	var saved = v.get(SAVE) if v is Dictionary else null
 	resumed = saved is Dictionary
 	var row: Dictionary = saved if resumed else {}
-	mask = _field(row,"mask",7)
+	mask = 7 if done else _field(row,"mask",7)
 	drops = _field(row,"lost",99999)
 	weak = _field(row,"weak",99999)
 	misses = _field(row,"misses",99999)

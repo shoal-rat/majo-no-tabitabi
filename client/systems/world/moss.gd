@@ -54,16 +54,19 @@ func _model() -> ArrayMesh:
 	return _rosette
 
 
-## An area-weighted deterministic sample. The original index buffer can
+## Twelve numbers a clump (its transform, as a multimesh takes it). An
+## area-weighted deterministic sample. The original index buffer can
 ## change between exports, but re-entering the same tile gives the same
 ## clumps. Clamp the amount of detail even on unusually large sites.
-func scatter(surface: Array) -> MultiMesh:
+func scatter(surface: Array) -> PackedFloat32Array:
+	if not (surface[Mesh.ARRAY_INDEX] is PackedInt32Array and surface[Mesh.ARRAY_COLOR] is PackedColorArray):
+		return PackedFloat32Array()
 	var points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
 	var index: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
 	var tint: PackedColorArray = surface[Mesh.ARRAY_COLOR]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6383
-	var placements: Array[Transform3D] = []
+	var placed := PackedFloat32Array()
 	for j in range(0, index.size(), 3):
 		var a := points[index[j]]
 		var u := points[index[j+1]] - a
@@ -90,31 +93,36 @@ func scatter(surface: Array) -> MultiMesh:
 				y = 1.0 - y
 			var pivot := a + u * x + v * y - n * 0.006
 			var basis := frame.rotated(n, rng.randf_range(-PI, PI))
-			placements.append(Transform3D(basis.scaled(Vector3.ONE * rng.randf_range(0.35, 1.2)), pivot))
-			if placements.size() >= LIMIT:
-				break
-		if placements.size() >= LIMIT:
-			break
-	if placements.is_empty():
-		return null
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = _model()
-	batch.instance_count = placements.size()
-	for j in placements.size():
-		batch.set_instance_transform(j, placements[j])
-	return batch
+			basis = basis.scaled(Vector3.ONE * rng.randf_range(0.35, 1.2))
+			placed.append_array([basis.x.x, basis.y.x, basis.z.x, pivot.x, basis.x.y, basis.y.y, basis.z.y, pivot.y,
+				basis.x.z, basis.y.z, basis.z.z, pivot.z])
+			if placed.size() >= LIMIT * 12:
+				return placed
+	return placed
+
+
+## Which of the bake's materials (materials.json) moss grows on: the soft caps of the sculpted rocks. They share their tags
+## with masonry and unpainted props, and their numbers differ between the dry and the flooded bake.
+static func grows_on(row: Dictionary) -> bool:
+	var ud = row.get("userData")
+	var lk = ud.get("look") if ud is Dictionary else null
+	return lk is Dictionary and str(row.get("name", "")) == "+svc" and str(ud.get("surface", "")) == "none" \
+		and (row.get("map") == null or int(row["map"]) < 0) and not bool(row.get("transparent", false)) \
+		and is_equal_approx(float(lk.get("rim", 0)), 0.3) and is_equal_approx(float(lk.get("wrap", 0)), 0.5)
 
 
 func attach(mi: MeshInstance3D, surface: int, material: Material) -> void:
 	if mi.has_node("MossTips"):
 		return
-	var arr := mi.mesh.surface_get_arrays(surface)
-	if not (arr[Mesh.ARRAY_INDEX] is PackedInt32Array and arr[Mesh.ARRAY_COLOR] is PackedColorArray):
+	var known: Dictionary = mi.get_meta(&"moss", {})   # mesh_notes.gd
+	var placed: PackedFloat32Array = known[surface] if known.has(surface) else scatter(mi.mesh.surface_get_arrays(surface))
+	if placed.is_empty():
 		return
-	var batch := scatter(arr)
-	if not batch:
-		return
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = _model()
+	batch.instance_count = placed.size() / 12
+	batch.buffer = placed
 	var node := MultiMeshInstance3D.new()
 	node.name = "MossTips"
 	node.multimesh = batch

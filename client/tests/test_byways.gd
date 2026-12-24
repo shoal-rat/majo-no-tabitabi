@@ -786,6 +786,8 @@ func _bent() -> void:
 		var id: String = row[0]
 		await H.set_hour(row[2])
 		B.accept(id)
+		if id == "borrowed_sun":                # the yard has no sun but the one the mirror on the rim sends down
+			Effects.do([{"world": {"id": "rim_turned", "v": "on"}}], B.runs[id])
 		B.runs[id].go(row[1])
 		await H.R.f(3)
 		if B.runs[id].objs.is_empty():
@@ -801,7 +803,7 @@ func _bent() -> void:
 			var sit: Callable = o._sit if o.has_method("_sit") else func(): if o._piece(): o._piece()._start()
 			await H.R.until(func():
 				B._queue.clear()
-				if B.can_talk() and not Lens.open():
+				if B.can_talk() and not Lens.open() and (not o.has_method("_mirror") or o._mirror() and o._mirror().sunny()):
 					sit.call()
 				return Lens.open() and o.live(), 6.0)
 			t.ok(Lens.open() and o.live() and not P.control, "%s: she is bent over it" % id)

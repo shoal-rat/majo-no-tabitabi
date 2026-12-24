@@ -31,6 +31,7 @@ extends Node
 const DIR := "res://assets/world/"
 const HALF := 2560.0          # the baked square is [-HALF, HALF]² (web ATLAS_HALF)
 const STEP := 2.0             # height grid spacing (m)
+const SPAN := 8               # grid steps: ground_span keeps the lowest and highest ground by blocks of 16 m
 const CHUNK := 256.0          # streaming chunk / terrain tile size (m)
 const NC := 20                # chunks per side
 const TILE_Q := 128           # grid steps per tile at terrain LOD 0
@@ -76,6 +77,7 @@ var _meta: Dictionary = {}
 var _h := PackedFloat32Array()
 var _n := 0
 var _patch := PackedFloat32Array()
+var _spans := PackedVector2Array()  # per block (lowest, highest), x > y: not asked for yet
 var _pi0 := 0
 var _pj0 := 0
 var _pnx := 0
@@ -128,6 +130,7 @@ var trim := preload("res://systems/world/window_trim.gd").new()
 var skyline := preload("res://systems/world/skyline.gd").new()
 var country := preload("res://systems/world/countryside.gd").new()
 var _moss := preload("res://systems/world/moss.gd").new()
+var _notes := preload("res://systems/world/mesh_notes.gd").new()
 var meadow := preload("res://systems/world/meadow_motion.gd").new()
 var botany := preload("res://systems/world/botany.gd").new()
 var grove := preload("res://systems/world/grove.gd").new()
@@ -137,10 +140,11 @@ var _distance_mesh := preload("res://systems/world/distance_mesh.gd").new()
 var _instances: Dictionary = {}  # key -> Node3D
 var _part_nodes: Dictionary = {} # key -> Node3D | "loading"
 var _old_caps: Dictionary = {} # key -> retired rock supports, only on the active tile
-var _city_shells: Dictionary = {} # key -> RID, one concave mesh beside the primitive compound
+var _city_shells: Dictionary = {} # key -> Array of RID: a town's true surfaces in pieces, beside the primitive compound
 const LowWalls := preload("res://systems/world/low_walls.gd")
 var _low: Dictionary = {}         # key -> RID, the field walls and fences she hops over
 var _bodies: Dictionary = {}     # key -> RID (static collider body of a chunk)
+var _raising: Dictionary = {}    # the chunk whose bodies are going up: key, data, at = the next shape (_raise)
 var _tiles: Dictionary = {}      # Vector2i -> {lod, node, task, body}
 var _pending: Dictionary = {}    # resource path -> [kind, key, version]
 ## Headless runs (tests) use the dummy renderer, whose mesh storage is not thread-safe: a chunk GLB loading on a loader
@@ -237,7 +241,7 @@ func _progress(frac: float, key: String) -> void:
 
 func _unpacked() -> int:
 	return maxi(0, _tiles.size() - int(_stats.tile_builds)) + _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() + _outfits.size() \
-		+ _queue_col.size() + _col_tasks.size() + _queue_tbody.size() + skyline.queue.size()
+		+ _queue_col.size() + _col_tasks.size() + int(not _raising.is_empty()) + _queue_tbody.size() + skyline.queue.size()
 
 
 # Use the actual streaming queues. Bound uploads to a slice, yielding early
@@ -310,7 +314,8 @@ func setup() -> void:
 		await _progress(0.34, "flora")
 	_hook_look()
 	skin = preload("res://systems/world/ground_skin.gd").new(_terrain_mat, _look_cls.ground_shader(true) if _look_cls else null)
-	grove.setup(root, _look_cls, str(q.get("name", "high")), {"tree": R.tree, "plant": R.plant, "shade": R.cast_tree})
+	grove.setup(root, _look_cls, str(q.get("name", "high")), {"tree": R.tree, "plant": R.plant, "shade": R.cast_tree,
+		"lit": INF if q.get("name", "high") == "ultra" else float(q.get("shadow_distance", 200.0))})
 	for id: String in _protos:   # readers of a crown's box see the body that is drawn; height and stem radius are the bake's
 		if grove.takes(id) and id.begins_with("flora_"):
 			var body := TreeKit.row(TreeKit.species_of(id))
@@ -532,6 +537,38 @@ func height_at(x: float, z: float) -> float:
 	var fv := v - j
 	var h := lerpf(lerpf(_hs(i, j), _hs(i + 1, j), fu), lerpf(_hs(i, j + 1), _hs(i + 1, j + 1), fu), fv)
 	return maxf(h, _mp.deck_at(x, z)) if _cut else h
+
+
+## The lowest and highest ground in a rect (m, world), the trial lake dry or full: how tall a box has to be for what grows
+## there. From blocks of SPAN grid steps, each looked through once.
+func ground_span(rect: Rect2) -> Vector2:
+	var m := (_n + SPAN - 1) / SPAN
+	if _spans.size() != m * m:
+		_spans.resize(m * m)
+		_spans.fill(Vector2(1.0, -1.0))
+	var a := Vector2i(((rect.position + Vector2(HALF, HALF)) / (STEP * SPAN)).floor()).clampi(0, m - 1)
+	var b := Vector2i(((rect.end + Vector2(HALF, HALF)) / (STEP * SPAN)).floor()).clampi(0, m - 1)
+	var out := Vector2(INF, -INF)
+	for bz in range(a.y, b.y + 1):
+		for bx in range(a.x, b.x + 1):
+			var s := _spans[bz * m + bx]
+			if s.x > s.y:
+				s = _block_span(bx * SPAN, bz * SPAN)
+				_spans[bz * m + bx] = s
+			out = Vector2(minf(out.x, s.x), maxf(out.y, s.y))
+	return out
+
+
+func _block_span(i0: int, j0: int) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for j in range(j0, mini(j0 + SPAN, _n - 1) + 1):
+		for i in range(i0, mini(i0 + SPAN, _n - 1) + 1):
+			var h := _h[j * _n + i]
+			out = Vector2(minf(out.x, h), maxf(out.y, h))
+			if i >= _pi0 and j >= _pj0 and i < _pi0 + _pnx and j < _pj0 + _pnz:
+				h = _patch[(j - _pj0) * _pnx + (i - _pi0)]
+				out = Vector2(minf(out.x, h), maxf(out.y, h))
+	return out
 
 
 ## Higher of the walker's bilinear sample and the fine terrain triangles.
@@ -955,7 +992,7 @@ func is_loaded(kind: String, key: String) -> bool:
 	match kind:
 		"static": return _static.get(key) is Node3D
 		"instances": return _instances.has(key)
-		"colliders": return _bodies.has(key)
+		"colliders": return _bodies.has(key) and _raising.get("key") != key
 		"parts": return _part_nodes.get(key) is Node3D
 	return false
 
@@ -971,7 +1008,7 @@ func ground_ready(x: float, z: float, terrain_only := false) -> bool:
 	if not (t is Dictionary) or not (t.body as RID).is_valid():
 		return false
 	var ck = _col_key.get(k)
-	return terrain_only or ck == null or _bodies.has(ck)
+	return terrain_only or ck == null or is_loaded("colliders", ck)
 
 
 var _fit_shape := CapsuleShape3D.new()
@@ -1106,7 +1143,8 @@ func settle(pos: Vector3) -> void:
 	_mutex.unlock()
 	for dc in dcs:
 		if int(dc[1]) == _version:
-			_build_colliders(dc[0], dc[2], true)
+			_build_colliders(dc[0], dc[2])
+	_raise()
 	while not _queue_tbody.is_empty():
 		var tk: Vector2i = _queue_tbody.pop_back()
 		if not _tiles[tk].body.is_valid():
@@ -1450,7 +1488,7 @@ func _process(dt: float) -> void:
 	_lamps.update(p, maxf(float(sk.weather.night), float(sk.weather.eclipse) * 0.8) if sk else 0.0, dt, self)
 	if _grass and (absf(p.x - _grass_at.x) > 0.5 or absf(p.z - _grass_at.z) > 0.5 or absf(p.y - _grass_at.y) > 1.0):
 		_grass_at = p
-		_look_cls.grass_follow(_grass, p, p.y - height_at(p.x, p.z))
+		_look_cls.grass_follow(_grass, p, p.y - height_at(p.x, p.z), ground_span)
 	if water_node and (absf(p.x - water_node.position.x) > 64.0 or absf(p.z - water_node.position.z) > 64.0):
 		water_node.position = Vector3(snappedf(p.x, 64.0), SEA, snappedf(p.z, 64.0))
 	if _bench > 0.0 and _bench_n < _bench_dt.size():
@@ -1694,6 +1732,7 @@ func _key_dist(p: Vector3, key: String) -> float:
 
 const TILE_ATTACH_PER_FRAME := 2 # terrain tile meshes uploaded per frame (each ~17k vertices at LOD 0)
 const HANG_US := 1500           # a frame's share for hanging up plants and stones (at least one block goes up)
+const RAISE_US := 1500          # and for the bodies of a collider chunk (at least one piece of a town's shell goes up)
 const LOW := -400.0             # the ground's bounds for the physics server (m)
 const HIGH := 1200.0
 
@@ -1745,7 +1784,9 @@ func _pump() -> void:
 		var cp := _col_path(ck)
 		if cp != "" and not _col_tasks.has(ck):
 			_col_tasks[ck] = WorkerThreadPool.add_task(_parse_cols_task.bind(ck, cp, _version))
-	if not _col_tasks.is_empty():
+	if not _raising.is_empty():
+		_raise(t1 + (RAISE_US if ready_ok else 12000))
+	elif not _col_tasks.is_empty():
 		_mutex.lock()
 		var dc: Array = _done_cols.pop_front() if not _done_cols.is_empty() else []
 		_mutex.unlock()
@@ -1754,7 +1795,7 @@ func _pump() -> void:
 			_col_tasks.erase(dc[0])
 			var cdist := _col_key_dist(dc[0])
 			if int(dc[1]) == _version and cdist < float(R["collider"]) * 1.25:
-				_build_colliders(dc[0], dc[2], true)
+				_build_colliders(dc[0], dc[2])
 			elif cdist < float(R["collider"]) and not _bodies.has(dc[0]) and not _queue_col.has(dc[0]):
 				# parsed before a lake change (set_flooded): read it again now, not at the next scan (≤ 90 frames)
 				_queue_col.append(dc[0])
@@ -1995,6 +2036,7 @@ func _on_loaded(path: String, res) -> void:
 			return
 		var row: Dictionary = info[3]
 		var pn: Node3D = (res as PackedScene).instantiate()
+		_notes.hand_out(path, pn)
 		_apply_materials(pn)
 		pn.name = str(row.id)
 		pn.transform = _xf12(row.transform)
@@ -2011,6 +2053,7 @@ func _on_loaded(path: String, res) -> void:
 			return
 		var t0 := Time.get_ticks_usec()
 		var n: Node3D = (res as PackedScene).instantiate()
+		_notes.hand_out(path, n)
 		bake_fixes.cut(key, n)
 		_apply_materials(n)
 		var fields: Array = []
@@ -2163,7 +2206,8 @@ func _fields(n: Node, to: Transform3D, out: Array) -> void:
 		var m := mi.mesh.surface_get_material(0)
 		var id := int((m.resource_name if m else String(mi.name)).trim_prefix("wm"))
 		if id >= 0 and id < _mat_rows.size() and str(_mat_rows[id].get("name", "")) == "flora-fields":
-			out.append({"node": mi, "xf": to, "id": id, "arrays": mi.mesh.surface_get_arrays(0)})
+			out.append({"node": mi, "xf": to, "id": id,
+				"arrays": (mi.get_meta(&"parcel") as Array).duplicate(true) if mi.has_meta(&"parcel") else mi.mesh.surface_get_arrays(0)})
 	for c in n.get_children():
 		_fields(c, to, out)
 
@@ -2876,15 +2920,14 @@ func _fade_mmi(mmi: MultiMeshInstance3D) -> void:
 # colliders: one static body per chunk with the web's boxes / cylinders / walkable slabs (G.world.colliders + platforms)
 # =================================================================================================================
 
+const SHELL := 1500              # triangles in a piece of a town's shell: about 1.5 ms in the physics server
+
 func _load_colliders(key: String) -> void:
 	if _bodies.has(key):
 		return
 	var path := _col_path(key)
 	if path != "":
-		var data = bake_fixes.collision(key, _read_colliders(path))
-		if data is Dictionary:
-			data.low = LowWalls.boxes(pieces(key, LowWalls.TALL.keys(), path.contains("/flooded/")))
-		_build_colliders(key, data)
+		_build_colliders(key, _parse_cols(key, path))
 
 
 func _col_path(key: String) -> String:
@@ -2893,15 +2936,72 @@ func _col_path(key: String) -> String:
 	return "" if row.is_empty() else DIR + ("flooded/" if fl else "") + "colliders/" + str(row.file)
 
 
-## Worker thread: read and parse one collider chunk; the body is built on the main thread.
+## Worker thread: read and parse one collider chunk; the bodies go up on the main thread.
 func _parse_cols_task(key: String, path: String, ver: int) -> void:
-	var data = bake_fixes.collision(key, _read_colliders(path))
-	if data is Dictionary:
-		data.cyls = placed_cylinders(key, data.get("cyls", []))
-		data.low = LowWalls.boxes(pieces(key, LowWalls.TALL.keys(), path.contains("/flooded/")))
+	var data = _parse_cols(key, path)
 	_mutex.lock()
 	_done_cols.append([key, ver, data])
 	_mutex.unlock()
+
+
+## One collider chunk ready to go up: the trunks on the new ground, the low field walls, a town's shell in pieces.
+func _parse_cols(key: String, path: String):
+	var data = bake_fixes.collision(key, _read_colliders(path))
+	if data is Dictionary:
+		data.slabs = data.get("boxes", []) + data.get("plats", [])
+		data.cyls = placed_cylinders(key, data.get("cyls", []))
+		data.low = LowWalls.boxes(pieces(key, LowWalls.TALL.keys(), path.contains("/flooded/")))
+		data.shell = shell_pieces(data.contacts) if data.has("contacts") else []
+	return data
+
+
+## A town's shell in pieces of about SHELL triangles, sorted by squares of 32 m. The parts that hang together (a wall, a
+## roof, a dome) stay whole: a seam across a surface would catch her feet, as the edges inside one mesh do not.
+static func shell_pieces(faces: PackedVector3Array) -> Array[PackedVector3Array]:
+	var n := faces.size() / 3
+	var seen := {}                      # corner -> a triangle that has it
+	var up := PackedInt32Array()        # triangle -> an earlier one of its part, the first of a part -> itself
+	up.resize(n)
+	for i in n:
+		up[i] = i
+		var a := i
+		for j in 3:
+			var at := Vector3i((faces[i * 3 + j] * 128.0).round())
+			var b: int = seen.get(at, -1)
+			if b < 0:
+				seen[at] = i
+				continue
+			while up[b] != b:
+				up[b] = up[up[b]]
+				b = up[b]
+			if a != b:
+				up[maxi(a, b)] = mini(a, b)
+				a = mini(a, b)
+	var order := PackedInt64Array()     # square, part, triangle
+	order.resize(n)
+	for i in n:
+		var a := up[i]
+		while up[a] != a:
+			a = up[a]
+		var at := faces[a * 3] / 32.0
+		order[i] = (((int(at.x) + 512) << 10 | (int(at.z) + 512)) << 21 | a) << 21 | i
+	order.sort()
+	var out: Array[PackedVector3Array] = []
+	var piece := PackedVector3Array()
+	var part := -1
+	for o in order:
+		var i := (o & 0x1FFFFF) * 3
+		if part != o >> 21:
+			part = o >> 21
+			if piece.size() >= SHELL * 3:
+				out.append(piece)
+				piece = PackedVector3Array()
+		piece.append(faces[i])
+		piece.append(faces[i + 1])
+		piece.append(faces[i + 2])
+	if not piece.is_empty():
+		out.append(piece)
+	return out
 
 
 ## Read with the same flood variant and generation as the coarse collision.
@@ -2946,65 +3046,80 @@ static func _read_colliders(path: String):
 	return data
 
 
-## One static body per chunk. The shapes go in before the body joins the space (Jolt rebuilds a body's compound
-## shape on every add while it is in a space: thousands of city boxes took over a second that way).
-## placed: the trunks already stand on the new ground (_parse_cols_task).
-func _build_colliders(key: String, data, placed := false) -> void:
+## A chunk's bodies: one static compound of its boxes, slabs and cylinders, the low field walls, and a town's shell beside
+## them (that mesh and thousands of coarse shapes together exhaust Jolt's sub-shape index bits on dense tiles).
+func _build_colliders(key: String, data) -> void:
+	_raise()
 	if not (data is Dictionary) or _bodies.has(key):
 		return
 	var body := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
-	for b in data.get("boxes", []) + data.get("plats", []):
-		var y0 := float(b[1])
-		var y1 := float(b[2])
+	_bodies[key] = body
+	if data.has("old_caps"):
+		_old_caps[key] = data.old_caps
+	_raising = {"key": key, "data": data, "at": 0}
+
+
+## Go on with the bodies in work, until the clock says so (0: to the end). The shapes go in before the compound joins the
+## space (Jolt builds it anew on every add while it is in one); then the shell, piece by piece: a town's whole mesh in one
+## go held a frame up for 60 ms.
+func _raise(until := 0) -> void:
+	if _raising.is_empty():
+		return
+	var key: String = _raising.key
+	var data: Dictionary = _raising.data
+	var body: RID = _bodies[key]
+	var slabs: Array = data.slabs
+	var all: int = slabs.size() + data.cyls.size()
+	while _raising.at < all:
+		var at: int = _raising.at
+		_raising.at = at + 1
+		var row: Array = slabs[at] if at < slabs.size() else data.cyls[at - slabs.size()]
+		var y0 := float(row[1])
+		var y1 := float(row[2])
 		var shape: RID
-		var xf: Transform3D
-		if float(b[5]) < 0.0: # disc slab
+		var xf := Transform3D(Basis(), Vector3(float(row[0]), (y0 + y1) * 0.5, float(row[3])))
+		if at >= slabs.size() or float(row[5]) < 0.0:   # a trunk, a disc slab
 			shape = PhysicsServer3D.cylinder_shape_create()
-			PhysicsServer3D.shape_set_data(shape, {"radius": float(b[4]), "height": y1 - y0})
-			xf = Transform3D(Basis(), Vector3(float(b[0]), (y0 + y1) * 0.5, float(b[3])))
+			PhysicsServer3D.shape_set_data(shape, {"radius": float(row[4]), "height": y1 - y0})
 		else:
 			shape = PhysicsServer3D.box_shape_create()
-			PhysicsServer3D.shape_set_data(shape, Vector3(float(b[4]), (y1 - y0) * 0.5, float(b[5])))
-			xf = Transform3D(Basis(Vector3.UP, float(b[6])), Vector3(float(b[0]), (y0 + y1) * 0.5, float(b[3])))
+			PhysicsServer3D.shape_set_data(shape, Vector3(float(row[4]), (y1 - y0) * 0.5, float(row[5])))
+			xf.basis = Basis(Vector3.UP, float(row[6]))
 		PhysicsServer3D.body_add_shape(body, shape, xf)
-	for c in data.get("cyls", []) if placed else placed_cylinders(key, data.get("cyls", [])):
-		var y0 := float(c[1])
-		var y1 := float(c[2])
-		var shape := PhysicsServer3D.cylinder_shape_create()
-		PhysicsServer3D.shape_set_data(shape, {"radius": float(c[4]), "height": y1 - y0})
-		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis(), Vector3(float(c[0]), (y0 + y1) * 0.5, float(c[3]))))
-	if data.has("contacts"):
-		var shell := PhysicsServer3D.concave_polygon_shape_create()
-		PhysicsServer3D.shape_set_data(shell, {"faces": data.contacts, "backface_collision": true})
-		# The mesh and thousands of coarse shapes together exhaust Jolt's
-		# sub-shape index bits on dense tiles. Stream and free both together.
-		var city := PhysicsServer3D.body_create()
-		PhysicsServer3D.body_set_mode(city, PhysicsServer3D.BODY_MODE_STATIC)
-		PhysicsServer3D.body_add_shape(city, shell)
-		PhysicsServer3D.body_set_space(city, _space)
-		_city_shells[key] = city
-		if data.has("old_caps"):
-			_old_caps[key] = data.old_caps
-	if data.get("low", []):
-		_low[key] = LowWalls.body(data.low, _space)
-	PhysicsServer3D.body_set_space(body, _space)
-	_bodies[key] = body
+		if until and at % 32 == 0 and Time.get_ticks_usec() > until:
+			return
+	if _raising.at == all:
+		_raising.at = all + 1
+		PhysicsServer3D.body_set_space(body, _space)
+		if data.low:
+			_low[key] = LowWalls.body(data.low, _space)
+	while not data.shell.is_empty():
+		if until and Time.get_ticks_usec() > until:
+			return
+		var mesh := PhysicsServer3D.concave_polygon_shape_create()
+		PhysicsServer3D.shape_set_data(mesh, {"faces": data.shell.pop_back(), "backface_collision": true})
+		var piece := PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(piece, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_add_shape(piece, mesh)
+		PhysicsServer3D.body_set_space(piece, _space)
+		_city_shells.get_or_add(key, []).append(piece)
+	_raising = {}
 	_stats.col_loads += 1
 
 
 func _drop_body(key: String) -> void:
 	_queue_col.erase(key)
-	if _bodies.has(key):
-		_free_body(_bodies[key])
-		_bodies.erase(key)
-	if _low.has(key):
-		_free_body(_low[key])
-		_low.erase(key)
-	if _city_shells.has(key):
-		_free_body(_city_shells[key])
-		_city_shells.erase(key)
-		_old_caps.erase(key)
+	if not _bodies.has(key):
+		return
+	if _raising.get("key") == key:
+		_raising = {}
+	for body: RID in [_bodies[key]] + ([_low[key]] if _low.has(key) else []) + _city_shells.get(key, []):
+		_free_body(body)
+	_bodies.erase(key)
+	_low.erase(key)
+	_city_shells.erase(key)
+	_old_caps.erase(key)
 
 
 # =================================================================================================================

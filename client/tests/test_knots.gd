@@ -4,6 +4,7 @@ extends RefCounted
 
 const Rules := preload("res://systems/knots/rules.gd")
 const Cords := preload("res://systems/knots/cords.gd")
+const Card := preload("res://ui/screens/knot_card.gd")
 
 var t
 var g
@@ -47,6 +48,7 @@ func run(t_) -> void:
 	await W.settle(at)
 	await _secs(0.6)
 	await _coming()
+	await _card()
 	S.learn_all()
 	sv.state.flags["majo_named"] = true
 	sv.state.flags["majo_finished"] = true
@@ -258,6 +260,39 @@ func _coming() -> void:
 	sv.state["knots"] = {"own": {"heron": 1, "nonsense": 1}, "on": ["nonsense", "heron", "goose"], "from": 3}
 	K.start()
 	t.eq(K.tied(), ["heron"], "a broken entry is dropped")
+	sv.state = sv.default_state()
+	K.start()
+
+
+## The card with the new knot: two that come together are shown one after the other, and a talk or a rest, which need the
+## same third of the picture, put it away until they are over.
+func _card() -> void:
+	var stage = g.sys("ui").scr("stage")
+	await _secs(1.2)
+	K.give("heron")
+	K.give("goose")
+	await _secs(1.4)
+	t.ok(Card.is_up() and Card._row[0] == "heron", "the first of two knots has its card")
+	await _secs(1.5)
+	t.ok(Card.is_up() and Card._row[0] == "heron", "the second does not push it away")
+	for scene in ["talk", "rest"]:
+		if scene == "talk":
+			g.mode = "talk"
+		else:
+			stage.letterbox(true)
+		await _secs(0.5)
+		t.ok(not Card.is_up(), "%s: the card leaves the lower third" % scene)
+		g.mode = "play"
+		stage.letterbox(false)
+		await _secs(1.2)
+		t.ok(Card.is_up() and Card._row[0] == "heron", "%s: it comes again afterwards" % scene)
+	await _secs(4.5)
+	g.mode = "talk"
+	await _secs(0.5)
+	g.mode = "play"
+	await _secs(1.2)
+	t.ok(Card.is_up() and Card._row[0] == "goose", "one that has been read stays away, the next takes its turn")
+	Card.aside()
 	sv.state = sv.default_state()
 	K.start()
 

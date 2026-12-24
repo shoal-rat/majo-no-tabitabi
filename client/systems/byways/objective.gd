@@ -62,6 +62,11 @@ func area() -> Dictionary:
 	return {}
 
 
+## What goes with her on the way: wherever that is she is near, however far the pins are and whichever byway she follows.
+func along() -> Array:
+	return []
+
+
 ## Short progress for the tracker ("2 / 3", "1:20"), "" for none.
 func progress() -> String:
 	return ""

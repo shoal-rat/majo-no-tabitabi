@@ -1,7 +1,7 @@
 extends "res://systems/byways/objective.gd"
 ## dance — go where a bee's dance points (marks/comb.gd shows it): {mark, trees: [{at, up = 1.9, found, sfx?}, …], right:
-## index}. Nothing marks the trees; somebody else lives in the wrong ones. Whoever has gone wrong five times is shown a
-## line of glints in the air, a few at a time.
+## index}. Nothing marks the trees; somebody else lives in the wrong ones. Whoever has looked into every wrong one is shown
+## a line of glints in the air to the last, a few at a time.
 
 var _t := 0.0
 
@@ -34,7 +34,7 @@ func _peek(i: int) -> void:
 
 func tick(dt: float, near: bool) -> int:
 	_t -= dt
-	if near and _t <= 0.0 and int(st.get("miss", 0)) >= EASE_AT:
+	if near and _t <= 0.0 and (st.get("seen", []) as Array).size() >= d.trees.size() - 1:
 		_t = 1.1
 		var a := Places.at(B.marks.defs[str(d.mark)].at)
 		var b := Places.at(d.trees[int(d.right)].at, run)

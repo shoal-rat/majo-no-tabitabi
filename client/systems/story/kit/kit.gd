@@ -53,6 +53,7 @@ var _lost := false
 var _pts := PackedVector3Array()   # follow_trail / lead: the points, resolved
 var _ls: Dictionary = {}           # listen: {lines, i, t, dur, hold, on, ctx}
 var _trail_next := -1
+var _again := PackedByteArray()    # follow_trail: 1 = the way has been at this mark's place before
 var _checkpoint_at := -100.0
 
 
@@ -211,6 +212,9 @@ func _begin_runtime() -> void:
 			if _has_npc(_st) and companions:
 				companions.begin_leader(_st, _v, _pts)
 			_trail_next = -1
+			_again.resize(_pts.size())
+			for j in _pts.size():
+				_again[j] = int(range(j - 1).any(func(i): return _pts[i].distance_to(_pts[j]) < 2.0 * float(_st.get("r", 4.0))))
 			_trail_tick()
 		"lead":
 			if companions:
@@ -856,10 +860,13 @@ func _trail_tick() -> void:
 	var reached := at
 	var lesson := bool(st.get("flight_lesson",false))
 	var mounted: bool = not lesson or P.on_broom
+	# A mark further on counts the ones before it. Where the way leads back over a place, being there is the first time:
+	# the second mark there counts in its turn, or once whoever leads her has passed it.
+	var lead: int = companions.ahead() if companions else 0
 	for j in range(at, _pts.size() if mounted else at):
 		var q: Vector3 = _pts[j]
 		var d := pp.distance_to(q) if air else _flat(pp, q)
-		if d <= r and (air or absf(pp.y - q.y) < 3.5):
+		if d <= r and (air or absf(pp.y - q.y) < 3.5) and (_again[j] == 0 or j == reached or j < lead):
 			reached = j + 1
 	if reached != at:
 		var prior := at

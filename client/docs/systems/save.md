@@ -12,7 +12,12 @@ Round 2 port of the web save (`src/core/save.js`) and boot flow (`src/core/boot.
 ## Files
 
 `user://majo_no_tabitabi_episodes_save_v1.json` (the journey, the web's localStorage key) and
-`user://majo_no_tabitabi_settings_v1.json` (settings). Written whole to `<file>.tmp`, then renamed.
+`user://majo_no_tabitabi_settings_v1.json` (settings). Written whole to `<file>.tmp`, then renamed; a file that came out
+shorter than the text (a full disk) is not renamed. The journey before the last write stays as `<file>.bak`.
+A journey file that cannot be read (empty, cut off, not a journey) does not end the journey: `peek()` takes the `.tmp`
+that was to follow, else the `.bak`, sets `older`, and she is told so once she is back in play. The next write moves the
+unreadable file to `<file>.broken`, never over the good copy. While nothing can be written she is told at most every
+five minutes.
 Nothing is written while `disabled`: headless runs, `--offscreen` captures, `--autostart`, `--nosave`
 (`--save` turns writing back on for a headless run). `--save-dir=<dir>` points both files elsewhere (tests use
 `user://test_save/`, `user://test_story/`, `user://test_onboarding/`; tests never touch the player's save).
@@ -22,8 +27,10 @@ Nothing is written while `disabled`: headless runs, `--offscreen` captures, `--a
 `default_state()` is the web `defaultState()` (from `data/gen/core.save.json`, with a built-in copy as fallback);
 `default_settings()` the web `defaultSettings()` plus the desktop fields `display` ("window" | "fullscreen"),
 `vsync` and `vibration` (enabled by default). A stored journey is merged with `sanitize_merge(default_state(), stored)` exactly like the web: a field of
-the wrong type falls back to its default, fields a system added itself (`state.story` …) are kept as stored, quests
-are taken whole, nullable fields (`selectedSpell`, `player.y`) take a string / number / null. Old saves load unchanged.
+the wrong type falls back to its default, fields a system added itself (`state.story` …) are kept as stored, nullable
+fields (`selectedSpell`, `player.y`) take a string / number / null. In the tables of `ROWS` (quests, spells, inventory,
+upgrades, abilities, stamps) a row of the wrong kind is left out; a quest needs its `state`, and without a `step` it is at
+its first. Stored settings go through the same merge. Old saves load unchanged.
 
 Fields the client adds beside the web's, all optional: `state.shop` (what was sold today, what other systems put on the
 counters, what the pedlar has said: [shops](wilds.md#shops)) and `state.arts` (where each extra art came from and which

@@ -81,6 +81,7 @@ func run(runner) -> void:
 	ui.settings.set_value("android60", false)
 	t.eq(adaptive._cap, 30, "the scene responds when the switch is reset")
 	await _lesson_card()
+	await _help_rows()
 	await _prompt()
 	_flight_cue()
 	var sky = g.sys("sky")
@@ -340,6 +341,20 @@ func _flight_cue() -> void:
 		"the next quest recovers its own pin style and distance")
 	pins.set_markers([], "flight_test")
 	cam.free()
+
+
+## The help sheet: every sentence has the height its lines take, and the next one begins below it.
+func _help_rows() -> void:
+	var view = preload("res://ui/screens/panels/controls_view.gd").new(ui)
+	for w in [760.0, 620.0]:
+		view.size = Vector2(w, 480)
+		ui.layers.host.add_child(view)
+		await t.frames(3)
+		for b in view._blocks:
+			for r in b.rows:
+				t.ok(r.ds.get_minimum_size().y <= r.ds.size.y and r.ds.position.y + r.ds.size.y <= r.node.size.y, "%s fits its row" % r.ds.text.left(12))
+		ui.layers.host.remove_child(view)
+	view.free()
 
 
 ## The interact prompt sits in the middle, but a long one gives way to the thumb buttons beside it.

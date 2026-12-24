@@ -16,8 +16,12 @@ const Crossings := preload("res://systems/winds/sky.gd")
 const KINDS := ["air", "ridge", "geese", "kite", "sparks", "storm", "courier", "letter"]   # as they stand in the journal
 const NEAR := 60.0           # m round a column within which it is one of the elements' winds
 const SEEN := 760.0          # its birds and seeds
+const STAYS := 60.0          # m another one must be nearer to take their place
 const FAR := 1700.0          # its cloud
 const PITCH := 24.0          # m either way for the slope under her
+const TIPS := 3              # so often is she told how to stay in, unless she has stayed in
+const TIP_GAP := 45.0        # s between two of them
+const KNOWS := 7.0           # s in a column: straight through it are four
 
 
 class Spot:
@@ -32,6 +36,7 @@ class Spot:
 	var mark := ""
 	var power := 0.0         # now, 0…1
 	var d := INF             # from her, over the ground
+	var rank := INF          # the same for the choice of those one sees: one that is shown already has a start
 	var kettle := 0.0        # the height its birds are at (signs.gd)
 	var field = null         # the elements' wind while she is about
 
@@ -56,6 +61,8 @@ var _feel_t := 0.0
 var _base := Vector3.ZERO        # slopes, valley and cold water at her place
 var _want := Vector3.ZERO
 var _ridge_t := 0.0              # s a slope has been carrying her
+var _stay := 0.0                 # s she has been in this column
+var _tip_t := 0.0                # s until she may be told once more
 var _none := {}                  # the state while there is no journey
 var _ready_ok := false
 
@@ -260,6 +267,7 @@ func _survey(p: Vector3) -> void:
 				_blow(s)
 			continue
 		s.power = Air.warmth(h, cover, rain, s.own)
+		s.rank = s.d - (STAYS if signs.shows(s) else 0.0)
 		if s.d > SEEN:
 			s.kettle = 0.0
 		if s.mark != "" and s.power > 0.0 and (B == null or B.mark(s.mark) == null):
@@ -276,7 +284,7 @@ func _survey(p: Vector3) -> void:
 
 static func _sort_in(row: Array[Spot], s: Spot) -> void:
 	var i := 0
-	while i < row.size() and row[i].d < s.d:
+	while i < row.size() and row[i].rank < s.rank:
 		i += 1
 	row.insert(i, s)
 
@@ -324,6 +332,7 @@ func _physics_process(dt: float) -> void:
 	if _ridge_t > 5.0:
 		_ridge_t = -40.0
 		met("ridge")
+	_tip_t = maxf(0.0, _tip_t - dt)
 	_inside(p if flying else Vector3.INF, dt)
 	if flying and lift >= Air.REFRESH and not (P.on_broom and P.broom.boosting):
 		P.mana = minf(P.max_mana, P.mana + Air.MANA * dt)
@@ -338,7 +347,7 @@ func _inside(p: Vector3, dt: float) -> void:
 	if p.is_finite():
 		for s in close:
 			if s.d > s.r + 40.0:
-				break
+				continue
 			var dy := p.y - s.at.y
 			var d := Vector2(p.x - s.at.x, p.z - s.at.z).length()
 			if d < s.r and dy > 0.0 and dy < s.h * 1.05 and s.power > 0.15:
@@ -351,18 +360,25 @@ func _inside(p: Vector3, dt: float) -> void:
 			_enter(into)
 	elif column != null and (not p.is_finite() or column.power < 0.05 or Vector2(p.x - column.at.x, p.z - column.at.z).length() > column.r * 1.35 or p.y > column.at.y + column.h * 1.25):
 		column = null
+	if column != null and k > 0.0:
+		_stay += dt
+		if _stay > KNOWS and _stay - dt <= KNOWS:
+			wstate().met["round"] = 1
 	deep = lerpf(deep, k, 1.0 - exp(-2.6 * dt))
 	lift = lerpf(lift, under(p).y if p.is_finite() else 0.0, 1.0 - exp(-4.0 * dt))
 	if column and p.y > column.at.y + column.h * Air.TOP and not wstate().tops.has(column.id):
 		_top(column)
 
 
-## The first time she is carried anywhere she learns how to stay in.
+## The first time she is carried anywhere she is told how to stay in, and again at the next ones while she only flies through.
 func _enter(_s: Spot) -> void:
-	if int(met_n("air")) == 0:
-		var P = G.sys("player")
+	_stay = 0.0
+	if met_n("air") == 0:
 		G.emit("winds:first", {})
-		_line("winds.first.broom" if P.on_broom else "winds.first.wings", "side", 6.0)
+	if met_n("round") == 0 and met_n("told") < TIPS and _tip_t <= 0.0:
+		_tip_t = TIP_GAP
+		wstate().met["told"] = met_n("told") + 1
+		_line("winds.first.broom" if G.sys("player").on_broom else "winds.first.wings", "side", 6.0)
 	met("air")
 
 

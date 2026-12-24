@@ -281,6 +281,13 @@ func _cub() -> void:
 	Go._close(S)
 	await _ticks(2)
 	t.ok(Go.work.is_empty() and not cage.done, "cub: the set goes, and her hands are free")
+	t.eq(_locks(), 0, "free: no prompt hangs in the air where the cages were")
+	S = await _camp({"goal": "free", "pay": 35, "held": ["cub", "hare"]}, [["wolf", 1]])
+	t.eq(_locks(), 2, "free: when she comes back there is one prompt a lock")
+
+
+func _locks() -> int:
+	return g.sys("interact").list.filter(func(it): return str(it.get("prompt")) == g.t("combat.goal.do.free") and it.pos.distance_to(base) < 30.0).size()
 
 
 func _steal() -> void:

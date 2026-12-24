@@ -58,6 +58,7 @@ func run(t) -> void:
 		var y := _top(x + 1.0, -663.18)
 		t.ok(y > 116.0 and y < 131.0, "octagonal spire on both bell towers %.2f" % y)
 	t.ok(_top(-2159, DOME.z) > 112.0, "lantern rises above the dome")
+	_in_pieces(t, w)
 	t.ok(_top(-2137.4, -572) > 84.0, "spire above the clock")
 	t.ok(_top(-2164, -700.7) > 75.0, "conical roof of the apse")
 	t.ok(_top(-2145, -681) < 71.0, "no invisible platform over the side aisle")
@@ -149,6 +150,42 @@ func _visit(t, w, p, at: Vector3, frames: int) -> void:
 	await t.frames(frames)
 
 
+## A town's shell goes up in pieces: nothing of it is lost, no surface is cut in two, and a frame that has no time left
+## does one short step. Until all of it stands, the ground there does not count as ready.
+func _in_pieces(t, w) -> void:
+	var key := "1_7"
+	var data: Dictionary = w._parse_cols(key, w._col_path(key))
+	var corners := 0
+	var most := 0
+	var torn := 0
+	var home := {}
+	for i in data.shell.size():
+		corners += data.shell[i].size()
+		most = maxi(most, data.shell[i].size() / 3)
+		for at: Vector3 in data.shell[i]:
+			torn += int(home.get_or_add(at, i) != i)
+	t.eq(corners, data.contacts.size(), "the pieces hold every triangle of the shell")
+	t.eq(torn, 0, "no surface is cut between two pieces")
+	t.ok(most < w.SHELL + 300, "no piece is much larger than it should be (%d triangles)" % most)
+	var shapes: int = data.slabs.size() + data.cyls.size()
+	var pieces: int = data.shell.size()
+	w._drop_body(key)
+	w._build_colliders(key, data)
+	var steps := 0
+	var worst := 0
+	var early := 0
+	while not w._raising.is_empty():
+		early += int(w.is_loaded("colliders", key))
+		var t0 := Time.get_ticks_usec()
+		w._raise(t0 + 1)
+		worst = maxi(worst, Time.get_ticks_usec() - t0)
+		steps += 1
+	print("[contacts] %d shapes and %d pieces went up in %d steps, the longest %.1f ms" % [shapes, pieces, steps, worst / 1000.0])
+	t.ok(steps >= pieces + shapes / 32, "a town goes up step by step (%d)" % steps)
+	t.eq(early, 0, "not ready before it stands")
+	t.ok(w.is_loaded("colliders", key) and w._city_shells[key].size() == pieces, "then all of it is there")
+
+
 func _baked(t, w, p) -> void:
 	# Test through the actual streamed broadphase on both sides of tile seams.
 	# Each old roof strip contributes an independent vertical landing probe.
@@ -189,7 +226,7 @@ func _baked(t, w, p) -> void:
 		t.ok(safe.distance_to(cap)<2.3 and w.clear_room_spawn(rider,safe).distance_to(safe)<0.026,"nearby save remains stable")
 	var east := "18_10"
 	for flooded in [true, false]:
-		var previous: RID = w._city_shells.get(east, RID())
+		var previous: Array = w._city_shells.get(east, [])
 		w.set_flooded(flooded)
 		await _visit(t, w, p, Vector3(2210, 40, 45), 2)
 		t.ok(w._city_shells.has(east) and previous != w._city_shells[east], "replace shell with water variant")

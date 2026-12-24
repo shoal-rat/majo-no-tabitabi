@@ -2,7 +2,7 @@ extends RefCounted
 ## What data/world_fixes.json corrects in the bake (systems/world/bake_fixes.gd, world.gd), seen where she walks: no field
 ## stones in the quarry's rubble heap, no oriel roof coming up through a balcony, nobody walking through a market stall, a
 ## fountain's pillar, a flower pot or a banner's pole, no fence hanging over a slope, and the globes of the street lamps are
-## glass instead of flat discs.
+## glass instead of flat discs, and the roofs of the country's houses hold her where they are drawn.
 
 var t
 var W
@@ -21,13 +21,62 @@ func run(tt) -> void:
 	await _solved(g.sys("wilds").puzzles)
 	await _balconies(g.data("world_fixes", {}).get("cuts", {}))
 	_numbers()
+	_written()
 	_stalls()
 	_fountain()
 	_posts_and_pots(g.data("world_fixes", {}).get("solids", {}))
 	await _town_pieces(g)
 	_fences(g.data("world_fixes", {}).get("fit", {}))
+	await _roofs(g.data("world_fixes", {}).get("roofs", {}))
+	await _landmarks()
 	W.settle(home)
 	await t.settle_crowds()
+
+
+## What the landmarks of the country draw stops her: from a few steps off to the middle of the thing, at her chest. She walked
+## through every one of these.
+const LANDMARKS := {
+	"a rock of the great falls": [Vector3(-306, 96, -740), Vector3(-306.4, 96, -758)],
+	"the sheep's wall": [Vector3(-1381.5, 32.6, -524.6), Vector3(-1386.4, 32.7, -529.2)],
+	"the hermit's woodpile": [Vector3(-743.5, 49.1, -571.0), Vector3(-740.1, 48.9, -574.7)],
+	"a haystack": [Vector3(-1018.3, 28.2, -876.5), Vector3(-1018.3, 28.2, -871.6)],
+	"a pier of the aqueduct": [Vector3(-1146.6, 36, 268.0), Vector3(-1146.6, 36, 261.4)],
+	"a rock of the west tor": [Vector3(-1073.0, 37.4, -120.0), Vector3(-1079.2, 37.2, -120.9)],
+}
+
+
+func _landmarks() -> void:
+	var through: Array = []
+	for name: String in LANDMARKS:
+		var a: Vector3 = LANDMARKS[name][0]
+		var b: Vector3 = LANDMARKS[name][1]
+		W.reach(b)
+		W.settle(b)
+		await t.frames(2)
+		var land: float = W.height_at(a.x, a.z)
+		a.y = maxf(a.y, land + 0.6)
+		if P.ray(a, b).is_empty():
+			through.append(name)
+	t.ok(through.is_empty(), "the landmarks of the country are solid (%s)" % ("through " + ", ".join(through) if through else "all %d" % LANDMARKS.size()))
+
+
+## Over every slope, a third and two thirds of the way down: what stops a fall is the drawn roof, not the air over it.
+func _roofs(rows: Dictionary) -> void:
+	t.ok(rows.size() >= 9, "country houses with a roof of their own (%d chunks)" % rows.size())
+	for key: String in rows:
+		var bake = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/colliders/%s.json" % key))
+		for r: Dictionary in rows[key]:
+			var b: Array = bake.boxes.filter(func(q): return Vector2(q[0], q[3]).distance_to(Vector2(r.at[0], r.at[1])) < 0.02)[0]
+			W.reach(Vector3(b[0], b[2], b[3]))
+			W.settle(Vector3(b[0], b[2], b[3]))
+			await t.frames(2)
+			var off := 0.0
+			for v: float in [-0.66, -0.33, 0.33, 0.66]:
+				var p := Vector3(b[0], 0, b[3]) + Basis(Vector3.UP, b[6]) * Vector3(b[4] * 0.3, 0, b[5] * v)
+				var want: float = r.top if r.has("top") else r.ridge - r.slope * absf(b[5] * v)
+				var hit: Dictionary = P.ray(Vector3(p.x, b[2] + 6.0, p.z), Vector3(p.x, b[1], p.z))
+				off = maxf(off, absf(hit.get("position", Vector3.ZERO).y - want))
+			t.ok(off < 0.06, "the roof at (%d, %d) holds her where it is drawn (%.2f m off)" % [b[0], b[3], off])
 
 
 func _globes() -> void:
@@ -97,6 +146,22 @@ func _free_sides(at: Vector3, kind: String) -> int:
 		if W.fit(q, 0.3, 1.6):
 			n += 1
 	return n
+
+
+## What the game would have to read back from the streamed meshes is written down, and each mesh gets its own notes.
+func _written() -> void:
+	const Tool := preload("res://tools/world/mesh_notes.gd")
+	var now: Dictionary = Tool.table(W.bake_fixes)
+	t.ok(var_to_bytes(now) == var_to_bytes(W._notes._rows), "data/mesh_notes.bin is of these chunks and parts (tools/world/mesh_notes.gd)")
+	var kinds := {}
+	for file: String in now:
+		var scene: Node3D = (load(Tool.Notes.DIR + file) as PackedScene).instantiate()
+		W._notes.hand_out(Tool.Notes.DIR + file, scene)
+		for at: String in now[file]:
+			for what: String in now[file][at]:
+				kinds[what] = kinds.get(what, 0) + int(scene.get_node(at).get_meta(what) == now[file][at][what])
+		scene.free()
+	t.ok(kinds.get("parcel", 0) >= 25 and kinds.get("moss", 0) >= 7 and kinds.get("lantern_spots", 0) >= 10, "fields, moss and lanterns are among them (%s)" % kinds)
 
 
 ## What the cuts take is known by number, for the mesh and for the welded one its shadow is drawn from.
