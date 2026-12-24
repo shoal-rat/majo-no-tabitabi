@@ -6,7 +6,7 @@ on the tail of her broom, and each of them changes how one thing is done. None m
 | knot | what it changes | sign that it works |
 |---|---|---|
 | 回风结 `return_wind` | after a perfect dodge the next wind spell costs nothing (8 s) | a breath round her, the wind chip on the HUD |
-| 落雁结 `goose` | letting go of the broom at 12 m/s or more, 1.6 to 15 m up, brings her down like a goose: 26 earth, 4 m round, light foes thrown. 10 mana | feathers, a ring, the ground shakes |
+| 落雁结 `goose` | letting go of the broom at 12 m/s or more, 1.6 to 15 m up, brings her down like a goose: 26 earth, 4 m round, light foes thrown; the ground stays as it is (`no_heave`: a column's blow would lift it over her). 10 mana | feathers, a ring, the ground shakes |
 | 白鹭结 `heron` | she stands still for 1.5 s and nobody sees her, until she casts, is hit, or has walked on for 1.4 s | reeds come up round her and sink again |
 | 借火结 `borrowed_flame` | a bolt thrown back by the ward leaves its element on her next three charms | the charms fly in its colour |
 | 掠水结 `skimmer` | 3 s just over water or grass, and 3 s of the next boost cost 60 %; then the cord dries for 20 s | drops along the broom, the sign runs down |
