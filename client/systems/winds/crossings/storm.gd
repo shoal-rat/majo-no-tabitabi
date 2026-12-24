@@ -70,6 +70,7 @@ func begin(p: Vector3, v: Vector3) -> bool:
 	_node = Node3D.new()
 	_wall = ShaderMaterial.new()
 	_wall.shader = SHAFT
+	_wall.render_priority = 1              # it veils the trees behind it too, which are drawn as glass
 	_wall.set_shader_parameter("noise4", load("res://render/tex/noise4.png"))
 	var deep: float = _c.y - minf(foot, D.floor_at(_c.x + 80, _c.z)) + 40.0
 	var wall := MeshInstance3D.new()

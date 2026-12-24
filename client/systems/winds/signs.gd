@@ -29,7 +29,7 @@ const KETTLE := 46.0                             # m from the lowest of them to 
 const OVER := 20.0                               # m the middle of them stays over her, as long as the air reaches
 const BREATHS := 8                               # breaths of wind that run up a slope she flies along, or with a valley's wind
 const BUNDLE := 12                               # three strokes and nine flecks each
-const FINE := 90                                 # pieces a stroke round a column is made of, so that its curl is round
+const FINE := 130                                # pieces a stroke round a column is made of, so that its curl is round
 const FINE_BREATH := 44                          # and one of a breath, which is shorter
 const CALLS := {"eagle": ["kite_cry", 1.0], "gull": ["kite_cry", 1.45], "crane": ["goose_high", 1.3]}
 
@@ -97,6 +97,7 @@ func _init(winds) -> void:
 	_lines = _swarm("lines", _stroke(FINE), _column(int(LINES.get(tier, 6)), true))
 	_breath_mat = ShaderMaterial.new()
 	_breath_mat.shader = BREATH
+	_breath_mat.render_priority = 1
 	_breath_mat.set_shader_parameter("breath_each", BUNDLE)
 	_breath = _swarm("breath", _stroke(FINE_BREATH), _breath_mat, BUNDLE * BREATHS)
 	_from.resize(BREATHS)
@@ -123,6 +124,7 @@ func _column(each: int, lines: bool) -> ShaderMaterial:
 	m.shader = COLUMN
 	m.set_shader_parameter("each", each)
 	m.set_shader_parameter("lines", lines)
+	m.render_priority = 1                        # over the crowns of the trees behind it, which are drawn as glass too
 	_mats.append(m)
 	return m
 

@@ -50,10 +50,13 @@ A stranger has to read it as air from 200 m, without a glowing pillar and withou
   beside them. One MultiMesh for the three nearest columns; the shader works a copy's place out from its number, and three
   uniforms follow when something changes. A column keeps its third of the copies and its birds for as long as it is in
   sight, and another one takes them only when it is 60 m nearer (`STAYS`); either way they come and go within 1.2 s (`FADE`).
-- The strokes climb with the spiral when one looks at a column from afar. Round her they are shorter, go round more than up,
-  have a wave in them, and three in five turn over once: a line that only climbs is a scratch on the lens for somebody who
-  hangs in it at a slant, and an arc at her own height is a straight line.
-  Strokes keep the same thinness in the picture at any distance (3–4 mrad) and are gone within 7 m of the lens.
+- The strokes go round more than up and have a wave in them: a line that only climbs is a scratch on the lens for somebody who
+  hangs in it at a slant, and an arc at her own height is a straight line. From outside one sees only those that pass before
+  the column (on its other side they run the other way, and crossed strokes are hatching); from 130 m on they grow thinner and
+  fainter, beyond 380 m there are none. Round her they are shorter and three in five turn over once. They are gone within 7 m
+  of the lens.
+- Strokes, seeds, breaths and the storm's curtain of rain have `render_priority` 1: the crowns of the trees are drawn as glass
+  too (alpha to coverage), and would come out over whatever stands before them.
 - A small cloud over each of the six nearest, larger with the sun, from 1700 m off. Round her feet the grass leans in when
   she stands at the foot of one.
 - The birds' cries within 260 m. Inside, two of them come over and fly before her on her circle.
