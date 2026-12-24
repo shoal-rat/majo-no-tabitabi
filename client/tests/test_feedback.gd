@@ -76,6 +76,7 @@ func run(runner) -> void:
 	P.use_world()
 	await ticks(6)
 	await _contacts()
+	await _wheel_time()
 	await _defend()
 	_labels()
 	_lens()
@@ -301,6 +302,26 @@ func _contacts() -> void:
 	await ticks(5)
 	t.ok(not C._stopped and Engine.time_scale == 1.0, "light beat releases")
 	C.clear()
+
+
+## The wheel opened in a hit-stop or in the breath after a near miss has its own slow time, and the world its pace after it.
+func _wheel_time() -> void:
+	var wheel = g.sys("ui").scr("wheel")
+	g.params.erase("nohitstop")
+	var beats := {"a hit-stop": func(): C.hitstop(0.1), "a near miss": func(): C.guardians.dodge_beat(true)}
+	for beat in beats:
+		beats[beat].call()
+		for i in 6:
+			await t.process_frame
+		t.ok(Engine.time_scale < 0.9, "%s holds time up (%.2f)" % [beat, Engine.time_scale])
+		wheel.open_wheel(true)
+		for i in 40:
+			await t.process_frame
+		t.ok(absf(Engine.time_scale - 0.12) < 0.001, "%s: the wheel has its own slow time (%.2f)" % [beat, Engine.time_scale])
+		wheel.close_wheel(false)
+		for i in 40:
+			await t.process_frame
+		t.eq(Engine.time_scale, 1.0, "%s: after the wheel time runs on" % beat)
 
 
 func _defend() -> void:
