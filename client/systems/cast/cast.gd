@@ -48,6 +48,7 @@ const SEP_R := 0.58
 const SEP_HERO := 0.8      # m: from the heroine, whose long coat flares out to ~0.4 m round her
 const SEP_H := 1.2         # m: only people standing at about the same height
 const BenchCloth := preload("res://actors/bench_cloth.gd")
+const Faces := preload("res://actors/faces.gd")
 const BROOM_IN := 0.2      # s: a flyer's broom shows this long after the seated pose starts fading in (0.25 s)
 const ENROLLED := ["invitation", "storm", "honest", "practice", "duel", "invest"]
 
@@ -142,6 +143,14 @@ func setup() -> void:
 				if str(k).contains(".") and r.homes[k] != null:
 					h[str(k)] = r.homes[k]
 			step_homes[id] = h
+	# our own colours after each person's portrait (data/cast_colours.json: id -> [[material, "#rrggbb"], …]), over the web's
+	var ours = G.data("cast_colours", {})
+	if ours is Dictionary:
+		for id in ours:
+			var rows: Array = paint_set.get(id, []).duplicate()
+			for r: Array in ours[id]:
+				rows.append([r[0], Color.html(r[1]).to_rgba32() >> 8])
+			paint_set[id] = rows
 	G.on("dialogue:end", func(_e): end_talk())
 	var raw = _json("res://assets/world/anchors.json")
 	if raw is Dictionary and raw.get("anchors") is Dictionary:
@@ -413,9 +422,10 @@ func _spawn(n: Npc) -> void:
 			push_warning("[cast] could not load " + n.path)
 			return
 		_hold[n.path] = ResourceLoader.load_threaded_get(n.path)
-	var a := Actor.create(n.asset, n.path)
+	var a := Actor.create(n.asset, n.path, preload("res://actors/groom.gd").OWN.get(n.id, ""))
 	if a == null:
 		return
+	Faces.wear(a, n.id)
 	a.use_pose_palette()
 	n.actor = a
 	n.holder = Node3D.new()

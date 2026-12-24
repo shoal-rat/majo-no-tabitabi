@@ -49,22 +49,30 @@ const PRESET := {
 }
 const GARMENT := {"p": [0.47, 0.1, 0.68, 1.0], "q": [0.0, 0.0, 0.05, 0.0], "k": 0.6, "g": 0.06}
 ## rim, sheen, grain, glint per garment finish (web FINISH)
-const FINISH := {"stretch": [0.17, 0.11, 0.035, 0.0], "voile": [0.20, 0.08, 0.06, 0.0], "wool": [0.15, 0.035, 0.15, 0.0],
-	"linen": [0.19, 0.06, 0.10, 0.0], "leather": [0.30, 0.15, 0.085, -0.5], "brass": [0.61, 0.15, 0.012, 0.56], "glass": [0.53, 0.12, 0.005, 0.8]}
+const FINISH := {"stretch": [0.17, 0.11, 0.035, 0.0], "voile": [0.20, 0.08, 0.03, 0.0], "wool": [0.15, 0.035, 0.05, 0.0],
+	"linen": [0.19, 0.06, 0.05, 0.0], "leather": [0.30, 0.15, 0.05, -0.5], "brass": [0.61, 0.15, 0.012, 0.56], "glass": [0.53, 0.12, 0.005, 0.8]}
+## Her travelling clothes' cloth sheets, dyed after the game's own paintings (tools/look/dye.gd): they take the place of the
+## sheets the model carries.
+const SHEETS := {"cloth_traveller_wool": "res://render/tex/traveller_silks.webp", "cloth_traveller_linen": "res://render/tex/traveller_silks.webp",
+	"cloth_traveller_leather": "res://render/tex/traveller_silks.webp", "cloth_traveller_brass": "res://render/tex/traveller_silks.webp",
+	"cloth_traveller_glass": "res://render/tex/traveller_silks.webp", "cloth_witch_hat": "res://render/tex/witch_hat.webp"}
+## ... and her parts of one plain colour, in the same plum and rose.
+const DYES := {"cloth_elaina_overcoat": Color("523850"), "cloth_elaina_turnback": Color("cba3ba"), "cloth_elaina_hemWelt": Color("a5728f"),
+	"cloth_elaina_ankle": Color("573544"), "cloth_elaina_outsole": Color("b07a92"), "cloth_elaina_roseToe": Color("c08aa5")}
 ## round 19: the ink width of skin and clothes (x the face / hair weights' base 1)
-const BODY_INK := 1.18
+const BODY_INK := 1.0
 const KINDS := {"cloth": 0, "skin": 1, "face": 2, "hair": 3, "eye": 4, "line": 5, "fur": 6}
 ## The characters' surface classes (client only, render/cel.gdshader surf): what a cloth part is made of decides how it
 ## takes the light. class -> [surf id, rim, sheen, gloss, detail strength, detail tile m (render/tex/char_detail.png)]
-const SURF := {"wool": [1, 0.34, 0.7, 0.0, 0.22, 0.045], "felt": [2, 0.3, 0.35, 0.0, 0.16, 0.05],
-	"cotton": [3, 0.32, 0.3, 0.0, 0.18, 0.028], "silk": [4, 0.4, 0.6, 0.0, 0.04, 0.02],
-	"leather": [5, 0.3, 0.3, 0.7, 0.25, 0.05], "metal": [6, 0.45, 0.0, 0.9, 0.0, 0.0], "glass": [7, 0.5, 0.0, 1.0, 0.0, 0.0]}
+const SURF := {"wool": [1, 0.34, 0.7, 0.0, 0.05, 0.022], "felt": [2, 0.3, 0.35, 0.0, 0.05, 0.05],
+	"cotton": [3, 0.32, 0.3, 0.0, 0.05, 0.018], "silk": [4, 0.4, 0.6, 0.0, 0.03, 0.02],
+	"leather": [5, 0.3, 0.3, 0.7, 0.12, 0.05], "metal": [6, 0.45, 0.0, 0.9, 0.0, 0.0], "glass": [7, 0.5, 0.0, 1.0, 0.0, 0.0]}
 ## part name -> class when the finish does not say (web finish "woven" and parts without one), first match wins; ""
 ## keeps the plain cel cloth (wood: her broom and wand)
 const SURF_NAMES := [["broom|wand|wood|twig|staff", ""], ["metal|brass|gold|button|buckle|clasp|brooch", "metal"], ["gem|glass|jewel", "glass"],
 	["leather|sole|boot|shoe|ankle|toe|belt|strap|book|satchel", "leather"], ["ribbon|bow|sash|silk|satin|organza|accent", "silk"],
 	["hat", "felt"], ["coat|cloak|robe|cape|lining|turnback|hemwelt|edge|wool", "wool"]]
-const COOL := Color(0.78, 0.82, 1.0)
+const COOL := Color(0.93, 0.82, 0.97)       # cloth and hair: a lilac shade, as in the paintings (a blue one read as cold)
 const WARM := Color(1.0, 0.8, 0.82)
 ## parts that never cast shadow-map shadows (web celify `tiny`)
 ## Grass rings per tier (web flora/grass.js RINGS): cell m, inner m, outer m, blades per cell, segments, width k.
@@ -114,13 +122,14 @@ const PADDY_SHRINE := Vector2(2055.0, -34.0)
 const LAWN_TILES := ["res://render/tex/ground_grass.png", "res://render/tex/ground_grass_n.png",
 	"res://render/tex/ground_clover.png", "res://render/tex/ground_clover_n.png",
 	"res://render/tex/ground_turf.png", "res://render/tex/ground_turf_n.png"]
-const TINY := "Eye|FaceEyeline|FaceEyelash|FaceBrow|FaceMouth|FaceLines|HairBack|cloth_trim|cloth_foot"
+const TINY := "Eye|FaceEyeline|FaceEyelash|FaceBrow|FaceMouth|FaceLines|HairBack|cloth_trim|cloth_foot|cloth_elaina_(metal|gem|paper|stitch|rose$|hemWelt|outsole)"
 
 const SEASONS := preload("res://systems/look/seasons.gd")
 const Lands := preload("res://systems/world/lands.gd")
 const CEL_HEAD := preload("res://systems/look/cel_head.gd")
 const FittedLight := preload("res://systems/look/actor_light.gd")
 const CHAR_AO := preload("res://systems/look/char_ao.gd")
+const Faces := preload("res://actors/faces.gd")
 static var _ao_mats := {}
 static var _head_c_cache := {}
 ## World._season_of kinds → the flora shaders' season_kind (render/flora.gdshader, render/flora_card.gdshader)
@@ -128,6 +137,8 @@ const SEASON_KINDS := {"conifer": 1, "broadleaf": 2, "bush": 3, "trunk": 4, "fer
 
 static var _shaders := {}
 static var _cel_ds: Shader
+static var _cel_cut: Shader
+static var _strands: Texture2D
 static var _noise: Texture2D
 static var _surf: TextureLayered
 static var _char_detail: Texture2D
@@ -337,8 +348,10 @@ static func _base(src: Material) -> Dictionary:
 		"emission": Color.BLACK, "emission_k": 0.0}
 	if src is BaseMaterial3D:
 		var b: BaseMaterial3D = src
-		d["color"] = b.albedo_color
+		d["color"] = DYES.get(b.resource_name, b.albedo_color)
 		d["tex"] = b.albedo_texture
+		if SHEETS.has(b.resource_name) and b.albedo_texture:
+			d["tex"] = load(SHEETS[b.resource_name])
 		d["vc"] = b.vertex_color_use_as_albedo
 		d["cull"] = b.cull_mode
 		if b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH:
@@ -455,8 +468,9 @@ static func cel(src: Material, kind := "", extra := {}) -> ShaderMaterial:
 		p[2] = sk[1]
 		if int(sk[0]) >= 6:
 			q[3] = 0.0   # metal / glass draw their own glint (render/cel.gdshader surf)
+	var combed := kind == "hair" and bool(ex.get("combed", false))
 	var m := ShaderMaterial.new()
-	m.shader = _cel_double() if double_sided else shader("cel")
+	m.shader = _cel_strands() if combed else _cel_double() if double_sided else shader("cel")
 	_finish_material(m, d)
 	m.set_shader_parameter("has_tex", d["tex"] != null)
 	m.set_shader_parameter("kind", KINDS.get(kind, 0))
@@ -474,8 +488,13 @@ static func cel(src: Material, kind := "", extra := {}) -> ShaderMaterial:
 	if extra.has("head_c"):
 		m.set_shader_parameter("head_c", extra["head_c"])
 	m.set_shader_parameter("head_rigid", bool(extra.get("head_rigid", false)))
+	m.set_shader_parameter("brim_y", float(extra.get("brim_y", 0.0)))
 	if kind == "hair":
 		m.set_shader_parameter("hair_b", _hair_band(src, ex, extra))
+	if combed:
+		m.set_shader_parameter("combed", true)
+		m.set_shader_parameter("wisps", bool(extra.get("wisps", ex.get("wisps", false))))
+		m.set_shader_parameter("strand_tex", strands())
 	m.resource_name = n
 	if d["blend"]:
 		m.render_priority = 1
@@ -488,6 +507,21 @@ static func _cel_double() -> Shader:
 		_cel_ds = Shader.new()
 		_cel_ds.code = shader("cel").code.replace("render_mode diffuse_lambert,", "render_mode cull_disabled, diffuse_lambert,")
 	return _cel_ds
+
+
+## ... and for combed hair (actors/groom.gd), whose locks are cut from the strand sheet: the cut spreads over the
+## samples of a pixel, so the points stay thin and whole at a distance.
+static func _cel_strands() -> Shader:
+	if _cel_cut == null:
+		_cel_cut = Shader.new()
+		_cel_cut.code = "#define MV_COVERAGE\n" + _cel_double().code.replace("render_mode cull_disabled,", "render_mode cull_disabled, alpha_to_coverage_and_one,")
+	return _cel_cut
+
+
+static func strands() -> Texture2D:
+	if _strands == null:
+		_strands = load("res://render/tex/hair_strands.png")
+	return _strands
 
 
 ## Hair band (web hairBand + hairDarkTag): extras.hairBand {y, half, strength, teeth} (y above the head centre, metres),
@@ -616,13 +650,14 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 			head_c = _head_centre(meshes)
 			if shade:
 				ao = _char_ao(meshes)
+	var brim_y := _brim(meshes, head_c) if character else 0.0
 	for mi: MeshInstance3D in meshes:
 		if mi.mesh == null:
 			continue
 		var tiny := false
 		for i in mi.mesh.get_surface_count():
 			var src: Material = mi.get_active_material(i)
-			if src is ShaderMaterial and (src as ShaderMaterial).shader in [shader("toon"), shader("cel"), _cel_ds]:
+			if src is ShaderMaterial and (src as ShaderMaterial).shader in [shader("toon"), shader("cel"), _cel_ds, _cel_cut]:
 				continue
 			var ak := "%d:%d" % [mi.mesh.get_instance_id(), i] if character else ""
 			var baked = panels.get(ak) if character else null
@@ -638,6 +673,8 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 				var n := src.resource_name if src else ""
 				var kind := kind_of(n) if character else ("eye" if n.findn("eye") >= 0 else "fur")
 				var ex2 := {"head_c": head_c, "head_rigid": character and kind in ["face", "hair", "eye", "line"]}
+				if kind in ["face", "hair"]:
+					ex2["brim_y"] = brim_y
 				if kind == "hair":
 					ex2["hair_top"] = mi.mesh.get_aabb().end.y - head_c.y
 				if kind == "cloth":
@@ -647,7 +684,7 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 				# The thin silver locks overlap as they bend. An extruded
 				# backface draws ink through the neighbouring sheet on turns.
 				# Their edge colour lives on the lit strand itself.
-				var silver := kind == "hair" and (cm.get_shader_parameter("cel_q") as Vector4).w > 0.0
+				var silver := kind == "hair" and ((cm.get_shader_parameter("cel_q") as Vector4).w > 0.0 or cm.shader == _cel_cut)
 				if outline and not silver and not d["blend"] and float(d["alpha"]) <= 0.01 \
 						and kind != "eye" and kind != "line" and n.findn("HairBack") < 0:
 					cm.next_pass = outline_for(cm, kind, 0.12 if mi.name == "akari_witch_hat" else 0.65 if mi.name == "akari_hair" else 1.0)
@@ -668,6 +705,8 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 			if character and src and _re_tiny.search(src.resource_name):
 				tiny = true
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tiny else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if character:
+		Faces.wear(root, asset_id)
 	if character and _has_bone(root, "J_Bip_C_Head") and root.get_node_or_null("cel_head") == null:
 		var ch := CEL_HEAD.new()
 		ch.name = "cel_head"
@@ -741,6 +780,21 @@ static func _uv_metres(mesh: Mesh, s: int) -> float:
 				out = ratios[ratios.size() / 2]
 	_uv_m_cache[key] = out
 	return out
+
+
+## How high over the middle of the head (m) the brim of a hat lies in front, 0 without a hat: under it hair and forehead
+## take a soft shade (render/cel.gdshader brim_y).
+static func _brim(meshes: Array, head_c: Vector3) -> float:
+	for mi: MeshInstance3D in meshes:
+		if mi.mesh == null or not str(mi.name).ends_with("_hat"):
+			continue
+		var low := INF
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var z := v.z - head_c.z
+			if z > 0.07 and z < 0.12 and absf(v.x) < 0.05:
+				low = minf(low, v.y - head_c.y)
+		return low if low < 0.2 else 0.0
+	return 0.0
 
 
 ## The head centre in bind space (web: the box centre of the Face material's base positions, morphs left out).

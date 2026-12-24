@@ -263,7 +263,7 @@ function species(x, z, L) { const tot = L.stands.reduce((a, b) => a + b[0], 0); 
 const cliff = (k) => sea[k] < 75 && Hc[k] > 9;
 
 // 0 the trees that belong to a region's place
-for (const r of PLACES) for (const [x, z, sp, h] of r.trees ?? []) { const s = h / tall(sp); stand(x, z, crown(sp) * s); add.push({ x, z, sp, s, why: 'place' }); }
+for (const r of [...PLACES, ...rd(ROOT + 'data/camp_goals.json').CAMPS]) for (const [x, z, sp, h] of r.trees ?? []) { const s = h / tall(sp); stand(x, z, crown(sp) * s); add.push({ x, z, sp, s, why: 'place' }); }
 
 // the old giants of a land: many by the brook, fewer further off, none so near that two crowns grow into each other
 const giants = [];
