@@ -38,7 +38,7 @@ func run(t_) -> void:
 ## The logs of the first lesson: whoever comes back finds the same pile, not one more.
 func _woodpile() -> void:
 	var C = g.sys("craft")
-	var had := g.params.has("craft")
+	var had: bool = g.params.has("craft")
 	g.params["craft"] = true
 	var s: Dictionary = CraftData.SITES.filter(func(q): return q.kind == "woodpile")[0]
 	var at := Vector3(float(s.x), g.sys("world").height_at(float(s.x), float(s.z)), float(s.z))
@@ -91,7 +91,7 @@ func _trees() -> void:
 func _dial() -> void:
 	var ui = g.sys("ui")
 	var dial = ui.screens.hud.dial
-	var had := g.params.has("craft")
+	var had: bool = g.params.has("craft")
 	g.params.erase("craft")
 	dial._slot_frame = -100
 	dial.update(0.016, {"mana": 100.0})
