@@ -661,11 +661,15 @@ static func _by_hand(R, id: String, prompt: String, left: Callable, max_s := 75.
 
 ## Room to stand at p: nothing solid at the knees or the head, and the floor under her within a step.
 static func _open(R, p: Vector3) -> bool:
+	# a ball, not a point: a house is one closed mesh to the physics, and a point in its room counts as inside the wall
 	var ss: PhysicsDirectSpaceState3D = R.P.get_viewport().get_world_3d().direct_space_state
-	var q := PhysicsPointQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.25
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
 	for h in [0.5, 1.5]:
-		q.position = p + Vector3(0, h, 0)
-		if ss.intersect_point(q, 1).size() > 0:
+		q.transform = Transform3D(Basis(), p + Vector3(0, h, 0))
+		if ss.intersect_shape(q, 1).size() > 0:
 			return false
 	return absf(_floor(R, p + Vector3(0, 1.0, 0)) - p.y) < 1.2
 
