@@ -129,7 +129,13 @@ Port of `src/ui/panels.js`.
 
 Port of the web title screen (`index.template.html` #title + `src/ui/title.js`).
 
-- **Backdrop.** The painted still covers the screen (60% / 45%) under the web's three washes.
+- **Backdrop.** A picture of the game itself covers the screen (60% / 45%) under the web's three washes and drifts 2.8 %
+  nearer in 30 s, as slowly back, and so on. `ui/theme/mv_stills.gd` picks it by the hour at which the stored journey
+  stands: `dawn` (4.8–8.6 h, the covered bridge at sunrise, also where no journey is stored), `day` (the cliffs of the blossom coast),
+  `dusk` (16.6–19.4 h, the roofs of the City of Magic) and `night` (the northern lights over the ice). While the world
+  still loads, the first picture of the loading page turns into it in .9 s. The four are captures of the running game:
+  the views stand in `tools/look/title.json`, `slot gpu -- tools/look/title.sh` takes them (2560×1440, `.tmp/title/`),
+  `tools/look/title.sh pack` writes `assets/title/*.webp`. Take them again when the land or her looks change.
 - **Name.** 92u with a gradient fill and a shadow copy. The sheen runs every 9 s. Under it: the 430×22u gradient
   flourish and the tagline with a 44u rule.
 - **Menu.** Continue (with the save's place and play time), new journey, settings, controls. Items are left
@@ -143,7 +149,7 @@ Port of the web title screen (`index.template.html` #title + `src/ui/title.js`).
 
 ## Loading (`ui/screens/loading.gd`)
 
-Port of the boot cover (#boot + `core/boot.js`). The painted still sits on #172a3e under a blue wash
+Port of the boot cover (#boot + `core/boot.js`). The title's first picture (`dawn`) sits on #172a3e under a blue wash
 (#172a3ed9 → #20374678). On top: the title spaced .5em, a 173×2u gold bar (#ffd98a, easing .25 s) and the current step
 (`core.boot.*`). While bytes come in, the line reads `core.boot.bytes` ("38.4 / 83.0 MB") or `core.boot.retry`.
 Under the title screen only the backdrop stays. It fades out over .8 s.

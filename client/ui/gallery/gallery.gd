@@ -10,7 +10,7 @@ extends Node
 
 const T = preload("res://ui/theme/mv_tok.gd")
 
-const BACKDROP := "res://assets/web/textures/journey/magic-country-title.webp"
+const Stills := preload("res://ui/theme/mv_stills.gd")
 
 ## which screen stages which gallery scene (it may implement gallery(scene); else the default below runs)
 const OWNER := {"hud": "hud", "hud-boss": "hud", "hud-duel": "hud", "hud-struggle": "hud", "wheel": "wheel",
@@ -104,8 +104,7 @@ func _backdrop(dark: bool, hidden := false) -> void:
 		_bd_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_bd_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_bd_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		if ResourceLoader.exists(BACKDROP):
-			_bd_tex.texture = load(BACKDROP)
+		_bd_tex.texture = Stills.texture()
 		_bd.add_child(_bd_tex)
 	_bd.visible = not hidden
 	_bd_tex.modulate = Color(0.25, 0.27, 0.35) if dark else Color(0.82, 0.84, 0.9)

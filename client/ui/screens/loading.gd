@@ -1,6 +1,6 @@
 extends Control
-## The boot / loading screen (web index.template.html #boot + core/boot.js progress): the painted still under a cool
-## blue wash, the title spaced wide, a thin gold progress bar and the current step (core.boot.*), or the byte count
+## The boot / loading screen (web index.template.html #boot + core/boot.js progress): the valley at sunrise under a cool
+## blue wash (ui/theme/mv_stills.gd), the title spaced wide, a thin gold progress bar and the current step (core.boot.*), or the byte count
 ## while assets are fetched (core.boot.bytes, "… 38.4 / 83.0 MB"). While the title screen is up it stays as a backdrop
 ## only (web #boot.under). Fades out over .8 s.
 ##   ui.show_loading(true | false)      ui.boot_progress({frac, text, got, total, retry})
@@ -9,7 +9,7 @@ extends Control
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
-const STILL := "res://assets/web/textures/journey/magic-country-title.webp"
+const Stills := preload("res://ui/theme/mv_stills.gd")
 
 var ui
 var still: TextureRect
@@ -46,8 +46,7 @@ func setup(u) -> void:
 	still.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	still.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	if ResourceLoader.exists(STILL):
-		still.texture = load(STILL)
+	still.texture = Stills.texture()
 	add_child(still)
 	still.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# linear-gradient(90deg, #172a3ed9, #20374678)
