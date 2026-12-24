@@ -1,10 +1,13 @@
 extends RefCounted
 ## Nobody looks under her hems. In every motion of hers, from every place the game's camera can take round her, no line of sight
 ## reaches the upper legs under the skirt: her own cloth, boots and legs are always in the way. Measured on the drawn pose (the skinned
-## meshes with springs, pleats and seat), without a picture. On the ground the camera stays over the ground, in the air it may hang as
-## far below her as camera.gd lets it (PITCH). Under the nightdress there is no body between the shins and the belt, so nothing to count.
+## meshes with springs, pleats and seat), without a picture. On the ground the camera stays over the ground, on the water over the
+## water, in the air it may hang as far below her as camera.gd lets it (PITCH), on a wall as far as its short arm falls behind her
+## (WALL) and never beside the wall. Under the nightdress there is no body between the shins and the belt, so nothing to count.
 
+const Lens := preload("res://systems/camera/camera.gd")
 const PITCH := 1.05            # rad: how far below her the orbit goes (camera.gd _orbit)
+const WALL := 0.70             # rad: … behind a climber; the arm hangs 0.7 m under the pivot, which lags in a leap
 const LENS := 0.22             # m: the lowest the lens comes over the ground
 const FAR := 2.6               # m: from her hips to the lens
 const TURNS := 12              # places round her at each height
@@ -12,6 +15,7 @@ const COVER := 0.15            # m of the leg under the hip joint nobody ever se
 const SLACK := 0.004           # share of the lines that may graze a hem
 
 const Lap := preload("res://actors/lap_drape.gd")
+const Air := preload("res://systems/winds/air.gd")
 
 var t
 var g
@@ -24,6 +28,8 @@ var parts: Array = []
 var marks := []                # [part, vertex]: the points nobody may see
 var board := false
 var seen_at := []              # [part, vertex] of what was seen in the last look
+var eyes := {}                 # … and from where, how many lines
+var _air := []                 # the winds of a column, until the next motion
 
 
 func run(t_) -> void:
@@ -48,7 +54,7 @@ func run(t_) -> void:
 		for motion in _motions():
 			if only != "" and not str(motion[0]).begins_with(only):
 				continue
-			await _watch(outfit, motion[0], motion[1], motion[2])
+			await _watch(outfit, motion)
 		sk.skeleton_updated.disconnect(_snap)
 	I.sim_release_all()
 	combat.set_physics_process(true)
@@ -59,7 +65,7 @@ func run(t_) -> void:
 	await t.settle_crowds()
 
 
-## name, what starts it, when it is looked at (s after the start)
+## name, what starts it, when it is looked at (s after the start), where she begins (m in the arena, her heading)
 func _motions() -> Array:
 	return [
 		["stand", func(): pass, [0.5]],
@@ -103,7 +109,68 @@ func _motions() -> Array:
 			await _ticks(6)
 			P.set_state("glide")
 			I.sim_move(0, 1), [0.3, 0.8, 1.3, 1.8]],
+		["slide", func(): P.actor.play("slide"), [0.3, 0.8]],
+		["lawn", func(): P.act("sit_ground"), [0.3, 0.9, 1.6]],                     # as the regions seat her, without a mark
+		["kneel", func(): P.act("kneel"), [0.3, 0.9, 1.6]],
+		["climb", func():
+			I.sim_move(0, 1)
+			await _hands_on(), [0.05, 0.15, 0.25, 0.35, 0.45, 0.55], Vector3(23.2, 2.0, 0.0), PI / 2],
+		["climb_side", func():
+			I.sim_move(0, 1)
+			await _hands_on()
+			I.sim_move(1, 0), [0.15, 0.3, 0.45, 0.6], Vector3(23.2, 2.0, -1.5), PI / 2],
+		["climb_down", func():
+			I.sim_move(0, 1)
+			await _hands_on()
+			await _ticks(50)
+			I.sim_move(0, -1), [0.1, 0.2, 0.3, 0.4], Vector3(23.2, 2.0, 0.0), PI / 2],
+		["climb_hang", func():
+			I.sim_move(0, 1)
+			await _hands_on()
+			await _ticks(30)
+			I.sim_move(0, 0), [0.3, 0.9], Vector3(23.2, 2.0, 0.0), PI / 2],
+		["climb_leap", func():
+			I.sim_move(0, 1)
+			await _hands_on()
+			_hold("jump", 0.1), [0.05, 0.12, 0.2, 0.3, 0.42], Vector3(23.2, 2.0, 0.0), PI / 2],
+		["mantle", func():
+			I.sim_move(0, 1)
+			await _hands_on("mantle"), [0.05, 0.2, 0.35, 0.5, 0.65, 0.8], Vector3(23.2, 2.0, 0.0), PI / 2],
+		["ladder", func():
+			I.sim_move(0, 1)
+			await _hands_on(), [0.05, 0.2, 0.35, 0.5, 0.65], Vector3(-12.0, 2.0, 13.9), PI],
+		["swim", func(): I.sim_move(0, 1), [0.6, 0.85, 1.1, 1.35, 1.6], Vector3(-45.0, 0.0, 0.0), -PI / 2],
+		["swim_fast", func():
+			I.sim_move(0, 1)
+			I.sim_down("sprint"), [0.8, 1.0, 1.2, 1.4], Vector3(-45.0, 0.0, 0.0), -PI / 2],
+		["swim_idle", func(): pass, [0.5, 1.2, 1.9], Vector3(-45.0, 0.0, 0.0), -PI / 2],
+		["updraft", func():
+			_column()
+			P.teleport(P.pos + Vector3.UP * 14.0, false)
+			await _ticks(6)
+			P.set_state("glide")
+			I.sim_move(0.4, 0.3), [0.4, 0.8, 1.2, 1.6, 2.0]],
+		["updraft_br", func():
+			_column()
+			P.teleport(P.pos + Vector3.UP * 9.0, false)
+			P.mount_broom()
+			I.sim_move(0.4, 0.3), [0.7, 1.2, 1.7, 2.2]],
 	]
+
+
+## Until she holds the wall, or is on her way over its edge.
+func _hands_on(kind := "") -> void:
+	for i in 500:
+		await t.physics_frame
+		if P.state == "climb" and (kind == "" or P.climb.kind == kind):
+			break
+	if kind == "":
+		await _ticks(20)
+
+
+## The air of a column at its best, round where she is.
+func _column() -> void:
+	_air.append(g.sys("elements").add_wind({"kind": "updraft", "pos": P.pos, "radius": 16.0, "height": 90.0, "strength": Air.CORE, "swirl": Air.SWIRL}))
 
 
 func _dodge(way: float) -> void:
@@ -117,25 +184,33 @@ func _hold(key: String, s: float) -> void:
 	t.create_timer(s).timeout.connect(func(): I.sim_up(key))
 
 
-func _watch(outfit: String, name: String, start: Callable, times: Array) -> void:
+func _watch(outfit: String, motion: Array) -> void:
+	var name: String = motion[0]
+	var spot: Vector3 = motion[3] if motion.size() > 3 else Vector3(-60.0, 0.0, -60.0)
+	var heading: float = motion[4] if motion.size() > 4 else 0.6
 	I.sim_release_all()
+	for f in _air:
+		f.dead = true
+		f.duration = 0.0
+	_air.clear()
 	if P.on_broom:
 		P.dismount_broom("test")
 	P.stage_seat()
 	P.actor.stop("upper", 0.0)
 	P.actor.play("idle", {"restart": true, "fade": 0.0})
-	P.teleport(O + Vector3(-60.0, 0.0, -60.0))
+	P.stam.fill()
+	P.teleport(O + spot)
 	P.vel = Vector3.ZERO
-	P.yaw = 0.6
-	g.sys("camera").set_behind(0.6)
+	P.yaw = heading
+	g.sys("camera").set_behind(heading)
 	g.sys("camera").snap()
 	await _ticks(40)
 	board = name == "bench"
-	await start.call()
+	await (motion[1] as Callable).call()
 	var f := 0
 	var most := 0.0
 	var said := ""
-	for at: float in times:
+	for at: float in motion[2]:
 		while f < roundi(at * 60.0):
 			await t.physics_frame
 			f += 1
@@ -226,20 +301,27 @@ func _look() -> Array:
 	var up := sk.global_basis.y.normalized()
 	var root := sk.global_transform
 	var ground: float = P.ground_y_at(P.pos.x, P.pos.z, P.pos.y + 1.0)
-	var free: bool = P.state in ["air", "glide", "broom"] and P.pos.y - ground > 1.2
+	var steps := [0.35, 0.12, -0.18]
+	var wall: bool = P.state == "climb" and P.climb.kind != "mantle"
+	if wall:
+		steps.push_front(WALL)
+	elif P.state in ["air", "glide", "broom"] and P.pos.y - ground > 1.2:
+		steps = [PITCH, 0.70, 0.35, 0.12, -0.18]
 	var seen := 0
 	var all := 0
 	seen_at.clear()
-	var from := {}
+	eyes.clear()
 	var inv := root.affine_inverse()
 	for k in TURNS:
-		for pitch: float in [PITCH, 0.70, 0.35, 0.12, -0.18]:
-			var yaw := TAU * k / TURNS
+		var yaw := TAU * k / TURNS
+		if wall and absf(angle_difference(atan2(P.climb.nx, P.climb.nz), yaw)) > Lens.CLIMB_ARC:
+			continue
+		for pitch: float in steps:
 			var eye := root * at + Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)) * FAR
-			if not free:
-				if pitch == PITCH or pitch == 0.70:
-					continue
-				eye.y = maxf(eye.y, ground + LENS)
+			var floor_y: float = P.ground_y_at(eye.x, eye.z, P.pos.y + 1.0)
+			if P.world_is_water(eye.x, eye.z):
+				floor_y = maxf(floor_y, P.water_surface_at(eye.x, eye.z))
+			eye.y = maxf(eye.y, floor_y + LENS)
 			var lens := inv * eye
 			for mark in marks:
 				var part: Dictionary = parts[mark[0]]
@@ -250,12 +332,12 @@ func _look() -> Array:
 					seen += 1
 					seen_at.append(mark)
 					var key := "%d°%s" % [roundi(rad_to_deg(wrapf(yaw - atan2(root.basis.z.x, root.basis.z.z), -PI, PI))), " low" if pitch > 0.5 else ""]
-					from[key] = from.get(key, 0) + 1
+					eyes[key] = eyes.get(key, 0) + 1
 	var best := ""
-	for key in from:
-		if best == "" or from[key] > from[best]:
+	for key in eyes:
+		if best == "" or eyes[key] > eyes[best]:
 			best = key
-	return [float(seen) / maxf(all, 1.0), "%s %d" % [best, from.get(best, 0)]]
+	return [float(seen) / maxf(all, 1.0), "%s %d" % [best, eyes.get(best, 0)]]
 
 
 func _skin(part: Dictionary) -> void:
