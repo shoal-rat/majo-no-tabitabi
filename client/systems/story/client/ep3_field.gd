@@ -116,7 +116,7 @@ func _dress() -> void:
 	if grey:
 		_wreath_rig = _put(wreath, _wreath_rig, "brother", "head", Vector3(0, 0.14, 0.0), true, "wreath")
 	else:
-		_wreath_rig = _put(wreath, _wreath_rig, "flowerGirl", "hips", Vector3(0, 0.02, 0.2), wreath_on, "wreath")
+		_wreath_rig = _put(wreath, _wreath_rig, "flowerGirl", "hips", Vector3(0.10, 0.24, 0.225), wreath_on, "wreath")      # in her lap, on the skirt
 
 
 ## Attach a ring to an npc's bone (again when the npc was respawned); hide it when `on` is false.
