@@ -160,10 +160,12 @@ those the picture needs, as long as its paint neither moves nor drops them; `ren
 was drawn whole, fragment by fragment. Tiles have a paint of their own there (`render/roof_shadow.gdshader`): it lets a roof
 sag as the picture does (`render/old_roof.gdshaderinc`), or the ribs would shade themselves in stripes. What is cut from a
 texture and what follows a field keeps casting for itself. `StillShadow.throw(mesh, on)` switches a shadow off and on, whoever
-throws it.
+throws it. The twins of a whole town now cost 0.3 ms of a frame (M5, high, 1080p) and the corners of its bake in the picture
+0.6 to 1.5 ms, so smaller squares and further levels have little left to win. The engine's own simplifier halves a mesh of
+walls only at an error of 0.8 m and more: they are plain boxes already.
 
 After a new world bake run `city_houses.py`, `wall_frames.py`, `city_parts.py`, `village_parts.py`, `window_rooms.py` and
-`far_town.py` in that order. Each file keeps the hash of the chunk it was made from; a chunk that has changed falls back
+`far_town.py` in that order, then import and run `cut_runs.gd`. Each file keeps the hash of the chunk it was made from; a chunk that has changed falls back
 to the bake.
 
 ## Windows
