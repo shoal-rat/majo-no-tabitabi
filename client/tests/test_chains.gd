@@ -241,8 +241,10 @@ func _fires() -> void:
 	var far: Vector3 = p.foot + Vector3(0, 0, 14)
 	var at := func(i: int) -> Vector3: return p._basket(i, 1.0)
 	P.teleport(far)
-	_cast("fire", at.call(0))
+	var burning: int = E.fire.cells.size()
+	_cast("fire", at.call(0), 3.0)                           # as wide as her bolt burns
 	t.ok(p._life[0] == 1.0, "it catches")
+	t.eq(E.fire.cells.size(), burning, "and the grass round it does not")
 	_live(p, 5.0, far)
 	t.eq([p._life[0], p.chain.i], [0.0, 0], "and is blown out")
 	_cast("fire", at.call(0))
