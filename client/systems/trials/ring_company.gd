@@ -168,7 +168,10 @@ func _set_off(pts: Array) -> void:
 ## what stands on it before she is there and stays up until she is past it.
 func _hop(dt: float) -> float:
 	while _seen < _s + AHEAD * 2.0:
-		_need.append(_rise(_way.sample_baked(minf(_seen, _way.get_baked_length()), true)))
+		var to := _way.sample_baked(minf(_seen, _way.get_baked_length()), true)
+		var on := _way.sample_baked(minf(maxf(0.0, _seen - 2.0), _way.get_baked_length()), true)
+		var post: Dictionary = G.sys("player").ray(on, to) if G.sys("player") else {}     # slimmer than her step
+		_need.append(maxf(_rise(to), 0.0 if post.is_empty() else _rise(post.position + 0.1 * on.direction_to(to))))
 		_seen += 2.0
 		if _need.size() > AHEAD + 2:
 			_need.remove_at(0)
