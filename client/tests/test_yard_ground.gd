@@ -26,7 +26,7 @@ func run(t) -> void:
 	for p in [Vector2(1150,250), Vector2(1165,250), Vector2(880,-215), Vector2(-1380,-520),
 			Vector2(2355,-15), Vector2(-1275,210), Vector2(-740,-580), Vector2(450,-660)]:
 		t.ok(_field(w, p) < 0.88, "clear place to stand at " + str(p))
-	t.ok(_field(w, Vector2(885,-227)) > 2.0, "trees and grass return outside the timber stacks")
+	t.ok(_field(w, Vector2(893,-221)) > 2.0, "trees and grass return outside the timber stacks")   # east of the moor's footpath
 
 
 func _field(w, p: Vector2) -> float:

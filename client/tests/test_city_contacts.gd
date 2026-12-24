@@ -70,7 +70,7 @@ func run(t) -> void:
 		t.ok(not hit.is_empty() and absf(hit.position.y - row[1]) < 0.2, row[2])
 	_tight_space(t, cam, p)
 	_extensions(t, w.districts)
-	await _baked(t, w)
+	await _baked(t, w, p)
 	p.teleport(start, false)
 	w.settle(start)
 	await t.frames(12)
@@ -142,7 +142,14 @@ func _extensions(t, districts) -> void:
 	t.eq(missing.size(), 0, "exposed district features %s" % str(missing.slice(0, 5)))
 
 
-func _baked(t, w) -> void:
+## Go there: what settle() loads is only held for a moment, and the ground stays loaded where she is.
+func _visit(t, w, p, at: Vector3, frames: int) -> void:
+	p.teleport(at, false)
+	w.settle(at)
+	await t.frames(frames)
+
+
+func _baked(t, w, p) -> void:
 	# Test through the actual streamed broadphase on both sides of tile seams.
 	# Each old roof strip contributes an independent vertical landing probe.
 	var checked := 0
@@ -151,16 +158,14 @@ func _baked(t, w) -> void:
 	var tested := {}
 	for point: Vector3 in [Vector3(-2230, 85, -610), Vector3(-1970, 76, -583),
 			Vector3(-1250, 72, 434), Vector3(2210, 40, 45)]:
-		w.settle(point)
-		await t.frames(2)
+		await _visit(t, w, p, point, 2)
 		if point.x < -2200:
 			_stack(t, -2119, -515, 8, 10.5, 50.175)
 		elif point.x == -1250:
 			_stack(t, -1266, 459, 8, 10.5, 70.175)
 		elif point.x == 2210:
 			_stack(t, 2220, 48, 7.75, 8, 29.375)
-			w.settle(Vector3(2055, 36, -35))
-			await t.frames(2)
+			await _visit(t, w, p, Vector3(2055, 36, -35), 2)
 			_stack(t, 2055, -35, 7.7, 8, 37.525)
 		for key in w._city_shells:
 			if not tested.has(key):
@@ -172,9 +177,8 @@ func _baked(t, w) -> void:
 	t.eq(missed.size(), 0, "landings above former strips")
 	# Inspect the actual restored save point. A ray at the centre of
 	# a deleted cylinder can fall between two halves of a split rock.
-	w.settle(Vector3(2103,26,-85))
-	await t.frames(3)
-	var rider = t.root.get_node("G").sys("player")
+	await _visit(t, w, p, Vector3(2103, 26, -85), 3)
+	var rider = p
 	for cap in _rocks:
 		var safe: Vector3 = w.clear_room_spawn(rider,cap)
 		var surface := _hit(safe+U*0.12,safe-U*0.19)
@@ -187,8 +191,7 @@ func _baked(t, w) -> void:
 	for flooded in [true, false]:
 		var previous: RID = w._city_shells.get(east, RID())
 		w.set_flooded(flooded)
-		w.settle(Vector3(2210, 40, 45))
-		await t.frames(2)
+		await _visit(t, w, p, Vector3(2210, 40, 45), 2)
 		t.ok(w._city_shells.has(east) and previous != w._city_shells[east], "replace shell with water variant")
 		var path: String = w._col_path(east)
 		t.eq(path.contains("/flooded/"), flooded, "use the matching contact file")

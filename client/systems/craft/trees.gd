@@ -344,10 +344,10 @@ func _hide(t: Dictionary, on: bool) -> void:
 		var at: Transform3D = t.xf
 		W.grove.change(t.key, t.proto, int(t.i), Transform3D(Basis().scaled(Vector3.ONE * 1e-4), at.origin) if on else at)
 		return
-	if W and "botany" in W:
-		W.botany.invalidate()
 	for it in _mmis(t):
 		var mm: MultiMesh = it[0].multimesh
+		if W and "botany" in W:
+			W.botany.changed(mm)
 		var xf: Transform3D = it[2]
 		mm.set_instance_transform(it[1], Transform3D(Basis().scaled(Vector3.ONE * 1e-4), xf.origin) if on else xf)
 
@@ -358,10 +358,10 @@ func _tint_k(t: Dictionary, k: float) -> void:
 		var c := _char_k(t.col, t.cus, k)
 		W.grove.change(t.key, t.proto, int(t.i), t.xf, c[0], c[1])
 		return
-	if W and "botany" in W:
-		W.botany.invalidate()
 	for it in _mmis(t):
 		var mm: MultiMesh = it[0].multimesh
+		if W and "botany" in W:
+			W.botany.changed(mm)
 		var cu := _char_k(it[3], it[4], k)
 		if mm.use_colors:
 			mm.set_instance_color(it[1], cu[0])

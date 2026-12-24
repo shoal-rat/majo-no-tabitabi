@@ -31,7 +31,7 @@ func run(tt) -> void:
 
 func _globes() -> void:
 	var m := W.material(37) as ShaderMaterial
-	t.ok(m != null and m.shader.resource_path.ends_with("glow_glass.gdshader"), "a witch light is lit glass")
+	t.ok(m != null and m.shader.resource_path.get_file() in ["glow.gdshader", "glow_glass.gdshader"], "a witch light is lit glass")   # the look's lamp glass, else the world's own
 	t.ok(W.material(68) is StandardMaterial3D, "a glow one sees through keeps its blending")
 
 

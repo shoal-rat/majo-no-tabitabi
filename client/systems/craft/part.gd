@@ -29,6 +29,8 @@ var alive := true
 var hp := 30.0
 var max_hp := 30.0
 var fragile := 12.0
+const KNOCK := 3.0                # m/s lost in one step: from here on a blow is announced (physics:impact)
+var _knocked := -100
 var burning := false
 var persistent := false
 var group := "prop"              # "prop" | "debris" | "fixed"
@@ -292,6 +294,10 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var dvv := (v - _prev_v).length()
 	if dvv > fragile and grounded and _tick > 30:
 		damage(max_hp * (dvv - fragile * 0.8) / maxf(fragile, 1.0), {"by": "impact"})
+	if dvv > KNOCK and grounded and _tick - _knocked > 14 and _tick > 30:   # heard, fled from, felt by the ground
+		_knocked = _tick
+		G.emit("physics:impact", {"body": self, "speed": dvv, "mass": mass, "material": str(def.get("phys", "wood")),
+			"pos": xf.origin + (st.get_contact_local_position(0) - xf.origin).limit_length(part_radius * 1.5)})
 	_prev_v = v
 	if v.length_squared() > CraftData.MAX_SPEED * CraftData.MAX_SPEED:
 		st.linear_velocity = v.normalized() * CraftData.MAX_SPEED

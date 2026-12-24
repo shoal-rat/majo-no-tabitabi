@@ -11,6 +11,7 @@ func run(t) -> void:
 	if R == null:
 		return
 	R.settle()
+	R.set_process(false)      # she stays at home while the checks go from place to place: nothing is put away behind their backs
 	t.ok(R.places.size() >= 1, "places are built (%d)" % R.places.size())
 	for r: Dictionary in R.rows:
 		var id := str(r.id)
@@ -60,6 +61,7 @@ func run(t) -> void:
 			call("_" + id.trim_suffix("_cove"), t, g, R.places[id])
 			R.places[id].state().clear()
 			R.places[id].begin()
+	R.set_process(true)
 
 
 func _stair(t, g, R) -> void:

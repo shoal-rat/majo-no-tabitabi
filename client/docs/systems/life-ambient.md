@@ -36,8 +36,8 @@ Files: `systems/life/ambient.gd` (the life module: spots, tiers, meshes, per-fra
   because the environment's ambient is black and a plain material would go dark. Look knobs: pigeons and the cart
   `look_a` (0.3, 0, 0.4, 1); cats rim 0.4, as the web `look: { rim: 0.4 }`. Vertex colours are the web's linear
   colours.
-- Unlit kinds: smoke (blend mix, fogged), glints (additive, no fog), lanterns (opaque glow, the web `glow(0xffb45c,
-  2.1)`, fogged), windows (blend mix, fogged), mist (blend mix, no fog, render priority 2 like the web `renderOrder`).
+- Unlit kinds: smoke (blend mix, fogged), glints (additive, no fog), lanterns (opaque, fogged: paper that
+  takes the light of the sky by day, the web `glow(0xffb45c, 2.1)` from dusk on), windows (blend mix, fogged), mist (blend mix, no fog, render priority 2 like the web `renderOrder`).
   The windows are pulled 0.05 % toward the camera in view space, in place of the web's polygon offset.
 - The billboards (smoke, glints, mist) build the quad in view space (`skip_vertex_transform`). Every MultiMesh has a
   custom AABB padded around its instance origins, since the shaders move vertices away from them (smoke rises 5.5 m,
@@ -48,7 +48,7 @@ Files: `systems/life/ambient.gd` (the life module: spots, tiers, meshes, per-fra
 | kind | per spot / motion | look |
 |---|---|---|
 | smoke | puffs per chimney T2 6 / T1 4 / T0 3 (a third of the chimneys). Multi-flue stacks spread puffs 0.68 m apart. Cycle `fract(t·0.085 + phase)` (11.8 s): rise 5.5 m, drift (1.6, 0.9) m plus a 0.35 m sway, size 0.45 → 1.9 m. Phase k / per + hash01(x, z) · 0.37 | alpha 0.42 × soft disc × fade in / out; colour mix((0.55, 0.55, 0.6), (0.93, 0.92, 0.9), light) |
-| lanterns | lathe of 7 rings × 8 sides, scale 0.9 + 0.3·hash01(x, z). Bob 0.45 m at 0.55 rad/s, sway 0.25 m at 0.31 rad/s | linear 0xffb45c × 2.1, unlit |
+| lanterns | lathe of 7 rings × 8 sides, scale 0.9 + 0.3·hash01(x, z). Bob 0.45 m at 0.55 rad/s, sway 0.25 m at 0.31 rad/s | oiled paper in two tints over bamboo hoops, gilt caps; by night linear 0xffb45c × 2.1, brightest low in the belly |
 | pigeons | T2 18 / T1 12 / T0 6 per fountain. Every third bird on the rim (r - 0.15, +1.03 m), the rest at r + 0.8 + 3.5·hash01. r = 3.9 m. Peck `pow(max(0, sin(t·2.3 + φ·37)), 6)` × 0.9 rad | body 0x8d929c, neck 0x6f8a8a, beak 0xd8a05a, tail body × 0.7 |
 | cats | scale 1.6. Tail wag 0.09 m at 1.3 rad/s, head turn ±0.35 rad at 0.37 rad/s | coats 0xe39a52, 0x2c2a2e, 0x9a9aa2, 0xf2ede4, 0x7a5a3e by hash01(z, x); ears (0.85, 0.72, 0.72) |
 | glints | 5 per shop window, spread 1.2 × 0.8 m, +0.15 m out. Cycle 2.86 s: rise 0.5 m, size 0.18 · sin(πt) | (1, 0.92, 0.65) × 2.2, additive |
