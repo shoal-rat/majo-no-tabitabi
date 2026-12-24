@@ -4,6 +4,7 @@ extends RefCounted
 ## one solid per roof, which cost a twentieth; FAR metres away it hands over altogether, to those of its faces that are more
 ## than a dot from there. See docs/systems/districts.md "City fronts".
 
+const StillShadow := preload("res://systems/world/still_shadow.gd")
 const INDEX := "res://data/far_town.json"
 const FACES := "res://data/far_town.bin"
 const NEAR := {"low": 14.0, "med": 20.0, "high": 30.0, "ultra": 48.0}
@@ -46,6 +47,7 @@ func attach(local: Node3D, chunk: Dictionary) -> void:
 	node.position.y = row.floor
 	node.material_override = _paint
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	local.add_child(node)
 	_held = _held.filter(func(h): return is_instance_valid(h[0]))
 	var at := Vector3(chunk.centre[0], 0.0, chunk.centre[1])
@@ -138,7 +140,7 @@ func follow(eye: Vector3, all := false) -> void:
 		var d := eye.distance_squared_to(eye.clamp(box.position, box.end))
 		if (d < _near * _near) != h[2]:
 			h[2] = not h[2]
-			h[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if h[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			StillShadow.throw(h[0], h[2])
 		if h[5] and (d > _far * _far) != h[4]:
 			h[4] = not h[4]
 			h[0].visible = not h[4]

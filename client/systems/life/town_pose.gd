@@ -57,10 +57,11 @@ static func _swing(m: ActorPose, sk: Skeleton3D, state: String, t: float, right:
 		target.y = origin.y - 0.35 + lift
 	else:
 		# Keep the clip's forward swing. The widest hips need more room
-		# alongside the body than when the wrist is already in front.
+		# alongside the body than when the wrist is already in front. One width
+		# for all five: they share their tracks, and the widest coat sets it.
 		if state == "wave" and right:
 			k = 1.0 - smoothstep(0.91, 1.05, target.y)
-		target.x = s * (0.238 - 0.024 * smoothstep(0.062, 0.226, absf(bend)))
+		target.x = s * (0.258 - 0.024 * smoothstep(0.062, 0.226, absf(bend)))
 		target.y = maxf(target.y, origin.y - 0.362)
 	if k < 0.001:
 		return

@@ -194,6 +194,7 @@ var trunks := preload("res://systems/world/trunk_layout.gd").new()
 var stones := preload("res://systems/world/trunk_layout.gd").new()   # the same link for the boulders that were moved
 var bake_fixes := preload("res://systems/world/bake_fixes.gd").new()   # what is cut from the static chunks, and solids they lack
 const Woods := preload("res://systems/world/woods.gd")
+const StillShadow := preload("res://systems/world/still_shadow.gd")
 var woods := Woods.new()
 var _fix_zones: Array = []       # data/world_fixes.json "grass_clear": paved ground the bake's clearings miss
 var _camps: Dictionary = {}      # set_grass_zone: id -> zone
@@ -1111,7 +1112,7 @@ func settle(pos: Vector3) -> void:
 	if landforms:
 		landforms.settle()
 	botany.prepare(true)
-	trim.prepare(true)
+	trim.prepare(true, pos)
 
 
 ## settle(pos), but only when the place is not here yet: its ground is out, or it lies so far from where the world was last
@@ -2142,8 +2143,10 @@ func _apply_materials(n: Node) -> void:
 					mi.set_surface_override_material(s, finish)
 					if finish and finish.has_meta(&"moss_cap") and G.quality.get("name") != "low":
 						_moss.attach(mi, s, details.material())
+			StillShadow.hand_over(mi)
 	for c in n.get_children():
-		_apply_materials(c)
+		if c.name != StillShadow.TWIN:
+			_apply_materials(c)
 
 
 ## The crop parcels of a static chunk lie on the ground, so they follow it (map_patch.gd drape_arrays()): gathered here.

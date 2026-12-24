@@ -20,6 +20,7 @@ func run(tt) -> void:
 	_quarry(g.data("wilds_sites", {}).puzzles)
 	await _solved(g.sys("wilds").puzzles)
 	await _balconies(g.data("world_fixes", {}).get("cuts", {}))
+	_numbers()
 	_stalls()
 	_fountain()
 	_posts_and_pots(g.data("world_fixes", {}).get("solids", {}))
@@ -96,6 +97,24 @@ func _free_sides(at: Vector3, kind: String) -> int:
 		if W.fit(q, 0.3, 1.6):
 			n += 1
 	return n
+
+
+## What the cuts take is known by number, for the mesh and for the welded one its shadow is drawn from.
+func _numbers() -> void:
+	const Runs := preload("res://tools/world/cut_runs.gd")
+	var now: Dictionary = Runs.table(W.bake_fixes)
+	t.eq(JSON.stringify(now, "", true), FileAccess.get_file_as_string(W.bake_fixes.RUNS).strip_edges(), "data/cut_runs.json is of these cuts and chunks (tools/world/cut_runs.gd)")
+	var seen := 0
+	for key: String in now:
+		for name: String in now[key]:
+			var row: Dictionary = now[key][name]
+			var many := [0, 0]
+			for k in 2:
+				for r: Array in row[["runs", "shade"][k]]:
+					many[k] += int(r[1]) / 3
+			seen += many[0]
+			t.eq(many[1], many[0], "%s %s loses the same triangles in its shadow" % [key, name])
+	t.ok(seen > 700, "%d triangles go" % seen)
 
 
 ## Straight down onto each balcony: its boards, not the ridge of a roof.

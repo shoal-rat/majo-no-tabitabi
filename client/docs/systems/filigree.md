@@ -6,8 +6,8 @@ holds a silhouette from more than one direction, and shading driven by the surfa
 
 ## Visual references
 
-- The reference look sets pale stone, darker planting and broken blue reflections against one another. It informed
-  the contrast between water, masonry and vegetation.
+- Pale stone, darker planting and broken blue reflections of a harbour city informed the contrast between water, masonry and
+  vegetation.
 - The [episode two street and roof views](https://dwa.hatenablog.com/entry/2020/10/10/100000) and the
   [series artwork](https://majotabi.jp/) informed the rhythm of rooflines, tall windows, narrow streets,
   the contrast between the ivory blouse and the dark coat, and the lightness of the hems.
@@ -113,8 +113,8 @@ body proportions and face meshes are unchanged in this pass.
 
 | Existing outfit | Raised bands | Added triangles | Main features |
 | --- | ---: | ---: | --- |
-| Apprentice | 9 | 8,058 | Gathered sleeves, covered buttons, leaf sprigs, boot binding, hair clasp |
-| Traveller | 13 | 9,852 | Compass rose, overcoat piping, stars, cuffs, satchel, waist, skirt and boots |
+| Apprentice | 3 | 3,570 | Rose piping on the skirt's hem and the boots, hair clasp |
+| Traveller | 10 | 6,416 | Rose piping on overcoat, cuffs, skirt and boots, linen inner cuffs, brass lines on the satchel |
 | Beach A | 5 | 8,539 | Two-tone waves, five petal appliqués, skirt and sleeve embroidery, clasp |
 | Beach B | 2 | 6,845 | Double scalloped neckline and peplum, folded bow, hair and wrist fittings |
 

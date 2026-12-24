@@ -20,13 +20,13 @@ var _materials := {}
 
 # Only the player and story actors opt in. A combatant using an external
 # damage overlay must keep the built-in path for that additional pass.
-static func install(sk: Skeleton3D, cel: Shader, cloth: Shader, ink: Shader) -> void:
+static func install(sk: Skeleton3D, ink: Shader, paints: Array[Shader]) -> void:
 	if not MvDrawParam.local or not sk:
 		return
 	var palettes := {}
 	for item in sk.get_children():
 		var mi := item as MeshInstance3D
-		if not mi or not _supports(mi, cel, cloth, ink):
+		if not mi or not _supports(mi, ink, paints):
 			continue
 		var panel := Shapes.panel(mi)
 		if not panel:
@@ -40,7 +40,7 @@ static func install(sk: Skeleton3D, cel: Shader, cloth: Shader, ink: Shader) -> 
 		palettes[bind]._replace(mi, panel)
 
 
-static func _supports(mi: MeshInstance3D, cel: Shader, cloth: Shader, ink: Shader) -> bool:
+static func _supports(mi: MeshInstance3D, ink: Shader, paints: Array[Shader]) -> bool:
 	# Fran's bench panels are recut with new targets when she sits.
 	if not mi.skin or mi.skin.get_bind_count() > WIDTH or mi.name in Bench.CLOTH \
 			or mi.material_override or mi.material_overlay or not mi.mesh is ArrayMesh:
@@ -51,7 +51,7 @@ static func _supports(mi: MeshInstance3D, cel: Shader, cloth: Shader, ink: Shade
 	for i in m.get_surface_count():
 		var fmt := m.surface_get_format(i)
 		var src := mi.get_active_material(i) as ShaderMaterial
-		if fmt & USED != USED or fmt & BAD or not src or (src.shader != cel and src.shader != cloth):
+		if fmt & USED != USED or fmt & BAD or not src or not src.shader in paints:
 			return false
 		if src.next_pass and (not src.next_pass is ShaderMaterial or src.next_pass.shader != ink):
 			return false

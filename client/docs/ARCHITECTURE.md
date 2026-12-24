@@ -64,7 +64,8 @@ client-only upgrades (GI, volumetrics, view distance, density). The web repo sta
 
 - The game is unofficial and non-profit. Never put official anime art, stills or music in the repo, and never name
   the anime's OP/ED songs.
-- Character faces and models stay as shipped (better shading is fine).
+- Faces, hair and clothes may be redrawn (docs/systems/atelier.md). Who a person is stays: her silver hair and blue eyes,
+  Fran's black-blue hair over one eye, Saya's short black hair. The two swim outfits stay as they are.
 - Swimsuits unlock only after the finished flag; designs stay modest.
 - The City of Magic is a vertical city.
 - Never shorten play time or speed up travel without the maintainer's OK.
