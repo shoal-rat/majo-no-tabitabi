@@ -57,6 +57,7 @@ func stops() -> Array:
 
 
 func walk(only := "") -> void:
+	await _off("the start")
 	var left := stops()
 	while not left.is_empty():
 		left.sort_custom(func(a, b): return flat(a, P.pos) < flat(b, P.pos))      # the nearest first: less to load
@@ -79,6 +80,11 @@ func _on(it: Dictionary) -> bool:
 	return not it.has("enabled") or bool(it.enabled.call())
 
 
+## The same prompt is built anew every time she comes by.
+func _name(it: Dictionary, p: Vector3) -> String:
+	return "%s %s" % [_verb(it), Vector2i(roundi(p.x), roundi(p.z))]
+
+
 func _fresh(s: Vector3, only: String):
 	var best = null
 	var least := INF
@@ -86,7 +92,7 @@ func _fresh(s: Vector3, only: String):
 		if int(it.priority) <= -10 or it.get("seen_by", false):
 			continue
 		var p = I.pos_of(it)
-		if not (p is Vector3) or flat(p, s) > REACH or flat(p, P.pos) > least or flat(p, P.pos) < 0.2 and p.y - P.pos.y < 1.2:
+		if not (p is Vector3) or flat(p, s) > REACH or flat(p, P.pos) > least or seen.has(_name(it, p)):
 			continue
 		if only != "" and not _verb(it).contains(only):
 			continue
@@ -121,7 +127,10 @@ func press(it: Dictionary) -> void:
 	var p = I.pos_of(it)
 	if not (p is Vector3):
 		return
+	seen[_name(it, p)] = true
 	var name := "'%s' at %s" % [_verb(it), p.snapped(Vector3.ONE * 0.1)]
+	if g.mode != "play" or R.t.paused:
+		await _off(name)
 	var front := {}
 	for i in 9:
 		P.teleport(_beside(p, 0.0 if i == 8 else minf(1.3, float(it.radius) * 0.6), i), true)
@@ -136,8 +145,12 @@ func press(it: Dictionary) -> void:
 			break
 		if I.current != null:
 			front[_verb(I.current)] = int(I.current.priority)
+	if I.current != it and it.broom and P.mount_broom():             # it hangs in a crown: from the saddle
+		await A.frames(6)
+		P.teleport(p + Vector3(1.4, -0.4, 0), false)
+		await A.frames(4)
 	if I.current != it:
-		say("%s (priority %d, r %.1f) is never offered: in front of it %s, she at %s %s" % [name, int(it.priority), float(it.radius), front, P.pos.snapped(Vector3.ONE * 0.1), P.state])
+		say("%s (priority %d, r %.1f) is never offered: in front of it %s, she at %s %s, mode %s, paused %s" % [name, int(it.priority), float(it.radius), front, P.pos.snapped(Vector3.ONE * 0.1), P.state, g.mode, R.t.paused])
 		return
 	name = "'%s' at %s" % [_verb(it), p.snapped(Vector3.ONE * 0.1)]
 	pressed += 1
@@ -189,9 +202,9 @@ func _off(name: String) -> void:
 				R.inp.sim_tap("broom")
 		await A.frames(8)
 	R.inp.sim_release_all()
-	if g.mode != "play" or P.dead or not P.control or ui.is_open:
-		say("%s: the game is not hers again after 45 s: mode %s, control %s, state %s, page %s, words %s" % [name, g.mode, P.control, P.state, ui.is_open,
-			R.S.dialogue.cur.id if R.S.dialogue.active else "-"])
+	if g.mode != "play" or P.dead or not P.control or ui.is_open or R.t.paused:
+		say("%s: the game is not hers again after 45 s: mode %s, control %s, state %s, page %s, paused %s, words %s" % [name, g.mode, P.control, P.state, ui.is_open,
+			R.t.paused, R.S.dialogue.cur.id if R.S.dialogue.active else "-"])
 		await A._sane(name, "out")
 	for id in B.runs.keys():
 		B.leave(id)

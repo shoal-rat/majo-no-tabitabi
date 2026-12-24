@@ -103,7 +103,7 @@ func _story(parts: Array, acts: Array) -> void:
 		await T.play(x[0], x[1] if x.size() > 1 else "", x[2] if x.size() > 2 else "")
 		var bad: int = T.R.skipped.size() + T.A.faults.size() - n
 		t.ok(bad == 0, "%s with %s in the middle of every step: %d faults" % [part, acts, bad])
-		print("  careless: %s %s, %d faults, %.0f s of the game, now at %s/%s" % [part, acts, bad, T.R.game_time() - t0, T.R.Q.tracked_id(), T.R.step()])
+		print("  careless: %s %s, %d faults, %.0f s of the game, now at %s/%s, acts %s" % [part, acts, bad, T.R.game_time() - t0, T.R.Q.tracked_id(), T.R.step(), T.A.count])
 	g.sys("input").sim_release_all()
 	g.params.erase("god")
 	sv.erase()
