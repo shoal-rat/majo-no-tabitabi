@@ -70,6 +70,15 @@ func state(npc: String) -> Dictionary:
 	return {"mode": c.mode, "waiting": c.waiting, "done": c.done, "bumps": c.bumps, "at": c.i}
 
 
+## The point whoever leads is on the way to (the furthest of several), -1 when nobody does.
+func ahead() -> int:
+	var n := -1
+	for id in _c:
+		if _c[id].mode == "leader":
+			n = maxi(n, int(_c[id].i))
+	return n
+
+
 func _new(npc: String, mode: String, broom: bool) -> Dictionary:
 	var C = G.sys("cast")
 	var p = C.pos_of(npc) if C else null

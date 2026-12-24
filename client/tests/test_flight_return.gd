@@ -115,6 +115,10 @@ func _flight(r,pts: PackedVector3Array) -> void:
 	await r.f(6)
 	r.eq(int(k._v.get("next",0)),1,"first flying mark")
 	r.ok(sv.writes > first_save,"make a quiet checkpoint before the first turn")
+	# by the marks that are shown, three ahead at most
+	for i in [3, 6, 9]:
+		p.teleport(pts[i],false)
+		await r.f(5)
 	p.teleport(turn+Vector3.UP*2.35,false)
 	p.broom.heading = -1.05
 	await r.f(5)

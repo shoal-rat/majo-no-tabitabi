@@ -26,6 +26,7 @@ const PROP_WINDOW := 2.5      # s: the same for a precision prop (it rattles ove
 const LINE_GAP := 6.0         # s between two miss lines
 const LISTEN_HOLD := 3.0      # s: an interrupted line starts again after this
 const LISTEN_RUN := 5.0       # m/s: running (an interrupt within 2 m of a speaker)
+const SHOWN := 3               # marks of a way that are shown ahead of her
 const AREA_R := 2.5           # m: an element landing wider than this is an area, not a hit
 
 var S
@@ -53,6 +54,7 @@ var _lost := false
 var _pts := PackedVector3Array()   # follow_trail / lead: the points, resolved
 var _ls: Dictionary = {}           # listen: {lines, i, t, dur, hold, on, ctx}
 var _trail_next := -1
+var _within := -1                  # follow_trail: the marks she was in the reach of last time, a bit each
 var _checkpoint_at := -100.0
 
 
@@ -211,6 +213,7 @@ func _begin_runtime() -> void:
 			if _has_npc(_st) and companions:
 				companions.begin_leader(_st, _v, _pts)
 			_trail_next = -1
+			_within = -1
 			_trail_tick()
 		"lead":
 			if companions:
@@ -856,11 +859,22 @@ func _trail_tick() -> void:
 	var reached := at
 	var lesson := bool(st.get("flight_lesson",false))
 	var mounted: bool = not lesson or P.on_broom
-	for j in range(at, _pts.size() if mounted else at):
+	# A mark further on counts the ones before it: as far as the marks are shown or whoever leads her has come (in a race
+	# all the way), and only when she comes to it. Where a way leads back over a place, being there once is not twice.
+	var last := _pts.size()
+	if not st.get("race", false):
+		last = mini(maxi(at + SHOWN, (companions.ahead() if companions else -1) + 1), last)
+	var on := true
+	for j in range(at, last if mounted else at):
 		var q: Vector3 = _pts[j]
 		var d := pp.distance_to(q) if air else _flat(pp, q)
 		if d <= r and (air or absf(pp.y - q.y) < 3.5):
-			reached = j + 1
+			if on or reached == at and not (_within & 1 << j):
+				reached = j + 1
+			_within |= 1 << j
+		else:
+			on = false
+			_within &= ~(1 << j)
 	if reached != at:
 		var prior := at
 		at = reached
@@ -915,7 +929,7 @@ func _trail_tick() -> void:
 			var parent: Node = G.world_root if G.world_root else self
 			parent.add_child(trail)
 		var ahead := PackedVector3Array()
-		for j in range(at, mini(at + 3, _pts.size())):
+		for j in range(at, mini(at + SHOWN, _pts.size())):
 			ahead.append(_pts[j])
 		var kind := "glints" if air or str(st.get("trail", "none" if _has_npc(st) else "steps")) == "glints" else "steps"
 		trail.show_path(ahead, _pts[at - 1] if at > 0 else pp, kind)
