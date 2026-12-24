@@ -29,6 +29,7 @@ func run(t_) -> void:
 	_loaded_lists()
 	await _hamlet()
 	_boat()
+	_scarecrow()
 	_days()
 	_guests()
 	_dusk()
@@ -139,6 +140,28 @@ func _boat() -> void:
 	t.ok(p.boat.on and absf(p.boat.s - s) < 0.2, "at the next approach it is still there (%.1f m)" % (p.boat.s - s0))
 	_through_the_save(p)
 	t.ok(p.boat.on and absf(p.boat.s - s) < 0.2 and p.boat.held is int, "and after a load (%.1f m)" % (p.boat.s - s0))
+
+
+func _scarecrow() -> void:
+	var P = g.sys("player")
+	var farthest := ""
+	for id: String in R.places:
+		if R.places[id].tongue == "scarecrow" and (farthest == "" or P.pos.distance_to(R.places[id].foot) > P.pos.distance_to(R.places[farthest].foot)):
+			farthest = id
+	var p = _come(farthest)
+	p._pick()
+	p.begin()
+	t.eq(p.mode, p.CARRIED, "she still has its thing when she comes by again")
+	R._her = P.pos
+	t.ok(P.pos.distance_to(p.foot) > 600.0, "far from the field")
+	for i in 60:
+		p.drift(1.0 / 30.0)
+	t.ok(p._thing.transform.origin.distance_to(P.pos) < 3.0, "it is at her shoulder, not in the grass (%.0f m)" % p._thing.transform.origin.distance_to(P.pos))
+	_through_the_save(p)
+	t.eq(p.mode, p.CARRIED, "nor does a load take it from her")
+	p._give()
+	p.begin()
+	t.eq(p.mode, p.WORN, "given back it stays there")
 
 
 ## One night waited through (systems/byways rest) is one more day for everything that counts days.
