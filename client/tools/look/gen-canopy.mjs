@@ -127,21 +127,29 @@ class Tile {
   }
 }
 
-// A round clump: dim leaves behind that stick out of the edge, brighter ones in front and toward the top
+// A round clump as twigs carry it: sprigs of six to nine leaves, large at the foot and small at the tip, each sprig of one
+// value and its own way. The back ones are dim and stick out of the edge, the front ones bright and toward the top; between
+// them the crown's dark shows. (Leaves strewn evenly round a middle lie like the scales of an artichoke.)
 function clump(seed, o) {
   const T = new Tile(), R = rng(seed);
   const k1 = R() * 6.28, k2 = R() * 6.28;
   const edge = (a) => 1 + o.ragged * (0.6 * Math.sin(a * 3 + k1) + 0.4 * Math.sin(a * 5 + k2));
-  for (let i = 0; i < (o.twigs ?? 5); i++) {
-    const a = -Math.PI / 2 + (R() - 0.5) * 3.6, r = o.r * (0.6 + 0.35 * R());
-    T.twig(0.5, 0.56, 0.5 + Math.cos(a) * r, 0.54 + Math.sin(a) * r, 0.007, 0.003);
+  for (let i = 0; i < (o.twigs ?? 6); i++) {
+    const a = -Math.PI / 2 + (R() - 0.5) * 4.2, r = o.r * (0.6 + 0.35 * R());
+    T.twig(0.5, 0.58, 0.5 + Math.cos(a) * r, 0.54 + Math.sin(a) * r, 0.007, 0.003);
   }
-  const layers = [[0.40, 1.0, 0.0, 0.50, 0.64], [0.34, 0.83, -0.01, 0.66, 0.82], [0.26, 0.64, -0.045, 0.84, 1.0]];
+  const L = o.sprig ?? 0.20, per = o.per ?? 7;
+  const leaf = (x, y, a, len, tone, id, side) => {
+    if (o.lobed) T.lobed(x + Math.cos(a) * len * 0.55, y + Math.sin(a) * len * 0.55, a, len * 0.62, tone, id);
+    else if (o.fan) T.fan(x, y, a, len, tone, id);
+    else T.leaf(x, y, a, len, len * o.wid * mix(0.84, 1.12, R()), o.kind, tone, id, { veins: o.veins, bend: side * 0.10 + (R() - 0.5) * 0.14 });
+  };
+  const layers = [[0.42, 0.90, 0.02, 0.44, 0.58], [0.33, 0.66, -0.015, 0.62, 0.80], [0.25, 0.46, -0.06, 0.82, 1.02]];
   for (const [share, reach, up, lo, hi] of layers) {
-    const n = Math.round(o.n * share), pts = [];
+    const n = Math.max(3, Math.round(o.n * share / per)), pts = [];
     for (let i = 0; i < n; i++) {   // best of a few tries: even spread, no holes and no piles
       let best = null, bd = -1;
-      for (let j = 0; j < 7; j++) {
+      for (let j = 0; j < 9; j++) {
         const a = R() * Math.PI * 2, d = Math.sqrt(R()) * o.r * reach * edge(a);
         const q = [0.5 + Math.cos(a) * d, 0.5 + up + Math.sin(a) * d * 0.94];
         const m = pts.reduce((v, p) => Math.min(v, Math.hypot(p[0] - q[0], p[1] - q[1])), 9);
@@ -149,19 +157,55 @@ function clump(seed, o) {
       }
       pts.push(best);
     }
-    pts.sort((p, q) => q[1] - p[1] + (R() - 0.5) * 0.08);   // lower leaves first: the upper ones overlap them
+    pts.sort((p, q) => q[1] - p[1] + (R() - 0.5) * 0.10);   // lower sprigs first: the upper ones overlap them
+    for (let [mx, my] of pts) {
+      const away = Math.hypot(mx - 0.5, my - 0.60) / o.r;
+      const dir = Math.atan2(my - 0.64, mx - 0.5) + (R() - 0.5) * mix(2.2, 1.0, clamp(away)), long = L * (0.75 + 0.5 * R());
+      const tip = long * 0.5 + o.len * (o.lobed ? 1.25 : 0.95), side = o.len * 0.8;      // no leaf over the tile's edge
+      const wx = Math.abs(Math.cos(dir)) * tip + Math.abs(Math.sin(dir)) * side, wy = Math.abs(Math.sin(dir)) * tip + Math.abs(Math.cos(dir)) * side;
+      mx = clamp(mx, 0.02 + wx, 0.98 - wx); my = clamp(my, 0.02 + wy, 0.98 - wy);
+      const tone = mix(lo, hi, R()) * (1 - 0.14 * clamp((my - 0.5) / o.r, -1, 1)), id = 0.15 + 0.7 * R(), curl = (R() - 0.5) * 0.9;
+      const k = Math.max(4, per - 2 + Math.round(R() * 4));
+      // the twig's way, its middle on the point
+      const at = (t) => { const a = dir + curl * (t - 0.5); return [mx + Math.cos(a) * long * (t - 0.55), my + Math.sin(a) * long * (t - 0.55), a]; };
+      for (let q = 0; q < 6; q++) { const [ax, ay] = at(q / 6), [bx, by] = at((q + 1) / 6); T.twig(ax, ay, bx, by, 0.0042 * (1 - q / 8), 0.0036 * (1 - q / 8), 0.40); }
+      for (let q = 0; q < k; q++) {
+        const t = (q + 0.4) / k, side = q & 1 ? 1 : -1, [x, y, a] = at(t);
+        const len = o.len * mix(1.16, 0.70, t) * (0.84 + 0.32 * R());
+        if (R() < 0.06) continue;
+        leaf(x, y, a + side * mix(1.15, 0.55, t) * (0.8 + 0.4 * R()), len, tone * (0.92 + 0.16 * R()) * mix(0.90, 1.06, t), clamp(id + 0.3 * (R() - 0.5)), side);
+      }
+      const [ex, ey, ea] = at(0.94);
+      leaf(ex, ey, ea + (R() - 0.5) * 0.4, o.len * 0.84, tone * 1.08, id, 0);
+    }
+  }
+  return T;
+}
+
+// A clump of blossom: open flowers in loose clusters, the back ones in shade, and a young leaf here and there
+function blossoms(seed, o) {
+  const T = new Tile(), R = rng(seed);
+  const k1 = R() * 6.28, edge = (a) => 1 + o.ragged * Math.sin(a * 3 + k1);
+  for (const [share, reach, up, lo, hi] of [[0.42, 1.0, 0.0, 0.58, 0.70], [0.33, 0.82, -0.01, 0.74, 0.88], [0.25, 0.62, -0.045, 0.90, 1.04]]) {
+    const n = Math.round(o.n * share), pts = [];
+    for (let i = 0; i < n; i++) {
+      let best = null, bd = -1;
+      for (let j = 0; j < 5; j++) {
+        const a = R() * Math.PI * 2, d = Math.sqrt(R()) * o.r * reach * edge(a), q = [0.5 + Math.cos(a) * d, 0.5 + up + Math.sin(a) * d * 0.94];
+        const m = pts.reduce((v, p) => Math.min(v, Math.hypot(p[0] - q[0], p[1] - q[1])), 9);
+        if (m > bd) { bd = m; best = q; }
+      }
+      pts.push(best);
+    }
+    pts.sort((p, q) => q[1] - p[1] + (R() - 0.5) * 0.08);
     for (const [x, y] of pts) {
-      const out = Math.atan2(y - 0.60, x - 0.5) + (R() - 0.5) * o.jit;
-      const len = o.len * (0.78 + 0.44 * R()), lift = 1 - 0.16 * clamp((y - 0.5) / o.r, -1, 1);
-      const tone = mix(lo, hi, R()) * lift, id = R();
-      const sx = x - Math.cos(out) * len * 0.5, sy = y - Math.sin(out) * len * 0.5;
-      if (o.lobed) T.lobed(x, y, out, len * 0.62, tone, id);
-      else if (o.fan) T.fan(sx, sy, out, len, tone, id);
-      else if (o.flower && R() < o.flower) {
-        const r = len * 0.46, a0 = R() * 6.28;
-        for (let p = 0; p < 5; p++) T.leaf(x, y, a0 + p * 1.2566, r, r * 0.42, 'petal', tone * (1.02 + 0.06 * R()), id, { shadow: 0.86 });
-        T.each(x, y, r * 0.2, (dx, dy, k) => { if (Math.hypot(dx, dy) < r * 0.2) { T.s[k] = 0.72; T.m[k] = 0.35; } });
-      } else T.leaf(sx, sy, out, len, len * o.wid, o.kind, tone * (o.flower ? 0.7 : 1), id, { veins: o.veins, bend: (R() - 0.5) * 0.18, mask: o.flower ? 0.0 : 1 });
+      // five petals round a middle a little deeper than they, seen from a side of its own (a dark middle is a dot from afar)
+      const r = o.len * (0.40 + 0.18 * R()), a0 = R() * 6.28, tone = mix(lo, hi, R()), id = R(), lean = 0.62 + 0.38 * R(), turn = R() * 3.14;
+      for (let p = 0; p < 5; p++) {
+        const a = a0 + p * 1.2566, q = Math.hypot(Math.cos(a - turn) * lean, Math.sin(a - turn));
+        T.leaf(x, y, a, r * q, r * 0.44, 'petal', tone * (0.98 + 0.08 * R()), id, { shadow: 0.90 });
+      }
+      T.each(x, y, r * 0.17, (dx, dy, k) => { if (Math.hypot(dx, dy) < r * 0.17) T.s[k] = tone * 0.86; });
     }
   }
   return T;
@@ -300,7 +344,7 @@ const TILES = [
   () => tufts(83, { n: 62, r: 0.37, each: 30, needle: 0.075, thick: 0.0046 }),
   () => strands(89, { n: 11, len: 0.10 }),
   () => strands(97, { n: 8, len: 0.108 }),
-  () => clump(101, { ...oval, flower: 0.95, len: 0.112, n: 230, ragged: 0.16, kind: 'pointed', wid: 0.3 }),
+  () => blossoms(101, { len: 0.118, n: 230, r: 0.410, ragged: 0.10 }),
   () => clump(103, { ...oval, kind: 'oval', wid: 0.36, len: 0.118, n: 210, r: 0.42, ragged: 0.18, veins: true }),
 ];
 

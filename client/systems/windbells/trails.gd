@@ -426,8 +426,10 @@ func _fog() -> MultiMeshInstance3D:
 	mat.shader = preload("res://systems/windbells/fog_bank.gdshader")
 	mat.set_shader_parameter("heads", data)
 	mat.set_shader_parameter("middle", ISLAND)
-	var small := _billows(puffs, 12, mat)
-	var great := _billows(heads, 26, mat)
+	if _sky:
+		mat.set_shader_parameter("cloud_billow", _sky.banks.mat.get_shader_parameter("cloud_billow"))
+	var small := _billows(puffs, 14, mat)
+	var great := _billows(heads, 36, mat)
 	great.position = ISLAND
 	great.add_child(small)
 	root.add_child(great)

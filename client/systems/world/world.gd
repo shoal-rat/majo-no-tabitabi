@@ -131,6 +131,7 @@ var _moss := preload("res://systems/world/moss.gd").new()
 var meadow := preload("res://systems/world/meadow_motion.gd").new()
 var botany := preload("res://systems/world/botany.gd").new()
 var grove := preload("res://systems/world/grove.gd").new()
+var field_stones := preload("res://systems/world/field_stones.gd").new()   # those of the meadows round the trial lake
 var plots := preload("res://systems/world/plots.gd").new()   ## reads the instance chunks on worker threads
 var understory := preload("res://systems/world/understory.gd").new()
 var _distance_mesh := preload("res://systems/world/distance_mesh.gd").new()
@@ -313,6 +314,7 @@ func setup() -> void:
 		if grove.takes(id) and id.begins_with("flora_"):
 			var body := TreeKit.row(TreeKit.species_of(id))
 			_protos[id]["crown"] = {"cx": body.C[0], "cy": body.C[1], "cz": body.C[2], "rx": body.R[0], "ry": body.R[1], "rz": body.R[2]}
+	field_stones.setup(self, str(q.get("name", "high")) == "low")
 	plots.setup(self)
 	meadow.setup(_grass, understory._material)
 	botany.setup(root, _look_cls, str(q.get("name", "high")), meadow, _proto)
@@ -412,6 +414,7 @@ func _load_terrain(opening: bool) -> void:
 			districts.pave(db, dn)
 		var ground := preload("res://systems/world/yard_ground.gd").new()
 		ground.stamp(db, dn, G.data("landmarks", {}).get("LANDMARKS", []))
+		field_stones.survey(db, dn)
 		var img := Image.create_from_data(dn, dn, false, Image.FORMAT_RGBAH, db)
 		understory.index_map(img, false)
 		_data_tex = ImageTexture.create_from_image(img)
@@ -884,7 +887,7 @@ func placed_cylinders(key: String, raw: Array) -> Array:
 	var garden := key == "18_10"
 	if not (patch or garden or woods.ok or trunks.has(key) or stones.has(key)):
 		return raw
-	var out := []
+	var out := field_stones.solids(self, key, _flora_tag)
 	for c in raw:
 		if _flora_tag >= 0 and c.size() > 5 and int(c[5]) == _flora_tag:
 			if woods.ok and (c.size() < 7 or int(c[6]) == 0) and woods.goes(c[0], c[3]):

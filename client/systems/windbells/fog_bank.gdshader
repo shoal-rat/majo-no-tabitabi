@@ -27,9 +27,9 @@ void vertex() {
 	float d = distance(CAMERA_POSITION_WORLD, c), k = smoothstep(0.0, 1.0, opening * 1.5 - 0.5 * own);
 	float there = (1.0 - k) * smoothstep(16.0, 72.0, d - r) * (1.0 - smoothstep(820.0, 950.0, distance(CAMERA_POSITION_WORLD, middle)));
 	vec2 out_way = normalize(c.xz - middle.xz + vec2(1e-3, 0.0));
-	vec3 at = c + vec3(out_way.x * 74.0, -24.0, out_way.y * 74.0) * k + vec3(1.5, 1.0, 1.5) * sin(mv_wind.w * vec3(0.11, 0.17, 0.13) + own * 40.0);
+	vec3 at = vec3(c.x, c.y * there, c.z) + vec3(out_way.x * 74.0, -24.0, out_way.y * 74.0) * k + vec3(1.5, 1.0, 1.5) * sin(mv_wind.w * vec3(0.11, 0.17, 0.13) + own * 40.0);
 	u = normalize(mat3(MODEL_MATRIX) * u);
-	v_wp = at + u * there * (r + min(growth(c + u * r, 1.0), 0.16 * r));
+	v_wp = at + u * vec3(1.0, 0.9, 1.0) * there * (r + growth(c + u * r, 0.5) * clamp(r / 22.0, 0.3, 1.5));
 	vec3 key = mv_fog.xyz, p = c + u * r;
 	float free = 1.0, open = 1.0;
 	for (int i = 0; i < HEADS; i++) {
@@ -52,8 +52,8 @@ void fragment() {
 	vec3 dir = to / far;
 	for (int i = 0; i < 4; i++) g += K[i] * growth(v_wp + K[i] * e, lod);
 	g /= 4.0 * e;
-	vec3 n = normalize(u - 0.85 * (g - u * dot(g, u)));
-	float rim = dot(u, -dir), crest = clamp(0.80 + growth(v_wp, lod) * 0.055, 0.45, 1.0);
+	vec3 n = normalize(u - 1.25 * (g - u * dot(g, u)));
+	float rim = dot(u, -dir), crest = clamp(0.86 + growth(v_wp, lod) * 0.075, 0.40, 1.0);
 	float sun = smoothstep(-0.20, 1.16, mix(dot(u, key), dot(n, key), 0.62)) * v_state.x * crest * mix(0.72, 1.0, v_state.y);
 	float behind = max(dot(dir, key), 0.0);
 	sun += 0.75 * behind * behind * (1.0 - smoothstep(0.05, 0.55, rim)) * v_state.x;      // against the light the edges glow
