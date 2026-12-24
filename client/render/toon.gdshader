@@ -328,9 +328,10 @@ void fragment() {
 			// hedges, tubs and flower beds of the bake are plain green lumps: their leaves are painted here
 			hand = true;
 			vec3 flat_ = abs(face_n);
-			vec2 q = 1.7 * (flat_.y > max(flat_.x, flat_.z) ? v_wp.xz : flat_.x > flat_.z ? v_wp.zy : v_wp.xy);      // by its main axis: a round bush turns
-			vec4 nz = texture(wall_tex, q / 3.7), n2 = texture(wall_tex, q / 1.9 + 0.4);
-			vec3 leaf = mv_leaves(q, 0.75, 0, 2.4 * max(max(floor_fw.x, floor_fw.y), rise_fw), vec4(n2.r, nz.g, n2.g, nz.r), true).rgb;
+			vec2 q = flat_.y > max(flat_.x, flat_.z) ? v_wp.xz : flat_.x > flat_.z ? v_wp.zy : v_wp.xy;      // by its main axis: a round bush turns
+			// (small leaves close together, and hardly a bunch before the others: it has been clipped)
+			vec4 nz = mix(vec4(0.56), vec4(texture(wall_tex, q / 0.9 + 0.4).r, texture(wall_tex, q / 2.3).grr), vec4(1.0, 1.0, 0.45, 0.45));
+			vec3 leaf = mv_leaves(4.3 * q, 0.92, 0, 6.0 * max(max(floor_fw.x, floor_fw.y), rise_fw), nz, true).rgb;
 			// clipped green in large bunches, dim in its heart and at the foot; leaf by leaf only within a few steps
 			c.rgb = leaf * clamp(mv_lum(c.rgb) / 0.155, 0.8, 1.5) * mix(0.72, 1.12, smoothstep(0.0, 0.9, above));
 		}
