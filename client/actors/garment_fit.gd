@@ -12,6 +12,7 @@ const ON_COLLAR := [0.0074, 0.0071, 0.0242, 0.0144, 0.0060, 0.0020]     # how mu
 static func fit(root: Node, id: String) -> void:
 	if id in ["char_elaina", "char_elaina_apprentice"]:
 		_fit_panel(root, "elaina_ankle")
+		_fit_panel(root, "traveller_skirt")
 		if id == "char_elaina":
 			for part in ["traveller_coat", "traveller_sleeves", "traveller_satchel", "elaina_book", "elaina_paper"] + CLOAK:
 				_fit_panel(root, part)
@@ -78,6 +79,8 @@ static func _fit_panel(root: Node, label: String) -> void:
 				_strap(a)
 		elif label == "elaina_ankle":
 			_boot(a)
+		elif label == "traveller_skirt":
+			_longer(a, s)
 		elif label == "elaina_book" or label == "elaina_paper":
 			_book(a)
 		elif s == 0:
@@ -93,6 +96,22 @@ static func _fit_panel(root: Node, label: String) -> void:
 		out = Grid.few(out, [[0, 2, 3, 4, 6, 7], [1], [5]])      # the turned-back hems keep a surface each, for the cords along them
 	src.set_meta(&"fitted_panel", out)
 	mi.mesh = out
+
+
+## Her pleated skirt comes down to a hand's breadth over the knee joint, the ruffle to the knee, as she is painted: the model's own ended
+## in the middle of the thigh. Below the hips every pleat runs on straight down; the hem is as wide as it was.
+const SKIRT_FROM := 0.957
+const SKIRT_LONGER := 0.100              # m at the hem
+static func _longer(a: Array, piece: int) -> void:
+	if piece not in [1, 2]:
+		return
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		v[i].y -= SKIRT_LONGER * (clampf((SKIRT_FROM - v[i].y) / (SKIRT_FROM - 0.688), 0.0, 1.0) if piece == 1 else 1.0)
+	a[Mesh.ARRAY_VERTEX] = v
+	var chart := _chart(a, 8 if piece == 1 else 4)
+	if not chart.is_empty():
+		_refresh_frame(a, chart)
 
 
 ## The cloak's lining lies straight under each point of its cloth. Set 3 mm further up, it came out through the cloth in teeth wherever
