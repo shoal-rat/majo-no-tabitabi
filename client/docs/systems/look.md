@@ -868,8 +868,8 @@ with the cel shader, and every NPC's), never the face, hair, eye or line branche
   length. The ink on her outline darkens the edge by 0.160 → 0.174 on average (median 0.089 → 0.108): about as dark
   as before, now in the part's own hue and a little wider. Face and hair, ΔE2000 of a crop round them: 0.08 (face
   0.27, hair 0.00, per pixel median 0); the NPCs' face crops 0.01–0.21. Cost in the close view
-  (`tools/perf/probe.gd` view `close`, part `her` hides her): the same draws and primitives as before (her figure in
-  the apprentice's dress is 115 draws at high), one byte per vertex of crease texture, the bake once per model at load;
+  (`tools/perf/probe.gd` view `close`, part `her` hides her): the same draws and primitives as before (her figure at
+  high is 101 draws in the apprentice's dress, 191 in the travel outfit), one byte per vertex of crease texture, the bake once per model at load;
   on the low tier no bake, only the shader's few dozen more instructions on skin and clothes.
 
 ## Water
