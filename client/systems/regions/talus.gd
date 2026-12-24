@@ -39,6 +39,7 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 	wear.seed = int(o.get("seed", 17))
 	wear.frequency = 0.16
 	var at := PackedVector3Array()
+	var bare := PackedVector3Array()                # what turns a point's normal out of the wall: stone, no moss
 	var tri := PackedInt32Array()
 	for s: float in o.get("sides", [-1.0, 1.0]):
 		var out := PackedVector2Array()
@@ -61,6 +62,8 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 				while u < reach and crag(line[i] + d * u) < h + HEIGHTS[l]:
 					u += 0.1
 				far_[l].append(u if u < reach else INF)
+		_foreign(line, out, far_, step)
+		var part := _parts_of(far_, step, closed)
 		var free := PackedFloat32Array()
 		for i in m:
 			free.append(0.0 if far_[-1][i] == INF else 1.0 if not keep.is_valid() else float(keep.call(line[i] + out[i] * far_[0][i])))
@@ -69,17 +72,20 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 		for i in m:
 			var w := 1.0
 			for e in range(-3, 4):
-				w = minf(w, free[_i(i + e, m, closed)] + maxf(0.0, absf(e) - 1.0) / 3.0)
+				var q := _i(i + e, m, closed)
+				w = minf(w, (free[q] if part[q] == part[i] else 0.0) + maxf(0.0, absf(e) - 1.0) / 3.0)
 			there.append(w if closed or (i > 2 and i < m - 3) else 0.0)
 		for l in HEIGHTS.size():
 			var tip := PackedFloat32Array()
 			for i in m:
 				var least := INF
 				for e in range(-3, 4):
-					least = minf(least, far_[l][_i(i + e, m, closed)])
+					var q := _i(i + e, m, closed)
+					if part[q] == part[i]:
+						least = minf(least, far_[l][q])
 				tip.append(least)
-			far_[l] = _even(tip, 3, closed)
-		base = _even(base, 3, closed)
+			far_[l] = _even(tip, 3, closed, part)
+		base = _even(base, 3, closed, part)
 		var first := at.size()
 		var wide := HEIGHTS.size() + 2
 		for i in m + (1 if closed else 0):
@@ -104,7 +110,9 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 				if there[j] < 1.0:                         # where the wall ends it sinks into the ground
 					y = lerpf(crag(q) - 0.5, y, there[j])
 				at.append(Vector3(q.x, y, q.y))
-				if i == 0 or v == 0 or (there[j] <= 0.0 and there[_i(i - 1, m, closed)] <= 0.0):
+				var lip: bool = v > 1 and HEIGHTS[v - 2] > top      # (turf lies on its upper edge here and there, not as one green band)
+				bare.append(Vector3(-out[j].x, 0, -out[j].y) * 0.9 * (1.0 - smoothstep(-0.05, 0.2, wear.get_noise_2d(t * 1.3, 150.0))) if lip else Vector3.ZERO)
+				if i == 0 or v == 0 or part[j] != part[_i(i - 1, m, closed)] or (there[j] <= 0.0 and there[_i(i - 1, m, closed)] <= 0.0):
 					continue
 				var a := first + (i - 1) * wide + v - 1
 				var b := a + 1
@@ -123,7 +131,7 @@ func _init(place, way: PackedVector2Array, o := {}) -> void:
 			nor[tri[i + e]] += c
 			faces.append(at[tri[i + e]])
 	for i in nor.size():
-		nor[i] = nor[i].normalized() if nor[i].length_squared() > 0.0 else U
+		nor[i] = (nor[i].normalized() + bare[i]).normalized() if nor[i].length_squared() > 0.0 else U
 	var ground_says := PackedColorArray()            # (blue 1: it is ground, render/terrain.gdshader)
 	ground_says.resize(at.size())
 	ground_says.fill(Color.WHITE)
@@ -189,8 +197,40 @@ static func _rounded(way: PackedVector2Array, step: float, closed: bool) -> Pack
 	return line
 
 
-## Each value the middle of its neighbours, r to each side, twice; where there is none, the nearest that is.
-static func _even(v: PackedFloat32Array, r: int, closed: bool) -> PackedFloat32Array:
+## In a bend the way out of the line can lead over the line again, to a wall that belongs to another stretch of it.
+static func _foreign(line: PackedVector2Array, out: PackedVector2Array, far_: Array, step: float) -> void:
+	for i in line.size():
+		if far_[0][i] == INF:
+			continue
+		var long: float = far_[0][i]
+		var foot := line[i] + out[i] * long
+		for e in range(ceili(6.0 / step), ceili(50.0 / step), ceili(2.0 / step)):
+			if (i >= e and line[i - e].distance_to(foot) < long - 1.0) or (i + e < line.size() and line[i + e].distance_to(foot) < long - 1.0):
+				for l in far_.size():
+					far_[l][i] = INF
+				break
+
+
+## Where the wall leaps back or forth from one step to the next a new slope begins: none hangs across the gap.
+static func _parts_of(far_: Array, step: float, closed: bool) -> PackedInt32Array:
+	var part := PackedInt32Array([0])
+	var m: int = far_[0].size()
+	for i in range(1, m):
+		var leap := false
+		for l in [0, 2, far_.size() - 1]:
+			var a: float = far_[l][i - 1]
+			var b: float = far_[l][i]
+			leap = leap or (a != INF and b != INF and absf(a - b) > 0.8 + 2.5 * step)
+		part.append(part[-1] + (1 if leap else 0))
+	if closed and part[-1] > 0 and absf(far_[0][0] - far_[0][-1]) < 0.8 + 2.5 * step:      # (the last goes on into the first)
+		for i in m:
+			if part[i] == part[-1]:
+				part[i] = 0
+	return part
+
+
+## Each value the middle of its neighbours of the same part, r to each side, twice; where there is none, the nearest that is.
+static func _even(v: PackedFloat32Array, r: int, closed: bool, part: PackedInt32Array) -> PackedFloat32Array:
 	var m := v.size()
 	var got := -1
 	for i in m:
@@ -204,9 +244,13 @@ static func _even(v: PackedFloat32Array, r: int, closed: bool) -> PackedFloat32A
 		var w := v.duplicate()
 		for i in m:
 			var sum := 0.0
+			var n := 0
 			for e in range(-r, r + 1):
-				sum += w[_i(i + e, m, closed)]
-			v[i] = sum / (2 * r + 1)
+				var q := _i(i + e, m, closed)
+				if part[q] == part[i]:
+					sum += w[q]
+					n += 1
+			v[i] = sum / n
 	return v
 
 

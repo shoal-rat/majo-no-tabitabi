@@ -375,10 +375,10 @@ func _foot(rng: RandomNumberGenerator) -> void:
 	for i in 4:
 		var k = Kit.new()
 		F.sack(k, Vector3.ZERO, [Vector3(1.0, 0.78, 0.86), Vector3(0.92, 0.64, 1.05), Vector3(0.84, 0.95, 0.80), Vector3(1.0, 0.70, 0.86)][i], Basis(), Color("7b8278").lerp(Color("8d897c"), 0.5 * (i % 3)), 71 + 5 * i,
-			[7, 4, 4, 2][i] if not low else [4, 3, 3, 2][i], [3.0, 2.7, 3.5, 3.0][i], 1.2)
+			[6, 4, 4, 2][i] if not low else [4, 3, 3, 2][i], [3.0, 2.7, 3.5, 3.0][i], 1.2)
 		for q in k._p.size():
 			k._uvs[q] = Vector2(0.0, maxf(0.0, k._p[q].y + 0.3))
-		sow("blocks %d" % i, k.build(), rows[i], {"finish": boulder, "to": (90.0 if i == 3 else 260.0) * (0.5 if low else 1.0), "cell": 64.0, "shadow": i < 3})
+		sow("blocks %d" % i, k.build(), rows[i], {"finish": boulder, "to": (90.0 if i == 3 else 260.0) * (0.5 if low else 1.0), "cell": 64.0 if i == 3 else 128.0, "shadow": i < 3})
 	sow("ferns", F.fern(), ferns, {"to": 70.0 if not low else 40.0, "cell": 48.0, "shadow": false})
 	solid_faces(hard)
 

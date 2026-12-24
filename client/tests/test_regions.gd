@@ -37,6 +37,8 @@ func run(t) -> void:
 		for b in p.near_root.find_children("*", "CollisionShape3D", true, false):
 			shapes += 1
 		t.ok(shapes > 0, "%s has solid ground and walls (%d shapes)" % [id, shapes])
+		if p.near_root.has_node("talus"):
+			_slope(t, g, id, p.near_root.get_node("talus").mesh.surface_get_arrays(0))
 		R.settle(Vector3(float(c[0]) + 2400.0 * (1.0 if float(c[0]) < 0.0 else -1.0), 60.0, float(c[1])))
 		t.ok(p.near_state == 0 and p.near_root == null, id + " goes when she has left")
 		t.eq(Vector2i(p.draws, p.tris), before, id + " leaves nothing behind")
@@ -63,6 +65,25 @@ func run(t) -> void:
 			R.places[id].state().clear()
 			R.places[id].begin()
 	R.set_process(true)
+
+
+## What lies at the walls' feet (systems/regions/talus.gd) leans on them: nothing hangs across a gap or stands free in the air.
+func _slope(t, g, id: String, a: Array) -> void:
+	var W = g.sys("world")
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var tri: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var free := []
+	for i in range(0, tri.size(), 3):
+		var m := (at[tri[i]] + at[tri[i + 1]] + at[tri[i + 2]]) / 3.0
+		var held: bool = W.terrain_top_at(m.x, m.z) > m.y - 1.0
+		for e in 16:
+			if held:
+				break
+			var d := Vector2.from_angle(TAU * e / 8.0) * (0.8 if e < 8 else 1.8)
+			held = W.terrain_top_at(m.x + d.x, m.z + d.y) > m.y - 1.0
+		if not held:
+			free.append(m.snappedf(0.1))
+	t.ok(tri.size() > 300 and free.is_empty(), "%s: the slope leans on its walls (%d triangles, %d do not: %s)" % [id, tri.size() / 3, free.size(), free.slice(0, 4)])
 
 
 ## Each land has its air, thicker or clearer than the country's, and it stays behind when she leaves.

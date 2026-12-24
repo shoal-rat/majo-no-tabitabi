@@ -126,7 +126,7 @@ the region's edge, freed at 460 m). `sky_stair.gd` is the one to copy from.
 | `part(name, {from, to, finish, shadow})` | a kit (`systems/world/wonder_mesh.gd`): one mesh, one draw, filled in world coordinates |
 | `surface(name, arrays, {…})`, `sow(name, mesh, rows, {to, cell})` | ready-made arrays; many copies of a small mesh in cells |
 | `Forms` (`forms.gd`) | hut, steps, bench, parasol, path_lamp, signpost, punt, stepping stones, and the colours they share |
-| `Talus` (`talus.gd`) | what has fallen from a wall: a slope along its foot that covers the tents where a cliff drops a whole step of the 2 m height grid; it takes a line before the wall, follows the foot by itself, and says where the foot runs (`feet`) for blocks and ferns |
+| `Talus` (`talus.gd`) | what has fallen from a wall: a slope along its foot that covers the tents where a cliff drops a whole step of the 2 m height grid; it takes a line before the wall, follows the foot by itself, sinks into the ground where the wall leaps back or forth (none hangs across a bend), and says where the foot runs (`feet`) for blocks and ferns |
 | `solid…`, `solid_faces` | collision of the near part, asked for in `near()` (set in one a frame) or `wake()`; not in `far()`, which nobody touches |
 | `pool(x, z, r, level)` | still water at its own height |
 | `hotspot(pos, radius, prompt, call)` | something to press the interact key at |
@@ -184,7 +184,8 @@ gives the mountain that colour and lets it stand for some breaths has filled the
 In the moss of the boulders in its water lives a light (`places/hollow_cedars.gd`). Touched at the first stone, where the
 cedar path comes down to the gorge's mouth, it comes with her for eleven seconds; every stone she passes within 12 m takes it
 in, stays alight (`render/field_stone.gdshader` `lamps`) and gives it back fresh. Faster than 11 m/s the wind eats it, so a
-runner has time to spare, the broom at a stroll just enough and the broom at full speed none. The stones stand 61 m apart in the
+runner on the bank has time to spare, one who wades (5.8 m/s) or swims a second or two, the broom at a stroll just enough and
+the broom at full speed none. The stones stand 61 m apart in the
 brook, then 42 m apart beside the stair that climbs to the Thousand-Ring (`ring_stair` in `gen-trails.mjs`). How far it came is
 saved; whoever comes back takes it up at that stone. Brought to the tree, it runs through the rings of the table, climbs the
 furrows of the bark (`render/old_wood.gdshader`) and stays there, and from then on the stones glow by night.
