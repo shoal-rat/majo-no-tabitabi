@@ -4,7 +4,8 @@ extends RefCounted
 ##   chapter one    a breakfast left in the middle counts once · the rain waits while she is away · the porch stays as she
 ##                  has cleared it · father's newspaper is there whenever father is · a flight's way back over its first marks
 ##   chapter two    the book by the first fire is the one she packed · the children's chase to its end · the neighbour from
-##                  the roof window stays away · the applicant walks off · the mock exam's end finds her on the grass
+##                  the roof window stays away · the applicant walks off · a tray of cups through a frame that takes long ·
+##                  the mock exam's end finds her on the grass
 ##   chapter three  the crown's and the brazier's last words left in the middle · one gust, one scene · what is hidden is not
 ##                  in the way · a flower brought on the broom, high up · ice at the window before anybody has asked · who
 ##                  walks, walks · closed in the middle of the girl's joy, of the child's words, of the night at the inn, of
@@ -15,6 +16,7 @@ const Stage1 := preload("res://systems/story/client/ep1_stage.gd")
 const Chores := preload("res://systems/story/client/ep1_04.gd")
 const Lib2 := preload("res://systems/story/client/ep2_lib.gd")
 const Gate := preload("res://systems/story/client/ep2_gate.gd")
+const Trays := preload("res://systems/story/client/ep2_trays.gd")
 const FILE_TIMEOUT := 1500.0
 
 var t
@@ -53,6 +55,7 @@ func run(tt) -> void:
 	await _hatch()
 	await _applicant()
 	await _chase()
+	_tray()
 	await _mock()
 	await _crown()
 	await _favourite()
@@ -303,6 +306,36 @@ func _mock() -> void:
 	await _quiet(func(): return R.step() != "c_e2_mock", 40.0)
 	t.ok(is_equal_approx(P.hp, hp), "… and has not been hurt (%.0f of %.0f)" % [P.hp, hp])
 	t.ok(R.step() != "c_e2_mock", "the exam is over")
+
+
+## Three cups under the broom, flown as smoothly as one can: the machine may hold its breath, only a hard stop throws them.
+func _tray() -> void:
+	var T: Dictionary = Trays._tray()
+	var st: Dictionary = Trays._laid(T, 0)
+	var on := func() -> int: return st.cups.filter(func(c): return c.on).size()
+	var way := {"at": S.anchor("c_e2_kitchen") + Vector3(0, 12, 0), "speed": 0.0}
+	var fly := func(sec: float, dt: float) -> void:
+		var left := sec
+		while left > 0.001:
+			way.speed = move_toward(float(way.speed), 12.0, 4.0 * dt)
+			way.at += Vector3(1, 0, 0) * float(way.speed) * dt
+			Trays._swing(st, T, way.at, dt)
+			left -= dt
+	fly.call(5.0, 1.0 / 60.0)
+	t.eq(on.call(), 3, "a tray flown straight on keeps its cups")
+	for long: float in [0.1, 0.25, 0.4]:
+		fly.call(long, long)
+		fly.call(1.5, 1.0 / 60.0)
+		t.eq(on.call(), 3, "… through a frame of %.2f s" % long)
+	fly.call(3.0, 1.0 / 25.0)
+	t.eq(on.call(), 3, "… at twenty-five frames a second")
+	way.at += Vector3(0, -40, 300)
+	fly.call(1.5, 1.0 / 60.0)
+	t.eq(on.call(), 3, "… and when she is put somewhere else")
+	for i in 90:                      # against a wall
+		Trays._swing(st, T, way.at, 1.0 / 60.0)
+	t.ok(on.call() < 3, "a hard stop throws them (%d left)" % on.call())
+	T.root.queue_free()
 
 
 func _riders_up(c: Vector3) -> int:

@@ -745,7 +745,7 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
 - `tests/test_story_hands.gd` — what no route does: a scene left in the middle and gone on with (a breakfast, the crown, the
   brazier, the girl's favourite, the flower of ice, the night at the inn), an hour away from the lesson, the way of a flight
   that leads back over its own marks, a gust that arrives twice, a flower brought on the broom, ice before anybody has asked
-  for it, bodies of what is hidden. Nothing is written.
+  for it, a tray of cups through a frame that takes long, bodies of what is hidden. Nothing is written.
 - `tests/test_story_clock.gd` — counts in play, not idle / menus / credits / paused / title; chapter ends; saved.
 - `tests/test_story_assets.gd` — every speaker's portrait and name, cast models, `do` hooks, gestures, step places,
   client places, weather cues, sound ids and scene scripts named by the story resolve.
