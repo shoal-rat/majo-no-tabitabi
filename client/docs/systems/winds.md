@@ -76,11 +76,25 @@ up to.
 
 ## How long ways take
 
-TIMES
+The same pilot (30 m over the ground, no boost) without and with the winds, in seconds: the road from home to the City
+297.7 / 297.6, the way south of it 279.3 / 278.6, from the north coast back to the farms 271.7 / 270.5. Lift is height and
+not speed: a column of 170 m takes 16 s to its top and the dive from there wins four or five of them back.
 
 ## What the wings reach
 
-REACH
+On one breath from the top of a column, over whatever lies between:
+
+| Column | High places |
+|---|---|
+| `organ` | the rim of the old quarry (41 m over its floor) |
+| `charcoal`, `fields_south` | the crown of the swing oak |
+| `lake` | the southern cairn, and a stray star 93 m up |
+| `crag` | the hermit's cottage on its rock (51 m) |
+| `cliff` | the Stone Crown (36 m) |
+| `pass` | the western tor |
+| `crown` | a stray star 120 m over the high ground, at 249 m |
+
+On the broom every place could be reached before; now the mana for it comes with the way up.
 
 ## Cost
 
