@@ -1,5 +1,5 @@
 {
-  "TURNS": {"close": 2, "far": 2, "weight": 1.5},
+  "TURNS": {"close": 2, "far": 2, "weight": 2.5, "crowd": 4},
   "ROLES": {
     "paper": {"trick": "wall", "first": [1.2, 2.0], "every": [11.0, 15.0]},
     "blob": {"trick": "sling", "first": [0.8, 2.0], "every": [8.0, 12.0]},

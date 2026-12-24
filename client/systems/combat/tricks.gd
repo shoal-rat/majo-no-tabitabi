@@ -39,7 +39,10 @@ static var roles: Dictionary = {}
 static var named: Dictionary = {}
 static var close_cap := 2
 static var far_cap := 2
+static var crowd := 4
 static var _weight := 1.0
+static var _press := 0.0         # 0 a lone foe, 1 a band of `crowd` and more
+static var _press_at := -9.0
 static var live: Array[Dictionary] = []
 static var _n := 0
 static var _last := -9.0
@@ -58,6 +61,8 @@ static func install(c) -> void:
 	close_cap = int(t.get("close", 2))
 	far_cap = int(t.get("far", 2))
 	_weight = float(t.get("weight", 1.0))
+	crowd = maxi(int(t.get("crowd", 4)), 2)
+	_press_at = -9.0
 	CombatNamed.install(c)
 
 
@@ -65,6 +70,7 @@ static func clear() -> void:
 	while not live.is_empty():
 		_end(live.back())
 	_last = -9.0
+	_press_at = -9.0
 
 
 ## Wild foes only: the story's waves, lessons and guardians fight as they were written.
@@ -74,9 +80,19 @@ static func fair(e: Foe) -> bool:
 
 # ---- turns -----------------------------------------------------------------------------------------------------------
 
-## They strike one after the other instead of all at once, so each single blow weighs more.
+## They strike one after the other instead of all at once, so each single blow weighs more, the more of them stand round
+## her: a lone foe's as much as it always did, `weight` times that in a band of `crowd`.
 static func weight(e: Foe) -> float:
-	return _weight if fair(e) else 1.0
+	return lerpf(1.0, _weight, _press) if fair(e) else 1.0
+
+
+static func _count() -> void:
+	_press_at = C.time + 0.25
+	var n := 0
+	for o: Foe in C.enemies:
+		if not (o.dead or o.dormant) and fair(o):
+			n += 1
+	_press = clampf(float(n - 1) / float(crowd - 1), 0.0, 1.0)
 
 
 ## Foe.attack asks here first. A refused foe keeps its blow ready and gives way for a moment.
@@ -251,6 +267,8 @@ static func update(dt: float) -> void:
 	if C.calm:                # somebody talks: the fight is over, and so is all of this
 		clear()
 		return
+	if C.time >= _press_at:
+		_count()
 	for i in range(live.size() - 1, -1, -1):
 		if i >= live.size():
 			continue

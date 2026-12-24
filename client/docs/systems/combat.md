@@ -235,7 +235,8 @@ written.
 
 - **Turns.** At most two strike at arm's length and two from afar at the same time (`foe_roles.json` TURNS). Whoever has
   no turn steps back to 6.8 m and circles; its blow stays ready and comes as soon as there is room. A howl, a thread, a
-  raised slab is no blow and takes no turn. Because they do not strike all at once, each blow weighs one and a half times (`weight`).
+  raised slab is no blow and takes no turn. Because they do not strike all at once, each blow weighs more the more of them stand round her: a lone foe's as much as ever, `weight` times that in a band of
+  `crowd`.
 - **One trick per kind**, never two within 2.2 s. Each is announced by a shape on the ground or in the air, a sound and a
   light, by its name over the foe, and each has an answer. The second time she meets one, a line of advice comes up; the
   first time she finds an answer it is written over the foe.
