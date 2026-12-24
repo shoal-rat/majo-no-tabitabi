@@ -170,6 +170,8 @@ func _refresh() -> void:
 			S.lent_n = 0
 	if C and not on("heron"):
 		C.veiled = false
+		_still.hidden = false
+		reeds.sink()
 	charms.dress(st.on)
 	G.emit("knots:changed", {})
 
@@ -300,6 +302,7 @@ func _process(dt: float) -> void:
 		if not _cards.is_empty() and _quiet():
 			var c: Array = _cards.pop_front()
 			preload("res://ui/screens/knot_card.gd").show(G.sys("ui"), self, c[0], c[1])
+	reeds.update(dt)
 	if _on.is_empty():
 		return
 	var p = P
@@ -335,7 +338,6 @@ func _process(dt: float) -> void:
 	if not _tie.is_empty():
 		_pull(dt)
 	charms.update(dt, p)
-	reeds.update(dt)
 
 
 func _fx():
