@@ -50,7 +50,7 @@ func _initialize() -> void:
 			r.end = Vector2i(roundi(p[2] * w), roundi(p[3] * h))
 			_dye(img, r, Color.html(p[4]), Color.html(p[5]), p[6], row[2])
 		if name == "hat":
-			_under(img, Color.html("#71405f"), Color.html("#bd7c9c"))
+			_under(img, Color.html("#5c4053"), Color.html("#a87388"))
 			_crown(img, Color.html("#332337"), Color.html("#5c435d"))
 		img.save_webp(row[1], true, 0.94)
 		print("[dye] %s %d x %d, %d KB" % [row[1], w, h, FileAccess.open(row[1], FileAccess.READ).get_length() / 1024])
@@ -58,7 +58,7 @@ func _initialize() -> void:
 	quit()
 
 
-## The brim's underside, from the hair out to the rim: old rose, with the crown's soft shadow round the head.
+## The brim's underside, from the hair out to the rim: a dull old rose, darker and greyer towards the head, where the crown shades it.
 func _under(img: Image, shade: Color, light: Color) -> void:
 	var w := img.get_width()
 	var top := img.get_height() / 8

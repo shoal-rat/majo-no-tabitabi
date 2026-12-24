@@ -165,15 +165,31 @@ func _rebind(a: Array, skin: Skin, start: int, centre: Vector3) -> void:
 
 
 ## The lining closes her skirt from below: a sheet from the inside of the pleats, a hand above the hem, to each of her thighs and
-## between them. Outside it hangs on the pleats, inside it goes with the legs, so it is shut in every pose and from everywhere. On the
-## way it runs through two rings that stand off her behind and at the sides (ROUND): stretched straight from a hem that lies higher than
-## her seat (the grass, a deep landing, the cloth gathered over the broom) it would cut through her.
+## between them. Outside it hangs on the pleats, inside it goes with the legs, so it is shut in every pose and from everywhere. At each
+## thigh it ends in a cuff (CUFF) that lies just outside her, also between the legs: ending on the skin itself, it went into the flesh
+## above that line as soon as a knee came up. On the way it runs through two rings (ROUND): one hangs from her hips like a petticoat's
+## hem, one goes with the thighs and stands off behind and at the sides. Stretched straight from a hem that lies higher than her seat
+## (a fall, a deep landing, the grass, the cloth gathered over the broom) it would cut through her.
 ## Drawn with the waistband (surface 0), in the colours of the pleats: where it comes to the top for a moment, it is one more fold.
-const LINED := 0.185                      # m down the thigh
+const LINED := 0.185                      # m down the thigh: its end, inside the leg
+const CUFF := [0.142, 0.025]              # m down the thigh, and off that end
 const AROUND := 16                        # points round one thigh; the first and the last lie between the legs
 const DARK := Vector2(0.004, 0.094)       # the silk sheet's swatch of the skirt: u from the fold to the crest
 # m under the hip joint, off her, share of the hips in its weights, how far round it stands off (cosine from behind: none … all of it)
-const ROUND := [[0.085, 0.045, 0.6, -0.5, 0.3], [0.135, 0.025, 0.0, -0.8, -0.1]]
+const ROUND := [[0.168, 0.029, 1.0, -0.94, -0.74], [0.119, 0.058, 0.0, -0.86, -0.34]]
+
+
+## A line round both of her thighs, y m high, off m outside the lining's end: a point between the legs, then round the leg from the
+## inside in front to the inside behind.
+static func _line(y: float, off: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for side: float in [1.0, -1.0]:
+		for k in AROUND + 1:
+			var turn := deg_to_rad(lerpf(-82.0, 262.0, (k - 1.0) / (AROUND - 2.0)))
+			out.append(Vector3((0.0665 + (0.044 + off) * sin(turn)) * side, y, (0.051 + off) * cos(turn)) if k % AROUND else Vector3(0.0, y, 0.0))
+	return out
+
+
 static func _lining(sk: Skeleton3D, skin: Skin, a: Array, shape: Array, pleats: Array) -> void:
 	var rows := Fit._chart(pleats[0], 8)
 	if rows.is_empty():
@@ -194,19 +210,14 @@ static func _lining(sk: Skeleton3D, skin: Skin, a: Array, shape: Array, pleats: 
 		for k in 4:
 			b.append(pleats[0][Mesh.ARRAY_BONES][4 * hem[j] + k])
 			w.append(pleats[0][Mesh.ARRAY_WEIGHTS][4 * hem[j] + k])
-	# round her thighs: a point between the legs that goes with both, then round the leg from the inside in front to the inside behind
 	var joint := sk.get_bone_global_rest(sk.find_bone("J_Bip_L_UpperLeg")).origin
-	var loop := PackedVector3Array()
-	for side in 2:
-		for k in AROUND + 1:
-			var turn := deg_to_rad(lerpf(-50.0, 230.0, (k - 1.0) / (AROUND - 2.0)))
-			loop.append(Vector3(0.0665 + 0.044 * sin(turn), joint.y - LINED, 0.051 * cos(turn)) * Vector3(1.0 - 2.0 * side, 1.0, 1.0)
-				if k % AROUND else Vector3(0.0, joint.y - LINED, 0.0))
 	var rings := PackedInt32Array()
+	var many := 2 * (AROUND + 1)
 	for ring: Array in ROUND + [[]]:
+		var line := _line(joint.y - (CUFF[0] if ring else LINED), CUFF[1] if ring else 0.0)
 		rings.append(p.size())
-		for i in loop.size():
-			var at := loop[i]
+		for i in many:
+			var at := line[i]
 			var share := 0.0
 			if ring:
 				var turn := PI * (i % (AROUND + 1)) / AROUND
@@ -214,7 +225,7 @@ static func _lining(sk: Skeleton3D, skin: Skin, a: Array, shape: Array, pleats: 
 				share = smoothstep(ring[3], ring[4], -cos(turn))
 				at = at.lerp(Vector3((0.130 * sin(turn) + off.x) * (1.0 if i <= AROUND else -1.0), joint.y - float(ring[0]), 0.0695 * cos(turn) + off.y), share)
 				share *= float(ring[2])
-			var own := (0.5 + 0.5 * smoothstep(0.0, 0.045, absf(at.x))) * (1.0 - share)
+			var own := (1.0 if i % (AROUND + 1) % AROUND else 0.5) * (1.0 - share)      # the point between the legs goes with both
 			p.append(at)
 			tuck.append(at)
 			uv.append(DARK + Vector2(0.020, 0.0))
@@ -238,7 +249,7 @@ static func _lining(sk: Skeleton3D, skin: Skin, a: Array, shape: Array, pleats: 
 		flat.call(j, j + 1, to[0])
 		if to[0] != to[1]:
 			flat.call(j + 1, to[1], to[0])
-	for i in loop.size() - 1:
+	for i in many - 1:
 		if i % (AROUND + 1) == AROUND:
 			continue
 		for r in rings.size() - 1:
@@ -592,7 +603,7 @@ func _drape(sk: Skeleton3D) -> void:
 		var mask_l := smoothstep(-0.49 if _festival else -0.60, 0.14, d.x - l.x)
 		var mask_r := smoothstep(-0.49 if _festival else -0.60, 0.14, r.x - d.x)
 		var reach := maxf(left * side * mask_l, right * side * mask_r)
-		var angle := clampf(reach - 0.40 if _festival else (reach - 0.38) * 0.92, 0.0 if d.y > 0.0 else -fall, 1.6)
+		var angle := clampf(reach - 0.40 if _festival else (reach - 0.38) * 0.92, 0.0 if d.y > 0.0 else -fall, 1.6 if _festival else 1.9)
 		angle *= smoothstep(0.025, 0.68, absf(d.y))
 		# Lift as the knee arrives, trail it briefly on the way down.
 		angle = maxf(angle, lerpf(_fold[j],angle,follow))
