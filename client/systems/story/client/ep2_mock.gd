@@ -89,14 +89,17 @@ static func _mock(S, ok: Callable) -> void:
 	if not ok.call():
 		return
 	X.lset("mock", st.end)
-	# everyone down on the grass
-	await X.wait(ok, 1.2)
-	var P = X.player()
-	if P and P.on_broom:
-		P.dismount_broom("ground")
-	if C:
-		for r in rs:
-			C.walk_pose(r.id, r.out_at, PI)
+	# everyone down on the grass, she before them: the screen is dark for that, she may be twenty metres up or half way down
+	if not await X.wait(ok, 1.2):
+		return
+	var before: Vector3 = rs[0].out_at + Vector3(2.5, 0.0, -3.4)
+	before.y = S.ground(before.x, before.z, before.y + 2.0)
+	await X.cut(before, atan2(-2.5, 3.4), 0.4, func():
+		if C:
+			for r in rs:
+				C.walk_pose(r.id, r.out_at, PI))
+	if not ok.call():
+		return
 	await X.say("c_e2_mock_win" if st.end == "won" else "c_e2_mock_lose", {"npc": "saya"})
 	if not ok.call():
 		return
