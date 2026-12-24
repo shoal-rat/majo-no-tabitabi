@@ -621,10 +621,9 @@ func _spring(t, g, R) -> void:
 	p.launch()
 	for i in 40:
 		p.sail(0.25)
-	p._keep()
 	var s0: float = p.boat.s
-	p.begin()
-	t.ok(p.boat.on and absf(p.boat.s - s0) < 0.2, "a boat under way is saved")
+	p.begin()                                                # (the boat is the save's own record: no hand has to write it down)
+	t.ok(p.boat.on and s0 > 1.0 and absf(p.boat.s - s0) < 0.2, "a boat under way is saved (%.1f m)" % s0)
 	p.state().clear()
 	p.begin()
 
