@@ -3,11 +3,13 @@ extends RefCounted
 ## Continue the real slope of the brim into the crown. A band separately
 ## swept along the tip spline can slice through the turned brim. Lay each
 ## band on the finished crown and fasten the student's bow to that band.
+## The sheet under the brim meets the upper one along the rim.
 const Islands := preload("res://actors/cloth_islands.gd")
 const STRIDE := 43
 const ROWS := 32
 const BRIM := 66
 var _net := PackedVector3Array()
+var _rim := PackedVector3Array()          # the brim's outer edge
 
 
 static func layers(part: MeshInstance3D) -> Dictionary:
@@ -21,7 +23,13 @@ static func layers(part: MeshInstance3D) -> Dictionary:
 	var cutter = new()
 	if not cutter._crown(top) or not cutter._silk(ribbon, role):
 		return {}
-	return {hat.name: top, silk.name: ribbon}
+	var out := {hat.name: top, silk.name: ribbon}
+	var lining := part.get_parent().get_node_or_null(role + "_hatUnder") as MeshInstance3D
+	if lining and lining.mesh:
+		var under := lining.mesh.surface_get_arrays(0)
+		if cutter._lining(under):
+			out[lining.name] = under
+	return out
 
 
 func _crown(a: Array) -> bool:
@@ -30,6 +38,7 @@ func _crown(a: Array) -> bool:
 	var rim := PackedVector3Array()
 	var grid := PackedInt32Array()
 	rim.resize(BRIM + 1)
+	_rim.resize(BRIM + 1)
 	grid.resize(STRIDE * (ROWS + 1))
 	grid.fill(-1)
 	for panel in Islands.panels(a):
@@ -42,6 +51,8 @@ func _crown(a: Array) -> bool:
 			for i in panel:
 				if uv[i].y < 0.001:
 					rim[roundi(uv[i].x * BRIM)] = p[i]
+				elif uv[i].y > 0.999:
+					_rim[roundi(uv[i].x * BRIM)] = p[i]
 	if grid.has(-1) or rim.has(Vector3.ZERO):
 		return false
 	_net.resize(grid.size())
@@ -57,6 +68,27 @@ func _crown(a: Array) -> bool:
 			var index := grid[k]
 			p[index] += correction * (1.0 - smoothstep(0.0, 0.39, float(y) / ROWS))
 			_net[k] = p[index]
+	a[Mesh.ARRAY_VERTEX] = p
+	return true
+
+
+## The lower sheet hung 6 mm below the upper one, and from a face's height her hair showed between the two.
+func _lining(a: Array) -> bool:
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var gap := PackedVector3Array()
+	gap.resize(BRIM + 1)
+	var seen := 0
+	for i in p.size():
+		if uv[i].y < 0.001:
+			var x := roundi(uv[i].x * BRIM)
+			gap[x] = _rim[x] - p[i]
+			seen += 1
+	if seen != BRIM + 1 or _rim.has(Vector3.ZERO):
+		return false
+	for i in p.size():
+		var out := 1.0 - uv[i].y
+		p[i] += gap[roundi(uv[i].x * BRIM)] * out * out
 	a[Mesh.ARRAY_VERTEX] = p
 	return true
 
