@@ -191,6 +191,8 @@ props, a passer-by) thins out by an ordered dither near the lens: the `mv_near` 
 flora and the flower sea's heads, stems and petals, 0.6 m world toon, 0.45 m cel) while this follow camera frames her.
 Rigs (trailer takes), cinematics and `track` get the lens-only reaches (0.55 m flora, 0.35 m solids, 0.3 m cel): their
 foreground framing stays, a crown, a door jamb or her hat brim the lens is inside goes. Off for the free camera.
+Plants and things are gone at 68 % of the reach already, so a post or a hung cloth right before the lens disappears instead
+of drawing a net of dots over the picture; people keep the long, soft band (35 %, `render/sightline.gdshaderinc`).
 If the arm collapses against a wall, the far brim may still be more than 45 cm from the lens.
 Both cel and ink use the same noise and fade the rig as a whole between 1.64 and 0.90 m
 from the head. The follow focus identifies the rig by its root. The camera keeps its
