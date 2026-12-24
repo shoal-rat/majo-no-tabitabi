@@ -67,7 +67,7 @@
   "fireside_2": {"site": [2079.4, 439.1], "script": "fireside", "k": 1, "r": 8, "near": 130, "yaw": 0.79, "open": 9},
   "fireside_3": {"site": [-349.5, -1218.9], "script": "fireside", "k": 2, "r": 8, "near": 130, "yaw": 4.19, "open": 9},
   "fireside_4": {"site": [1116.0, 556.1], "script": "fireside", "k": 3, "r": 8, "near": 130, "yaw": 2.09, "open": 9},
-  "fireside_5": {"site": [586.7, 813.0], "script": "fireside", "k": 4, "r": 8, "near": 130, "yaw": 1.83, "open": 9},
+  "fireside_5": {"site": [586.7, 813.0], "script": "fireside", "k": 4, "r": 8, "near": 130, "yaw": 1.83, "open": 9, "sand": true},
   "fireside_6": {"site": [-1000.1, 18.9], "script": "fireside", "k": 5, "r": 8, "near": 130, "yaw": 4.97, "open": 9},
   "fireside_7": {"site": [-729.6, -1125.7], "script": "fireside", "k": 6, "r": 8, "near": 130, "yaw": 4.97, "open": 9},
   "fireside_8": {"site": [-2036.6, -24.9], "script": "fireside", "k": 7, "r": 8, "near": 130, "yaw": 2.88, "open": 9}

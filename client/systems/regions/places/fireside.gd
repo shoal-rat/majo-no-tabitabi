@@ -62,7 +62,8 @@ func near() -> void:
 	Props.crane(k, POT[k_ % 8])
 	Props.mat(k)
 	Props.put(k, 0, Transform3D(_b, foot))
-	Props.earth(k, foot + _b * TROD, _b, Vector2(3.3, 2.9), ground)
+	if not row.get("sand", false):
+		Props.earth(k, foot + _b * TROD, _b, Vector2(3.3, 2.9), ground)
 	k = part("rack", {"to": 170.0})
 	Props.rack(k, _to(RACK), float(row.get("yaw", 0.0)) + RACK_YAW)
 	k = part("crop", {"to": 110.0})

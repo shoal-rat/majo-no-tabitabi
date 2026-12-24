@@ -48,23 +48,30 @@ static func put(k, from: int, xf: Transform3D) -> void:
 			k._lamps[i] = xf * k._lamps[i]
 
 
-## Earth that feet have trodden bare round a place: rings that lie on the ground, frayed at the rim, the meadow takes over.
+## Earth that feet have trodden bare round a place: rings that lie on the ground, frayed at the rim, where the meadow takes over.
 ## at: its middle; b: its frame; long: how far it reaches along b.x and b.z; ground: height at x, z.
 static func earth(k, at: Vector3, b: Basis, long: Vector2, ground: Callable) -> void:
-	const N := 26
-	const RINGS := [[0.02, 0.022, Color("8a6a4b")], [0.42, 0.022, Color("977552")], [0.74, 0.016, Color("a08455")], [1.0, -0.05, Color("7f8f45")]]
+	const N := 44
+	const RINGS := [[0.02, 0.022, Color("7b6a50")], [0.42, 0.022, Color("8b7857")], [0.76, 0.018, Color("93815a")], [1.0, -0.05, Color("77803f")]]
 	var rows := []
 	for q: Array in RINGS:
 		var row := PackedVector3Array()
 		for i in N + 1:
 			var a := TAU * (i % N) / N
-			var r: float = q[0] * (1.0 + (0.10 * sin(a * 3.0 + 1.0) + 0.07 * sin(a * 7.0 + 2.0) if q[0] > 0.5 else 0.0))
+			var fray: float = 0.10 * sin(a * 3.0 + 1.0) + 0.07 * sin(a * 7.0 + 2.0) + 0.05 * sin(a * 15.0 + 0.6)
+			var r: float = q[0] * (1.0 + (fray * smoothstep(0.3, 1.0, q[0])))
 			var p := at + b * Vector3(cos(a) * r * long.x, 0.0, sin(a) * r * long.y)
 			row.append(Vector3(p.x, ground.call(p.x, p.z) + q[1], p.z))
 		rows.append(row)
 	for j in range(1, RINGS.size()):
 		for i in N:
 			k.gradient(rows[j - 1][i + 1], rows[j - 1][i], rows[j][i], rows[j][i + 1], RINGS[j - 1][2], RINGS[j][2])
+	for i in N:                                       # the meadow leans over the rim
+		var p: Vector3 = rows[2][i].lerp(rows[3][i], k.jitter(0.25, 0.95))
+		p.y = ground.call(p.x, p.z) - 0.02
+		for q in 5:
+			var d := Vector3(k.jitter(-0.5, 0.5), 1.0, k.jitter(-0.5, 0.5)) * k.jitter(0.12, 0.30)
+			k.leaf(p, d, 0.035, TURF[(i + q) % 3].lightened(k.jitter(0.0, 0.22)), b.z if q % 2 else b.x)
 
 
 ## Stones in a ring, ash, four logs that lean on each other.
