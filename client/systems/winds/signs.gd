@@ -8,6 +8,7 @@ extends RefCounted
 const Meshes := preload("res://systems/life/small_meshes.gd")
 const Kinds := preload("res://systems/life/small_kinds.gd")
 const Heap := preload("res://systems/winds/heap.gd")
+const Mirror := preload("res://systems/water/mirror.gd")
 const COLUMN := preload("res://systems/winds/column.gdshader")
 const BREATH := preload("res://systems/winds/breath.gdshader")
 
@@ -137,6 +138,7 @@ func _swarm(what: String, mesh: Mesh, mat: ShaderMaterial, n := 0) -> MultiMeshI
 	mi.multimesh = mm
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = Mirror.SKIP_LAYER                 # a lake shows the birds and the clouds, nothing so small
 	mi.custom_aabb = AABB(Vector3(-4000, -100, -4000), Vector3(8000, 1600, 8000))
 	mi.visible = false
 	root.add_child(mi)

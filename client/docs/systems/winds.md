@@ -116,8 +116,12 @@ in one patch, see `_grass`).
 
 Pictures: eight draws at most with everything there is (birds of three columns, the two beside her or a crossing's birds,
 drift, strokes, clouds, breaths of wind), 35,000 to 50,000 triangles, most of them birds of 618; none beyond 760 m but the
-clouds' one draw up to 1.7 km. On the photo machine none of it could be told from the noise of the frame time (1080p, high).
-Fewer copies on the lower tiers (`EACH`, `LINES`, `FLOCK`).
+clouds' one draw up to 1.7 km. None of it casts a shadow, and a lake shows the birds and the clouds, but no drift, strokes
+or breaths (`Mirror.SKIP_LAYER`). Counted in the whole frame with everything of the winds shown and hidden in turn (means of 40 frames,
+eight turns, high): +10 draws with a column 210 m ahead, +4 at 70 m, +2 inside, where single means differ by 30 anyway, since
+the sun's cascades take turns; with geese or a kite the way she flies changes the frame more than they do. The kite's child and
+the courier are whole people, with the parts and shadows of one. On the photo machine none of it could be told from the noise
+of the frame time (1080p, high). Fewer copies on the lower tiers (`EACH`, `LINES`, `FLOCK`).
 
 ## Tests
 
