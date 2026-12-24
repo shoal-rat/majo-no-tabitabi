@@ -36,7 +36,7 @@ not saved, as on the web: they are physical and happen again.
 | star drawing | gem (3 layers) spinning within 220 m; far glint 12–21 px, fades in 14–40 m, out 420–900 m | same; one MultiMesh for gems, one for glints |
 | star rewards | every 6 (`STAR_STEP`): 8 rows, 380 stardust, broom / charm / mana / hp levels at 12 / 24 / 36 / 48, a line of 「漏星魔女的手记」 | same |
 | discovery | first visit (inside landmark radius + 18 m, \|dy\| < 140, checked every 0.3 s): toast or banner (large landmarks, not during a boss), map pin, +5 stardust (`FIND_DUST`) | banked at the moment of discovery, including at flight speed |
-| cairns | 5, 「添一块石头」 (interact 2.8 m), +10 stardust (`CAIRN_DUST`), marks the stars within 700 m (`CAIRN_REACH`) 1.4 s later | same |
+| cairns | 5, 「添一块石头」 (interact 2.8 m), +10 stardust (`CAIRN_DUST`), marks the stars within 700 m (`CAIRN_REACH`), the word of it 1.4 s later | same |
 | perches | 4 high points (`PERCHES`: tower, lighthouse, keep 950 m; aqueduct 700 m) mark the stars in reach | same, checked every 0.5 s |
 | Travel Sights | 6 regions (coast moor heart crags vale west): places found, stars, chests per region | same, `journal()` feeds the ui's menu |
 | chests | interact 2.7 m, a hint until solved, 「打开匣子」 after; props drawn within 260 m | same |

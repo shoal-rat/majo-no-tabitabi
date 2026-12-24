@@ -412,9 +412,13 @@ func sight_from(pos: Vector3, reach: float, o := {}) -> int:
 		w.sighted[s.id] = 1
 		n += 1
 	if not o.get("silent", false):
-		_toast(tt("toast.sighted", {"n": n}) if n > 0 else tt("toast.sightedNone"), {"icon": "eye", "dur": 3.6})
+		_tell_sighted(n)
 	markers_dirty = true
 	return n
+
+
+func _tell_sighted(n: int) -> void:
+	_toast(tt("toast.sighted", {"n": n}) if n > 0 else tt("toast.sightedNone"), {"icon": "eye", "dur": 3.6})
 
 
 func _cairn_top(id: String) -> Vector3:
@@ -456,12 +460,10 @@ func cairn_stone(id: String, o := {}) -> bool:
 		_award("stardust", Vector3(float(l.x), W.height_at(float(l.x), float(l.z)) + 2.6, float(l.z)), cd, quiet)
 	if not quiet:
 		_toast(tt("toast.cairn"), {"icon": "eye", "dur": 2.6})
-	var at := Vector3(float(l.x), 0, float(l.z))
-	var reach := float(D.get("CAIRN_REACH", 700))
-	if quiet:
-		sight_from(at, reach, o)
-	else:
-		_later(1.4, func(): sight_from(at, reach, o))
+	# noted with the stone, for the cairn can be read only once: she may leave the game before the word comes
+	var n := sight_from(Vector3(float(l.x), 0, float(l.z)), float(D.get("CAIRN_REACH", 700)), {"silent": true})
+	if not quiet:
+		_later(1.4, func(): _tell_sighted(n))
 	return true
 
 

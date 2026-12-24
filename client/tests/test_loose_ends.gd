@@ -24,6 +24,7 @@ func run(t_) -> void:
 	await _woodpile()
 	_trees()
 	_dial()
+	_cairn()
 	g.mode = mode
 	P.teleport(home)
 
@@ -101,6 +102,19 @@ func _dial() -> void:
 
 
 ## A cairn can be read only once: what it shows is noted with the stone, not with the word that comes later.
+func _cairn() -> void:
+	var Wl = g.sys("wilds")
+	var sv = g.sys("save")
+	var kept: Dictionary = sv.state.duplicate(true)
+	var w: Dictionary = Wl.wstate()
+	w.cairns.clear()
+	w.sighted.clear()
+	w.stars.clear()
+	Wl.cairn_stone("cairn_southhill")
+	t.ok(w.sighted.size() > 0, "the stars round the cairn are noted at once (%d)" % w.sighted.size())
+	sv.state = kept
+
+
 ## Behind the title the ground is laid over many frames: the sea waits for it.
 ## Paved ground stays bare while she walks: the rings that hold nothing are not drawn, at any step.
 ## The wool is laid out for every new flock (a second journey bakes them again).
