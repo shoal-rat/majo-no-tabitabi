@@ -53,9 +53,9 @@ A stranger has to read it as air from 200 m, without a glowing pillar and withou
   sight, and another one takes them only when it is 60 m nearer (`STAYS`); either way they come and go within 1.2 s (`FADE`).
 - The strokes go round more than up and have a wave in them: a line that only climbs is a scratch on the lens for somebody who
   hangs in it at a slant, and an arc at her own height is a straight line. From outside one sees only those that pass before
-  the column (on its other side they run the other way, and crossed strokes are hatching); from 130 m on they grow thinner and
-  fainter, beyond 380 m there are none. Round her they are shorter and three in five turn over once. They are gone within 7 m
-  of the lens.
+  the column (on its other side they run the other way, and crossed strokes are hatching); from 60 m on they grow fainter,
+  from 90 m on thinner, beyond 380 m there are none. Round her they are shorter, and three in five turn over once; those fade
+  out by 87 m (a loop made smaller instead is a bump). All are gone within 7 m of the lens.
 - Strokes, seeds, breaths and the storm's curtain of rain have `render_priority` 1: the crowns of the trees are drawn as glass
   too (alpha to coverage), and would come out over whatever stands before them.
 - A small cloud over each of the six nearest, larger with the sun, from 1700 m off. Round her feet the grass leans in when
@@ -125,7 +125,7 @@ times a second. On foot at a column's foot the leaning grass adds a gust of 0.3 
 in one patch, see `_grass`).
 
 Pictures: eight draws at most with everything there is (birds of three columns, the two beside her or a crossing's birds,
-drift, strokes, clouds, breaths of wind), 35,000 to 50,000 triangles, most of them birds of 618; none beyond 760 m but the
+drift, strokes, clouds, breaths of wind), 40,000 to 55,000 triangles, most of them birds of 618; none beyond 760 m but the
 clouds' one draw up to 1.7 km. None of it casts a shadow, and a lake shows the birds and the clouds, but no drift, strokes
 or breaths (`Mirror.SKIP_LAYER`). Counted in the whole frame with everything of the winds shown and hidden in turn (means of 40 frames,
 eight turns, high): +10 draws with a column 210 m ahead, +4 at 70 m, +2 inside, where single means differ by 30 anyway, since
