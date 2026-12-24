@@ -15,6 +15,7 @@ const OUTER := 1.0          # v of HEWN and ASHLAR: gone from behind, as the hou
 const PRINT := 29          # a cell of render/tex/signs.png: colour = (u, v, cell / 64)
 const SHADE := 0.02          # square metres: smaller triangles throw no shadow
 const SHADE_OF := {"posters": INF, "stair": 0.1}      # flat ones none at all, a tower only its large faces
+const CREST := Vector2(0.02, 0.07)      # square metres and least height of a triangle that is more than a dot from over the way
 ## Pieces whose back is a wall. What lies in it is dropped.
 const WALLED := ["stair", "buttress", "awning", "sign", "box", "footing", "front", "inn", "logs", "bench",
 	"crates", "barrels", "tubs", "posters"]
@@ -104,10 +105,11 @@ func point(p: Vector3, n: Vector3, color: Color, kind: int, v: float) -> void:
 		super(p, n, Color(color, 0.0 if _fine else 1.0), kind, v)
 
 
-## All since the last take in three parts: what is seen across a square, what only from near by, and what throws a shadow
-## worth drawing (the large triangles of the first). Each: points, normals, colours, finishes, triangles, which points are
-## roof tiles, which are panes. After them the lanterns and how large each is. walled: leave out what lies in the wall
-## behind, which ends high metres up. least: square metres of the smallest triangle that throws a shadow.
+## All since the last take in four parts: what is seen across a square, what only from near by, what throws a shadow worth
+## drawing and what still counts from over the way (both the large triangles of the first). Each: points, normals, colours,
+## finishes, triangles, which points are roof tiles, which are panes. After them the lanterns and how large each is. walled:
+## leave out what lies in the wall behind, which ends high metres up. least: square metres of the smallest triangle that
+## throws a shadow.
 func take(walled := false, high := INF, least := SHADE) -> Array:
 	if walled:
 		var seen := PackedInt32Array()
@@ -119,7 +121,7 @@ func take(walled := false, high := INF, least := SHADE) -> Array:
 				seen.append_array([_tri[t], _tri[t + 1], _tri[t + 2]])
 		_tri = seen
 	var out := []
-	for part in 3:
+	for part in 4:
 		var a := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array(),
 			PackedInt32Array(), PackedInt32Array()]
 		var to := PackedInt32Array()
@@ -129,8 +131,13 @@ func take(walled := false, high := INF, least := SHADE) -> Array:
 			var i := _tri[t]
 			if (_colors[i].a < 0.5) != (part == 1):
 				continue
-			if part == 2 and (_p[_tri[t + 1]] - _p[i]).cross(_p[_tri[t + 2]] - _p[i]).length() < least * 2.0:
-				continue
+			if part > 1:
+				var e := _p[_tri[t + 1]] - _p[i]
+				var f := _p[_tri[t + 2]] - _p[i]
+				var twice := e.cross(f).length()
+				if part == 2 and twice < least * 2.0 or part == 3 and (twice < CREST.x * 2.0
+						or twice < CREST.y * maxf(maxf(e.length(), f.length()), e.distance_to(f))):
+					continue
 			for k in 3:
 				i = _tri[t + k]
 				if to[i] < 0:

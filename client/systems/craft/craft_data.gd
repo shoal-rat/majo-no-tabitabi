@@ -58,7 +58,8 @@ static func load_all(g: Node) -> void:
 	CAPS = _merge(CAPS_D, d.get("CAPS", {}))
 	REWIND = _merge(REWIND_D, d.get("REWIND", {}))
 	SAIL = _merge(SAIL_D, d.get("SAIL", {}))
-	PARTS = d.get("PARTS", {}) if d.get("PARTS") is Dictionary else {}
+	# copies: byways bring parts of their own (timber.gd), and the converted tables stay as they are
+	PARTS = d.get("PARTS", {}).duplicate() if d.get("PARTS") is Dictionary else {}
 	if PARTS.is_empty():
 		for k in ["log", "log_short", "plank", "planks", "ladder", "crate", "crate_small", "crate_large", "barrel",
 				"barrel_large", "iron_box", "iron_ball", "bench", "stool", "table_low", "boulder_s", "boulder_m"]:
@@ -70,7 +71,7 @@ static func load_all(g: Node) -> void:
 	SITES = d.get("SITES", []) if d.get("SITES") is Array else []
 	BEATS = d.get("BEATS", []) if d.get("BEATS") is Array else []
 	var c = g.data("props.catalog", {}) if g else {}
-	CATALOG = c.get("CATALOG", {}) if c is Dictionary and c.get("CATALOG") is Dictionary else {}
+	CATALOG = c.get("CATALOG", {}).duplicate() if c is Dictionary and c.get("CATALOG") is Dictionary else {}
 	var pc = g.data("physics.consts", {}) if g else {}
 	MATERIALS = _merge(MATERIALS_D, pc.get("MATERIALS", {}) if pc is Dictionary else {})
 

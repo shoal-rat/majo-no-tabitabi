@@ -330,7 +330,7 @@ func check_ambience() -> void:
 	unstub("sky", sky, sky0)
 	if wx != null:
 		wx.enabled = true
-	var pl := fake("var pos := Vector3(0, 0, 0)\nvar yaw := 0.0\nvar dead := false\nvar on_broom := true\nvar speed := 20.0\nvar velocity := Vector3(20, 0, 0)")
+	var pl := fake("var pos := Vector3(0, 0, 0)\nvar yaw := 0.0\nvar dead := false\nvar hp := 100.0\nvar max_hp := 100.0\nvar mana := 100.0\nvar max_mana := 100.0\nvar on_broom := true\nvar speed := 20.0\nvar velocity := Vector3(20, 0, 0)")
 	var pl0 := stub("player", pl)
 	await until(func(): return float(_bed("broom").get("target", 0.0)) > 0.6, 3.0)
 	var broom: float = _bed("broom").get("target", 0.0)
@@ -404,7 +404,7 @@ func check_events() -> void:
 	g.world_root.add_child(cam)
 	cam.make_current()
 	await t.frames(2)
-	var pl := fake("var pos := Vector3(1, 0, 1)\nvar yaw := 0.0\nvar dead := false\nvar on_broom := false\nvar speed := 0.0\nvar state := 'idle'")
+	var pl := fake("var pos := Vector3(1, 0, 1)\nvar yaw := 0.0\nvar dead := false\nvar hp := 100.0\nvar max_hp := 100.0\nvar mana := 100.0\nvar max_mana := 100.0\nvar on_broom := false\nvar speed := 0.0\nvar state := 'idle'")
 	var pl0 := stub("player", pl)
 	g.emit("player:step", {"surface": "stone", "speed": 5.0})
 	t.ok(A.debug()["voices"].has("step_stone"), "player:step plays the surface's step")

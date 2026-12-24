@@ -412,10 +412,11 @@ delta and keeps the chain tips in world space, so in a long frame (a slow machin
 frame under the tips (boosting at 24 m/s and 20 fps: 1.2 m), and at full boost even a 1/60 s step drags a sleeve tip
 18 cm, through her thigh: the one-pass push-out leaves sleeve and hair joints in her thigh, hips or chest. So the
 skeleton's modifiers run by hand (MANUAL) from a `SpringStep` node after the animation (process priority 100): while
-she moves or turns, the frame is cut into steps of at most 1/120 s, 0.1 m of travel and 0.02 rad of turn (12 at
-most), the skeleton standing at the root transform interpolated from the last frame for one extra update per step but
-the last (the modifiers after the springs skipped: ~0.25 ms each for her). Standing still, hidden or walking at 120 Hz
-it is one update a frame as before; at 60 Hz the swing is within ~5 % of 120 Hz. Modifiers on the physics tick do
+somebody moves or turns, the frame is cut into steps of at most 1/120 s, 0.1 m of travel and 0.02 rad of turn, the
+skeleton standing at the root transform interpolated from the last frame for one extra update per step but the last
+(the modifiers after the springs skipped: ~0.25 ms each for her). At most 4 steps for her, 2 for anybody else, 1 beyond
+12 m from the camera, and none for people outside the picture, whose springs start again from where they hang
+(`_spring_share`). Standing still or walking at 120 Hz it is one update a frame. Modifiers on the physics tick do
 not help (every idle update still steps the springs, inertia only), nor does a clamped delta (the body's jump stays);
 `center_from` NODE / BONE would move the tips with her, but Godot 4.7 places the colliders with `S⁻¹·center·G`, wrong
 whenever she is turned.
@@ -423,7 +424,8 @@ whenever she is turned.
 **Cloth skinning** (`Actor._drape_long_cloth`, once per mesh, kept on it): garments the source rig weights to the
 hips alone (her long overcoat, its lining and hem band) are re-skinned onto the skirt chains by angle round the hips
 and by height, so they drape; skirts and coats already on the chains keep each vertex's share per chain but spread it
-along the chain by height (no hem hanging on the second bone above its joint, which swung the wrong way round it).
+along the chain by height (no hem hanging on the second bone above its joint, which swung the wrong way round it). The cast's coats,
+skirts and aprons hang on the same chains with the share their hips and thighs carried in the source (`cloth_folds.gd hangs`).
 The skirt / coat panels sit 9-30 cm out from these leg-hugging chains: what keeps the cloth clear is how the chains
 turn, not where the joints are.
 

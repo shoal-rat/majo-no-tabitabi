@@ -749,6 +749,7 @@ var _loose: Array[Quaternion] = []
 static var _thumb_rest := [Quaternion.from_euler(Vector3(0.1, 0.46, -0.085)),
 	Quaternion.from_euler(Vector3(0.09, 0.205, -0.13)), Quaternion.from_euler(Vector3(0.03, 0.15, -0.085))]
 const RELAXED := [Vector3(13, 18, 8), Vector3(18, 22, 12), Vector3(22, 28, 14), Vector3(29, 31, 17)]
+const TOGETHER := [0.100, 0.012, -0.072, -0.150]      # rad: index to little finger turned side to side until they lie together
 var speaking := false
 var _line := false
 var _accent_age := 1.0
@@ -952,7 +953,7 @@ func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb :
 			_loose.append(Quaternion.from_euler(Vector3(0.10, 0.11, -0.18)))
 		for f in 4:
 			for j in 3:
-				var fan := (float(f) - 1.2) * 0.042 if j == 0 else 0.0
+				var fan: float = TOGETHER[f] if j == 0 else 0.0
 				_loose.append(Quaternion.from_euler(Vector3(0.0, fan, -deg_to_rad(RELAXED[f][j]))))
 	var hb := _hbR if right else _hbL
 	for i in 15:
@@ -1104,7 +1105,7 @@ func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: flo
 	var side := clampf(cuff_r * 0.8, 0.04, 0.105)
 	var rest := Vector3(s * (0.154 + side), -0.029 - 0.007 * s, 0.063 + 0.012 * s + 0.008 * breath)
 	if motion:
-		rest = motion.resting_wrist(a - hip, right, breath, true) / scale_arm
+		rest = motion.resting_wrist(a - hip, right, breath) / scale_arm
 	var folded := Vector3(0.064 * s, 0.065 - 0.019 * s, 0.205 - 0.024 * s + 0.005 * breath)
 	var accent := Vector3(s * (0.164 + 0.04 * beat), 0.084 + 0.117 * beat, 0.201 + 0.058 * beat)
 	var offset := rest + (folded - rest) * shy + (accent - rest) * speak

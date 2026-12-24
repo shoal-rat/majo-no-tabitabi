@@ -36,6 +36,7 @@ var _cut: Array = []
 var _actor: Actor
 var _wind := Vector3.ZERO
 var _clock := 0.0
+var _wall := 0.0       # 1 on a wall, gone in and out over 0.2 s
 
 
 func bind(a: Actor, seat: SeatLift) -> bool:
@@ -78,11 +79,20 @@ func _process_modification_with_delta(dt: float) -> void:
 	var thigh := Quaternion(Vector3.DOWN, upper.normalized())
 	var shin := Quaternion(Vector3.DOWN, lower.normalized())
 	var bend := 1.0 - absf(thigh.dot(shin))
-	var split := clampf((absf(k.z - l.z) - 0.10) / 0.30, 0.0, 1.0)
+	var stride := 0.0
+	if _actor.pose and _actor.pose.motion:
+		_wall = move_toward(_wall, 1.0 if _actor.pose.climbing else 0.0, 5.0 * dt)
+		stride = smoothstep(0.65, 3.9, _actor.pose.motion.speed)
+	# On a wall one knee is up at her belt and the other leg hangs. The rows lie over the raised thigh as over a lap; each
+	# one also rolls with the higher knee and turns its long axis along the line between the two.
+	var wall := smoothstep(0.0, 1.0, _wall)
+	stride *= 1.0 - wall
+	var across := (k - l).normalized()
+	var split := clampf((absf(k.z - l.z) - 0.10) / 0.30, 0.0, 1.0) * (1.0 - wall)
 	var seated := maxf(0.0, (upper.normalized().z - 0.54) / 0.46) * (1.0 - split)
 	var fold := bend * (1.0 - split)
 	var extension := 0.062 * fold + 0.036 * seated - 0.027 * split
-	var drop := 0.013 + 0.23 * bend + 0.072 * split
+	var drop := (0.013 + 0.23 * bend) * (1.0 + 0.2 * wall) + 0.072 * split
 	var ease := 0.20 * wide + 0.10 * split + 0.180 * bend
 	# Keep the yoke still. Only the free hem lags behind a change of heading.
 	_clock = fmod(_clock + dt, TAU * 10.0)
@@ -90,9 +100,6 @@ func _process_modification_with_delta(dt: float) -> void:
 	breeze.y = 0.0
 	_wind = _wind.lerp((breeze * 0.005).limit_length(0.056), 1.0 - exp(-6.0 * dt))
 	var sway := _wind + Vector3(0.005 * sin(_clock * 2.2), 0.0, 0.003 * sin(_clock * 2.9))
-	var stride := 0.0
-	if _actor.pose and _actor.pose.motion:
-		stride = smoothstep(0.65, 3.9, _actor.pose.motion.speed)
 	var top_l := hips.basis * u
 	var top_r := hips.basis * v
 	var knee_l := hips.basis * k
@@ -106,7 +113,9 @@ func _process_modification_with_delta(dt: float) -> void:
 		var left := k.lerp(a, h) if h > 0.0 else u.lerp(k, t)
 		var right := l.lerp(b, h) if h > 0.0 else v.lerp(l, t)
 		var span := left - right
-		var tilt := thigh.slerp(shin, 0.30 * t * (1.0 - split) + (0.59 - 0.40 * split) * h)
+		var turn := 0.30 * t * (1.0 - split) + (0.59 - 0.40 * split) * h
+		turn = lerpf(turn, 0.30 * t + 0.30 * smoothstep(0.6, 1.0, t) + 0.40 * smoothstep(0.0, 0.3, h), wall)
+		var tilt := thigh.slerp(shin, turn)
 		# Tilt the opening through the moving calves. The rear heel comes out
 		# below the hem even when the trailing leg folds up into a sprint.
 		if split > 0.0:
@@ -115,11 +124,18 @@ func _process_modification_with_delta(dt: float) -> void:
 			if n.length_squared() > 0.0001:
 				tilt = Quaternion(Vector3.DOWN, n.normalized())
 		var q := Quaternion.IDENTITY.slerp(tilt, minf(1.0, t * (1.24 + split * 1.40) + 0.204 * seated * (1.0 - t)))
+		if wall > 0.001:
+			var down := q * Vector3.DOWN
+			var roll := lerpf(lerpf(0.2, 1.0, smoothstep(0.0, 0.3, t)), 0.3, smoothstep(0.0, 0.9, h))
+			q = q.slerp(Quaternion(Vector3.DOWN, (down - across * (roll * down.dot(across))).normalized()), wall)
+			var flat := q.inverse() * span
+			q *= Quaternion(Vector3.UP, atan2(-flat.z, flat.x) * 1.1 * wall * smoothstep(0.0, 0.45, t))
 		span = q.inverse() * span
 		var dx := absf(span.x) * 0.5
 		var dz := absf(span.z) * 0.5
 		var gather := sin(PI * (0.77 * t + 0.42 * h))
-		var sx := maxf(1.0, (dx + row.ease + split * 0.020) / row.rx) + gather * (0.30 * wide + 0.048 * split + 0.68 * fold)
+		var sx := maxf(1.0, (dx + row.ease + split * 0.020 + wall * 0.047) / row.rx)
+		sx += gather * ((0.30 * wide + 0.68 * fold) * (1.0 + 0.32 * wall) + 0.048 * split)
 		var unit := minf(0.81, dx / (row.rx * sx))
 		var depth: float = (dz + row.ease + split * 0.022 + gather * (0.076 * wide + 0.043 * split)) / sqrt(1.0 - unit * unit)
 		var sweep := 0.115 * fold * t * t
@@ -127,6 +143,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		var centre := 0.5 * (left + right) + sway * (h * h)
 		centre.z += row.offset * (1.0 - split * 0.8) + extension * t - gather * 0.034 * split - sweep * 0.52
 		centre.y -= 0.030 * seated * sin(PI * t) + h * drop + maxf(0.0, t - 0.56) * ease
+		centre.y += wall * lerpf(lerpf(0.052, 0.081, smoothstep(0.0, 0.3, t)), 0.0, smoothstep(0.0, 0.7, h))
 		if stride > 0.001:
 			# In a run one shin may be almost horizontal. Support each row
 			# against both full leg segments, even above a lifted heel. Taking
@@ -136,6 +153,8 @@ func _process_modification_with_delta(dt: float) -> void:
 			var near_z: float = -row.rz
 			var far_z: float = row.rz
 			var extra := 0.103 + 0.014 * h
+			var middle := (top_l.x + top_r.x) * 0.5
+			var wide_run := 0.0
 			for side in 2:
 				var top := top_l if side == 0 else top_r
 				var knee := knee_l if side == 0 else knee_r
@@ -150,14 +169,15 @@ func _process_modification_with_delta(dt: float) -> void:
 				var low := lerpf(high, foot.z, take)
 				near_z = minf(near_z, minf(high, low) - extra)
 				far_z = maxf(far_z, maxf(high, low) + extra)
+				wide_run = maxf(wide_run, absf(lerpf(lerpf(top.x, knee.x, f), foot.x, take) - middle))
 			near_z -= 0.033 * h
 			var mid := 0.5 * (far_z + near_z)
 			var depth_run: float = (far_z - near_z) * 0.5 * (1.0 + 0.22 * reach)
-			var run := Vector3((top_l.x + top_r.x) * 0.5, level, mid * reach)
+			var run := Vector3(middle, level, mid * reach)
 			run += sway * (0.25 * h)
 			centre = centre.lerp(inv.basis * run, stride)
 			q = q.slerp(inv.basis.orthonormalized().get_rotation_quaternion(), stride)
-			sx = lerpf(sx, 1.0 + 0.205 * reach, stride)
+			sx = lerpf(sx, maxf(1.0 + 0.205 * reach, (wide_run + 0.060) * reach / row.rx), stride)
 			sz = lerpf(sz, lerpf(1.0, depth_run / row.rz, reach), stride)
 		if _seat != null and _seat.w > 0.001:
 			var weight := smoothstep(0.06, 0.92, _seat.w)
