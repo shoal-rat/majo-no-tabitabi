@@ -15,6 +15,8 @@ const Pot := preload("res://ui/screens/pot.gd")
 const U := Vector3.UP
 const HOUR_SEC := 0.62         # s an hour takes to go by ..
 const LAPSE := Vector2(3.6, 7.5)      # .. and all of them at least and at most
+const EYE := Vector3(-1.25, 1.14, -4.45)      # the camera, in the fire's frame
+const LEFT := 0.245            # rad it looks to her side of the view
 
 var F
 var o: Dictionary
@@ -116,7 +118,7 @@ func _down() -> bool:
 		G.world_root.add_child(_mat)
 		_mat.global_transform = Transform3D(b, seat)
 	var spout: Vector3 = o.get("spout", o.pos + U * 0.7)
-	_steam = Steam.plumes([[spout, 1.0, 5]], Steam.material(0.85, Vector2(0.022, 0.13), 0.42, 0.22, 0.55), 7)
+	_steam = Steam.plumes([[spout, 1.0, 9]], Steam.material(0.95, Vector2(0.020, 0.15), 0.34, 0.30, 0.34), 7)
 	G.world_root.add_child(_steam)
 	cam.rig = _pose
 	if ui:
@@ -124,14 +126,14 @@ func _down() -> bool:
 	var land := Thoughts.land(o.pos)
 	var kind := Guest.pick(land, _night() > 0.4, rng)
 	if kind != "" and rng.randf() < 0.75:
-		guest = Guest.come(kind, o.pos, b)
+		guest = Guest.come(kind, o.pos, Basis(b.x * -_side, U, b.z))
 	return true
 
 
 ## Turned to the fire, a little out to the view.
 func _facing() -> float:
 	var to_fire := atan2(o.pos.x - seat.x, o.pos.z - seat.z)
-	return to_fire + angle_difference(to_fire, b.get_euler().y) * 0.35
+	return to_fire + angle_difference(to_fire, b.get_euler().y) * 0.2
 
 
 func _up() -> void:
@@ -170,14 +172,14 @@ func _choose() -> void:
 			seat = _at(Props.SEAT, 0.0)
 			if absf(seat.y - o.pos.y) > 0.5 or not W.fit(seat, 0.35, 1.3):
 				continue
-			for eye: Vector3 in [_at(Vector3(-2.15, 1.30, -4.35), 0.55), _at(Vector3(-1.9, 1.15, -3.3), 0.5)]:
+			for eye: Vector3 in [_at(EYE, 0.5), _at(EYE * Vector3(0.85, 1.0, 0.78), 0.5)]:
 				if not cam.dialogue_blocked(seat + U * 0.9, eye):
 					_look(eye)
 					return
 	b = Basis(U, yaw)
 	_side = 1.0
 	seat = _at(Props.SEAT, 0.0)
-	_look(_at(Vector3(-1.4, 1.5, -2.6), 0.5))
+	_look(_at(EYE * Vector3(0.6, 1.2, 0.6), 0.5))
 
 
 ## v in the fire's frame (x turned over when she sits on its other side), at least `low` above the ground; low 0: on it.
@@ -188,12 +190,19 @@ func _at(v: Vector3, low: float) -> Vector3:
 	return p
 
 
+## Beside her: she on the left, the fire in the middle, room for what she may choose on the right. While the hours go by lower
+## down and up at the sky.
 func _look(eye: Vector3) -> void:
 	_eye[0] = eye
-	_eye[1] = eye + b * Vector3(0.25 * _side, 0.0, -0.2)
-	_eye[1].y = maxf(W.height_at(_eye[1].x, _eye[1].z) + 0.45, eye.y - 0.45)
-	_aim[0] = o.pos + b * Vector3(0.10 * _side, 0.85, 1.6)
-	_aim[1] = _eye[1] + b * Vector3(0.10 * _side, 0.34, 1.0) * 10.0
+	_eye[1] = eye + b * Vector3(0.0, 0.0, -0.25)
+	_eye[1].y = maxf(W.height_at(_eye[1].x, _eye[1].z) + 0.42, eye.y - 0.34)
+	_aim[0] = eye + _way(LEFT, -0.085) * 10.0
+	_aim[1] = _eye[1] + _way(LEFT * 0.8, 0.155) * 10.0
+
+
+## Out over the fire, `left` rad to her side of it and `up` rad.
+func _way(left: float, up: float) -> Vector3:
+	return b * Vector3(sin(left) * _side * cos(up), sin(up), cos(left) * cos(up))
 
 
 ## The direction in which one sees furthest from p, the sun or the moon in it if that costs little.
@@ -228,7 +237,7 @@ func _pose(c: Camera3D, _dt: float) -> bool:
 	var drift := Vector3(0.05 * sin(_t * 0.23), 0.03 * sin(_t * 0.31), 0.0)
 	c.global_position = (_eye[0] as Vector3).lerp(_eye[1], k) + b * drift + b * Vector3(0.0, 0.0, 0.22 * (1.0 - exp(-_t * 0.08)))
 	c.look_at((_aim[0] as Vector3).lerp(_aim[1], k), U)
-	c.fov = lerpf(43.0, 58.0, k)
+	c.fov = lerpf(43.0, 60.0, k)
 	return true
 
 
@@ -279,7 +288,7 @@ func _hours(to: Callable, hours: float) -> void:
 	ui.push_modal(dial.modal)
 	_threads = Threads.new()
 	G.world_root.add_child(_threads)
-	_threads.visible = false
+	_threads.point(_way(0.02, 0.44))
 	_sky_to = 1.0
 	await _wait(0.5)
 	var t := 0.0
@@ -297,7 +306,7 @@ func _hours(to: Callable, hours: float) -> void:
 		turned += (k - was) * hours * TAU / 24.0
 		if guest and guest.there == false and x > 0.35:
 			guest.settle()
-		_threads.show_at(cam.cam.global_position, turned, _night() * (1.0 - _clouds()) * smoothstep(0.0, 0.12, x) * (1.0 - smoothstep(0.90, 1.0, x)) * 0.9)
+		_threads.show_at(cam.cam.global_position, turned, _night() * (1.0 - 0.6 * _clouds()) * smoothstep(0.0, 0.12, x) * (1.0 - smoothstep(0.90, 1.0, x)) * 0.9)
 	if alive and dial.skip and t < sec:
 		await ui.fade(1.0, 0.18)
 		to.call(1.0)

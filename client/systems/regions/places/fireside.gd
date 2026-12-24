@@ -13,6 +13,8 @@ const CLOTH := [Color("b8483e"), Color("d9902f"), Color("2f6f8f"), Color("6a8f3f
 const POT := [Color("b8483e"), Color("3f7391"), Color("d9a441"), Color("5e8a5b"), Color("efe2c6"), Color("7a5a86"), Color("c9713f"), Color("4d5b72")]
 const ALL := 8
 const PATCH := Vector3(-3.35, 0.0, 0.35)       # where the four plants stand, in the fire's frame
+const RACK := Vector3(3.15, 0.0, -2.35)        # the wood stands against the outside of the shelter's wall
+const RACK_YAW := 1.45
 const DAY := 1440.0
 const GIVES := 2                               # of them a day
 
@@ -59,7 +61,7 @@ func near() -> void:
 	Props.mat(k)
 	Props.put(k, 0, Transform3D(_b, foot))
 	k = part("rack", {"to": 170.0})
-	Props.rack(k, _to(Vector3(-2.75, 0, -1.55)), float(row.get("yaw", 0.0)) + 0.5)
+	Props.rack(k, _to(RACK), float(row.get("yaw", 0.0)) + RACK_YAW)
 	k = part("crop", {"to": 110.0})
 	for i in 4:
 		var p := _to(PATCH + Vector3(0.62 * sin(i * 2.1), 0, 0.55 * cos(i * 2.1)))
@@ -73,7 +75,7 @@ func near() -> void:
 	solid_box(Transform3D(_b, _to(Vector3(3.30, 0.17, 0))), Vector3(2.1, 0.36, 2.9))
 	var a := atan2(1.30, 2.0)
 	solid_box(Transform3D(_b * Basis(Vector3.BACK, -a), _to(Vector3(3.30, 1.50, 0))), Vector3(2.95, 0.12, 3.6))
-	solid_box(Transform3D(_b * Basis(U_, 0.5), _to(Vector3(-2.75, 0.55, -1.55))), Vector3(0.55, 1.1, 1.35))
+	solid_box(Transform3D(_b * Basis(U_, RACK_YAW), _to(RACK + U_ * 0.55)), Vector3(0.55, 1.1, 1.35))
 	solid_cylinder(foot - U_ * 0.1, 0.50, 0.42)
 
 

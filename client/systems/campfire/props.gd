@@ -1,13 +1,15 @@
 extends RefCounted
 ## What stands round a fire one can sit down at, drawn into any kit (systems/world/wonder_mesh.gd). Metres; the fire is the
-## origin, +z the view over it, +x the side of the shelter, y 0 the ground. put() sets what was drawn into the world.
+## origin, +z the view over it, +x (the left of the picture) the side of the shelter and of her mat, y 0 the ground. put()
+## sets what was drawn into the world.
 ## Learnt from the Finnish laavu beside the hiking paths (a shelter open to its fire, a rack of split wood that whoever used
 ## some fills again), the tripod kettles of herdsmen and the round rush mats of tea huts.
 
 const Kit := preload("res://systems/world/wonder_mesh.gd")
 const U := Vector3.UP
-const SEAT := Vector3(-0.95, 0.0, -1.30)      # where she sits, her face to the fire and the view
+const SEAT := Vector3(0.95, 0.0, -1.30)       # where she sits, her face to the fire and the view
 const SPOUT := Vector3(0.25, 0.70, 0.0)       # where the kettle steams
+const FOOT := Vector3(1.05, -0.05, 1.42)      # where the long pole of the wayside kettles stands
 const BRUSH := 28                             # ornament.gdshader: joinery under a brush
 const BRASS := 4
 const SILK := 1
@@ -87,22 +89,24 @@ static func tripod(k, tint: Color) -> void:
 	for i in 3:
 		var a := TAU * i / 3.0 + 0.62
 		var foot := Vector3(sin(a), 0, cos(a)) * 0.74 - U * 0.06
-		_log(k, foot, top + (top - foot).normalized() * 0.20 + Vector3(sin(a + 1.9), 0, cos(a + 1.9)) * 0.035, 0.022, WOOD[i], 6)
+		_log(k, foot, top + (top - foot).normalized() * 0.20 + Vector3(sin(a + 1.9), 0, cos(a + 1.9)) * 0.035, 0.022, WOOD[i].darkened(0.62), 6)
 	for j in 3:
 		k.hoop(top + U * (0.028 * j - 0.03), 0.052, 0.012, RUSH[1], Basis.IDENTITY, 9, 0)
 	k.cord(PackedVector3Array([top, U * 1.10, U * 0.82]), 0.008, IRON, BRASS, 4)
 	_kettle(k, U * 0.515, tint)
 
 
-## The same kettle on a long pole over a forked stick: at the wayside fires.
+## The same kettle on a long pole over a forked stick, from beyond the fire: at the waysides.
 static func crane(k, tint: Color) -> void:
-	k.cord(PackedVector3Array([Vector3(1.62, -0.05, -0.62), Vector3(0.95, 0.60, -0.34), Vector3(0.42, 1.03, -0.13), Vector3(-0.10, 1.30, 0.05)]), 0.030, WOOD[1], BRUSH, 6)
-	_log(k, Vector3(0.86, -0.08, -0.30), Vector3(0.84, 0.60, -0.30), 0.030, WOOD[0], 6)
-	k.cord(PackedVector3Array([Vector3(0.84, 0.56, -0.30), Vector3(0.80, 0.68, -0.40)]), 0.018, WOOD[0], BRUSH, 5)
-	for s in 2:
-		var a := TAU * s / 2.0 + 0.4
-		k.lathe(Vector3(1.62, -0.03, -0.62) + Vector3(sin(a), 0, cos(a)) * 0.13, PackedVector2Array([Vector2(0.12, 0.0), Vector2(0.13, 0.07), Vector2(0.06, 0.14), Vector2(0.002, 0.145)]), ROCK, 7)
-	k.cord(PackedVector3Array([Vector3(0.0, 1.265, 0.02), Vector3(0, 1.0, 0), Vector3(0, 0.82, 0)]), 0.008, IRON, BRASS, 4)
+	var way := (FOOT * Vector3(1, 0, 1)).normalized()
+	var at := func(r: float, y: float) -> Vector3: return way * r + U * y
+	k.cord(PackedVector3Array([FOOT, at.call(1.02, 0.62), at.call(0.44, 1.03), at.call(-0.12, 1.30)]), 0.030, WOOD[1].darkened(0.35), BRUSH, 6)
+	var over := way.cross(U)
+	_log(k, at.call(0.92, -0.08), at.call(0.90, 0.62), 0.030, WOOD[0].darkened(0.35), 6)
+	k.cord(PackedVector3Array([at.call(0.90, 0.58), at.call(0.88, 0.70) + over * 0.09]), 0.018, WOOD[0].darkened(0.35), BRUSH, 5)
+	for s in [-1.0, 1.0]:
+		k.lathe(FOOT + over * 0.13 * s + U * 0.02, PackedVector2Array([Vector2(0.12, 0.0), Vector2(0.13, 0.07), Vector2(0.06, 0.14), Vector2(0.002, 0.145)]), ROCK, 7)
+	k.cord(PackedVector3Array([Vector3(0.0, 1.265, 0.0), Vector3(0, 1.0, 0), Vector3(0, 0.82, 0)]), 0.008, IRON, BRASS, 4)
 	_kettle(k, U * 0.515, tint)
 
 

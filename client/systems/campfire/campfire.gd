@@ -208,6 +208,8 @@ func cup() -> bool:
 func _process(dt: float) -> void:
 	if G.mode != "play" and sitting.is_empty():
 		return
+	if _scene:
+		_scene.update(dt)
 	own.update(dt)
 	if _brew != "":
 		effects.update(dt)
