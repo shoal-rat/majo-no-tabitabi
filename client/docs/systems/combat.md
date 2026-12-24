@@ -401,7 +401,7 @@ All from the web (main 2.1.0); the test files check the ones marked ✓.
 - Streaming: foes beyond 62 m sleep; at most 24 active foes.
 - Camps ✓: the web's 23 rows plus the four of `data/camp_goals.json`; spawn within 88 m on foot / 120 m on the broom, rest past 150 m, respawn per row in play seconds; named
   elites +20 m / +30 m; camp elites 18 % over six affixes; roadside sprinkles seeded mulberry32(2207) — the same 42
-  spots and 5 shore spots as the web, within 0.05 m; guild camps 2/2/2/3 foes (1/1/1/2 on phones and the low tier).
+  spots and 5 shore spots as the web, within 0.05 m (the one 25 m from a wayside fire stays empty, `FIRE_CALM`); guild camps 2/2/2/3 foes (1/1/1/2 on phones and the low tier).
 - Trial 星尘试炼 ✓: 5 rounds in a 10 m ring (spawns 0.25 s apart, hp ×0.9 + 0.05·round, no drops), breathers
   3 s / 2.2 s with +20 % hp and +30 % mana, fail at 1 hp, out of the ring past 34 m; reward 80 / 40 / 20 stardust and
   a dango on the first clear; best time to 0.1 s.

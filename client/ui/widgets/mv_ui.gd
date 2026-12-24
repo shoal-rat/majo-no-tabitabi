@@ -440,6 +440,20 @@ static func button(parent: Node, text: String, icon_name := "", night := false, 
 	return b
 
 
+## The same button for a thumb: at least `least` large, with a rim that shows where to press.
+static func thumb(b: Btn, least: Vector2) -> void:
+	b.custom_minimum_size = b.size.max(least)
+	b.pad.x = (b.custom_minimum_size.x - b.lab.get_minimum_size().x) * 0.5
+	b.set_text(b.lab.text)
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(6)
+	sb.set_border_width_all(1)
+	sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.10)
+	sb.border_color = T.a(T.BRASS3, 0.6)
+	var rim := drawer(b, Rect2(Vector2.ZERO, b.size), func(ci: CanvasItem): ci.draw_style_box(sb, Rect2(Vector2.ZERO, b.size)))
+	rim.show_behind_parent = true
+
+
 ## A Control that calls `fn(ci)` to draw itself (one-off ornaments).
 class Draw extends Control:
 	var fn: Callable

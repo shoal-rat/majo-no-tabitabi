@@ -118,7 +118,9 @@ func _build(ui, f, colour: Callable) -> void:
 
 func _foot_button(foot: Control, key: String, call: Callable):
 	var b = U.button(foot, G.t(key), "", false, key.ends_with("cook"), 14)
-	b.custom_minimum_size = b.size if _ui.touch == null else b.size.max(THUMB_BTN)
+	b.custom_minimum_size = b.size
+	if _ui.touch != null:
+		U.thumb(b, THUMB_BTN)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.picked.connect(call)
 	b.hovered.connect(func(): b.set_sel(true))
