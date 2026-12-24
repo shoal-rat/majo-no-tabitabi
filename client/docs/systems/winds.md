@@ -87,6 +87,7 @@ On one breath from the top of a column, over whatever lies between:
 
 | Column | High places |
 |---|---|
+| `bay` | the meadow of the eastern floating isle (178 m over the sea) |
 | `organ` | the rim of the old quarry (41 m over its floor) |
 | `charcoal`, `fields_south` | the crown of the swing oak |
 | `lake` | the southern cairn, and a stray star 93 m up |

@@ -41,6 +41,7 @@ func run(t_) -> void:
 	await _day()
 	await _circle_broom()
 	await _circle_wings()
+	await _isle()
 	await _slope()
 	await _breaths()
 	await _cold_water()
@@ -217,6 +218,40 @@ func _circle_wings() -> void:
 	I.sim_up("jump")
 	I.sim_move(0, 0)
 	await ticks(4)
+
+
+## What she says at the top of the bay's column is true: the floating isle lies within one breath of her wings.
+func _isle() -> void:
+	fair(13.0)
+	var s = spot("bay")
+	var isle := Vector3(1108, 178, -924)
+	var yaw := atan2(isle.x - s.at.x, isle.z - s.at.z)
+	var from: Vector3 = s.at + Vector3(sin(yaw), 0, cos(yaw)) * s.r
+	from.y = s.at.y + s.h * Air.TOP
+	if P.on_broom:
+		P.broom.dismount("dive")
+	put(isle + Vector3(0, 6, 0), yaw)
+	await W.settle(isle)
+	put(from, yaw)
+	P.set_state("air")
+	P.stam.value = P.stam.max
+	I.sim_move(0, 1)
+	await ticks(20)
+	I.sim_down("jump")
+	var n := 0
+	while P.state != "ground" and P.pos.y > isle.y - 15.0 and n < 60 * 30:
+		var to: Vector3 = isle - P.pos
+		if Vector2(to.x, to.z).length() < 9.0:          # over the meadow she folds them
+			I.sim_up("jump")
+			I.sim_move(0, 0)
+		else:
+			g.sys("camera").yaw = atan2(to.x, to.z) + PI
+		await t.physics_frame
+		n += 1
+	I.sim_up("jump")
+	I.sim_move(0, 0)
+	print("SAY isle: ", snappedf(n / 60.0, 0.1), " s of gliding, ", P.state, " at ", P.pos.snapped(Vector3.ONE * 0.1), ", breath left ", roundi(P.stam.value))
+	t.ok(P.state == "ground" and absf(P.pos.y - isle.y) < 9.0, "from the top of the bay's column she lands on the floating isle (%s, %s)" % [P.state, P.pos.snapped(Vector3.ONE)])
 
 
 ## The breeze against the wall of the Long Edge holds her wings up.
