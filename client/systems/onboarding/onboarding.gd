@@ -319,6 +319,9 @@ static func _flight_paused(id: String) -> bool:
 	if id not in FLIGHT_LESSONS:
 		return false
 	var p = P()
+	# a word about steering the broom goes when she gets off it
+	if p != null and not p.on_broom and id in ["broom_climb", "boost", "empty", "dive"]:
+		return true
 	var bells = G.sys("windbells")
 	return p != null and (p.wind_landing or (bells != null and bells.locked_at(p.pos) >= 0))
 
