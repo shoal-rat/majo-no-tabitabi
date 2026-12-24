@@ -255,9 +255,9 @@
 		{
 			"id": "organ_shore",
 			"note": "sea turf over black columns: thrift",
-			"ground": "#2c766e",
-			"second": "#5a9e7c",
-			"tip": "#80c0a4",
+			"ground": "#357a56",
+			"second": "#6c9e60",
+			"tip": "#94c284",
 			"rock": "#3e4048",
 			"share": 0.3,
 			"grass": { "height": 0.6, "density": 0.9, "droop": 0.6, "dry": 0.06, "clover": 0, "bare": 0.06, "stones": 0.14 },

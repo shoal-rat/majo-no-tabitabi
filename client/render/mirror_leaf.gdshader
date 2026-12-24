@@ -41,8 +41,8 @@ void fragment() {
 	vec4 tx = texture(atlas, UV);
 	float night = clamp(mv_sky.x, 0.0, 1.0);
 	float p = clamp(v_data.x * 0.78 + (tx.r - 0.55) * 0.55, 0.0, 1.0);
-	vec3 c = mix(vec3(0.045, 0.190, 0.075), vec3(0.420, 0.620, 0.090), smoothstep(0.12, 0.88, p));
-	c = mix(c, vec3(0.680, 0.660, 0.130), 0.45 * smoothstep(0.72, 1.0, v_data.y));
+	vec3 c = mix(vec3(0.050, 0.200, 0.140), vec3(0.440, 0.660, 0.330), smoothstep(0.12, 0.88, p));      // (a silver tree's leaves: cool, their backs nearly white)
+	c = mix(c, vec3(0.760, 0.860, 0.700), 0.45 * smoothstep(0.72, 1.0, v_data.y));
 	vec3 petal = mix(vec3(0.62, 0.50, 0.70), vec3(1.02, 0.93, 0.90), smoothstep(0.15, 0.75, p));
 	c = mix(c, mix(vec3(0.70, 0.46, 0.12), petal, tx.g), v_data.z);
 	c *= 0.60 + 0.78 * tx.r;

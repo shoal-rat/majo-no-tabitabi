@@ -147,17 +147,20 @@ vec3 tr_vor(vec2 p, float jit) {
 	return vec3(sqrt(f1), sqrt(f2), tr_h21(id + 7.7));
 }
 // Clay the rain has run over and the sun has dried (the painted downs), within a few dozen steps. q: metres along the face
-// and up it, steep: 1 on a wall. Small rills between the great ones, and a skin burst into plates, long ones where it stands,
-// round ones where it lies. x: how light, yz: how a plate leans along and up
+// and up it, steep: 1 on a wall. Small rills between the great ones, and here and there a skin burst into plates.
+// x: how light, yz: how a plate leans along and up. (Its scales are fixed: one that followed the slope would tear the noise
+// to threads this far from the map's middle.)
 vec3 tr_crust(vec2 q, float steep, float aa) {
-	vec4 a = textureLod(look_noise, q / vec2(4.3, mix(4.3, 41.0, steep)), log2(max(aa * 60.0, 1.0)));
+	vec4 a = textureLod(look_noise, q / vec2(4.3, 41.0), log2(max(aa * 60.0, 1.0))), b = textureLod(look_noise, q / 6.7, log2(max(aa * 38.0, 1.0)));
 	float runs = steep * (1.0 - smoothstep(0.05, 0.18, aa)), fine = 1.0 - smoothstep(0.010, 0.034, aa);
 	vec3 o = vec3(1.0 - 0.24 * runs * smoothstep(0.10, 0.0, abs(a.g - 0.48)) + 0.22 * runs * (a.a - 0.5), (a.r - 0.5) * 0.45 * runs, 0.0);
-	if (fine > 0.01) {
-		vec3 v = tr_vor(q * mix(vec2(3.3), vec2(3.9, 1.55), steep) + 0.8 * (a.rb - 0.5), 0.92);
-		float burst = fine * mix(0.35, 1.0, smoothstep(0.40, 0.60, a.b)), w = 0.03 + 3.4 * aa;
-		o.x *= (1.0 - 0.36 * burst * (1.0 - smoothstep(0.3 * w, w + 0.05, v.y - v.x))) * (1.0 + 0.13 * burst * (v.z - 0.5));
-		o.yz += (vec2(v.z, fract(v.z * 7.3)) - 0.5) * 0.34 * burst;
+	o.x *= 1.0 + 0.16 * (b.r - 0.5);
+	float burst = fine * smoothstep(0.50, 0.62, b.b);
+	if (burst > 0.01) {
+		vec3 v = tr_vor(q * vec2(3.7, 2.2) + 0.9 * (b.ra - 0.5), 0.92);
+		float w = 0.02 + 3.0 * aa;
+		o.x *= (1.0 - 0.26 * burst * (1.0 - smoothstep(0.3 * w, w + 0.04, v.y - v.x))) * (1.0 + 0.12 * burst * (v.z - 0.5));
+		o.yz += (vec2(v.z, fract(v.z * 7.3)) - 0.5) * 0.30 * burst;
 	}
 	return o;
 }

@@ -606,6 +606,29 @@ static func _ball(level: int) -> Array:
 	return _balls[level]
 
 
+## A slab laid for a step, hewn with few strokes: straight in front, blunt at both ends, its upper edge worn round by feet.
+static func tread(k, half: Vector3, col: Color, seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var rings := [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	for q: Vector2 in [Vector2(-1.0, -0.62), Vector2(-0.88, -1.0), Vector2(-0.32, -0.93), Vector2(0.30, -1.0), Vector2(0.91, -0.92), Vector2(1.0, -0.40),
+			Vector2(0.96, 0.60), Vector2(0.84, 1.0), Vector2(0.24, 0.94), Vector2(-0.40, 1.0), Vector2(-0.93, 0.90), Vector2(-0.98, 0.25)]:
+		var r := Vector3(q.x * half.x, 0, q.y * half.z) * rng.randf_range(0.95, 1.05)
+		rings[0].append(r * 1.03 + U * -half.y)
+		rings[1].append(r + U * half.y * rng.randf_range(0.42, 0.62))
+		rings[2].append(r * Vector3(0.955, 1.0, 0.87) + U * half.y * rng.randf_range(0.88, 1.0))
+	var many: int = rings[0].size()
+	for i in many:
+		var j := (i + 1) % many
+		var shade := rng.randf_range(0.94, 1.06)
+		k.face(rings[0][j], rings[0][i], rings[1][i], rings[1][j], (col * shade).darkened(0.20), WORN)
+		k.face(rings[1][j], rings[1][i], rings[2][i], rings[2][j], (col * shade).lightened(0.07), WORN)
+		var f: int = k._p.size()
+		for v: Vector3 in [U * half.y * 0.93, rings[2][i], rings[2][j]]:
+			k.point(v, U, col.lightened(0.02), WORN, 0.0)
+		k._tri.append_array(PackedInt32Array([f, f + 1, f + 2]))
+
+
 ## A boulder: a ball cut by a dozen planes, flat worn faces with crisp edges. half: its half axes. Below the height `wet`
 ## it is dark, with weed on it. Returns its triangles in world space, for a solid.
 static func crag(k, at: Vector3, half: Vector3, yaw: float, col: Color, seed: int, wet := -1000.0, fine := 2) -> PackedVector3Array:

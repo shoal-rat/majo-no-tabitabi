@@ -356,18 +356,20 @@ func _fall(b, q: Array, n: int) -> void:
 			var u := ((i + 0.5) / many if not before else (i - many + 0.5) / (many / 2)) * 2.0 - 1.0 + rng.randf_range(-0.6, 0.6) / many
 			var ends := absf(u) > rng.randf_range(0.45, 0.95) or before and rng.randf() < 0.6      # it hangs, or runs on to the next ledge
 			var to := lerpf(y0, y1, rng.randf_range(0.38, 0.93)) if ends else y1 - 2.0
-			_string(b, rng, line, u, y0 + rng.randf_range(0.0, 3.0) + (5.0 if j else 0.0), to, thick * rng.randf_range(0.75, 1.3), 0.45 * j + (0.9 * thick if before else 0.0), ends, open)
+			_string(b, rng, line, u, y0 + rng.randf_range(0.0, 3.0 + 4.0 * j) + (4.0 if j else 0.0), to, thick * rng.randf_range(0.75, 1.3), 0.45 * j + (0.9 * thick if before else 0.0), ends, open)
 		if j == tiers - 1:
 			break
 		for i in 9 + 4 * j:                                # the curtain on the ledge: free in the air, longest in the middle
 			var u := ((i + rng.randf_range(0.2, 0.8)) / (9.0 + 4.0 * j)) * 2.0 - 1.0
 			var c := _course(line, y1)
-			var x := c.x + u * (c.y * 1.25 + 1.5)
-			var long := (6.0 + 5.0 * j) * rng.randf_range(0.7, 2.0) * (1.25 - 0.7 * absf(u))
-			var r := thick * rng.randf_range(0.45, 0.8)
-			var z := _rock_at(x, y1) - 0.45 * j - long / 6.5
-			b.pipe(PackedVector3Array([Vector3(x, y1 + 5.0, _rock_at(x, y1 + 5.0) + r), Vector3(x, y1 + 2.5, z), Vector3(x, y1 - long * 0.2, z), Vector3(x + 0.1 * r, y1 - long * 0.6, z), Vector3(x, y1 - long, z)]),
-				PackedFloat32Array([r * 0.9, r * 1.25, r, r * 0.55, 0.05]), Vector3(0, 0, -1), rng.randf(), open + 0.03)
+			var x := c.x + u * (c.y * 1.15 + 1.0)
+			var y := y1 + (3.0 + 2.2 * j) * (0.8 * sin(u * 2.1 + n * 2.0 + j) + 0.5 * sin(u * 5.3 + j * 1.7)) + rng.randf_range(-1.0, 1.0)
+			var long := (5.0 + 4.5 * j) * rng.randf_range(0.5, 2.2) * (1.25 - 0.7 * absf(u))
+			var r := thick * rng.randf_range(0.40, 0.85)
+			var z := _rock_at(x, y) - 0.45 * j - long / 6.5
+			var top := y + rng.randf_range(3.0, 9.0)
+			b.pipe(PackedVector3Array([Vector3(x, top, _rock_at(x, top) + 0.3 * r), Vector3(x, y + 1.5, lerpf(z, _rock_at(x, y + 1.5), 0.35)), Vector3(x, y - long * 0.2, z), Vector3(x + 0.1 * r, y - long * 0.6, z), Vector3(x, y - long, z)]),
+				PackedFloat32Array([r * 0.18, r * 1.05, r, r * 0.55, 0.05]), Vector3(0, 0, -1), rng.randf(), open + 0.03)
 	for i in 17:
 		var u := (i + rng.randf_range(0.2, 0.8)) / 17.0 * 2.0 - 1.0
 		var x: float = last[1] + u * last[2] * 1.15
@@ -398,7 +400,7 @@ func _string(b, rng: RandomNumberGenerator, line: Array, u: float, from: float, 
 		var t := float(r) / (RINGS - 1)
 		var y := lerpf(from, to, t)
 		var c := _course(line, y)
-		var x := c.x + u * c.y + 0.22 * thick * sin(y * 0.11 + own)
+		var x := c.x + (u + 0.10 * sin(y * 0.034 + c.x)) * c.y * (1.0 + 0.14 * sin(y * 0.051 + c.x)) + 0.22 * thick * sin(y * 0.11 + own)
 		path.append(Vector3(x, y, _rock_at(x, y) - out - thick * 0.2 + (thick * 1.9 if r == 0 else 0.0)))
 		radii.append(thick * (0.35 if r == 0 else 1.0 - 0.95 * smoothstep(0.30, 1.0, t) if ends else lerpf(0.85, 1.35, t * t)) * (1.0 + 0.14 * sin(y * 0.27 + own)))
 	for r in range(2, RINGS - 1):                          # (over the rock's hollows, not into them)

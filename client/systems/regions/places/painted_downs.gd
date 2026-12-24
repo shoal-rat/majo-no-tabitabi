@@ -225,6 +225,8 @@ func _fallen() -> void:
 				for e in 1 + int(clampf(many * 2.2, 0.0, 4.0)) if many > -0.5 else 0:
 					var size := 0.16 + 0.95 * pow(rng.randf(), 3.0)
 					var p := foot + out * s * rng.randf_range(-1.1 + size, 0.7) + (b - a).normalized() * rng.randf_range(-0.6, 0.6)
+					if absf(ground(p.x + 0.5, p.y) - ground(p.x - 0.5, p.y)) + absf(ground(p.x, p.y + 0.5) - ground(p.x, p.y - 0.5)) > 0.85:
+						continue                                       # (nothing stays lying on the wall itself)
 					var lean := Vector3(-out.x * s * 0.30, 1.0, -out.y * s * 0.30).normalized()
 					var turn := Basis(Quaternion(U_, lean)) * Basis(U_, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35))
 					heaps[e % 2].append_array(row_of(Transform3D(turn.scaled(Vector3(size, size * rng.randf_range(0.8, 1.2), size)), on_ground(p.x, p.y, -0.06 * size))))

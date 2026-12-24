@@ -123,7 +123,16 @@ void fragment() {
 	// old snow on what looks up
 	float firn = clamp(COLOR.g * smoothstep(0.10, 0.55, up + 0.42 * (a.r - 0.5) + 0.20 * (big.b - 0.5)) * 1.25, 0.0, 1.0) * (1.0 - clear);
 	float blown = texture(look_noise, vec2(dot(v_p.xz, vec2(0.8645, 0.5026)) / 31.0, dot(v_p.xz, vec2(-0.5026, 0.8645)) / 6.5)).g;
-	firn = mix(firn, smoothstep(0.62, 0.80, COLOR.g * 0.62 + blown * 0.55) * step(0.5, up), still);
+	if (still > 0.0) {                               // the tongues of snow on a frozen cove end in feathered edges; the ice between them is cracked and scratched
+		float lies = COLOR.g * 0.62 + blown * 0.55 + (0.14 * (a.g - 0.5) + 0.07 * (g.b - 0.5) * near_) * mid_;
+		firn = mix(firn, smoothstep(0.685, 0.725 + 0.4 * px, lies) * step(0.5, up), still);
+		vec2 q = v_p.xz + 0.6 * (a.rg - 0.5);
+		float parted = textureLod(look_noise, q / 19.0, log2(max(px * 256.0 / 19.0, 1.0))).r, e = 0.0035 + 0.03 * px;
+		float crack = (1.0 - smoothstep(e, 2.6 * e, abs(parted - 0.47))) * smoothstep(0.40, 0.58, big.b) * (1.0 - smoothstep(0.10, 0.45, px));
+		float scratch = smoothstep(0.64, 0.74, textureLod(look_noise, vec2(dot(q, vec2(0.62, 0.78)) / 9.0, dot(q, vec2(-0.78, 0.62)) / 0.55), log2(max(px * 256.0 / 0.55, 1.0))).g) * near_;
+		c = mix(c, vec3(0.86, 0.95, 0.99), max(crack * 0.75, scratch * 0.28) * still);
+		c *= 1.0 - 0.20 * still * (1.0 - smoothstep(0.02, 0.14, abs(lies - 0.66))) * mid_;      // (a shade along the drifts)
+	}
 	c = mix(c, mix(vec3(0.76, 0.85, 0.93), vec3(0.89, 0.93, 0.96), a.g), firn);
 	float ash = abs(fract((level + 0.35 * v_wp.x) / 13.0 + COLOR.a) - 0.5);
 	c = mix(c, c * vec3(0.50, 0.55, 0.62), (1.0 - smoothstep(0.010, 0.030 + px * 0.1, ash)) * step(0.70, fract(COLOR.a * 17.0)) * (1.0 - clear) * (1.0 - still) * (1.0 - flute) * mid_ * 0.45);

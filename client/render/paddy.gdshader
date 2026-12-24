@@ -186,8 +186,8 @@ void fragment() {
 		float grass = 1.0 - smoothstep(hang - 0.06 - px, hang + 0.06 + px, lip);
 		float blade = texture(look_noise, vec2(along * 2.6, lip * 0.35)).b;
 		// (light on the lip, deep and cool where it hangs in its own shade; its tussocks lie over one another)
-		float tuss = texture(look_noise, vec2(along * 0.61, lip * 0.42 + UV2.x * 0.13)).r;
-		vec3 turf = turf_at(wp.xz, UV2.x) * mix(vec3(0.46, 0.60, 0.68), vec3(1.34, 1.20, 0.92), clamp(1.06 - lip / 0.95 + (blade - 0.5) * 0.9 * show + (tuss - 0.5) * 1.3, 0.0, 1.0));
+		float tuss = texture(look_noise, vec2(along * 0.37, lip * 0.30 + UV2.x * 0.13)).r + 0.35 * (texture(look_noise, vec2(along * 1.3, lip * 0.55)).g - 0.5);
+		vec3 turf = turf_at(wp.xz, UV2.x) * mix(vec3(0.46, 0.60, 0.68), vec3(1.24, 1.12, 0.88), clamp(1.02 - lip / 0.95 + (blade - 0.5) * 0.9 * show + 0.55 * (smoothstep(0.40, 0.60, tuss) - 0.5), 0.0, 1.0));
 		col = mix(col * (1.0 - 0.28 * smoothstep(hang + 0.45, hang, lip)), turf, grass);
 		float bloom = texture(look_noise, vec2(along * 0.031, UV2.x * 0.59 + 0.2)).g;
 		// five petals round a yellow eye, no two alike in place, size and turn
