@@ -163,9 +163,10 @@ void vertex() {
 	if (face_part > 0) {
 		vec3 q = face_shape(face_smile(pb, face_part, UV, shape_smile, face_mood.x), face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, shape_grow, face_mood.x);
 		if (face_part == 5) {
-			// a lash or a brow has no strand to follow: x 0 at the skin .. 1 at the free edge, y which line
-			v_strand = vec3(face_ink_part(pb, UV), 0.0);
-			q += face_ink_shape(pb, UV, v_strand.xy, lash_k, brow_k) - pb;
+			// a lash or a brow has no strand to follow: y which line it is; x, z what the upper lash is painted with (face_lash)
+			vec2 line = face_ink_part(pb, UV), drawn;
+			q += face_ink_shape(pb, UV, line, lash_k, brow_k, drawn) - pb;
+			v_strand = vec3(drawn.x, line.y, drawn.y);
 		}
 		q = (q - pb) / dot(head_x.xyz, head_x.xyz);   // a head may be smaller than its body (actors/faces.gd)
 		VERTEX += head_x.xyz * q.x + head_y.xyz * q.y + head_z.xyz * q.z;
@@ -266,7 +267,19 @@ void fragment() {
 		if (face_part == 1) c.rgb = face_skin(texture(face_lines, UV), UV, v_obj + head_c, mv_linear_input(skin_col) * mv_colour_sample(albedo).rgb, mv_linear_input(brow_col), v_face_key, face_k, face_more, shape_grow.w, face_mood, far);
 		else if (face_part == 2) c.rgb = face_white(v_obj + head_c);
 		else if (face_part == 3) c.rgb = face_iris(UV, v_obj.x < 0.0 ? -1.0 : 1.0, v_face_key, mv_linear_input(iris_deep), mv_linear_input(iris_clear), mv_linear_input(iris_pool), face_more, (v_obj.x < 0.0 ? face_mood.y : face_mood.z) - 0.19 * face_mood.w, far, iris_light);
-		else if (face_part == 5) c.rgb = face_ink(v_strand.xy, mv_linear_input(lash_col), mv_linear_input(brow_col));
+		else if (face_part == 5) {
+			c.rgb = face_ink(v_strand.y, v_strand.z, mv_linear_input(lash_col), mv_linear_input(brow_col));
+			float edge = v_strand.y < 0.5 ? face_lash(UV.x, v_strand.xz, lash_k) : -1.0;   // mm, < 0 ink
+#ifdef MV_COVERAGE
+			// the engine's edge filter makes one soft pixel of it: (alpha - 0.35 - 0.5) / fwidth(alpha) + 0.5
+			ALPHA = clamp(0.85 - 0.1 * edge, 0.0, 1.0);
+			ALPHA_SCISSOR_THRESHOLD = 0.35;
+			ALPHA_ANTIALIASING_EDGE = 0.5;
+			ALPHA_TEXTURE_COORDINATE = UV * 0.001;
+#else
+			if (edge > 0.0) discard;
+#endif
+		}
 		if (face_part == 2 || face_part == 3) {
 			// between closed lids there is ink, not a thread of white
 			float shut = face_shut(v_obj.x, face_mood);
@@ -295,7 +308,11 @@ void fragment() {
 	float aw = max(fwidth(v_ao) * 0.75, 0.015);
 	v_crease = has_ao ? smoothstep(CREASE - aw, CREASE + aw, v_ao) : 1.0;
 	v_paint = 1.0;
-	if (kind == 2 && cel_q.w > 0.5) v_paint = face_key_mask(v_obj, v_face_key);
+	if (kind == 2 && cel_q.w > 0.5) {
+		// under a man's broad chin the shade runs in a bow, not to a point
+		float broad = shape_grow.y * shape_grow.w * smoothstep(0.0, 0.034, abs(v_obj.x));
+		v_paint = face_key_mask(v_obj + vec3(0.0, 0.0095 * broad, 0.0), v_face_key);
+	}
 	v_lift = vec4(1.0, 1.0, 1.0, 0.0);
 	// hair: the painterly grain (vertical-stretched noise in the head's frame) doubles as the lock-by-lock shift
 	v_own.y = kind == 3 ? clamp(v_grain * 1.6 + 0.5, 0.0, 1.0) : 0.5;
@@ -333,7 +350,7 @@ void fragment() {
 	if (kind == 4) {
 		// eyes stay bright and glossy: a little self light; highlights twinkle softly (never go dark)
 		e += c.rgb * cel_q.w;
-		if (face_part == 3) e += (c.rgb * (0.16 + 0.24 * iris_light.y) + vec3(0.62, 0.62, 0.64) * iris_light.x) * (1.0 - 0.62 * mv_sky.x);
+		if (face_part == 3) e += (c.rgb * (0.16 + 0.24 * iris_light.y) + vec3(0.62, 0.62, 0.64) * iris_light.x) * mix(0.50, 0.38, mv_sky.x);   // in the dark it stays an eye, not a lamp
 		if (cel_q.w <= 0.16) e += vec3(0.225, 0.234, 0.265) * c.rgb * (1.0 - 0.71 * mv_sky.x);
 		if (cel_q.w > 0.3) e += c.rgb * (0.55 + 0.12 * sin(TIME * 3.1 + v_obj.x * 40.0));
 	}

@@ -99,6 +99,8 @@ static func _dress(m: ShaderMaterial, who: String, r: Dictionary) -> ShaderMater
 		return _worn[key]
 	var out := bare.duplicate() as ShaderMaterial
 	out.set_meta(&"bare", bare)
+	if part == 5:
+		out.shader = Look._cel_strands()   # its lashes are painted on a ribbon and cut out like the locks of the hair
 	paint(out, part, r)
 	if out.next_pass is ShaderMaterial:
 		var ink := out.next_pass.duplicate() as ShaderMaterial
