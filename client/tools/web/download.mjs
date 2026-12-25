@@ -1,4 +1,5 @@
 import {t} from './text.mjs';
+import {connect, load} from './line.mjs';
 // The transfer unit is one immutable piece. Nothing reaches persistent storage before
 // validation. Cache API failures (quota, private browsing) never block play.
 export const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
@@ -7,57 +8,6 @@ export const digest = async bytes => Array.from(new Uint8Array(await crypto.subt
 async function checked(data, key, length) {
     if (data.byteLength !== length || await digest(data) !== key) throw Error(t('mismatch'));
     return data;
-}
-
-async function request(url, key, length, signal, stall, progress, retry) {
-    const abort = new AbortController();
-    const cancel = () => abort.abort(signal.reason);
-    signal.addEventListener('abort', cancel, {once: true});
-    let timer;
-    const reset = () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => abort.abort(Error(t('stall'))), stall);
-    };
-    reset();
-    try {
-        const response = await fetch(url, {signal: abort.signal, cache: retry ? 'reload' : 'default'});
-        if (!response.ok) {
-            const error = Error('HTTP ' + response.status);
-            error.permanent = [401, 403, 404, 410].includes(response.status);
-            throw error;
-        }
-        const data = new Uint8Array(length);
-        const stream = response.body.getReader();
-        let at = 0;
-        for (;;) {
-            const {done, value} = await stream.read();
-            if (done) break;
-            if (!value.byteLength) continue;
-            if (value.byteLength > length - at) {
-                await stream.cancel();
-                throw Error(t('invalidSize'));
-            }
-            data.set(value, at);
-            at += value.byteLength;
-            progress(at);
-            reset();
-        }
-        return await checked(data.subarray(0, at), key, length);
-    } finally {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', cancel);
-    }
-}
-
-function wait(ms, signal) {
-    return new Promise((resolve, reject) => {
-        const done = () => { clearTimeout(timer); reject(signal.reason); };
-        const timer = setTimeout(() => {
-            signal.removeEventListener('abort', done);
-            resolve();
-        }, ms);
-        signal.addEventListener('abort', done, {once: true});
-    });
 }
 
 // Some WebViews leave CacheStorage promises pending without rejecting. Disable a
@@ -118,7 +68,7 @@ export function copyRanges(target, source, runs) {
 }
 
 export async function assemble(spec, {base, cache, signal, report = () => {}, slots = 4,
-    tries = 4, stall = 18000, backoff = 1000, cacheTimeout = 5000}) {
+    tries, quiet, backoff, cacheTimeout = 5000, line = connect(slots, {tries, quiet, backoff})}) {
     const runs = layout(spec);
     const target = new Uint8Array(spec.bytes);
     let next = 0;
@@ -144,16 +94,10 @@ export async function assemble(spec, {base, cache, signal, report = () => {}, sl
                 }
             }
             const hit = !!data;
-            for (let n = 0; !data; n++) {
-                stop.signal.throwIfAborted();
-                try {
-                    data = await request(url, key, size, stop.signal, stall, at => report(id, at, 'fetch'), n > 0);
-                } catch (error) {
-                    if (error.permanent || n + 1 >= tries || stop.signal.aborted) throw error;
-                    report(id, 0, 'retry', n + 1);
-                    await wait(Math.min(15000, backoff * 2 ** n), stop.signal);
-                }
-            }
+            data ??= await load(url, new Uint8Array(size), line, stop.signal, {
+                check: bytes => checked(bytes, key, size),
+                report: (at, state, turn) => report(id, at, state, turn),
+            }).catch(error => { throw error.wrong ? Error(t('invalidSize')) : error; });
             stop.signal.throwIfAborted();
             let bytes = data;
             if (size !== raw) {
@@ -170,7 +114,7 @@ export async function assemble(spec, {base, cache, signal, report = () => {}, sl
         }
     }
     try {
-        await Promise.all(Array.from({length: Math.min(slots, spec.parts.length)}, one));
+        await Promise.all(Array.from({length: Math.min(line.workers, spec.parts.length)}, one));
         stop.signal.throwIfAborted();
         return target;
     } catch (error) {

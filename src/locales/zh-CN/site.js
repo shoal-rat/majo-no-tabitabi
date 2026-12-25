@@ -8,6 +8,7 @@ export default {
   choose: '选择客户端', close: '关闭',
   preparing: '正在检查可复用的文件…', cached: '已复用', verify: '正在校验文件',
   pause: '暂停', resume: '继续下载', paused: '下载已暂停。',
+  waiting: '连接不稳定，正在接着下载',
   failed: '下载中断或校验失败，请继续下载。',
   done: '校验通过，已请求保存', saveAgain: '再次保存', progress: '下载进度',
   backup: '已改用备用线路，请在浏览器中查看下载进度。',

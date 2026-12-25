@@ -12,12 +12,24 @@ const release = JSON.parse(fs.readFileSync(path.join(site, 'release.json'), 'utf
 const android = JSON.parse(fs.readFileSync(path.join(site, 'android.json'), 'utf8'));
 const apk = 'majo-android-arm64.apk';
 const repo = 'https://github.com/shoal-rat/majo-no-tabitabi/releases';
-const assets = ['entry.css', 'sea.webp', 'sea-flight.mp4', 'transfer.mjs'];
+const assets = ['entry.css', 'sea.webp', 'sea-flight.mp4'];
+const line = '../client/tools/web/line.mjs';
 const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 registerLocale('zh-CN', 'site', strings);
 
 function size(bytes) {
   return Math.ceil(bytes / 1048576) + ' MiB';
+}
+
+// The installer download follows the browser edition's rules for bad lines. Its import points
+// into the source tree and gets the published address here, with a version like all the others.
+export function scripts() {
+  const transfer = fs.readFileSync(path.join(site, 'transfer.mjs'), 'utf8');
+  if (!transfer.includes(line)) throw Error('Missing import of the connection rules');
+  return new Map([
+    ['line.mjs', fs.readFileSync(path.join(site, line), 'utf8')],
+    ['transfer.mjs', transfer.replace(line, './line.mjs?v=' + digest(path.join(site, line)).slice(0, 16))],
+  ]);
 }
 
 export function checkAndroid(meta) {
@@ -45,7 +57,7 @@ export function entry(pack, dir) {
   const data = {
     release: repo + '/tag/' + tag,
     styleId: digest(path.join(site, 'entry.css')).slice(0, 16),
-    scriptId: digest(path.join(site, 'transfer.mjs')).slice(0, 16),
+    scriptId: createHash('sha256').update(scripts().get('transfer.mjs')).digest('hex').slice(0, 16),
     version: t(pack.version ? 'site.webEdition' : 'site.version'),
     versionId: pack.version ? 'v' + pack.version : tag.slice(7).split('-')[0],
     loading: t('site.loading', {size:size(bytes)}),
@@ -60,7 +72,9 @@ export function entry(pack, dir) {
     const hash = kind === 'android' ? android.sha256 : files[kind].sha256;
     const plan = dir && path.join(dir,'downloads',hash+'.json');
     data[kind+'Sha'] = hash;
-    data[kind+'Plan'] = plan && fs.existsSync(plan) ? digest(plan) : '';
+    const ready = plan && fs.existsSync(plan);
+    data[kind+'Plan'] = ready ? digest(plan) : '';
+    data[kind+'PlanSize'] = ready ? String(fs.statSync(plan).size) : '';
   }
   for (const key of ['macos', 'windows']) {
     data[key] = download + 'majo-' + key + '.zip';
@@ -75,6 +89,7 @@ export function entry(pack, dir) {
 
 export function stage(dir, pack) {
   for (const file of assets) fs.copyFileSync(path.join(site,file), path.join(dir,file));
+  for (const [file, text] of scripts()) fs.writeFileSync(path.join(dir,file), text);
   fs.writeFileSync(path.join(dir,'client-update.json'), migrationFeed());
   fs.writeFileSync(path.join(dir,'client-update-v2.json'), feed());
   fs.writeFileSync(path.join(dir,'index.html'), entry(pack, dir));
@@ -90,6 +105,9 @@ export function checkEntry(dir, pack) {
   for (const file of assets) {
     if (!fs.readFileSync(path.join(dir,file)).equals(fs.readFileSync(path.join(site,file))))
       throw Error('Wrong landing asset ' + file);
+  }
+  for (const [file, text] of scripts()) {
+    if (fs.readFileSync(path.join(dir,file),'utf8') !== text) throw Error('Wrong landing script ' + file);
   }
 }
 

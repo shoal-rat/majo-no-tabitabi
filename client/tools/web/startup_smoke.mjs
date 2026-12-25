@@ -51,7 +51,7 @@ async function exercise(browser, mode, width, height) {
     const fault = Promise.withResolvers();
     const entered = Promise.withResolvers();
     const released = Promise.withResolvers();
-    let loads = 0, requests = 0;
+    let loads = 0, requests = 0, dead = mode === 'line';
     await page.route('**/*', async route => {
         const url = route.request().url();
         if (!url.startsWith(base)) return route.abort();
@@ -63,7 +63,7 @@ async function exercise(browser, mode, width, height) {
         if (key === 'journey.webp') return route.fulfill({path:path.join(site,key)});
         if (key === 'pieces/' + hash + '.bin') {
             requests++;
-            return route.fulfill({body:bytes});
+            return dead ? route.abort() : route.fulfill({body:bytes});
         }
         if (!/^engine-[0-9a-f]+\/[\w.]+\.m?js$/.test(key)) return route.abort();
         const script = key.endsWith('/index.js');
@@ -151,7 +151,39 @@ async function exercise(browser, mode, width, height) {
             assert.ok(await page.locator('html.playing').count());
         }
     }
-    if (mode !== 'slow') {
+    if (mode === 'line') {
+        // Being offline shows at once and goes away by itself. A dead line names itself after a
+        // while and offers a reload, but the load goes on without one.
+        if (mobile) await begin.tap();
+        const words = await page.evaluate(() => JSON.parse(document.getElementById('words').textContent));
+        const phase = page.locator('#phase');
+        const says = text => page.waitForFunction(text => document.getElementById('phase').textContent === text, text);
+        await page.waitForFunction(() => /1/.test(document.getElementById('detail').textContent));
+        await page.context().setOffline(true);
+        await says(words.offline);
+        assert.ok(!await retry.isVisible(), 'offline a reload would lose the page');
+        await page.context().setOffline(false);
+        await says(words.mapPhase);
+        assert.ok(!await retry.isVisible());
+        await page.clock.fastForward(121000);
+        await retry.waitFor();
+        assert.equal(await phase.innerText(), words.interrupted);
+        assert.ok((await page.locator('#reason').innerText()).startsWith(words.stall));
+        assert.ok(await retry.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2) === el;
+        }));
+        if (out) await page.screenshot({path:path.join(out,mode+width+'.png')});
+        await page.context().setOffline(true);
+        await says(words.offline);
+        assert.ok(!await retry.isVisible());
+        dead = false;
+        await page.context().setOffline(false);
+        await page.waitForFunction(() => window.started);
+        assert.equal(loads, 1);
+        assert.ok(!await retry.isVisible() && await page.locator('html.playing').count());
+        assert.equal(await page.locator('#reason').textContent(), '');
+    } else if (mode !== 'slow') {
         await retry.waitFor();
         assert.ok((await page.locator('#reason').innerText()).length > 5);
         assert.ok(await retry.evaluate(el => {
@@ -172,7 +204,7 @@ async function exercise(browser, mode, width, height) {
 const browser = await chromium.launch({headless:true,executablePath:process.env.BIN});
 try {
     for (const test of [['missing',320,568],['engine',568,320],['module',1280,720],
-        ['unpack',1280,720],['init',844,390],['world',393,851],['slow',844,390],['background',393,851]]) await exercise(browser,...test);
+        ['unpack',1280,720],['line',1280,720],['line',568,320],['init',844,390],['world',393,851],['slow',844,390],['background',393,851]]) await exercise(browser,...test);
 } finally {
     await browser.close();
 }

@@ -47,9 +47,9 @@
  <form method="dialog"><button aria-label="{{close}}" autofocus>×</button></form>
  <h2 id="choose">{{choose}}</h2>
  <div class="builds">
- <a class="file" data-sha="{{windowsSha}}" data-plan="{{windowsPlan}}" href="{{windows}}"><span>Windows<small>{{win}}</small></span><span>{{windowsSize}} <svg><use href="#drop"/></svg></span></a>
- <a class="file" data-sha="{{macosSha}}" data-plan="{{macosPlan}}" href="{{macos}}"><span>macOS<small>{{mac}}</small></span><span>{{macosSize}} <svg><use href="#drop"/></svg></span></a>
- <a class="file android" title="{{android}} {{androidVersion}}" data-sha="{{androidSha}}" data-plan="{{androidPlan}}" href="{{androidUrl}}"><span>{{android}}<small>{{androidSpec}}</small><small class="version">{{androidVersion}}</small></span><span>{{androidSize}} <svg><use href="#drop"/></svg></span></a>
+ <a class="file" data-sha="{{windowsSha}}" data-plan="{{windowsPlan}}" data-plan-size="{{windowsPlanSize}}" href="{{windows}}"><span>Windows<small>{{win}}</small></span><span>{{windowsSize}} <svg><use href="#drop"/></svg></span></a>
+ <a class="file" data-sha="{{macosSha}}" data-plan="{{macosPlan}}" data-plan-size="{{macosPlanSize}}" href="{{macos}}"><span>macOS<small>{{mac}}</small></span><span>{{macosSize}} <svg><use href="#drop"/></svg></span></a>
+ <a class="file android" title="{{android}} {{androidVersion}}" data-sha="{{androidSha}}" data-plan="{{androidPlan}}" data-plan-size="{{androidPlanSize}}" href="{{androidUrl}}"><span>{{android}}<small>{{androidSpec}}</small><small class="version">{{androidVersion}}</small></span><span>{{androidSize}} <svg><use href="#drop"/></svg></span></a>
  </div>
  <section id="handoff" hidden aria-live="polite">
   <p>{{openBrowser}}</p>
@@ -57,7 +57,7 @@
   <div><button id="copy-page" type="button">{{copyPage}}</button><button id="try-here" type="button">{{tryHere}}</button></div>
   <output data-ok="{{copied}}" data-manual="{{manualCopy}}"></output>
  </section>
- <section id="transfer" hidden data-pause="{{pause}}" data-resume="{{resume}}" data-paused="{{paused}}" data-start="{{preparing}}" data-cached="{{cached}}" data-check="{{verify}}" data-fail="{{failed}}" data-ok="{{done}}" data-backup="{{backup}}">
+ <section id="transfer" hidden data-pause="{{pause}}" data-resume="{{resume}}" data-paused="{{paused}}" data-start="{{preparing}}" data-wait="{{waiting}}" data-cached="{{cached}}" data-check="{{verify}}" data-fail="{{failed}}" data-ok="{{done}}" data-backup="{{backup}}">
   <output id="transfer-info" aria-live="off"></output>
   <progress id="transfer-meter" aria-label="{{progress}}" value="0" max="1"></progress>
   <div><button id="pause-transfer" type="button">{{pause}}</button><a id="save-file" data-again="{{saveAgain}}" data-apk="{{androidSave}}" hidden>{{saveAgain}}</a></div>

@@ -1,4 +1,5 @@
 import {t} from './text.mjs';
+import {connect} from './line.mjs';
 import {assemble, cacheFor, prune} from './download.mjs';
 import {canvasExtent, connectHost} from './host.mjs';
 
@@ -17,6 +18,7 @@ const transfer = new AbortController();
 const verified = new Map();
 const waiting = new Set();
 let now = 0, fromCache = 0, repaint = false, running = false, stopped = false;
+let stage = '', cut = false;
 // Unlike a wall-clock cap on the whole pack, slow but advancing loads stay alive.
 // Waiting for the initial tap or leaving the tab in the background isn't a stall.
 let idle;
@@ -24,7 +26,10 @@ function heartbeat() {
     clearTimeout(idle);
     if (running || stopped || document.hidden) return;
     idle = setTimeout(() => {
-        if (!document.hidden && !running && !stopped) fail(Error(t('loadTimeout', $('phase').textContent)));
+        if (document.hidden || running || stopped) return;
+        // With pieces waiting for another try the line is down, not the load.
+        if (waiting.size) interrupt(true);
+        else fail(Error(t('loadTimeout', stage)));
     }, 120000);
 }
 function stopWatching() {
@@ -32,7 +37,20 @@ function stopWatching() {
     document.removeEventListener('visibilitychange', heartbeat);
 }
 function phase(text) {
-    $('phase').textContent = text;
+    stage = text;
+    if (!cut) $('phase').textContent = text;
+}
+// Tell the player about a dead line and offer a fresh start while the transfer keeps trying.
+// The next byte takes the message away again. Offline a reload would only lose the page.
+function interrupt(on) {
+    if (stopped || (!on && !cut)) return;
+    cut = on;
+    shell.classList.toggle('cut', on);
+    // Screen readers speak up each time one of these is written.
+    const say = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+    say('phase', !on ? stage : navigator.onLine ? t('interrupted') : t('offline'));
+    say('reason', on ? t('recover', t('stall')) : '');
+    $('retry').hidden = !on || !navigator.onLine;
 }
 function progress() {
     repaint = false;
@@ -48,12 +66,18 @@ function meter(name) {
     return (i, n, state) => {
         if (stopped) return;
         const id = name + i;
-        if (n > (verified.get(id) || 0) || state === 'verified') heartbeat();
+        if (n > (verified.get(id) || 0) || state === 'verified') {
+            interrupt(false);
+            heartbeat();
+        }
         now += n - (verified.get(id) || 0);
         verified.set(id, n);
         if (state === 'cache') fromCache += n;
-        if (state === 'retry') waiting.add(id);
-        else waiting.delete(id);
+        if (state !== 'retry') waiting.delete(id);
+        else {
+            waiting.add(id);
+            if (!navigator.onLine) interrupt(true);
+        }
         if (!repaint) { repaint = true; requestAnimationFrame(progress); }
     };
 }
@@ -68,6 +92,8 @@ function fail(err) {
     if (stopped) return;
     stopped = true;
     stopWatching();
+    cut = false;
+    shell.classList.remove('cut');
     shell.classList.add('failed');
     transfer.abort(err);
     console.error(err);
@@ -119,6 +145,11 @@ async function initialize(task) {
 async function begin() {
     $('begin').hidden = true;
     document.addEventListener('visibilitychange', heartbeat);
+    addEventListener('offline', () => { if (cut || waiting.size) interrupt(true); });
+    addEventListener('online', () => {
+        interrupt(false);
+        heartbeat();
+    });
     heartbeat();
     phase(t('mapPhase'));
     if (!globalThis.isSecureContext || !crypto.subtle) throw Error(t('secure'));
@@ -144,7 +175,8 @@ async function begin() {
     });
     const cache = await cacheFor(base);
     const protocol = performance.getEntriesByType('navigation')[0]?.nextHopProtocol;
-    const options = {base, cache, signal:transfer.signal, slots: small || slow ? 3 : (/^h[23]/.test(protocol) ? 7 : 5)};
+    const line = connect(small || slow ? 3 : (/^h[23]/.test(protocol) ? 7 : 5));
+    const options = {base, cache, signal:transfer.signal, line};
     let wasm = await assemble(build.wasm, {...options, report: meter('w')});
     transfer.signal.throwIfAborted();
     const executable = build.runtime + '/index';
