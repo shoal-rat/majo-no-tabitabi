@@ -945,6 +945,8 @@ the painted face, the outlines) and each surface takes light as what it is.
   Its width comes from
   `(N·V) / fwidth(N·V)`, so it stays the same on a finger and on the hat brim. It replaces the broad sky fresnel.
   Lamps use the same edge, in the surface's hue (the white lamp rim also read as plastic).
+  By night a lamp gives cloth and skin at most `LAMP_NIGHT` (1.5, against 5 by the sun; `render/cel.gdshader`): people at a
+  table under a lamp keep the colour of their clothes and a face to read, by day nothing changes.
 - **Cost**: classed cloth only, 2 texture reads more per fragment (the fine relief and the broad mottling); skin, hair
   and face add none. Hair: no new noise (the band's shift reuses the grain; the web ring drew one more value noise
   per light), the band's maths per light.
