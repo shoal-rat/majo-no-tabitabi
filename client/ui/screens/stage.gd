@@ -38,6 +38,8 @@ var _dip_k := 0.0
 # place card
 var ban: Control
 var ban_t := -1.0
+var _ban_said: Array = ["", "", {}]
+var _ban_late: Array = []    # the card waiting for the end of a talk
 var b_ep: Label
 var b_rule: Control
 var b_title: Label
@@ -123,6 +125,7 @@ func setup(u) -> void:
 	G.mode_changed.connect(func(m):
 		if m == "title":
 			_clear_toasts()
+			_ban_late = []
 		_apply_fade())
 	G.on("game:start", _clear_toasts)
 	_layout()
@@ -259,7 +262,9 @@ func _layout_banner() -> void:
 
 ## banner(title, sub, opts): opts.foe = the foe banner; opts.seal = the region's major name as an ink stamp;
 ## opts.episode = the kicker over the rule; opts.country = a row of data/gen/episodes.json: its passport stamp on a slip.
+## A talk has the middle of the picture for its faces: a card that comes up in one is shown at its end (opts.now: at once).
 func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
+	_ban_late = []
 	if title == "":
 		ban_t = -1.0
 		foe_t = -1.0
@@ -279,6 +284,10 @@ func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 		foe.visible = true
 		_layout_foe()
 		return
+	if G.mode == "talk" and not opts.get("now", false):
+		_ban_late = [title, sub, opts]
+		return
+	_ban_said = [title, sub, opts]
 	foe_t = -1.0
 	foe.visible = false
 	_b_title_text = title
@@ -300,9 +309,22 @@ func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 	_layout_banner()
 
 
+## A page opens over the picture: the name that still stands there fades out now.
+func leave_banner() -> void:
+	if ban_t >= 0.0:
+		ban_t = maxf(ban_t, BANNER_T * 0.8)
+
+
 func _update_banner(rdt: float) -> void:
 	if ban_t < 0.0:
+		if not _ban_late.is_empty() and G.mode == "play":
+			banner.callv(_ban_late)
 		return
+	if G.mode == "talk" and not _ban_said[2].get("now", false) and ban_t < BANNER_T * 0.8:
+		# a talk begins under it: it goes, and comes back at the end if it was hardly read
+		if ban_t < BANNER_T * 0.5:
+			_ban_late = _ban_said
+		ban_t = BANNER_T * 0.8
 	ban_t += rdt
 	var p := ban_t / BANNER_T
 	if p >= 1.0:

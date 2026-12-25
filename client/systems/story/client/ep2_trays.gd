@@ -13,9 +13,11 @@ extends RefCounted
 
 const X = preload("res://systems/story/client/ep2_lib.gd")
 
-const TRAYS := {"c_e2_tray1": ["c_e2_scribe", "e2Scribe", "c_e2_tray1_a"],
-	"c_e2_tray2": ["c_e2_laundry", "e2Laundry", "c_e2_tray2_a"],
-	"c_e2_tray3": ["c_e2_terrace", "e2Guest", "c_e2_tray3_a"]}
+## step → where the tray goes, who takes it, their words, their seat, how far beside their front she draws up (rad: the
+## laundry's lines run straight out from its balcony)
+const TRAYS := {"c_e2_tray1": ["c_e2_scribe", "e2Scribe", "c_e2_tray1_a", "c_e2_scribeSeat", 0.0],
+	"c_e2_tray2": ["c_e2_laundry", "e2Laundry", "c_e2_tray2_a", "c_e2_laundrySeat", 0.6],
+	"c_e2_tray3": ["c_e2_terrace", "e2Guest", "c_e2_tray3_a", "c_e2_guestSeat", 0.0]}
 const RIM := 0.3            # m from the tray's centre
 const HANG := 2.1           # m below her
 const GRIP := 4.6           # m/s² of tray acceleration the cups hold against (static)
@@ -70,6 +72,9 @@ static func _deliver(S, id: String, ok: Callable) -> void:
 			left += 1
 	X.lset("cups", int(st.fell))
 	T.root.queue_free()
+	if not ok.call():
+		return
+	await X.draw_up(ok, row[1], row[3], row[4])
 	if not ok.call():
 		return
 	await X.say(row[2], {"npc": row[1]})

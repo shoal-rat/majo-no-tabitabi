@@ -41,8 +41,30 @@ func run(t) -> void:
 			var holds: float = hit.position.y if hit else -INF
 			t.ok(seen > xf.origin.y + 1.6, "%s: there is a roof over (%.1f, %.1f)" % [id, at.x, at.y])
 			t.ok(absf(seen - holds) < 0.15, "%s: and it holds her (drawn at %.2f, solid at %.2f)" % [id, seen, holds])
+	await _bridge(t, R)
 	R.set_process(true)
 	await t.settle_crowds()
+
+
+## The covered bridge: the tiles over the walk and the towers' two and three roofs.
+func _bridge(t, R) -> void:
+	var p = R.place("rain_bridge")
+	R.settle(Vector3(p.X, 30.0, p.PIERS[1]))
+	for i in 900:
+		if not p.settle_shape():
+			break
+	await t.physics_frame
+	await t.physics_frame
+	var off := 0.0
+	var n := 0
+	for pier: float in p.PIERS:
+		for at: Vector2 in [Vector2(2.6, 0.8), Vector2(-2.6, -1.4), Vector2(0.7, 2.6), Vector2(-0.9, -3.7), Vector2(3.4, 0.3), Vector2(1.6, 9.0), Vector2(-2.7, 10.5)]:
+			var from := Vector3(p.X + at.x, p.DECK + 18.0, pier + at.y)
+			var seen := _drawn(p, from)
+			var hit: Dictionary = t.root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 20.0, 1))
+			n += 1
+			off = maxf(off, absf(seen - (hit.position.y if hit else -INF)))
+	t.ok(n == 21 and off < 0.35, "rain_bridge: every tile holds her where it is drawn (worst %.2f m)" % off)
 
 
 ## The highest thing drawn under a point.

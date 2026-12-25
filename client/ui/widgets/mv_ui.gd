@@ -582,6 +582,7 @@ static func reveal(scroll, row) -> void:
 
 ## Turn wrapping on for a label that already holds its text. Label keeps its cached one-line minimum width when only
 ## autowrap_mode changes, so a later `size = …` would be clamped back to the unwrapped width: refresh it here.
-static func wrap(l: Control, mode := TextServer.AUTOWRAP_ARBITRARY) -> void:   # Label | RichTextLabel
+## The mode that knows where a line may end: no full stop, question mark or closing bracket stands alone on the next one.
+static func wrap(l: Control, mode := TextServer.AUTOWRAP_WORD_SMART) -> void:   # Label | RichTextLabel
 	l.autowrap_mode = mode
 	l.update_minimum_size()

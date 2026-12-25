@@ -445,9 +445,15 @@ func _found() -> void:
 	var top: Vector3 = X.anchor("c_e3_belfry")
 	var sp := _speck()
 	var out := Vector3(sp.x - top.x, 0.0, sp.z - top.z).normalized()
+	var at := Vector3(top.x, top.y - 1.0, top.z) + out * 3.0
+	if P:
+		# hovering there herself (it is the best place to look from), or in the way: then as she sees it, past her brim
+		var face: Vector3 = P.visual_pos + Vector3.UP * 1.2
+		if face.distance_to(Geometry3D.get_closest_point_to_segment(face, at - out, sp)) < 1.9:
+			at = face + out * 1.5 + Vector3.UP * 0.2
 	var cam = G.sys("camera")
 	if cam:
-		await cam.cinematic(Vector3(top.x, top.y - 1.0, top.z) + out * 3.0, sp, 1.6)
+		await cam.cinematic(at, sp, 1.6)
 	if ses != X.S.session:
 		return
 	await X.S.dialogue.play("tour_belfry", {"cam": false, "keep_cam": true})

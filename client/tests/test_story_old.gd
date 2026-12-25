@@ -60,6 +60,7 @@ func _continue(name: String, edit := {}) -> Dictionary:
 		return {}
 	for k in edit:
 		st[k] = edit[k]
+	st.flags["addenda"] = 1     # the page about what is new has been read (tests/test_addenda.gd)
 	sv.erase()
 	var f := FileAccess.open(sv.save_path(), FileAccess.WRITE)
 	f.store_string(JSON.stringify(st))

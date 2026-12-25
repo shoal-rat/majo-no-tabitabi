@@ -47,6 +47,8 @@ func show_card(o: Dictionary) -> void:
 		await closed
 		return
 	is_open = true
+	if ui.screens.has("stage"):
+		ui.screens.stage.leave_banner()
 	shown += 1
 	_o = o
 	_age = 0.0
@@ -134,7 +136,7 @@ func _build() -> void:
 	_sheet = U.drawer(_m, Rect2(0, 0, W, h), func(ci): _paint(ci, col, day, of, span))
 	if line != "":
 		var note := _line(line, foot + 6.0, "body", 17, INK, 400, 0.04)
-		note.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		foot += maxf(34.0, note.get_combined_minimum_size().y + 10.0)
 		_sheet.size.y = foot + 57.0
 	_line(mark if mark != "" else G.t("story.kit.cal.title"), 18, "display", 23, Color("fff3cf"), 700, 0.16)

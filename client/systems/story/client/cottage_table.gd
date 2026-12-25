@@ -63,6 +63,7 @@ func _make_jar() -> void:
 	var edge := Breakfast.new()
 	edge.rim()
 	jar = edge.put(root, "DayFour")
+	jar.add_to_group(&"dialogue_foreground")
 	jar.position = U * (Breakfast.TOP + 0.003)
 	var cork := Breakfast.new()
 	cork.stopper()
@@ -78,7 +79,7 @@ func _make_jar() -> void:
 
 func serve(day: String) -> void:
 	if day == "c_e1_day4" and jar:
-		jar.position = Vector3(-0.41, Breakfast.TOP + 0.003, -0.108)
+		jar.position = Vector3(-0.585, Breakfast.TOP + 0.003, -0.06)      # at the table's end, before nobody's face
 		dishes.show()
 		cups.show()
 	elif day == "c_e1_day9":

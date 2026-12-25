@@ -99,8 +99,22 @@ static func play(S, _step: Dictionary, ok: Callable) -> void:
 	X.lset("entry", entry)
 	if not ok.call():
 		return
-	_walk_off(S, ok)
-	var ctx = await X.say("c_e2_applicant_b", {"npc": "gateGuard"})
+	# the only narrated line is the one he goes on: the picture follows him down the road
+	var left := [false]
+	var going := func() -> Dictionary:
+		if not left[0]:
+			left[0] = true
+			_walk_off(S, ok)
+		var out := (S.anchor("gate") + Vector3(1.5, 0, 9.0) - spot as Vector3).slide(Vector3.UP).normalized()
+		var beside := out.cross(Vector3.UP)
+		# She may hover over the road he takes: the lens is as high as she is, never under her.
+		var up := 1.62
+		var P = X.player()
+		if P and P.on_broom:
+			up = maxf(up, minf(P.pos.y + 1.0 - spot.y, 4.0))
+		return {"eye": spot - out * (1.9 + up * 0.3) + beside * 0.9 + Vector3(0, up, 0),
+			"aim": spot + out * 3.4 + Vector3(0, 0.86, 0), "fov": 40.0}
+	var ctx = await X.say("c_e2_applicant_b", {"npc": "gateGuard", "narration": going})
 	if not ok.call():
 		return
 	var kind := X.choice(ctx) == 1
@@ -108,24 +122,38 @@ static func play(S, _step: Dictionary, ok: Callable) -> void:
 	await X.say("c_e2_applicant_kind" if kind else "c_e2_applicant_rule", {"npc": "gateGuard"})
 
 
-## He shoulders his pack and walks out through the gate (not awaited: runs beside the guard's lines).
+## He shoulders his pack and walks out through the gate (not awaited: runs beside the guard's lines), in a bend round her
+## when she stands in his way.
 static func _walk_off(S, ok: Callable) -> void:
 	var C = G.sys("cast")
 	if C == null:
 		return
 	var from: Vector3 = S.anchor("c_e2_applicantSpot")
 	var out: Vector3 = S.anchor("gate") + Vector3(1.5, 0, 9.0)
-	var d := from.distance_to(out)
+	var way := (out - from).slide(Vector3.UP)
+	var d := way.length()
+	way /= d
+	var side := way.cross(Vector3.UP)
+	var P = X.player()
+	var her: Vector3 = (P.pos - from) if P else Vector3.INF
+	var at := her.dot(way) if P else INF
+	var off := her.dot(side) if P else INF
+	var bend := (-1.0 if off > 0.0 else 1.0) * (1.15 - absf(off)) if at > -0.6 and at < d and absf(off) < 1.15 else 0.0
 	var t := 0.0
 	var n = C.get_npc(ID)
 	if n:
 		n.pose = "walk"
 		C.set_pose(ID, "walk")
+	var was := from
 	while ok.call() and t * 1.3 < d:
-		t += G.get_process_delta_time()
-		var p := from.lerp(out, clampf(t * 1.3 / d, 0.0, 1.0))
+		var dt := G.get_process_delta_time()
+		t += dt
+		var s := minf(t * 1.3, d)
+		var p := from + way * s + side * bend * exp(-pow((s - at) / 1.5, 2.0)) * smoothstep(0.0, 0.9, s)
 		p.y = S.ground(p.x, p.z, p.y + 1.5)
-		C.walk_pose(ID, p, atan2(out.x - from.x, out.z - from.z))
+		var step := (p - was).slide(Vector3.UP)
+		C.walk_pose(ID, p, atan2(step.x, step.z) if step.length_squared() > 1e-8 else atan2(way.x, way.z))
+		was = p
 		await G.frame
 	if n and str(n.pose) == "walk":
 		n.pose = null
