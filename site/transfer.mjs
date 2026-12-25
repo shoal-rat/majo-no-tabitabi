@@ -1,3 +1,4 @@
+import {connect, load} from '../client/tools/web/line.mjs';
 // The site pins the plan digest. The plan in turn pins every input part
 // and each 4 MiB slice of the exact published file, including its signature.
 const sha = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
@@ -8,26 +9,9 @@ const valid = hash => /^[0-9a-f]{64}$/.test(hash);
 // A failed integrity check must never trigger an unverified download.
 class Unavailable extends Error {}
 
-async function checked(response, size, hash, report, reset) {
-    if (!response.ok) throw new Unavailable('HTTP ' + response.status);
-    const reader = response.body.getReader();
-    const parts = [];
-    let n = 0;
-    for (;;) {
-        const {value, done} = await reader.read();
-        if (done) break;
-        n += value.length;
-        if (n > (size || MIB)) {
-            await reader.cancel();
-            throw Error('Length');
-        }
-        parts.push(value);
-        reset?.();
-        report?.(n);
-    }
-    const blob = new Blob(parts);
-    if ((size && n !== size) || await sha(await blob.arrayBuffer()) !== hash) throw Error('Digest');
-    return blob;
+async function checked(bytes, size, hash) {
+    if (bytes.byteLength !== size || await sha(bytes) !== hash) throw Error('Digest');
+    return new Blob([bytes]);
 }
 
 // Download support on embedded browsers varies independently of CacheStorage.
@@ -43,63 +27,37 @@ async function cacheStep(work) {
     } finally { clearTimeout(timeout); }
 }
 
-async function obtain(url, hash, size, cache, signal, progress) {
+async function obtain(url, hash, size, cache, signal, line, options) {
     if (cache) {
         try {
             const blob = await cacheStep(async () => {
                 const response = await cache.match(url);
-                return response ? checked(response, size, hash) : null;
+                return response ? checked(await response.arrayBuffer(), size, hash) : null;
             });
             if (blob) return {blob, hit:true};
         } catch { /* Corrupt cached bytes are replaced by a fresh copy. */ }
     }
-    for (let attempt = 0; ; attempt++) {
-        signal.throwIfAborted();
-        const abort = new AbortController();
-        const cancel = () => abort.abort();
-        signal.addEventListener('abort', cancel, {once:true});
-        let timer;
-        const reset = () => {
-            clearTimeout(timer);
-            timer = setTimeout(cancel, 20000);
-        };
-        try {
-            reset();
-            const r = await fetch(url, {signal:abort.signal, cache:attempt ? 'reload' : 'default'});
-            const blob = await checked(r, size, hash, progress, reset);
-            clearTimeout(timer);
-            signal.throwIfAborted();
-            if (cache) {
-                try { await cacheStep(() => cache.put(url, new Response(blob))); } catch { /* Storage is optional. */ }
-            }
-            return {blob, hit:false};
-        } catch (e) {
-            signal.throwIfAborted();
-            if (attempt === 3) {
-                if (abort.signal.aborted || e instanceof TypeError) throw new Unavailable('Network');
-                throw e;
-            }
-            progress?.(0);
-        } finally {
-            clearTimeout(timer);
-            signal.removeEventListener('abort', cancel);
-        }
-        await new Promise(resolve => setTimeout(resolve, 450 * 2 ** attempt));
+    const blob = await load(url, new Uint8Array(size), line, signal, {check:data => checked(data, size, hash), ...options})
+        .catch(e => { throw e.line || e.status ? new Unavailable(e.message) : e; });
+    if (cache) {
+        try { await cacheStep(() => cache.put(url, new Response(blob))); } catch { /* Storage is optional. */ }
     }
+    signal.throwIfAborted();
+    return {blob, hit:false};
 }
 
 // Use native Blob slices to avoid allocating the entire installer in JS memory.
-export async function reconstruct(plan, {base, slots, signal, stores, update}) {
+export async function reconstruct(plan, {base, slots, signal, stores, update, line = connect(slots)}) {
     const {parts, step, bytes, hashes} = plan;
     if (step !== 4*MIB || !Number.isSafeInteger(bytes) || bytes <= 0 ||
         hashes.length !== Math.ceil(bytes/step)) throw Error('Manifest');
     const total = parts.reduce((sum, p) => sum + p[1], 0);
-    const pieces = [], active = new Map();
-    let next = 0, loaded = 0, reused = 0;
+    const pieces = [], active = new Map(), waiting = new Set();
+    let next = 0, loaded = 0, reused = 0, live = false;
     function report() {
         let n = loaded;
         for (const i of active.values()) n += i;
-        update(n, total, reused, false);
+        update(n, total, reused, false, waiting.size > 0 && waiting.size === active.size);
     }
     async function worker() {
         while (next < parts.length) {
@@ -109,8 +67,19 @@ export async function reconstruct(plan, {base, slots, signal, stores, update}) {
             if (!valid(hash) || !Number.isSafeInteger(size) || size <= 0 || size > step ||
                 !Number.isSafeInteger(raw) || raw < 0 || raw > step) throw Error('Piece');
             const url = new URL((raw ? 'play/pieces/' : 'downloads/') + hash + '.bin', base).href;
-            const result = await obtain(url, hash, size, raw ? stores.web : stores.extra, signal,
-                n => { active.set(id, n); report(); });
+            const result = await obtain(url, hash, size, raw ? stores.web : stores.extra, signal, line, {
+                report(n, state) {
+                    active.set(id, n);
+                    if (state === 'retry') waiting.add(id);
+                    else {
+                        waiting.delete(id);
+                        live = true;
+                    }
+                    report();
+                },
+                // Before the first byte the published file on GitHub may still be within reach.
+                stop:idle => idle > 3 && !live,
+            });
             signal.throwIfAborted();
             let block = result.blob;
             if (raw && raw !== size) {
@@ -124,10 +93,11 @@ export async function reconstruct(plan, {base, slots, signal, stores, update}) {
             loaded += size;
             if (result.hit) reused += size;
             active.delete(id);
+            waiting.delete(id);
             report();
         }
     }
-    await Promise.all(Array.from({length:slots}, worker));
+    await Promise.all(Array.from({length:line.workers}, worker));
     signal.throwIfAborted();
     pieces.sort((a,b) => a[0]-b[0]);
     let cursor = 0;
@@ -208,7 +178,7 @@ function install() {
         save.textContent = android ? save.dataset.apk : save.dataset.again;
         const kind = link.querySelector('span').firstChild.textContent.trim();
         let received = false;
-        function update(done, total, reused, checking) {
+        function update(done, total, reused, checking, waiting) {
             if (!checking && done > reused) received = true;
             cancelAnimationFrame(paint);
             paint = requestAnimationFrame(() => {
@@ -219,19 +189,20 @@ function install() {
                 const cached = reused ? ' · ' + text.cached + ' ' + Math.floor(reused/MIB) + ' MiB' : '';
                 const label = checking ? text.check : kind;
                 stat.textContent = label + ' ' + Math.floor(100*done/total) + '%' +
-                    (checking ? '' : ' · ' + rate + ' MiB/s' + cached);
+                    (checking ? '' : ' · ' + (waiting ? text.wait : rate + ' MiB/s') + cached);
             });
         }
         try {
             const url = new URL('downloads/' + link.dataset.sha + '.json', base);
-            const {blob} = await obtain(url.href, link.dataset.plan, 0, null, signal);
+            const slow = navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType);
+            const line = connect(slow ? 3 : matchMedia('(pointer:coarse)').matches ? 5 : 8);
+            const {blob} = await obtain(url.href, link.dataset.plan, Number(link.dataset.planSize), null, signal, line,
+                {stop:idle => idle > 3});
             const plan = JSON.parse(await blob.text());
             if (plan.name !== name || plan.sha256 !== link.dataset.sha) throw Error('Wrong release');
             const [web, extra] = await Promise.all([store(webKey), store(extraKey)]);
             const stores = {web, extra};
-            const slow = navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType);
-            const slots = slow ? 3 : matchMedia('(pointer:coarse)').matches ? 5 : 8;
-            const file = await reconstruct(plan, {base, slots, signal, stores, update});
+            const file = await reconstruct(plan, {base, line, signal, stores, update});
             signal.throwIfAborted();
             cancelAnimationFrame(paint);
             job = null;
@@ -270,7 +241,7 @@ function install() {
     for (const link of choices) link.addEventListener('click', event => {
         if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         // A missing plan affects only that platform. Its release URL remains usable.
-        if (!valid(link.dataset.plan)) {
+        if (!valid(link.dataset.plan) || !link.dataset.planSize) {
             clear();
             return;
         }

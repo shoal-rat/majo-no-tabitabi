@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-import {entry} from '../../../tools/entry.mjs';
+import {entry, scripts} from '../../../tools/entry.mjs';
 
 const {chromium} = createRequire(import.meta.url)(process.env.PW || 'playwright');
 const root = new URL('../../../site/', import.meta.url);
@@ -15,10 +15,10 @@ const hash = sha(bytes);
 const plan = Buffer.from(JSON.stringify({name, sha256:hash, bytes:bytes.length, step:4194304,
     hashes:[hash], parts:[[hash, bytes.length, 0, [[0, 0, bytes.length]]]]}));
 const home = entry({wasm:{parts:[['',12582912]]}, pck:{parts:[['',492830720]]}});
-const fixture = home.replace(/(class="file android"[^>]+data-sha=")[^"]+" data-plan="[^"]*"/,
-    (_, prefix) => prefix + hash + '" data-plan="' + sha(plan) + '"');
+const fixture = home.replace(/(class="file android"[^>]+data-sha=")[^"]+" data-plan="[^"]*" data-plan-size="[^"]*"/,
+    (_, prefix) => prefix + hash + '" data-plan="' + sha(plan) + '" data-plan-size="' + plan.length + '"');
 assert.ok(fixture.includes(sha(plan)));
-const types = new Map([['entry.css','text/css'], ['sea.webp','image/webp'], ['transfer.mjs','text/javascript']]);
+const types = new Map([['entry.css','text/css'], ['sea.webp','image/webp']]), modules = scripts();
 const agent = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36';
 
 async function exercise(browser, mode, width, height) {
@@ -42,6 +42,7 @@ async function exercise(browser, mode, width, height) {
         }
         if (!file) return route.fulfill({body:fixture, contentType:'text/html; charset=utf-8'});
         if (file === 'transfer.mjs' && mode.endsWith('no-module')) return route.abort();
+        if (modules.has(file)) return route.fulfill({body:modules.get(file), contentType:'text/javascript'});
         if (types.has(file)) return route.fulfill({path:fileURLToPath(new URL(file, root)), contentType:types.get(file)});
         if (file === hash + '.json') return mode === 'backup' ? route.fulfill({status:404}) :
             route.fulfill({body:plan, contentType:'application/json'});

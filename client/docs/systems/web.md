@@ -20,9 +20,15 @@ From the public checkout, set `MAJO_CLIENT` to this prepared client directory an
 
 Use HTTPS or loopback and serve JS modules as JavaScript. The site works under a path prefix. Keep `index.html` revalidatable. The SHA-256 filenames under `pieces/` and versioned JS folder can use long immutable caching. Deploy them before the new index. Serve each binary as opaque bytes without setting Content-Encoding to gzip. A single-threaded template works without cross-origin isolation, custom server code or a service worker.
 
-The exporter cuts content-defined pieces between 1 and 4 MiB with a shorter last piece. Each block uses gzip only if that saves at least one percent. The loader retries transient failures, bad lengths and digest mismatches. Each piece gets up to four attempts and an 18-second timer that restarts on received data. Permanent HTTP failures surface immediately. The concurrency limit is three on coarse pointers or slow connections, seven over HTTP/2 or HTTP/3, five otherwise. The Cache API holds verified compressed data separately per site path. A reload rechecks and reuses intact pieces. Only a complete load prunes obsolete entries. Storage denial and quota exhaustion degrade to network reads.
+The exporter cuts content-defined pieces between 1 and 4 MiB with a shorter last piece. Each block uses gzip only if that saves at least one percent. `tools/web/line.mjs` keeps the bytes of a piece when its connection breaks, and the next request asks for the rest with a `Range` header. A server without range support sends the piece again; the loader skips what it has. Only wrong answers use up one of four attempts: a bad length, a foreign `Content-Range`, a digest that does not match. A mismatch discards the piece and starts it from the first byte. Broken or silent connections and 408, 429 and 5xx answers have no limit. Until new bytes arrive, requests start further apart, from one second to 15. Coming back online ends the pause. Other HTTP failures surface immediately or after four attempts.
 
-The shell reports a missing engine or module immediately on error, or after 45 seconds if the request never settles. It ignores a late response after failure. On touch and data-saving connections the progress timer starts when the player accepts the download. During foreground loading it offers a reload after 120 seconds without new bytes, verification or a changed scene stage. A separate 120-second foreground timer catches a stalled engine init during the parallel pack download. Returning from a hidden tab rearms these timers. Scene progress extends the start wait even if the start promise is still pending. A stuck Cache API operation disables use of that store after five seconds for this page. Reloading preserves saved progress and rechecks existing pieces.
+HTTP/2 carries all pieces over one connection. Long-distance lines drop such connections without closing them, and the speed of each connection is a matter of luck. Chromium keeps requests without credentials on a connection of their own, so the loader has two lanes, `same-origin` and `omit`, and measures their speed every second. The faster lane always gets as many pieces as the concurrency limit allows. The other one carries two more. It costs the good connection nothing, shows when the other has become the better one, and stands in when the first goes silent. Sharing the slots evenly is a trap: pieces pile up on the slow connection and the fast one runs half empty. A piece takes its bytes along to the other lane in four cases: its own lane brought nothing for five seconds, the piece alone got nothing for 20, its last try ended without a byte, or the better lane has room and would be more than twice as fast. Only that last move waits until the piece had a second to show its speed.
+
+Chromium closes a silent connection ten seconds after an unanswered ping, which it only sends along with a new request. WebKit shares one connection for both lanes and gives it up some 13 seconds after a new request on it. That is why the third request without a byte waits for 15 seconds, and later ones for up to 30. The site sets no cookies. Behind a login the lane without credentials is dropped.
+
+The concurrency limit is three on coarse pointers or slow connections, seven over HTTP/2 or HTTP/3, five otherwise. The Cache API holds verified compressed data separately per site path. A reload rechecks and reuses intact pieces. Only a complete load prunes obsolete entries. Storage denial and quota exhaustion degrade to network reads.
+
+The shell reports a missing engine or module immediately on error, or after 45 seconds if the request never settles. It ignores a late response after failure. On touch and data-saving connections the progress timer starts when the player accepts the download. During foreground loading it offers a reload after 120 seconds without new bytes, verification or a changed scene stage. If pieces are waiting for another attempt by then, the load itself carries on: the page names the broken connection and takes the message back with the next byte. Offline it says so at once and hides the reload button, which would only lose the page. A separate 120-second foreground timer catches a stalled engine init during the parallel pack download. Returning from a hidden tab rearms these timers. Scene progress extends the start wait even if the start promise is still pending. A stuck Cache API operation disables use of that store after five seconds for this page. Reloading preserves saved progress and rechecks existing pieces.
 
 The exact first-visit transfer is shown before the download on touch devices. It is about 427 MiB for WebAssembly and the PCK in the current export. The compressed cache is optional. All content must be present before entering the game, and browser memory must also accommodate decompression, the virtual file system and graphics. There is no offline launch guarantee. A low-memory phone may close the tab. The shell waits for a tap on touch or data-saving connections. Test the final distribution on target devices.
 
@@ -173,6 +179,7 @@ increases the scene past the buffer. Graphics tiers, saves and native desktop an
 ```sh
 node --test tools/web/download.test.mjs tools/web/resolution.test.mjs
 node tools/web/startup_smoke.mjs builds/web .tmp/check-retry
+node tools/web/slow_smoke.mjs builds/web .tmp/check-line
 node tools/web/smoke.mjs builds/web .tmp/check-home
 node tools/web/smoke.mjs builds/web .tmp/check-market --city
 node tools/web/smoke.mjs builds/web .tmp/check-touch --touch
@@ -180,7 +187,7 @@ node tools/web/smoke.mjs builds/web .tmp/check-dense --city --dense
 node tools/web/smoke.mjs builds/web .tmp/check-rotation --touch --dense --city
 ```
 
-The startup check runs the generated shell and modules with tiny payloads, a stub engine and a controlled browser clock. It covers absent and delayed scripts, stalled verification, stalled and advancing world preparation, leaving the tab at multiple stages, and reloading with a saved journey after each failure. The full smoke test uses an installed Playwright and its Chromium. Set `PW` to the Playwright package directory and `BIN` to an isolated test executable if needed. Each run uses a temporary profile, a nested local URL and a synthetic legacy save. The test interrupts a WASM request and corrupts a PCK response. It checks continue, play, map, movement, save, cache reuse and loading again. Touch emulation covers tap and joystick input. It cannot establish phone performance or real pointer-lock permission.
+The startup check runs the generated shell and modules with tiny payloads, a stub engine and a controlled browser clock. It covers absent and delayed scripts, stalled verification, stalled and advancing world preparation, a dead line that recovers, leaving the tab at multiple stages, and reloading with a saved journey after each failure. The slow-line check puts the same shell behind real HTTP/2 connections of very different speed. The first one goes silent for good, later ones hang up. The load has to finish untouched and without fetching received bytes again. `--worst` makes all of them slow and silent, for comparing two builds over some minutes. It needs `openssl` for a throwaway certificate. The full smoke test uses an installed Playwright and its Chromium. Set `PW` to the Playwright package directory and `BIN` to an isolated test executable if needed. Each run uses a temporary profile, a nested local URL and a synthetic legacy save. The test interrupts a WASM request and corrupts a PCK response. It checks continue, play, map, movement, save, cache reuse and loading again. Touch emulation covers tap and joystick input. It cannot establish phone performance or real pointer-lock permission.
 
 ## Loading screen and Pages
 
@@ -235,9 +242,9 @@ launch and upgrades separately on an actual ARM64 device.
 
 Selecting a platform starts a parallel download from the game site. Each platform has a pinned
 plan and a GitHub Release URL for compatibility. Browsers without Web Crypto or streaming gzip
-and platforms without a plan use that URL directly. If the site is unreachable after retries,
+and platforms without a plan use that URL directly. If the site is unreachable after four attempts,
 the browser can use the release URL automatically before it receives any package bytes.
-Offline sessions, interrupted transfers and integrity errors keep the resume action.
+Later connection trouble is waited out. Offline sessions and integrity errors keep the resume action.
 No third-party relay or credentials are involved.
 
 The release job downloads and verifies all four artifacts. After extracting the Web archive, run
@@ -250,6 +257,9 @@ the deployment artifact, outside Git. A local site without generated plans falls
 
 The HTML pins each plan's SHA-256. The browser checks the plan, verifies every cached or downloaded
 piece, checks offsets, and verifies all consecutive 4 MiB output slices before offering the file.
+A broken piece goes on from its last byte for as long as the dialog stays open. The rules are those of the
+game's own pieces: `site/transfer.mjs` imports `client/tools/web/line.mjs`, and `tools/entry.mjs` stages the
+module next to it under a versioned address.
 The Web cache is the same one used by the game. Installer-only blocks use a separate versioned cache.
 Remote storage policy or a full disk can prevent reuse. A failed transfer never triggers another
 full-package download without user action. Desktop auto-update uses the same site pieces
