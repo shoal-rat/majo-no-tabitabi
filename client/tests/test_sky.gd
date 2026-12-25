@@ -210,7 +210,7 @@ static func _const_of(path: String, name: String) -> float:
 	return float(m.get_string(1)) if m else -1.0
 
 
-## The clouds' picture built up over time: a share of the view, a quarter of its rays a frame, two pictures in turn, all of
+## The clouds' picture built up over time: a share of the view, a ninth of its rays a frame, two pictures in turn, all of
 ## it afresh after a cut.
 func _picture(t, View) -> void:
 	var v = View.new()
@@ -221,7 +221,7 @@ func _picture(t, View) -> void:
 	var fresh := func(i: int): return v._mat(v._kept[i]).get_shader_parameter("fresh")
 	var a: int = v.follow(cam, Vector2(1920, 1080), Vector2.ZERO)
 	t.eq(v.size, Vector2i(960, 540), "the clouds' picture is half the view's size")
-	t.eq(v._rays.size, Vector2i(480, 270), "a frame draws a quarter of it")
+	t.eq(v._rays.size, Vector2i(320, 180), "a frame draws a ninth of it")
 	t.ok(fresh.call(a), "the first picture is drawn whole")
 	var other: int = v.follow(cam, Vector2(1920, 1080), Vector2.ZERO)
 	t.ok(a != other and v.pictures()[a] != v.pictures()[other], "two pictures in turn, each built on the other")
@@ -235,6 +235,15 @@ func _picture(t, View) -> void:
 	var ahead := Vector3(0.0, 0.0, -500.0)
 	var w := ahead.dot(m.get_shader_parameter("was_w"))
 	t.ok(absf(ahead.dot(m.get_shader_parameter("was_u")) / w - 0.5) < 1e-4 and absf(ahead.dot(m.get_shader_parameter("was_v")) / w - 0.5) < 1e-4, "the last camera's middle is the middle of its picture")
+	# nine frames send a ray through the middle of every pixel (cloud_view.gdshader: uv * grid.xy + grid.zw), here of the first block
+	var met := {}
+	for i in 9:
+		var kept: ShaderMaterial = v._mat(v._kept[v.follow(cam, Vector2(1920, 1080), Vector2.ZERO)])
+		var grid: Vector4 = v._mat(v._rays).get_shader_parameter("grid")
+		var ray := Vector2(0.5 / 320.0 * grid.x + grid.z, 0.5 / 180.0 * grid.y + grid.w) * Vector2(v.size)
+		if ray.is_equal_approx(kept.get_shader_parameter("turn") + Vector2(0.5, 0.5)):
+			met[Vector2i(ray)] = true
+	t.eq([met.size(), v._mat(v._kept[0]).get_shader_parameter("block")], [9, 3], "in nine frames every pixel has had its ray")
 	cam.position.x = 500.0
 	t.ok(fresh.call(v.follow(cam, Vector2(1920, 1080), Vector2.ZERO)), "after a cut it starts afresh")
 	t.ok(fresh.call(v.follow(cam, Vector2(1600, 900), Vector2.ZERO)), "and in a new size")
