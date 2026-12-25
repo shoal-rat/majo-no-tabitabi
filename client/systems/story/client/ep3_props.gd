@@ -2,8 +2,11 @@ extends RefCounted
 ## ep3 props: the small set pieces chapter three adds (boulders, moss, bluebells, brambles, boughs; the town's lamps at
 ## work; the grey lane's prints and vines). Low-poly meshes in the look's toon material, built on demand under one root
 ## (G.world_root), shared meshes and materials, colliders as static boxes on the world layer. What the town shows close
-## (stall, notice, window, brazier, helmet) comes from kit/wares.gd. Nothing here runs per frame.
+## (stall, notice, window, brazier, helmet) comes from kit/wares.gd, thickets and boughs from kit/thicket.gd. Nothing here
+## runs per frame.
 
+const Bloom := preload("res://systems/story/kit/bloom.gd")
+const Thicket := preload("res://systems/story/kit/thicket.gd")
 const WORLD_LAYER := 1
 
 var stage
@@ -134,20 +137,25 @@ func boulder(parent: Node3D, at: Vector3, size: float, h: float, yaw := 0.0, col
 	return g
 
 
-## A bramble thicket: dark thorny mounds, a collider `w` × 5 m × `d`.
+## A bramble thicket: a hedge gone wild under thorny canes, a collider `w` × 5 m × `d`.
 func bramble(parent: Node3D, at: Vector3, w: float, d: float, yaw := 0.0) -> Node3D:
 	var g := Node3D.new()
 	parent.add_child(g)
 	g.position = at
 	g.rotation.y = yaw
-	var leaf := mat(0x2f4a2a, "paint")
-	var dark := mat(0x3a2f36, "wood")
-	var n := maxi(3, int(w / 1.6))
+	var n := maxi(3, int(w / 0.8))
+	var places := []
 	for i in n:
 		var u := (float(i) / maxf(1.0, n - 1) - 0.5) * w
 		var hh := 1.6 + fmod(absf(u) * 1.7, 1.1)
-		mesh(g, sphere, leaf, Vector3(u, hh * 0.45, fmod(u * 0.37, d * 0.3)), Vector3(1.3, hh * 0.55, d * 0.45))
-		mesh(g, cyl, dark, Vector3(u + 0.4, hh * 0.7, 0.2), Vector3(0.04, hh * 0.9, 0.04), Vector3(0.5, 0, 0.6))
+		var p := Vector3(u, 0.0, d * (0.18 if i % 2 else -0.18) + 0.25 * sin(i * 2.3))
+		var q := g.global_transform * p
+		p.y = stage.height(q.x, q.z) - q.y - 1.05                                     # (the kit's hedge begins 0.57 m over its foot)
+		for k in 2:                                                                  # one on the ground, one on its shoulders
+			places.append(Transform3D(Basis(Vector3.UP, i * 2.4 + k).scaled(Vector3(1.30 - 0.22 * k + 0.15 * sin(i * 1.7), 1.6, 1.25 - 0.2 * k)),
+				p + Vector3(0.35 * sin(i * 3.1) * k, (hh - 1.15) * k, 0.3 * cos(i * 1.9) * k)))
+	Thicket.clumps(g, "hedge", places)
+	Bloom.stand(g, Bloom.canes(w), "canes", false)
 	solid(g, Vector3(w, 5.0, d), Vector3(0, 2.5, 0))
 	return g
 
@@ -200,7 +208,29 @@ func shaft(parent: Node3D, at: Vector3, h := 14.0, alpha := 0.35) -> MeshInstanc
 	return o
 
 
-## A hanging curtain (moss or boughs): `strands` vertical ribbons of `w` × `h` m, hanging from local y = h; returns the
+## Leafy boughs that hang across a way `w` m wide from `h` m up, one pivot each (turn them to fling the boughs aside).
+func boughs(parent: Node3D, w: float, h: float, many: int) -> Node3D:
+	var g := Node3D.new()
+	g.name = "boughs"
+	parent.add_child(g)
+	for i in many:
+		var pivot := Node3D.new()
+		pivot.position = Vector3((float(i) / maxf(1.0, many - 1) - 0.5) * w, h, 0)
+		g.add_child(pivot)
+		var long := h * (0.82 + fmod(i * 0.29, 0.18))
+		var places := []
+		for k in 8:
+			var s := lerpf(1.25, 0.62, k / 7.0) * (1.0 + 0.12 * sin(k * 2.9 + i))
+			places.append(Transform3D(Basis(Vector3.UP, k * 2.4 + i).scaled(Vector3(s * 0.82, s * 1.35, s * 0.78)),
+				Vector3(0.16 * sin(k * 1.9 + i * 1.3), -long * (k + 1.0) / 8.0, 0.16 * sin(k * 2.3 + i * 1.7))))
+		Thicket.clumps(pivot, "bush3", places, false)
+		var twig := Bloom.stand(pivot, Bloom.bough(), "twig", false)
+		twig.transform = Transform3D(Basis(Vector3.BACK, PI).scaled(Vector3.ONE * long / 2.9), Vector3(0, 0, 0))
+		twig.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return g
+
+
+## A hanging curtain of moss: `strands` vertical ribbons of `w` × `h` m, hanging from local y = h; returns the
 ## pivot node (rotate its children to part it). Colour by kind.
 func curtain(parent: Node3D, w: float, h: float, strands: int, hex: int, hex2: int) -> Node3D:
 	var g := Node3D.new()

@@ -562,6 +562,9 @@ in the atelier's paint material + one for its ink line (`render/prop_ink.gdshade
 - `wares.gd`: the town of 塔冠之国: `brazier` on its flagstones, `pyre` (the day's flowers in it at dusk), `basket`,
   `gate_table`, `stall`, `window` (`herbs`, `herb_bud`, `ice_flower`, `pane`), `notice`, `desk`, `bag`, lamps, `helmet`.
 - `bloom.gd`: the grey field: the red flower (`cup`), the shoots on its people (`shoot(limb)`), the snagging `bough` ·
+  the grey lane's walls of vines (`vines(sag)`, strung on a `trunk`), a thicket's thorny `canes` ·
+  `thicket.gd`: thickets and hanging boughs in the leaves of the streamed woods (`clumps`, MultiMesh of `tree_kit.gd`'s
+  bushes) ·
   `bookstall.gd` `model()` · `keepsakes.gd`: chapter one's last morning and the camp (`newspaper`, `mirror`, `purse`,
   `bakery`, `row_box`, `row_flower(k)`, `bedroll`, `hat`) · `counter.gd`: the jeweller's `cabinet`, his balance in parts
   (`foot`, `arm`, `pan`: `ep2_hands.gd` swings them), the canteen's `price_board`, the inn's kitchen `hatch` · `shed.gd`:

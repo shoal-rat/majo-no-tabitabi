@@ -5,6 +5,9 @@ extends "res://systems/story/kit/posy.gd"
 ##   Bloom.cup() → ArrayMesh          the flower round the node, +y up out of it (4 k triangles)
 ##   Bloom.shoot(limb) → ArrayMesh    a shoot round one limb of LIMBS, the limb's own axis along the bone's
 ##   Bloom.bough() → ArrayMesh        2.8 m of branch from the node up +y, four twigs, leaves
+##   Bloom.vines(sag) → ArrayMesh     the wall of vines over the grey lane, 7 m along x (a way round at -x, or one below)
+##   Bloom.trunk() → ArrayMesh        what it is strung on: 1 m tall round the node, scaled to its height
+##   Bloom.canes(w) → ArrayMesh       thorny canes arching over a thicket `w` m wide
 
 const SCARLET := [Color("3d0614"), Color("a3122a"), Color("d2303a")]
 const WARM := [Color("4a0716"), Color("b81a2c"), Color("e4483f")]
@@ -120,6 +123,148 @@ func _bough() -> ArrayMesh:
 		var side := R.rotated(U, 2.4 * k)
 		leaves.call(spine.call(1.15 + k * 0.19), (side + U * 0.5).normalized(), 0.14 + 0.03 * sin(n * 2.3), n)
 		n += 1
+	return build()
+
+
+static func vines(sag: bool) -> ArrayMesh:
+	return _once("vines_%s" % sag, func(): return new()._vines(sag))
+
+
+static func trunk() -> ArrayMesh:
+	return _once("trunk", func(): return new()._trunk())
+
+
+static func canes(w: float) -> ArrayMesh:
+	return _once("canes_%.1f" % w, func(): return new()._canes(w))
+
+
+## A stem of uneven thickness along `path`, `wide` thick at its foot and `thin` at its tip.
+func _stem(path: PackedVector3Array, wide: float, thin: float, tone: Color, k: int, sides := 7) -> void:
+	var rows := []
+	var cols := []
+	var last := path.size() - 1
+	var x := axis_basis((path[1] - path[0]).normalized()).x
+	for j in last + 1:
+		var way := (path[mini(j + 1, last)] - path[maxi(j - 1, 0)]).normalized()
+		x = x.slide(way).normalized()
+		var z := x.cross(way)
+		var r := lerpf(wide, thin, float(j) / last) * (1.0 + 0.24 * sin(j * 1.9 + k * 1.3) + 0.12 * sin(j * 4.1 + k))
+		var row := PackedVector3Array()
+		var tones := PackedColorArray()
+		for i in sides + 1:
+			var a := -TAU * i / sides
+			row.append(path[j] + (x * cos(a) + z * sin(a)) * r)
+			tones.append(tone.darkened(0.16 * absf(sin(i * 2.0 + j * 0.35))))
+		rows.append(row)
+		cols.append(tones)
+	sheet(rows, cols, BASE, true)
+
+
+## Six stems as thick as a wrist wind across the lane and round each other, thinner ones hang from them and roll up at
+## their ends, leaves on all of them. sag: high over the middle (she walks under); else a way round by the trunk at -x,
+## with one stem over it.
+func _vines(sag: bool) -> ArrayMesh:
+	var x0 := -3.5 if sag else -2.0
+	var end := 3.86
+	var high := func(x: float, r: int) -> float:
+		var t := clampf((x - x0) / (3.5 - x0), 0.0, 1.0)
+		var stray := 0.34 * sin(x * 1.7 + r * 2.1) + 0.14 * sin(x * 4.1 + r * 1.3)
+		var y := 0.35 + r * 0.45 - 0.25 * sin(t * PI) + stray
+		if sag:
+			y = lerpf(y, 2.16 + r * 0.17 + 0.28 * stray, smoothstep(2.0, 1.35, absf(x)))
+		return maxf(y, 0.06)
+	var deep := func(x: float, r: int) -> float: return 0.15 * sin(x * 2.3 + r * 1.7) + 0.05 * sin(x * 5.9 + r)
+	var tones := [Color("5d5546"), Color("5a6249"), Color("665c48")]
+	for r in 6:
+		var path := PackedVector3Array()
+		var from := -end if sag else x0 - 0.05 * r
+		for j in 27:
+			var x := lerpf(from, end, j / 26.0)
+			path.append(Vector3(x, high.call(x, r), deep.call(x, r)))
+		if r % 2:
+			path.reverse()
+		_stem(path, 0.060 - 0.004 * r, 0.030, tones[r % 3], r, 6)
+	if not sag:                                                                      # where the way round is: up from the ground, over to the trunk
+		var up := PackedVector3Array()
+		for j in 19:
+			var k := j / 18.0
+			var over := smoothstep(0.52, 1.0, k)
+			up.append(Vector3(-2.0 - 1.9 * over + 0.12 * sin(k * 9.0), 3.05 * smoothstep(0.0, 0.62, k) - 0.1 + 0.25 * over, 0.10 * sin(k * 7.0)))
+		_stem(up, 0.075, 0.034, tones[0], 9)
+	var n := 0
+	for r in 6:
+		for i in 11:
+			var x := lerpf(x0, 3.6, (i + 0.5 + 0.35 * sin(n * 2.7)) / 11.0)
+			var face := F * (1.0 if n % 2 else -1.0)
+			var at := Vector3(x, high.call(x, r), deep.call(x, r)) + face * 0.05
+			var way := (face * 0.35 + R * 0.7 * sin(n * 1.9) - U * (0.45 + 0.35 * sin(n * 3.1))).normalized()
+			_heart(at, way * (0.15 + 0.045 * sin(n * 2.3)), face, Color("5c7a50").lerp(Color("8aa06a"), 0.5 + 0.5 * sin(n * 1.7)) if n % 7 else Color("8d7d4e"))
+			n += 1
+	for j in 14:                                                                    # what hangs from them
+		var x := lerpf(x0 + 0.1, 3.4, (j + 0.5) / 14.0)
+		var top: float = high.call(x, 5 if j % 3 else 4)
+		var low := minf(0.3 + fmod(j * 0.37, 0.8), top - 0.25)
+		if sag and absf(x) < 1.5:
+			low = maxf(2.02, top - 0.45)
+		var side := 1.0 if j % 2 else -1.0
+		var path := PackedVector3Array()
+		for i in 5:
+			var k := i / 4.0
+			path.append(Vector3(x + 0.07 * sin(k * 5.0 + j), lerpf(top, low, k), deep.call(x, 5) + side * 0.07 * k))
+		var tip: Vector3 = path[4]
+		for i in range(1, 7):                                                       # rolled up at its end
+			var a := i * 1.05
+			var c := 0.055 * (1.0 - i * 0.11)
+			path.append(tip + Vector3(side * (0.055 - cos(a) * c), -sin(a) * c, 0.0))
+		_stem(path, 0.017, 0.006, Color("6f7f52"), j, 4)
+		for i in 2:
+			var at: Vector3 = path[1 + i * 2]
+			_heart(at, (R * side * (1.0 if i % 2 else -1.0) - U * 0.6 + F * 0.4 * side).normalized() * (0.115 - 0.018 * i), F * side, Color("6d8a58").lerp(Color("93a870"), 0.5 + 0.5 * sin(j + i)))
+	return build()
+
+
+## A trunk with its roots spread at the foot, the bark in ridges; as tall as the node is scaled.
+func _trunk() -> ArrayMesh:
+	var rows := []
+	var cols := []
+	for j in 11:
+		var y: float = [0.0, 0.025, 0.055, 0.10, 0.17, 0.27, 0.40, 0.55, 0.70, 0.86, 1.0][j]
+		var wide: float = [0.60, 0.46, 0.35, 0.285, 0.245, 0.225, 0.21, 0.195, 0.18, 0.165, 0.15][j]
+		var root := maxf(0.0, 1.0 - y / 0.11)
+		var row := PackedVector3Array()
+		var tones := PackedColorArray()
+		for i in 25:
+			var a := -TAU * (i % 24) / 24.0
+			var ridge := 1.0 if i % 2 else -1.0
+			var r := wide * (1.0 + 0.30 * root * cos(5.0 * a + 0.7) + 0.05 * ridge + 0.05 * sin(3.0 * a + j * 0.9))
+			row.append(Vector3(cos(a) * r + 0.05 * sin(y * 7.0), y - 0.5, sin(a) * r + 0.04 * sin(y * 5.0 + 1.0)))
+			var tone := Color("7a6753") if i % 2 else Color("4a3b34")
+			tones.append(tone.lerp(Color("5f6b3c"), 0.55 * root * float(i % 3 == 0)).darkened(0.12 * (0.5 + 0.5 * sin(j * 2.3 + i))))
+		rows.append(row)
+		cols.append(tones)
+	sheet(rows, cols, BASE, true)
+	return build()
+
+
+func _canes(w: float) -> ArrayMesh:
+	var many := int(w / 1.5)
+	for k in many:
+		var u := ((k + 0.5) / many - 0.5) * (w - 1.6)
+		var dir := 1.0 if k % 2 else -1.0
+		var top := 2.0 + 0.5 * sin(k * 2.7) + 0.35
+		var z := 0.9 * sin(k * 3.7)
+		var path := PackedVector3Array()
+		for j in 11:
+			var s := j / 10.0
+			path.append(Vector3(u + dir * 1.9 * s, top * sin(PI * 0.88 * s) - 0.1, z + 0.7 * s * cos(k * 1.9) + 0.05 * sin(s * 11.0 + k)))
+		_stem(path, 0.030, 0.010, Color("5a3a44") if k % 3 else Color("6b4b3c"), k, 5)
+		for j in range(2, 10):
+			var way := (path[j] - path[j - 1]).normalized()
+			var out := way.cross(F.rotated(way, j * 2.1 + k)).normalized()
+			turn(path[j] + out * 0.014, PackedVector2Array([Vector2(0.011, 0.0), Vector2(0.001, 0.055)]), Color("8c5a50"), 4, axis_basis((out + way * 0.4).normalized()))
+			if j % 2:
+				continue
+			_heart(path[j], (out.cross(way) * (1.0 if j % 4 else -1.0) + U * 0.35 + way * 0.3).normalized() * (0.17 - 0.008 * j), U, Color("3f6d34").lerp(Color("74a146"), 0.5 + 0.5 * sin(j * 1.9 + k)))
 	return build()
 
 
