@@ -983,7 +983,9 @@ garments, accessories, the props drawn with the cel shader, and every NPC's). Fa
 - **Ink** (`render/outline.gdshader` `ink_k`): skin and clothes take a coloured ink, a darker and more saturated
   version of their own colour (HSL `s·1.35 + 0.15`, `l·0.3 + 0.03` ≤ 0.24; the web's `s·1.15 + 0.08`, ≤ 0.2 read as
   grey-black on every part): cream cloth draws a deep warm brown, navy a deep navy, red a dark crimson. 1.18 × wider
-  (`Look.BODY_INK`; the hat keeps its hairline). The face keeps its fine line. Silver locks use the surface contour below.
+  (`Look.BODY_INK`; the hat keeps its hairline). A garment may say where it wants none: the vertex colour's alpha is its share of
+  the line (`actors/neckwear.gd` `_inked`: the pleats of a frill seen from the side, a ribbon in the split of a collar), where it
+  broke into black specks. The face keeps its fine line. Silver locks use the surface contour below.
 - **Strong colours in the shade**: the ramp's hue shift fades on saturated cloth (a yellow ribbon went brown under the
   lavender), and the shade side's share of the key takes the albedo pushed to saturation 1.25.
 - **Measured** (sweep rows `tools/look/char_setups.json`, 1280×720, round 18 → 19, her pose held the same in both):
@@ -994,7 +996,7 @@ garments, accessories, the props drawn with the cel shader, and every NPC's). Fa
   as before, now in the part's own hue and a little wider. Face and hair, ΔE2000 of a crop round them: 0.08 (face
   0.27, hair 0.00, per pixel median 0); the NPCs' face crops 0.01–0.21. Cost in the close view
   (`tools/perf/probe.gd` view `close`, part `her` hides her): the same draws and primitives as before (her figure at
-  high is 101 draws in the apprentice's dress, 191 in the travel outfit), one byte per vertex of crease texture, the bake once per model at load;
+  high, shadows included, is 86 draws in the apprentice's dress, 91 in the nightdress, 118 in the travel outfit), one byte per vertex of crease texture, the bake once per model at load;
   on the low tier no bake, only the shader's few dozen more instructions on skin and clothes.
 
 ## Water

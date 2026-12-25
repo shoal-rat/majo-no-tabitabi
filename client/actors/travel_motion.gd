@@ -477,7 +477,8 @@ func _swing(m, sk: Skeleton3D, upper: int, fore: int, hand: int, s: float, k: fl
 	var forward := Vector3(-0.16 * s, -0.21 + 0.27 * ahead, 1)
 	var line := Vector3(-0.025 * s, -1, 0.16 + swing * 0.16).lerp(forward, fast).normalized()
 	var x := along.slerp(line, 0.53).normalized() * s
-	var y := Vector3(s, -0.18 * fast, 0).slide(x).normalized()
+	# walking, the back of the hand looks out and ahead, the palm to the thigh: turned straight to the side it showed its open palm
+	var y := Vector3(s, -0.18 * fast, 0.75 * (1.0 - fast)).slide(x).normalized()
 	wrist.basis = wrist.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), k)
 	sk.set_bone_global_pose(hand, wrist)
 
@@ -684,4 +685,5 @@ func _flow(m, sk: Skeleton3D, weight := 1.0) -> void:
 
 func _relax(m, sk: Skeleton3D, k: float, right := false) -> void:
 	var tuck := gait_weight * steps.jog * (1.0 - _gesture) if gait_weight > 0.0 else 0.0
-	m.relax_hand(sk, right, k, 1.0 + 0.11 * relaxed - 0.58 * strike + 0.08 * breath + 0.87 * tuck, maxf(relaxed, tuck))
+	var walk := gait_weight * (1.0 - steps.jog) * (1.0 - _gesture) if gait_weight > 0.0 else 0.0
+	m.relax_hand(sk, right, k, 1.0 + 0.11 * relaxed - 0.58 * strike + 0.08 * breath + 0.87 * tuck + 0.18 * walk, maxf(maxf(relaxed, tuck), walk))

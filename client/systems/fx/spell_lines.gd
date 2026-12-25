@@ -373,7 +373,7 @@ func bake(kind: String) -> ArrayMesh:
 					var path := PackedVector3Array()
 					for j in 19:
 						var t := j / 18.0
-						var x := (0.19 + 0.96*t) * (1.0 - i*0.12)
+						var x := (0.42 + 0.73*t) * (1.0 - i*0.10)      # it begins beside her coat's hem, not in it
 						var z := (0.09 + i*0.09 - 0.46*t*t)
 						path.push_back(Vector3(x * sign_x,-0.77*t,z))
 					_stroke(path,0.048 - i*0.007,i%2,Vector3.FORWARD)

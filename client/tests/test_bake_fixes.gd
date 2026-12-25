@@ -255,6 +255,19 @@ func _fountain() -> void:
 	for other: Vector3 in [at, Vector3(-2308, 30, -564), Vector3(-2010, 30, -560)]:
 		W.settle(other)
 		t.ok(not W.fit(other + Vector3(0.7, 0.97, 0), 0.2, 1.4) and W.fit(other + Vector3(1.9, 0.97, 0), 0.2, 1.2), "the pillar of the fountain at %s is solid" % other)
+	# its lanterns hang on crooks from the rim (1.0 m up) on: no height between rim and lantern without a piece of iron
+	var kit = W.details._kit(["fountain", at.x, at.z, 0.0, at.y], func(_x, _z): return at.y)
+	t.eq(kit._lamps.size(), 4, "four lanterns stand round the basin")
+	for lamp: Vector3 in kit._lamps:
+		var high: Array = [0.95, lamp.y]
+		for v: Vector3 in kit._p:
+			if Vector2(v.x - lamp.x, v.z - lamp.z).length() < 0.5 and v.y > 0.95 and v.y < lamp.y:
+				high.append(v.y)
+		high.sort()
+		var gap := 0.0
+		for k in high.size() - 1:
+			gap = maxf(gap, high[k + 1] - high[k])
+		t.ok(gap < 0.45, "a lantern of the fountain does not hang in the air (%.2f m of nothing)" % gap)
 
 
 ## Banner poles and flower pots stop her where they are drawn. Phones leave the banners and the lane's pots out.
@@ -315,8 +328,46 @@ func _town_pieces(g) -> void:
 	var edge: Vector3 = stage.place("c_e2_scribeSeat") + Vector3(stage.WALL - 0.1, 0.5, 1.0)
 	var floor_hit: Dictionary = P.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(edge, edge + Vector3(0, -1, 0)))
 	t.ok(not floor_hit.is_empty(), "and its floor reaches the wall")
+	# the laundry's lines run from wall to wall (they began in the air over the balcony)
+	var lb := Transform3D(Basis(Vector3.UP, float(stage.S.layer.face("c_e2_laundry")) - PI), stage.place("c_e2_laundrySeat"))
+	W.settle(lb.origin)
+	await t.frames(2)
+	for k in 3:
+		var from := lb * Vector3(-3.0 + k * 3.0, 1.95 + 0.3 * k, -1.0)
+		for way: Array in [[1.0, 1.0 + stage.LAUNDRY_LINES[k][0]], [-1.0, stage.LAUNDRY_LINES[k][1] - 1.0]]:
+			var wall: Dictionary = P.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + lb.basis.z * way[0] * 12.0))
+			var gap: float = from.distance_to(wall.position) - float(way[1]) if wall else INF
+			t.ok(absf(gap) < 0.15, "line %d of the laundry is tied to a wall (%.2f m off)" % [k, gap])
+	# the notice of the third chapter hangs on the belfry with its whole width (it stood out past the corner)
+	var note: Vector3 = g.sys("story").anchor("c_e3_notice")
+	W.settle(note)
+	await t.frames(2)
+	for z: float in [-0.6, 0.6]:
+		var before := Vector3(note.x - 0.5, W.height_at(note.x, note.z) + 1.6, note.z + z)
+		var behind: Dictionary = P.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(before, before + Vector3(0.9, 0, 0)))
+		t.ok(not behind.is_empty(), "the town's notice has the belfry behind it at %.1f m" % z)
 	if alone:
 		stage._drop("town")
+	await _vine_walls(g.sys("story").layer.module("ep3"))
+
+
+## The trunks the vines of the grey lane are strung on stand on its shoulders (one hung 0.4 m over the grass), and they stay
+## when the vines have burnt.
+func _vine_walls(X) -> void:
+	X.wood._build2()
+	await t.frames(3)
+	for w: Dictionary in X.wood.walls:
+		W.settle(w.pos)
+		X.wood._wall_whole(w, false)
+		await t.frames(2)
+		var trunks: Array = w.node.get_children().filter(func(n): return n is MeshInstance3D)
+		t.eq(trunks.size(), 2, "a wall of vines has two trunks")
+		for trunk: Node3D in trunks:
+			var at := trunk.global_position
+			var land: float = W.height_at(at.x, at.z)
+			t.ok(at.y - trunk.scale.y * 0.5 < land, "a trunk stands on the land (%.2f m)" % (at.y - trunk.scale.y * 0.5 - land))
+			t.ok(not W.fit(Vector3(at.x, land + 0.3, at.z), 0.2, 1.4), "and is solid without its vines")
+	X.props.stand(X.wood.g2, false)
 
 
 ## Panels of fences and field walls follow the land under both ends, on the new relief too.

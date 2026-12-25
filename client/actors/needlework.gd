@@ -60,11 +60,11 @@ func _cut(id: String) -> ArrayMesh:
 		if id == "char_elaina":
 			for side in [-1, 1]:
 				_inner_cuff(side)
-			_piping("traveller_satchel", 1, 0.4246, 0.0011, BRASS)
-			_piping("traveller_satchel", 1, 0.5133, 0.0009, BRASS)
-			for sleeve in [1, 2]:
-				_piping("traveller_sleeves", sleeve, 0.565, 0.0024, ROSE)
-				_piping("traveller_sleeves", sleeve, 0.865, 0.0014, ROSE)
+			_piping("traveller_satchel", 0, 1.4246, 0.0011, BRASS)
+			_piping("traveller_satchel", 0, 1.5133, 0.0009, BRASS)
+			for shelf in [1, 2]:                     # the hems of her left and right sleeve (garment_fit.gd _shelve)
+				_piping("traveller_sleeves", 0, shelf + 0.565, 0.0024, ROSE)
+				_piping("traveller_sleeves", 0, shelf + 0.865, 0.0014, ROSE)
 			_piping("elaina_overcoat", 0, 0.0, 0.0039, ROSE)
 		else:
 			_pin(PLUM, PETAL, ENAMEL, 0.74)
@@ -255,18 +255,24 @@ func _fabric(label: String, surface: int) -> bool:
 func _orient(label: String) -> void:
 	# Mirrored cuffs and the satchel flap use inward normals. Find the
 	# outward side of each closed section before offsetting the stitches.
-	if label in ["traveller_sleeves", "traveller_satchel"]:
-		var p: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
-		var normal: PackedVector3Array = _hair[Mesh.ARRAY_NORMAL]
+	if label not in ["traveller_sleeves", "traveller_satchel"]:
+		return
+	var p: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
+	var normal: PackedVector3Array = _hair[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = _hair[Mesh.ARRAY_TEX_UV]
+	for shelf in [1, 2]:
+		var piece := range(p.size()).filter(func(i): return floori(uv[i].y) == shelf)
+		if piece.is_empty():
+			continue
 		var center := Vector3.ZERO
-		for point in p:
-			center += point
-		center /= p.size()
+		for i: int in piece:
+			center += p[i]
+		center /= piece.size()
 		var facing := 0.0
-		for i in p.size():
+		for i: int in piece:
 			facing += normal[i].dot(p[i] - center)
 		if facing < 0:
-			for i in p.size():
+			for i: int in piece:
 				normal[i] = -normal[i]
 
 

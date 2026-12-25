@@ -82,7 +82,7 @@ func run(t) -> void:
 	for id in ["elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "elaina_voile", "fran", "innkeeper"]:
 		n += _one(t, "char_" + id, "journey/" + id + ".glb", high)
 	n += _one(t, "char_villager_c", "chars/char_villager_c.glb", high)
-	t.eq(n, 124 if high else 151, "representative surfaces across outfits, companions and opponents")
+	t.eq(n, 110 if high else 151, "representative surfaces across outfits, companions and opponents")
 	t.eq(Sheet._index.size(), 20, "production creases")
 	var shaded := 0
 	for id in Sheet._index:

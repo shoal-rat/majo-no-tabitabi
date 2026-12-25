@@ -344,6 +344,7 @@ func _hut(k) -> void:
 	var at := xf * Vector3(-1.3, -0.30, -1.6)
 	for q: Array in F.hut(k, at, HUT_YAW, Vector3(5.2, 2.35, 3.6), F.THATCH, false, 0.02):
 		solid_box(q[0], q[1])
+	solid_roof(at + U_ * 2.72, F.basis(HUT_YAW), 2.6, 1.8)
 	k.block(at + U_ * 0.14, Vector3(6.0, 0.36, 4.4), F.OAK, b, F.WOOD)                                    # a sill of oak: no stone out here
 	# steps down to the lawn
 	var foot := ground((xf * Vector3(-3.1, 0, 5.4)).x, (xf * Vector3(-3.1, 0, 5.4)).z)

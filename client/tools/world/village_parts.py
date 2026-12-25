@@ -129,6 +129,7 @@ def busy(t):
                 out += [(*at(side * w / 2, -0.14 * side), 1.15), (*at(side * w / 2, side * (d / 2 - 0.69)), 0.55)]
     for x, z in ((2220, 56.42), (2055, -26.58)):       # street.gd shell(): her home and the cottage
         out += [(x + s * 6.83, z, 0.5) for s in (-1, 1)] + ([(x + s * 4.61, z, 1.15) for s in (-1, 1)] if z > 0 else []) + [(x, z, 2.6)]
+    out.append((1008.0, -486.3, 1.6))                   # countryside.gd: the farm's stacked wood
     return out
 
 

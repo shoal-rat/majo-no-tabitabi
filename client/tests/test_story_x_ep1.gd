@@ -708,10 +708,10 @@ static func _bottle(R, B) -> void:
 	var south := Vector3(-u.z, 0, u.x)
 	if south.z > 0.0:
 		south = -south   # the meadow side of the stumps (Fran stands on the other)
-	var start := top1 + u * 10.0 + south * 2.0 + Vector3(0, 0.3, 0)
+	var start := top1 - u * 10.0 + south * 2.0 + Vector3(0, 0.3, 0)      # on the far side a stone of the circle is in her way
 	await R.go(start, {"air": true})
 	var Pl = R.P
-	Pl.broom.heading = atan2(-u.x, -u.z)
+	Pl.broom.heading = atan2(u.x, u.z)
 	Pl.broom.speed = 12.0
 	if R.cam:
 		R.cam.yaw = Pl.broom.heading - PI   # the broom steers where the camera looks

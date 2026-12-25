@@ -33,6 +33,10 @@ static func apply(root: Node, id: String) -> void:
 		_once(root, "traveller_skirt", _skirt)
 	if id == "char_elaina":
 		_once(root, "traveller_coat", _coat)
+		_small(root, "elaina_ankle", ["elaina_outsole", "elaina_roseToe", "elaina_book", "elaina_paper", "elaina_stitch", "elaina_rose"])
+		_small(root, "elaina_metal", ["elaina_gem"])
+	elif id == "char_elaina_apprentice":
+		_small(root, "elaina_ankle", ["elaina_outsole", "elaina_roseToe"])
 
 
 ## Her skirt as it is, the shorts under it and the waistband in one draw; pleats and lace are read by number, 1 and 2.
@@ -40,13 +44,81 @@ static func _skirt(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 	return Grid.few(src, [[0, 3], [1], [2]])
 
 
-static func _once(root: Node, part: String, cut: Callable) -> void:
+## Low keeps the model's own slabs. Only the neck of her blouse lies as close to her throat as on the other tiers: past its edge
+## one looked into the body, where the back of the ink hull is a black stain.
+static func plain(root: Node, id: String) -> void:
+	if id in ["char_elaina", "char_elaina_apprentice"]:
+		_once(root, "traveller_blouse", _close_neck, &"plain_cut")
+
+
+static func _once(root: Node, part: String, cut: Callable, done := DONE) -> void:
 	var mi := root.find_child(part, true, false) as MeshInstance3D
 	if not mi or not mi.mesh is ArrayMesh or not mi.skin:
 		return
-	if not mi.mesh.has_meta(DONE):
-		mi.mesh.set_meta(DONE, cut.call(mi.mesh, mi.skin))
-	mi.mesh = mi.mesh.get_meta(DONE)
+	if not mi.mesh.has_meta(done):
+		mi.mesh.set_meta(done, cut.call(mi.mesh, mi.skin))
+	mi.mesh = mi.mesh.get_meta(done)
+
+
+## Small parts of one plain colour each go into one draw with the part they lie on, their colours into its points: the boots with
+## their rose soles and cuffs, the book and its stitches; and what is gold. The stones on her boots become gold buttons, as painted.
+const Look := preload("res://systems/look/look.gd")
+const BUTTON := Color("f3b95f")
+static func _small(root: Node, host: String, parts: Array) -> void:
+	var on := root.find_child(host, true, false) as MeshInstance3D
+	var others: Array[MeshInstance3D] = []
+	for name: String in parts:
+		var mi := root.find_child(name, true, false) as MeshInstance3D
+		if mi and mi.mesh and mi.mesh.get_surface_count() == 1:
+			others.append(mi)
+	if not on or not on.mesh or not on.mesh.surface_get_material(0) is BaseMaterial3D or others.size() != parts.size():
+		return
+	if not on.mesh.has_meta(DONE):
+		var out := []
+		out.resize(Mesh.ARRAY_MAX)
+		var p := PackedVector3Array()
+		var n := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var c := PackedColorArray()
+		var b := PackedInt32Array()
+		var w := PackedFloat32Array()
+		var index := PackedInt32Array()
+		for mi: MeshInstance3D in [on] + others:
+			var a := mi.mesh.surface_get_arrays(0)
+			var from := mi.mesh.surface_get_material(0) as BaseMaterial3D
+			var dye: Color = Look.DYES.get(from.resource_name, from.albedo_color)
+			for i: int in a[Mesh.ARRAY_INDEX]:
+				index.append(p.size() + i)
+			for q: Vector3 in a[Mesh.ARRAY_VERTEX]:
+				c.append((BUTTON if mi.name == &"elaina_gem" and q.y < 0.3 else dye).srgb_to_linear())
+			for q: Vector2 in a[Mesh.ARRAY_TEX_UV]:
+				uv.append(q if mi == on else q + Vector2(0.0, 4.0))      # off the rows by which needlework.gd finds the boot's edge
+			p.append_array(a[Mesh.ARRAY_VERTEX])
+			n.append_array(a[Mesh.ARRAY_NORMAL])
+			b.append_array(a[Mesh.ARRAY_BONES])
+			w.append_array(a[Mesh.ARRAY_WEIGHTS])
+		out[Mesh.ARRAY_VERTEX] = p
+		out[Mesh.ARRAY_NORMAL] = n
+		out[Mesh.ARRAY_TEX_UV] = uv
+		out[Mesh.ARRAY_COLOR] = c
+		out[Mesh.ARRAY_BONES] = b
+		out[Mesh.ARRAY_WEIGHTS] = w
+		out[Mesh.ARRAY_INDEX] = index
+		var plain := on.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+		plain.set_meta("extras", on.mesh.surface_get_material(0).get_meta("extras", {}))
+		plain.set_meta(&"outline", {"albedo": Look.DYES.get(plain.resource_name, plain.albedo_color)})      # white by itself
+		plain.resource_name += "_all"
+		plain.albedo_color = Color.WHITE
+		plain.vertex_color_use_as_albedo = true
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+		mesh.surface_set_name(0, (on.mesh as ArrayMesh).surface_get_name(0))
+		mesh.surface_set_material(0, plain)
+		on.mesh.set_meta(DONE, mesh)
+	on.mesh = on.mesh.get_meta(DONE)
+	for mi in others:
+		mi.get_parent().remove_child(mi)
+		mi.queue_free()
 
 
 static func _bind(skin: Skin, bone: String) -> int:
@@ -76,9 +148,7 @@ static func _blouse(src: ArrayMesh, skin: Skin) -> ArrayMesh:
 		for i: int in rows[r]:
 			p[i].y -= _open(atan2(p[i].x, p[i].z)) * (1.0 if r == 0 else 0.45)
 	var around := _around(p, rows)
-	for i: int in rows[0]:               # inside the collar its edge lies closer to her throat
-		var near := smoothstep(1.6, 0.9, absf(atan2(p[i].x, p[i].z)))
-		p[i] = Vector3(p[i].x * (1.0 - 0.22 * near), p[i].y + 0.003 * near, p[i].z * (1.0 - 0.22 * near))
+	_to_throat(p, rows[0])               # inside the collar its edge lies closer to her throat
 	for r in range(8, 12):               # tucked in: its foot keeps clear of the waistband at both sides
 		for i: int in rows[r]:
 			p[i].x *= 0.985 if r == 8 else 0.955
@@ -86,6 +156,37 @@ static func _blouse(src: ArrayMesh, skin: Skin) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	_add(out, Grid.surface([_collar(around, chest, 1.0), _collar(around, chest, -1.0)], a, PackedInt32Array(range(p.size()))), src, 0)
 	_add(out, Grid.surface([_loop(chest, 1.0), _loop(chest, -1.0), _knot(chest), _tail(chest, ribs, 1.0), _tail(chest, ribs, -1.0)]), src, 3)
+	return out
+
+
+static func _to_throat(p: PackedVector3Array, edge: PackedInt32Array) -> void:
+	for i: int in edge:
+		var near := smoothstep(1.6, 0.9, absf(atan2(p[i].x, p[i].z)))
+		p[i] = Vector3(p[i].x * (1.0 - 0.22 * near), p[i].y + 0.003 * near, p[i].z * (1.0 - 0.22 * near))
+
+
+## The model's own blouse with its neck closed; its coarser levels stay.
+static func _close_neck(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in src.get_surface_count():
+		var a := src.surface_get_arrays(s)
+		if s == 0:
+			var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var rows := Grid.read(a[Mesh.ARRAY_TEX_UV], range(p.size()))
+			if rows.size() != 12:
+				return src
+			_to_throat(p, rows[0])
+			a[Mesh.ARRAY_VERTEX] = p
+		var coarse := {}
+		for level: Dictionary in RenderingServer.mesh_get_surface(src.get_rid(), s).get("lods", []):
+			var raw: PackedByteArray = level.index_data
+			var index := PackedInt32Array()
+			for k in raw.size() / 2:         # fewer than 65536 points: two bytes each
+				index.append(raw.decode_u16(k * 2))
+			coarse[float(level.edge_length)] = index
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], coarse)
+		out.surface_set_name(s, src.surface_get_name(s))
+		out.surface_set_material(s, src.surface_get_material(s))
 	return out
 
 
@@ -235,7 +336,7 @@ static func _coat(src: ArrayMesh, _skin: Skin) -> ArrayMesh:
 			var edge := 0 if (cloth.p[(cloth.rows - 1) * cloth.cols].x > 0.0) == (mean > 0.0) else cloth.cols - 1
 			a = Grid.surface([Grid.cord(cloth, edge, 0.0042, Vector2(0.061, ROSE)), _turned(cloth, edge)])
 		_add(out, a, src, s)
-	return Grid.few(out, [[0, 1, 2, 3, 4, 5, 7, 8], [6, 10, 12, 14], [9, 11, 13, 15]])      # the last ten are the brooch
+	return Grid.few(out, [[0, 1, 2, 3, 4, 5, 7, 8], [6, 9, 10, 11, 12, 13, 14, 15]])      # the last ten are the brooch
 
 
 ## One side of the turned collar: it lies on the coat, over the cap of the sleeve and round the front edge.
