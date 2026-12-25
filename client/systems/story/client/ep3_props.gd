@@ -1,8 +1,8 @@
 extends RefCounted
-## ep3 props: the small set pieces chapter three adds (boulders, moss, bluebells, brambles, boughs; the town's stall,
-## notice, sill, brazier, lamps, helmet; the grey lane's prints and vines). Low-poly meshes in the look's toon material,
-## built on demand under one root (G.world_root), shared meshes and materials, colliders as static boxes on the world
-## layer. Nothing here runs per frame.
+## ep3 props: the small set pieces chapter three adds (boulders, moss, bluebells, brambles, boughs; the town's lamps at
+## work; the grey lane's prints and vines). Low-poly meshes in the look's toon material, built on demand under one root
+## (G.world_root), shared meshes and materials, colliders as static boxes on the world layer. What the town shows close
+## (stall, notice, window, brazier, helmet) comes from kit/wares.gd. Nothing here runs per frame.
 
 const WORLD_LAYER := 1
 

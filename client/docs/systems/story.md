@@ -540,6 +540,28 @@ A board: `{slots: [{id, card, doubt?: dlg}], doubt?: dlg, done?: dlg}`. Text: `s
   at once on a load).
 - Hours stay the layer's `hour` field (`S.beats.hour`: dusk, night, morning, afternoon, dawn).
 
+### Handmade things — `systems/story/kit/handwork.gd` and the files on top of it
+
+What a story camera holds close is modelled in code, no image and no file of its own: one `ArrayMesh` a piece, built once
+on the main thread at its first use and shared (`posy.gd` `_once`), 0.2–6.5 k triangles, 1–15 ms. One piece = one draw
+in the atelier's paint material + one for its ink line (`render/prop_ink.gdshader`, [look.md](look.md)).
+
+- `handwork.gd` extends the atelier's shapes (`systems/world/atelier_mesh.gd`) by `sheet(rows, tones, kind, closed)` (a
+  curved sheet, soft normals: petals, cloth, paper), `turn(at, profile, tone, sides)` (a turned piece), `board(at, size,
+  tone, basis, bevel)` (planed edges), `cord(points, r, tone)`; `shade(from, fn)` paints the shade of the corners into the
+  vertex colours, `place(from, xf)` moves what was made since point `from`, `unlined(from)` keeps the ink off it.
+  `build()` → mesh · `stand(parent | null, mesh, name, inked)` → `MeshInstance3D` (null parent: for `Actor.attach`).
+- `posy.gd`: the flower sea's flowers one by one (poppy, cornflower, marigold, buttercup, buds, ears, fern) ·
+  `bouquet()` (in the girl's embroidered shawl) · `ring(…)` (the wreath, the crown).
+- `wares.gd`: the town of 塔冠之国: `brazier` on its flagstones, `pyre` (the day's flowers in it at dusk), `basket`,
+  `gate_table`, `stall`, `window` (`herbs`, `herb_bud`, `ice_flower`, `pane`), `notice`, `desk`, `bag`, lamps, `helmet`.
+- `bloom.gd`: the grey field: the red flower (`cup`), the shoots on its people (`shoot(limb)`), the snagging `bough` ·
+  `bookstall.gd` `model()` · `keepsakes.gd`: chapter one's last morning and the camp (`newspaper`, `mirror`, `purse`,
+  `bakery`, `row_box`, `row_flower(k)`, `bedroll`, `hat`) · `counter.gd`: the jeweller's counter, his balance in parts
+  (`foot`, `arm`, `pan`: `ep2_hands.gd` swings them), the canteen's price board.
+
+The stages place them; a model's origin is where the box it replaced had its own, so words, steps and cameras stay.
+
 ### Save fields (all new, all defaulted; old saves load unchanged)
 
 `state.story.ledger {var: value}` · `state.story.kit {season, clues: {card: 1}, boards: {<board>: {placed: {slot:
