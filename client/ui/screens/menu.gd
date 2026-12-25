@@ -94,11 +94,15 @@ class Tab extends Control:
 	var on := false
 	var hover := false
 	var _k := 0.0
+	var paper: Control
 
 	func _init(tab_id: String) -> void:
 		id = tab_id
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		paper = MvBox.new("tab")
+		paper.modulate.a = 0.0
+		add_child(paper)
 		ic = U.icon(self, tab_id, 18.0, T.STAR)
 		lab = U.label(self, "", "display", 17.0, T.STAR, 600, 0.06, false, 1.0)
 		index = U.label(self, str(TABS.find(id) + 1), "body", 11.0, T.BRASS2, 600)
@@ -116,6 +120,9 @@ class Tab extends Control:
 		var w := maxf(111.0, 62.0 + ls.x)
 		custom_minimum_size = Vector2(w, 48)
 		size = custom_minimum_size
+		paper.position = Vector2(1, 1)
+		paper.size = Vector2(w - 2, 46)
+		paper.pivot_offset = paper.size * Vector2(0.5, 1.0)
 		var start := roundf((w - ls.x - 26) * 0.5 + 2.0)
 		ic.position = Vector2(start, 15)
 		lab.position = Vector2(start + 26, roundf((48 - ls.y) * 0.5))
@@ -128,10 +135,10 @@ class Tab extends Control:
 			_paint()
 
 	func _paint() -> void:
-		var col := Color("#172e41") if on else (T.STAR if hover else Color("#e0e5ef"))
+		var col := T.INK if on else (T.STAR if hover else Color("#eef0fa"))
 		lab.add_theme_color_override("font_color", col)
 		index.add_theme_color_override("font_color", T.a(col, 0.7))
-		ic.set_color(col if on else T.BRASS2)
+		ic.set_color(T.WINE if on else T.BRASS2)
 		queue_redraw()
 
 	func step(rdt: float) -> bool:
@@ -139,18 +146,18 @@ class Tab extends Control:
 		if _k == want:
 			return false
 		_k = move_toward(_k, want, rdt / 0.16)
+		paper.modulate.a = _k
+		paper.scale.y = 0.8 + 0.2 * _k
 		queue_redraw()
 		return true
 
 	func _draw() -> void:
 		var w := size.x
 		var h := size.y
-		var shape := PackedVector2Array([Vector2(7, 0), Vector2(w, 0), Vector2(w, h-7), Vector2(w-7, h), Vector2(0, h), Vector2(0, 7)])
-		draw_colored_polygon(shape, Color("#f6e5bb") if on else Color(0.7, 0.88, 1.0, 0.18 if hover else 0.058))
 		if on:
-			var u := w * 0.5
-			D_.hline(self, u - 46 * _k, u + 46 * _k, h + 3, 1, T.BRASS2)
-			D_.star(self, Vector2(u, h + 3), 9 * _k, T.BRASS2)
+			D_.pen(self, Vector2(w * 0.5 - 32 * _k, h - 9), Vector2(w * 0.5 + 32 * _k, h - 8.4), 1.6, T.WINE, 14.0, 0.7)
+		elif hover:
+			D_.swash(self, Rect2(4, 5, w - 8, h - 10), T.a(T.BRASS2, 0.24), 1)
 
 
 func _build() -> void:
@@ -170,14 +177,14 @@ func _build() -> void:
 	add_child(backdrop)
 	K.full(backdrop)
 
-	# the night cover: leather and glass, a light brass filigree (inset 4u, 16u wide)
-	sheet = MvBox.new("night_flat")
+	# the cover: a night sky in watercolour, ruled round with a pale pen
+	sheet = MvBox.new("cover")
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	sheet.size = SHEET
 	sheet.pivot_offset = SHEET * 0.5
 	add_child(sheet)
 	U.drawer(sheet, Rect2(Vector2.ZERO, SHEET), func(ci):
-		MvArt.nine(ci, "filigree_night", Rect2(4, 4, SHEET.x - 8, SHEET.y - 8), Vector4(36, 36, 36, 36), Vector4(16, 16, 16, 16), Color.WHITE, false))
+		D_.pen_frame(ci, Rect2(11, 11, SHEET.x - 22, SHEET.y - 22), T.a(T.BRASS2, 0.55), 1.1, 6.0, 4.0))
 
 	# top row: [seal + place / time] [Q tabs E] [ ]
 	var seal := U.seal(sheet, G.t("ui.seal.paused"), 32.0)
@@ -215,15 +222,13 @@ func _build() -> void:
 	sub_lb.position = Vector2(34, 74)
 	sub_lb.size = Vector2(1112, 12)
 
-	# the parchment page
-	body = MvBox.new("paper_flat", {"ring_a_c": Color(122 / 255.0, 92 / 255.0, 46 / 255.0, 0.45), "inner": 34.0,
-		"inner_c": Color(160 / 255.0, 118 / 255.0, 62 / 255.0, 0.22), "out_a": Vector2(0, 1), "out_a_c": Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.3),
-		"sh_off": Vector2(0, 6), "sh_blur": 18.0, "sh_c": Color(0, 0, 0, 0.35), "sh2_c": Color(0, 0, 0, 0)})
+	# the page
+	body = MvBox.new("paper_flat", {"inner": 40.0, "sh_off": Vector2(0, 6), "sh_blur": 18.0, "sh_c": Color(18 / 255.0, 12 / 255.0, 26 / 255.0, 0.42), "sh2_c": Color(0, 0, 0, 0)})
 	body.position = BODY.position
 	body.size = BODY.size
 	sheet.add_child(body)
 	U.drawer(body, Rect2(Vector2.ZERO, BODY.size), func(ci):
-		MvArt.nine(ci, "filigree_paper", Rect2(5, 5, BODY.size.x - 10, BODY.size.y - 10), Vector4(36, 36, 36, 36), Vector4(22, 22, 22, 22), Color.WHITE, false))
+		D_.pen_frame(ci, Rect2(9, 9, BODY.size.x - 18, BODY.size.y - 18), T.a(T.INK2, 0.5), 1.05, 6.0, 3.6))
 	pane_box = Control.new()
 	pane_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pane_box.position = PANE.position
@@ -266,21 +271,23 @@ func _build() -> void:
 
 
 func _header_action(help: bool) -> void:
-	var btn := U.drawer(sheet, Rect2(1040 if help else 1096, 19, 52, 52), func(ci):
+	var at := Vector2(1040 if help else 1096, 19)
+	MvBox.make(sheet, "coin", Rect2(at + Vector2(7, 7), Vector2(38, 38)), {"out_a_c": T.a(T.INK2, 0.9)})
+	var btn := U.drawer(sheet, Rect2(at, Vector2(52, 52)), func(ci):
 		var mid := Vector2(26, 26)
 		var over: bool = ci.get_meta("hover", false)
-		ci.draw_circle(mid, 20, (Color("#285456") if help else Color("#944052")) if over else Color("#18213a"))
-		ci.draw_arc(mid, 20, 0, TAU, 48, T.BRASS2 if over else T.HAIR2, 1, true)
+		if over:
+			D_.dab(ci, mid, 38, T.a(Color("#e6b45c"), 0.55), 1)
 		if help:
 			return
-		for dy in [-7, 7]:
-			var r := Vector2(7, dy)
-			ci.draw_line(mid - r, mid + r, T.STAR, 1.6, true))
+		for dy in [-6.5, 6.5]:
+			var r := Vector2(6.5, dy)
+			D_.pen(ci, mid - r, mid + r, 2.4, T.WINE if over else T.INK, 3.0))
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.tooltip_text = G.t("ui.title.controls" if help else "ui.menu.resume")
 	if help:
-		var mark := U.label(btn, "?", "display", 23, T.BRASS2, 700)
+		var mark := U.label(btn, "?", "display", 22, T.INK, 700)
 		mark.position = ((btn.size - mark.get_minimum_size()) * 0.5).round()
 		help_key = U.keycap(btn, "F1", true)
 		help_key.position = Vector2(32, 31)

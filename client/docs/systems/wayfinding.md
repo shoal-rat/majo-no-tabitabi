@@ -18,7 +18,7 @@
 
 ## 旅图
 
-海岸、林地、道路和城市来自当前岛屿的烘焙图。高度纹理绘制 32 米等高线，放大至 2.35 倍后改为 16 米。全岛先显示主要地点，1.48 倍开始加入中型地点，2.52 倍加入小型地点。标签避开任务、人物、比例尺和其他徽记。放大到 1.85 倍能看到已得线索的支路，悬停或选中会单独描金。金色线沿地形折点走，薄荷色虚线给出直线方位。它们不计算可通行路径。
+旅图是手记里的一页：当前岛屿的烘焙图被重新画成水彩和墨线，去过的地方才上了颜色（`docs/systems/ui.md` 的 Map 一节）。海岸线、坡面的排线取自高度纹理。全岛先显示主要地点，1.48 倍开始加入中型地点，2.52 倍加入小型地点。标签避开任务、人物、比例尺和其他徽记。放大到 1.85 倍能看到已得线索的支路，悬停或选中会单独描红。沿地形折点走的是短虚线，略微甩开的朱红长虚线给出直线方位。它们不计算可通行路径。
 
 单击徽记或空地点选目的地。再次点击标记、右键或 X 清除。F 标记画面中心，回车回到角色，滚轮围绕指针缩放。标记保存在 `wilds.bearing`，独立 HUD 图层在决斗中隐藏。进入水平 9 米、离地高度差小于 16 米的范围自动清除。一次保留一个自定标记，主线目标独立保留。
 
@@ -27,8 +27,3 @@
 * [康沃尔海岸步道](https://www.nationaltrail.co.uk/en_GB/england-coast-path-south-west-channel/itinerary/swcp-south-cornwall-guided-hf-bookable-2-2/) 的岬角、草地和木质分向标提供了地面视线参考。木牌立在路肩，行人能从花草上方看见横梁。
 * [日本河谷的鲤鱼旗](https://travel.navitime.com/ja/area/jp/guide/TRI20190426050062/) 在树林、河岸与房屋之间用彩色长尾串起远近两岸。游戏里改为原创纸燕、蝶翼和悬空日晷。
 * [CEDEC 2017 的旷野探索设计报道](https://www.4gamer.net/games/341/G034168/20170901120/) 与[有关地形遮挡的图解](https://collab.dvb.bayern/download/attachments/1078570137/Masterarbeit.pdf?api=v2&modificationDate=1732789658513&version=1#page=36) 提示了坡顶、绕行和第二条视线的关系。
-* [开发者访谈中的游戏地图](https://www.gamerbraves.com/the-inner-workings-of-teyvat-interview-with-the-developers-of-genshin-impact/) 与[地区介绍](https://genshin.hoyoverse.com/en/map) 用来研究地域色彩和远近层级。地图轮廓取自本作，徽记由矢量笔画构成。
-
-## 复查
-
-`tests/test_wayfinding.gd` 检查线索、存档兼容、抵达和地图点击。离屏镜头用 `tools/look/wind_road_take.gd`，选项为 `--fork=3 --leg=post`、`--fork=10 --leg=crossing`、`--fork=10 --leg=sail` 和 `--fork=9 --leg=sail`。沿用项目的离屏录制流程。镜头通过移动、转向和加速输入驱动角色。

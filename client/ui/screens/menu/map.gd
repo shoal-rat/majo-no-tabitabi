@@ -1,13 +1,14 @@
 extends Control
-## 地图 — the map page (docs/systems/ui.md "Map"): the island painted from straight above (menu/map_bake.gd, baked by
-## tools/map/bake.sh: soft relief, forests in puffy clumps, water by depth with pale shallows, roads, the towns' roofs),
-## night clouds over what she has not explored yet (menu/map_fog.gd, map_veil.gdshader), and over it the region and
-## place names, the marker badges, her arrow, a focus ring. Side panel: 此处 (where she is), 旅路 passport stamps grouped
-## by episode (menu/stamps.gd; a stamp with an anchor flies the map there), the legend, the key hint.
+## 地图 — the map page (docs/systems/ui.md "Map"): a sheet of her sketchbook. The baked aerial painting of the island
+## (menu/map_bake.gd, tools/map/bake.sh) goes into a viewport of the window's size, map_sheet.gdshader paints it over in
+## watercolour and ink on paper; what she has not explored yet (menu/map_fog.gd) is bare paper with a pencil coast.
+## Over it, drawn in ink (menu/chart_ink.gd): the names, the little pictures of the sights, pins, routes, her arrow, a
+## compass and a scale. Side panel: 此处 (where she is), 旅路 passport stamps grouped by episode (menu/stamps.gd; a stamp
+## with an anchor flies the map there), the legend, the key hint.
 ## Drag pans, the wheel or + − zooms, arrows / WASD pan, Enter recentres on her.
 ## Without a bake (assets/map/ missing) the page falls back to its relief painter: a 512² hillshade with contours,
 ## painted a few ms a frame from G.sys("world") height_at (or a stand-in field from data/gen/world.json), with vector
-## roads and rivers.
+## roads and rivers; the same shader paints it over.
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
@@ -17,20 +18,20 @@ const D_ = preload("res://ui/widgets/mv_draw.gd")
 const K = preload("res://ui/screens/menu/kit.gd")
 const Stamps = preload("res://ui/screens/menu/stamps.gd")
 const Ink := preload("res://ui/screens/menu/chart_ink.gd")
-const Relief := preload("res://ui/screens/menu/chart_relief.gdshader")
+const SHEET := preload("res://ui/screens/menu/map_sheet.gdshader")
 const MapBake = preload("res://ui/screens/menu/map_bake.gd")
 const MapFog = preload("res://ui/screens/menu/map_fog.gd")
-const VEIL = preload("res://ui/screens/menu/map_veil.gdshader")
 const Names := preload("res://ui/screens/menu/chart_names.gd")
 
 const N := 512                    # base image size (px)
 const EXT := 2450.0               # world half-extent painted
 const MPP := 2.0 * EXT / N        # metres per pixel
-const LABEL_C := Color("#fff9ec")
-const LAND_C := Color("#f2e3b0")
-## badge accents by marker kind (Marker)
-const KIND_C := {"quest": Color("#e2ac3f"), "place": Color("#3fb6be"), "race": Color("#5aa9e6"),
-	"collectible": Color("#e58d3a"), "lantern": Color("#e58d3a")}
+const LAND_C := Color("#83491f")
+## the paint of a pin by marker kind (Marker)
+const KIND_C := {"quest": Ink.RED, "place": Ink.BLUE, "race": Ink.LEAF, "collectible": Ink.OCHRE, "lantern": Ink.OCHRE}
+## Small pictures in the open sea, there since the sheet was new: [picture, x, z, width (m), mirrored]
+const SEA_ART := [["sea_ship", -760.0, 1215.0, 460.0, false], ["sea_serpent", 830.0, 1310.0, 560.0, false],
+	["sea_whale", -1930.0, 1035.0, 330.0, false], ["sea_wind", 2130.0, -1235.0, 520.0, true], ["sea_gulls", 1660.0, 1290.0, 330.0, false]]
 ## broad regions are rings or wide fields: a hand-picked spot for their name
 const SPOT := {"sunmeadow": Vector2(-300, 330), "duskwood": Vector2(40, 250), "evernight": Vector2(300, 70)}
 const DISTRICTS := ["inn", "roof", "gate", "bellkeep", "lookout"]
@@ -187,7 +188,7 @@ static func idle_paint(budget_ms: float) -> void:
 			MapFog.set_land(MapBake.man.get("fog", {}))
 		MapFog.tick()
 		if MapBake.ready_now():
-			MapFog.texture()                 # the veil's mask and noise ready before the page opens
+			MapFog.texture()                 # the mask of what is painted ready before the page opens
 			_warm_names()
 		return
 	MapFog.tick()
@@ -345,10 +346,9 @@ static func ready_now() -> bool:
 # ---------------------------------------------------------------------------------------------------------------
 # overlay pieces
 
-## a place name: warm white serif with a soft dark shadow, centred on its point. tier 0 = a region (larger, a line
+## a place name in ink, the paper left bare round the letters, centred on its point. tier 0 = a region (larger, a line
 ## under it: how much of it she has explored), 1 = a place, 2 = a district of the city (shown close up); of the open
-## country (chart_names.gd), in the hand she writes with, 3 = a land (straw-coloured), 4 = a small place or a hut (a ring on
-## the spot, the name under it)
+## country (chart_names.gd), 3 = a land (in brown), 4 = a small place or a hut (a ring on the spot, the name under it)
 class Place extends Control:
 	var lab: Label
 	var sub: Label
@@ -364,9 +364,9 @@ class Place extends Control:
 		lab = Label.new()
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(lab)
-		var sz: float = [17.0, 14.0, 12.0, 14.5, 13.0][t]
-		D_.style_label(lab, "body" if t >= Names.LAND else "display", sz, LAND_C if t == Names.LAND else LABEL_C, 700 if t == 0 else 600, 0.08 if t == 0 else 0.04, false, 1.15)
-		_shadow(lab, 6 if t == 0 else 5)
+		var sz: float = [19.0, 15.0, 12.5, 15.0, 13.5][t]
+		D_.style_label(lab, "body" if t >= Names.LAND else "display", sz, LAND_C if t == Names.LAND else Ink.INK, 700 if t == 0 else 600, 0.10 if t == 0 else 0.04, false, 1.15)
+		_bare(lab, 8 if t == 0 else 7)
 		U.write(lab, text)
 		var s := lab.get_minimum_size()
 		lab.size = s
@@ -376,8 +376,8 @@ class Place extends Control:
 			sub = Label.new()
 			sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(sub)
-			D_.style_label(sub, "display", 11.0, LABEL_C, 600, 0.08, false, 1.1)
-			_shadow(sub, 4)
+			D_.style_label(sub, "display", 11.5, Color("#7a2a22"), 600, 0.08, false, 1.1)
+			_bare(sub, 6)
 			sub.text = subline
 			var ss := sub.get_minimum_size()
 			sub.size = ss
@@ -390,34 +390,39 @@ class Place extends Control:
 			h += RING
 		size = Vector2(w, h)
 
-	static func _shadow(l: Label, o: int) -> void:
-		l.add_theme_color_override("font_shadow_color", Color(0.04, 0.06, 0.11, 0.6))
+	## the paper left bare round the letters
+	static func _bare(l: Label, o: int) -> void:
+		l.add_theme_color_override("font_shadow_color", Color(1.0, 0.945, 0.82, 0.60))
 		l.add_theme_constant_override("shadow_offset_x", 0)
-		l.add_theme_constant_override("shadow_offset_y", 1)
+		l.add_theme_constant_override("shadow_offset_y", 0)
 		l.add_theme_constant_override("shadow_outline_size", o)
 
 	## centre the name on p (overlay space)
-	func place(p: Vector2) -> void:
-		position = (p - Vector2(size.x * 0.5, 4.0 if tier == Names.SITE else lab.size.y * 0.5)).round()
+	## (`sheet`: a name whose point lies on the sheet stays inside the margin)
+	func place(p: Vector2, sheet := Vector2.INF) -> void:
+		var at := p - Vector2(size.x * 0.5, 4.0 if tier == Names.SITE else lab.size.y * 0.5)
+		if sheet.is_finite() and p.x > 12.0 and p.x < sheet.x - 12.0:
+			at.x = clampf(at.x, 14.0, maxf(14.0, sheet.x - 14.0 - size.x))
+		position = at.round()
 
 	func _draw() -> void:
 		if tier == Names.SITE:
 			var c := Vector2(size.x * 0.5, 4.0)
-			draw_circle(c, 4.2, Color(Ink.DARK, 0.55), true, -1.0, true)
-			draw_circle(c, 2.6, LABEL_C, true, -1.0, true)
-			draw_circle(c, 1.1, Ink.DARK, true, -1.0, true)
+			draw_circle(c, 4.6, Color(Ink.PAPER, 0.75), true, -1.0, true)
+			draw_arc(c, 3.0, 0, TAU, 20, Ink.INK, 1.15, true)
+			draw_circle(c, 1.0, Ink.RED, true, -1.0, true)
 
 
-## A marker, one badge family: a teardrop pin (white rim, a dark-to-accent fill, a white pictogram, its point on the
-## spot) for quests, places, trial sites and races; a small diamond for loose finds (chests, lanterns, pages to read).
-## Accent: gold = quests, teal = places, sky = races, amber = finds. Quest names sit under the pin in a dark pill.
+## A marker. A sight is a little picture of itself (Ink.sight); a quest, a place, a trial site or a race is a pin cut out of
+## paper and painted, its point on the spot, a loose find (chest, lantern, page to read) a small paper diamond.
+## Paint: crimson = quests, blue = places, green = races, ochre = finds. Quest names stand under the pin on a paper label.
 class Marker extends Control:
 	var tx: Control
 	var wx := 0.0
 	var wz := 0.0
 	var kind := ""
 	var base := Vector2.ZERO
-	var accent := Color("#4fc3c9")
+	var accent := Ink.BLUE
 	var glyph: Texture2D
 	var small := false
 	var site := ""
@@ -436,7 +441,7 @@ class Marker extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		kind = str(m.get("kind", ""))
 		small = kind == "collectible" or kind == "lantern"
-		accent = Color(m.color) if m.has("color") and kind in ["quest", "windbell"] else KIND_C.get(kind, Color("#4fc3c9"))
+		accent = Color(m.color) if m.has("color") and kind in ["quest", "windbell"] else KIND_C.get(kind, Ink.BLUE)
 		area = float(m.get("area", 0.0))
 		quiet = bool(m.get("quiet", false))
 		var icn := str(m.get("icon", "lantern" if kind == "lantern" else "quest"))
@@ -470,15 +475,14 @@ class Marker extends Control:
 			priority = 4
 			threshold = 1.75
 		if title != "" and (kind in ["quest", "windbell"] or site!=""):
-			tx = MvBox.new("", {"radius": Vector4.ONE * 10, "fill_kind": 1, "fill0": Color(18 / 255.0, 26 / 255.0, 47 / 255.0, 0.82),
-				"fill1": Color(18 / 255.0, 26 / 255.0, 47 / 255.0, 0.82), "ring_a": Vector2(0, 1), "ring_a_c": Color(accent, 0.55)})
+			tx = MvBox.new("glass_chip", {"torn": Vector4.ZERO, "ring_a_c": Color(accent.darkened(0.2), 0.7)})
 			add_child(tx)
-			var l := U.label(tx, title, "display", 11.5, T.STAR, 600, 0.04, false, 1.2)
+			var l := U.label(tx, title, "display", 12.0, T.INK, 600, 0.04, false, 1.2)
 			var ls := l.get_minimum_size()
 			l.position = Vector2(9, 2)
 			l.size = ls
 			tx.size = Vector2(ls.x + 18, ls.y + 4)
-			tx.position = Vector2(-tx.size.x * 0.5, radius+3.0 if site!="" else (-tx.size.y * 0.5 if quiet else 6.0))
+			tx.position = Vector2(-tx.size.x * 0.5, radius*1.5+1.0 if site!="" else (-tx.size.y * 0.5 if quiet else 6.0))
 		size = Vector2(1, 1)
 
 	## a teardrop with its point at (0, 0): a circle of radius r whose centre is r + tip above the point
@@ -507,43 +511,31 @@ class Marker extends Control:
 
 	func badge_rect() -> Rect2:
 		if site!="":
-			return Rect2(position-Vector2.ONE*(radius+2.0),Vector2.ONE*(radius+2.0)*2.0)
+			return Rect2(position-Vector2.ONE*(radius*1.4),Vector2.ONE*(radius*2.8))
 		if quiet:
 			return label_rect()
 		return Rect2(position + Vector2(-13, -34 if not small else -19), Vector2(26, 34 if not small else 22))
 
 	func _draw() -> void:
 		if site!="":
-			Ink.enamel(self, symbol, radius, hot, kind=="clue")
+			Ink.sight(self, symbol, radius, hot, kind=="clue")
 			return
 		if quiet:
 			return
-		var sh := PackedVector2Array()
-		for p in _rim:
-			sh.append(p + Vector2(0, 1.6))
-		draw_colored_polygon(sh, Color(0.02, 0.03, 0.08, 0.38))
-		draw_colored_polygon(_rim, Color("#fffaf0"))
-		var cols := PackedColorArray()
-		var top := accent.lightened(0.12)
-		var bot := accent.darkened(0.42)
-		var y0 := -30.0 if not small else -16.0
-		for p in _poly:
-			cols.append(top.lerp(bot, clampf((p.y - y0) / -y0, 0.0, 1.0)))
-		draw_polygon(_poly, cols)
+		Ink.pin(self, _rim, _poly, accent)
 		var u := 11.0 if small else 13.0
 		var gc := Vector2(0, -8) if small else Vector2(0, -17.5)
 		if kind == "windbell":
-			var ivory := Color("fff7de")
-			draw_circle(gc - Vector2(0, 5), 1.3, ivory)
-			draw_arc(gc, 4.0, PI, TAU, 12, ivory, 1.7, true)
+			draw_circle(gc - Vector2(0, 5), 1.3, Ink.PAPER)
+			draw_arc(gc, 4.0, PI, TAU, 12, Ink.PAPER, 1.7, true)
 			draw_polyline(PackedVector2Array([gc + Vector2(-4, 0), gc + Vector2(-5.4, 3),
-				gc + Vector2(5.4, 3), gc + Vector2(4, 0)]), ivory, 1.7, true)
-			draw_circle(gc + Vector2(0, 5.1), 1.4, ivory)
+				gc + Vector2(5.4, 3), gc + Vector2(4, 0)]), Ink.PAPER, 1.7, true)
+			draw_circle(gc + Vector2(0, 5.1), 1.4, Ink.PAPER)
 		else:
 			draw_texture_rect(glyph, Rect2(gc - Vector2(u, u) * 0.5, Vector2(u, u)), false)
 
 
-## her arrow: a pale pulsing halo, a gold wedge in a white rim turned to her heading, her name under it
+## her arrow: a breathing ring, a crimson wedge folded down the middle on a rim of paper, turned to her heading; her name
 class Me extends Control:
 	var yaw := 0.0
 	var pulse := 1.0
@@ -554,8 +546,8 @@ class Me extends Control:
 		size = Vector2(34, 34)
 		nm = Label.new()
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		D_.style_label(nm, "display", 11.5, LABEL_C, 600, 0.14, false, 1.0)
-		Place._shadow(nm, 4)
+		D_.style_label(nm, "display", 12.5, Ink.RED, 700, 0.14, false, 1.0)
+		Place._bare(nm, 7)
 		nm.text = U.t("ui.map.you")
 		add_child(nm)
 		var s := nm.get_minimum_size()
@@ -564,23 +556,21 @@ class Me extends Control:
 
 	func _draw() -> void:
 		var c := Vector2(17, 17)
-		for i in 8:
-			var k := 1.0 - i / 8.0
-			draw_circle(c, 17.0 * 0.95 * k + 0.5, Color(0.86, 0.95, 1.0, 0.5 * pulse / 8.0 * 1.6), true, -1.0, true)
-		draw_arc(c, 13.5, 0, TAU, 48, Color(1, 1, 1, 0.55 * pulse), 1.4, true)
+		for i in 4:
+			draw_circle(c, 16.0 - i * 2.6, Color(Ink.PAPER, 0.20), true, -1.0, true)
+		D_.arc(self, c, 14.2, 0.6, 0.6 + TAU * 1.04, 1.5, Color(Ink.RED, 0.25 + 0.65 * pulse))
 		var pts := [Vector2(0, -22 * 0.62), Vector2(8, 22 * 0.38), Vector2(0, 22 * 0.2), Vector2(-8, 22 * 0.38)]
 		var xf := Transform2D(yaw, c)
 		var outer := PackedVector2Array()
 		var inner := PackedVector2Array()
 		for p in pts:
 			inner.append(xf * p)
-			outer.append(xf * (p + p.normalized() * 2.0))
-		var sh := PackedVector2Array()
-		for p in outer:
-			sh.append(p + Vector2(0, 1.6))
-		draw_colored_polygon(sh, Color(0.02, 0.03, 0.08, 0.45))
-		draw_colored_polygon(outer, Color("#fffaf0"))
-		draw_colored_polygon(inner, Color("#e6a93a"))
+			outer.append(xf * (p + p.normalized() * 2.6))
+		draw_colored_polygon(outer, Ink.PAPER)
+		draw_colored_polygon(PackedVector2Array([inner[0], inner[1], inner[2]]), Ink.RED)
+		draw_colored_polygon(PackedVector2Array([inner[0], inner[2], inner[3]]), Color("#d5524e"))
+		outer.append(outer[0])
+		draw_polyline(outer, Ink.INK, 1.1, true)
 
 
 class Focus extends Control:
@@ -608,14 +598,16 @@ class Focus extends Control:
 			s = 1.0 + 0.08 * (k - 0.2) / 0.8
 		var c := size * 0.5
 		var rr := size.x * 0.5 * s
-		for i in 4:
-			draw_arc(c, rr + 2.0 + i * 2.5, 0, TAU, 64, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.55 * a * (1.0 - i / 4.0) * 0.5), 2.5, true)
-		draw_arc(c, rr, 0, TAU, 72, Color(201 / 255.0, 164 / 255.0, 94 / 255.0, 0.95 * a), 2.0, true)
-		for i in 3:
-			draw_arc(c, rr - 2.0 - i * 3.0, 0, TAU, 64, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.45 * a * (1.0 - i / 3.0) * 0.4), 3.0, true)
+		# the pen goes round once and a bit more, and does not quite meet itself
+		var ring := PackedVector2Array()
+		for i in 81:
+			var q := i / 80.0
+			ring.append(c + Vector2.from_angle(-1.2 + q * TAU * 1.12) * rr * (1.0 + 0.02 * sin(q * 9.0) - 0.035 * q))
+		D_.stroke(self, ring, 5.0, Color(Ink.PAPER, 0.5 * a), 30.0, 30.0)
+		D_.stroke(self, ring, 2.4, Color(Ink.RED, 0.95 * a), 24.0, 60.0)
 
 
-## the zoom coins (+ / −): 28u ivory, night on hover
+## the zoom buttons (+ / −): 28u rounds of paper, washed with ochre under the pointer
 class ZoomBtn extends Control:
 	signal pressed_down
 	var bg: Control
@@ -625,24 +617,23 @@ class ZoomBtn extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		size = Vector2(28, 28)
-		bg = MvBox.new("", _skin(false))
+		bg = MvBox.new("coin", _skin(false))
 		bg.size = size
 		add_child(bg)
 		lab = U.label(self, text, "display", 17.0, T.INK, 600, 0.0, false, 1.0)
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lab.size = size
-		mouse_entered.connect(func(): bg.set_skin("", _skin(true)); bg.size = size; lab.add_theme_color_override("font_color", T.BRASS2))
-		mouse_exited.connect(func(): bg.set_skin("", _skin(false)); bg.size = size; lab.add_theme_color_override("font_color", T.INK))
+		mouse_entered.connect(func(): bg.set_skin("coin", _skin(true)); bg.size = size)
+		mouse_exited.connect(func(): bg.set_skin("coin", _skin(false)); bg.size = size)
 		gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 				accept_event()
 				pressed_down.emit())
 
-	static func _skin(night: bool) -> Dictionary:
-		return {"radius": Vector4.ONE * 99, "fill_kind": 2, "fill0": Color("#33467a") if night else Color("#fffaf0"),
-			"fill1": Color("#121a33") if night else Color("#eadcbe"), "rad_center": Vector2(0.5, 0.35), "rad_size": Vector2(0.7, 0.7),
-			"out_a": Vector2(0, 1), "out_a_c": T.BRASS3, "sh_off": Vector2(0, 2), "sh_blur": 5.0, "sh_c": Color(0, 0, 0, 0.35)}
+	static func _skin(on: bool) -> Dictionary:
+		return {"out_a_c": T.INK2} if not on else {"out_a_c": T.WINE, "fill0": Color("#fbe3a8"), "fill1": Color("#efc67c"),
+			"fill2": Color("#e6b45c"), "wash": 0.7, "wash_rim": 5.0}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -651,7 +642,10 @@ class ZoomBtn extends Control:
 var ui
 var menu
 var vw: Control           # the map window (clips)
-var canvas: Control
+var raw: SubViewport      # the aerial painting of the part in view …
+var canvas: Control       # … and what draws it
+var art: SubViewport      # the sheet painted from it (menu/map_sheet.gdshader); both only draw when the view changes
+var paint: ShaderMaterial
 var ov: Control           # overlay
 var wait_lb: Label
 var zoom_in: Control
@@ -664,7 +658,6 @@ var stamps_box: VBoxContainer
 var stamps_scroll: ScrollContainer
 var foot: HBoxContainer
 
-var veil: Control         # the explored map's clouds
 var places: Array = []
 var marks: Array = []
 var me: Me
@@ -700,10 +693,9 @@ func setup(u, m) -> void:
 	menu = m
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_load_vectors()
-	# the window: rings 1u brass3 · 4u ivory · 5u, a soft shade inside, the painting clipped
-	var frame := MvBox.new("", {"radius": Vector4.ONE * 3, "fill_kind": 1, "fill0": Color("#1c2333"), "fill1": Color("#1c2333"),
-		"out_a": Vector2(0, 1), "out_a_c": T.BRASS3, "out_b": Vector2(1, 3), "out_b_c": Color("#f7f0e2"), "out_c": Vector2(4, 1),
-		"out_c_c": Color(122 / 255.0, 92 / 255.0, 46 / 255.0, 0.45), "sh_off": Vector2(0, 4), "sh_blur": 14.0, "sh_c": Color(60 / 255.0, 40 / 255.0, 20 / 255.0, 0.22)})
+	# the sheet lies on the page
+	var frame := MvBox.new("", {"radius": Vector4.ONE * 2, "fill_kind": 1, "fill0": Color("#efe0bf"), "fill1": Color("#e6d3ab"), "edge": 1.0,
+		"sh_off": Vector2(1, 4), "sh_blur": 12.0, "sh_c": Color(60 / 255.0, 40 / 255.0, 20 / 255.0, 0.34)})
 	frame.name = "frame"
 	add_child(frame)
 	vw = Control.new()
@@ -712,25 +704,26 @@ func setup(u, m) -> void:
 	vw.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	vw.gui_input.connect(_on_view_input)
 	add_child(vw)
+	art = _easel(self)
+	art.transparent_bg = true      # the sheet's edge is cut by hand
+	raw = _easel(art)            # inside the other: drawn before it
 	canvas = Control.new()
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	canvas.draw.connect(_draw_map)
-	vw.add_child(canvas)
+	raw.add_child(canvas)
 	vw.mouse_exited.connect(func(): _hover(null))
+	paint = ShaderMaterial.new()
+	paint.shader = SHEET
+	paint.set_shader_parameter("pigment", MvArt.pigment())
+	paint.set_shader_parameter("paper", MvArt.parch())
+	paint.set_shader_parameter("fine", not G.quality.get("mobile", false))
 	var world = _world()
-	if world and world.get("_data_tex") and MapBake.ok():
-		var paint := ShaderMaterial.new()
-		paint.shader = Relief
-		paint.set_shader_parameter("relief",world._data_tex)
-		canvas.material = paint
-	veil = Control.new()
-	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vm := ShaderMaterial.new()
-	vm.shader = VEIL
-	veil.material = vm
-	veil.draw.connect(_draw_veil)
-	vw.add_child(veil)
+	var relief = world.get("_data_tex") if world else null
+	paint.set_shader_parameter("relief", relief)
+	paint.set_shader_parameter("ground", relief != null)
+	_picture(art, raw).material = paint
+	_picture(vw, art)
 	_routes = Control.new()
 	_routes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_routes.draw.connect(_ink_routes)
@@ -738,9 +731,6 @@ func setup(u, m) -> void:
 	ov = Control.new()
 	ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vw.add_child(ov)
-	var shade := MvBox.new("", {"radius": Vector4.ONE * 3, "fill_kind": 0, "inner": 40.0, "inner_c": Color(0, 0, 0, 0.3)})
-	shade.name = "shade"
-	vw.add_child(shade)
 	_trim = Control.new()
 	_trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_trim.draw.connect(_ornament)
@@ -748,11 +738,11 @@ func setup(u, m) -> void:
 	_reticle = U.drawer(vw, Rect2(0, 0, 42, 42), func(ci):
 		var mid := Vector2(21, 21)
 		for dir in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-			ci.draw_line(mid + dir * 7, mid + dir * 18, Color("#0c172e"), 4, true)
-			ci.draw_line(mid + dir * 8, mid + dir * 17, T.STAR, 2, true)
-		ci.draw_circle(mid, 2.5, T.BRASS2))
+			ci.draw_line(mid + dir * 7, mid + dir * 18, Color(Ink.PAPER, 0.8), 4.6, true)
+			ci.draw_line(mid + dir * 8, mid + dir * 17, Ink.INK, 1.8, true)
+		ci.draw_circle(mid, 2.4, Ink.RED))
 	_reticle.hide()
-	wait_lb = U.label(vw, G.t("ui.map.painting"), "display", 14.0, T.STAR, 600, 0.24, true, 1.0)
+	wait_lb = U.label(vw, G.t("ui.map.painting"), "display", 14.0, T.INK2, 600, 0.24, false, 1.0)
 	zoom_in = ZoomBtn.new("+")
 	zoom_out = ZoomBtn.new("−")
 	vw.add_child(zoom_in)
@@ -768,6 +758,28 @@ func setup(u, m) -> void:
 	_vig.height = 256
 	resized.connect(_layout)
 	_layout()
+
+
+## A viewport the size of the map window, drawn only when it is told to.
+func _easel(parent: Node) -> SubViewport:
+	var v := SubViewport.new()
+	v.disable_3d = true
+	v.gui_disable_input = true
+	v.size_2d_override_stretch = true
+	v.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	parent.add_child(v)
+	return v
+
+
+func _picture(parent: Node, of: SubViewport) -> TextureRect:
+	var r := TextureRect.new()
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.texture = of.get_texture()
+	r.name = "picture"
+	parent.add_child(r)
+	return r
 
 
 func _load_vectors() -> void:
@@ -797,26 +809,12 @@ static func _poly(pts: Array, off: Vector2) -> Array:
 func _build_side() -> void:
 	side = K.vbox(self, 5)
 	# 此处: where she is
-	var here := PanelContainer.new()
-	here.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("243e4e")
-	sb.set_corner_radius_all(6)
-	sb.set_border_width_all(1)
-	sb.border_color = Color("c7a26b")
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	sb.anti_aliasing = true
-	here.add_theme_stylebox_override("panel", sb)
-	side.add_child(here)
-	var hv := K.vbox(here)
-	here_k = U.tlabel(hv, "ui.map.here", {}, "display", 11.5, Ink.GOLD, 600, 0.24, false, 1.5)
-	here_v = U.label(hv, "", "display", 19.0, Ink.BONE, 700, 0.05, false, 1.3)
+	var hv := K.scrap(side, "tape_red")
+	here_k = U.tlabel(hv, "ui.map.here", {}, "display", 12.0, T.WINE, 600, 0.24, false, 1.5)
+	here_v = U.label(hv, "", "display", 20.0, T.INK, 700, 0.05, false, 1.3)
 	here_v.clip_text = true
 	here_v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	here_s = K.para(hv, "", "body", 13, Color("b3e7de"), 400, 0.01, 1.25)
+	here_s = K.para(hv, "", "body", 13, T.INK2, 400, 0.01, 1.25)
 	K.gap(side, 6 - 5)
 	# 旅路: the passport stamps
 	K.gap(side, 8 - 5)
@@ -848,40 +846,29 @@ func _build_side() -> void:
 
 func _legend(kind: String, key: String) -> void:
 	var r := K.hbox(side, 8)
-	r.custom_minimum_size.y = 20
-	var sw := U.drawer(r, Rect2(0, 0, 16, 16), _legend_draw.bind(kind))
-	sw.custom_minimum_size = Vector2(16, 16)
+	r.custom_minimum_size.y = 22
+	var sw := U.drawer(r, Rect2(0, 0, 22, 22), _legend_draw.bind(kind))
+	sw.custom_minimum_size = Vector2(22, 22)
 	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var l := U.tlabel(r, key, {}, "body", 13.0, T.INK2, 400, 0.0, false, 1.5)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 static func _legend_draw(ci: CanvasItem, kind: String) -> void:
-	if kind=="place" or kind=="clue":
-		ci.draw_set_transform(Vector2(8,8))
-		# Use the legend drawer origin as the centre of this badge.
-		var mark := kind=="clue"
-		ci.draw_circle(Vector2.ZERO,7.6,Ink.DARK,true,-1,true)
-		Ink.line(ci,[[-5,-3],[0,-1],[5,-3],[0,4],[-5,-3]] if mark else [[-4,3],[-4,-3],[4,-3],[4,3]],Ink.MINT if mark else Ink.GOLD)
-		ci.draw_set_transform(Vector2.ZERO)
-	elif kind == "me":
-		ci.draw_colored_polygon(PackedVector2Array([Vector2(8, -0.5), Vector2(15, 16), Vector2(8, 12.6), Vector2(1, 16)]), Color("#fffaf0"))
-		ci.draw_colored_polygon(PackedVector2Array([Vector2(8, 1.6), Vector2(13.2, 14), Vector2(8, 11.2), Vector2(2.8, 14)]), Color("#e6a93a"))
-	elif kind == "veil":
-		ci.draw_rect(Rect2(0, 2, 16, 12), Color(0.16, 0.17, 0.32), true)
-		ci.draw_circle(Vector2(5, 6), 3.0, Color(0.3, 0.3, 0.5), true, -1.0, true)
-		ci.draw_circle(Vector2(11, 9), 3.5, Color(0.28, 0.28, 0.47), true, -1.0, true)
+	if kind == "place":
+		D_.paint(ci, "mark_spire", Rect2(0, 0, 22, 22))
+	elif kind == "clue":
+		D_.arc(ci, Vector2(11, 11), 8.6, -1.2, TAU - 1.0, 1.3, Ink.RED)
+		Ink.text(ci, Vector2(11, 16), "?", 14, Ink.RED, 40.0)
 	else:
-		var acc: Color = KIND_C.quest if kind == "q" else KIND_C.place
-		var off := Vector2(8, 15.5)
-		var r2 := PackedVector2Array()
-		var p2 := PackedVector2Array()
-		for p in Marker._drop(7.0, 4.0):
-			r2.append(p + off)
-		for p in Marker._drop(5.6, 3.4):
-			p2.append(p + off)
-		ci.draw_colored_polygon(r2, Color("#fffaf0"))
-		ci.draw_colored_polygon(p2, acc.darkened(0.15))
+		var off := Vector2(11, 20.5)
+		var rim := PackedVector2Array()
+		var body := PackedVector2Array()
+		for p in Marker._drop(7.6, 4.4):
+			rim.append(p + off)
+		for p in Marker._drop(6.2, 3.9):
+			body.append(p + off)
+		Ink.pin(ci, rim, body, KIND_C.quest)
 
 
 func _layout() -> void:
@@ -893,14 +880,17 @@ func _layout() -> void:
 	vw.position = Vector2.ZERO
 	vw.size = Vector2(vwid, size.y)
 	canvas.size = vw.size
-	veil.size = vw.size
+	for v: SubViewport in [raw, art]:
+		v.size = Vector2i((vw.size * MvArt.k).ceil()).clampi(2, 4096)
+		v.size_2d_override = Vector2i(vw.size.round())
+	art.get_node("picture").size = vw.size.round()
+	vw.get_node("picture").size = vw.size
 	ov.size = vw.size
 	_trim.size = vw.size
 	_reticle.position = (vw.size - _reticle.size) * 0.5
 	_routes.size = vw.size
-	vw.get_node("shade").size = vw.size
-	zoom_in.position = Vector2(vwid - 12 - 28, size.y - 12 - 28 - 6 - 28)
-	zoom_out.position = Vector2(vwid - 12 - 28, size.y - 12 - 28)
+	zoom_in.position = Vector2(vwid - 18 - 28, size.y - 18 - 28 - 6 - 28)
+	zoom_out.position = Vector2(vwid - 18 - 28, size.y - 18 - 28)
 	var ws := wait_lb.get_minimum_size()
 	wait_lb.size = ws
 	wait_lb.position = Vector2((vwid - ws.x) * 0.5, size.y - 18 - ws.y)
@@ -1359,13 +1349,14 @@ func _field_notes() -> void:
 
 
 func _ink_routes() -> void:
+	_draw_sea_art()
 	# the footpaths she knows, dotted; from afar they would only be dust
 	var near := smoothstep(1.15, 1.6, float(view.zoom))
 	if near > 0.0:
 		var dots := Names.dots(vw.size, to_screen(0.0, 0.0), _scale, 5.6, 1.7)
 		if not dots.is_empty():
-			_routes.draw_multiline(dots, Color(Ink.DARK, 0.5 * near), 3.1)
-			_routes.draw_multiline(dots, Color(Ink.BONE, 0.95 * near), 1.6)
+			_routes.draw_multiline(dots, Color(Ink.PAPER, 0.55 * near), 3.4)
+			_routes.draw_multiline(dots, Color(Ink.INK, 0.80 * near), 1.7)
 	_draw_wind()
 	for mk in marks:
 		if mk.area > 0.0:
@@ -1383,36 +1374,44 @@ func _ink_routes() -> void:
 			if not Rect2(Vector2.ZERO,vw.size).grow(20).intersects(Rect2(a,b-a).abs(),true):
 				continue
 			if selected:
-				Ink.dashed(_routes,a,b,Ink.GOLD)
+				Ink.dashed(_routes,a,b,Ink.RED)
 			else:
-				_routes.draw_dashed_line(a,b,Color(Ink.DARK,0.5),2.0,4.0)
-				_routes.draw_dashed_line(a,b,Color(Ink.BONE,0.85),1.1,4.0)
+				Ink.dashed(_routes,a,b,Color(Ink.INK,0.75),6.0,1.1)
 	if _target.is_finite():
 		var pos: Vector3 = _player().get("pos", Vector3.ZERO)
 		var a := to_screen(pos.x,pos.z)
 		var b := to_screen(_target.x,_target.y)
-		Ink.dashed(_routes,a,b,Ink.MINT,12.0)
+		Ink.dashed(_routes,a,b,Ink.RED,12.0,2.6,clampf(a.distance_to(b)*0.07,-26.0,26.0)*(1.0 if b.x>a.x else -1.0))
 
 
 func _ornament() -> void:
 	var c := _trim
-	Ink.compass(c,Vector2(39,46))
+	Ink.compass(c, Rect2(17, 27, 66, 66))
 	Ink.ruler(c,_scale,vw.size.y)
-	for i in 4:
-		var o := Vector2(5 if i%2==0 else vw.size.x-5,5 if i<2 else vw.size.y-5)
-		var u := Vector2(1 if i%2==0 else -1,0)
-		var v := Vector2(0,1 if i<2 else -1)
-		for a in [u,v]:
-			c.draw_line(o,o+a*25,Color(Ink.GOLD,0.8),0.95,true)
-		c.draw_line(o+u*11,o+v*11,Ink.GOLD,0.95,true)
 	if _target.is_finite():
+		# where the line ends: a cross in a ring
 		var p := to_screen(_target.x,_target.y)
-		c.draw_arc(p,15,0,TAU,32,Ink.DARK,3.6,true)
-		c.draw_arc(p,15,0,TAU,32,Ink.MINT,1.9,true)
-		for i in 4:
-			var d := Vector2.UP.rotated(i*PI/2)
-			c.draw_line(p+d*11,p+d*20,Ink.MINT,2.6,true)
-		D_.star(c,p,10,Ink.MINT)
+		D_.arc(c, p, 12.5, -0.4, TAU + 0.1, 4.2, Color(Ink.PAPER, 0.6))
+		D_.arc(c, p, 12.5, -0.4, TAU + 0.1, 1.9, Ink.RED)
+		for q: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+			D_.pen(c, p - q * 6.0, p + q * 6.0, 2.6, Ink.RED, 3.0)
+
+
+## The pictures of the open sea, as large as the sheet; gone when the pen gets close.
+func _draw_sea_art() -> void:
+	var a := 0.86 * (1.0 - smoothstep(3.6, 5.0, float(view.zoom)))
+	if a <= 0.0 or not MapBake.ok():
+		return
+	var sheet := Rect2(Vector2.ZERO, vw.size)
+	for q: Array in SEA_ART:
+		var t := MvArt.painting(q[0])
+		var w: float = q[3] * _scale
+		var r := Rect2(to_screen(q[1], q[2]) - Vector2(w, w * t.get_height() / t.get_width()) * 0.5, Vector2(w, w * t.get_height() / t.get_width()))
+		if not sheet.intersects(r):
+			continue
+		if q[4]:
+			r = Rect2(r.position, Vector2(-r.size.x, r.size.y))
+		_routes.draw_texture_rect(t, r, false, Color(1, 1, 1, a))
 
 
 func _wheel(p: Vector2,factor: float) -> void:
@@ -1498,7 +1497,7 @@ func update(rdt: float) -> void:
 			_dirty = true
 		if MapFog.version != _fog_v:
 			_fog_v = MapFog.version
-			veil.queue_redraw()
+			_dirty = true
 	elif not done:
 		idle_paint(9.0)
 		if done:
@@ -1539,16 +1538,18 @@ func _redraw() -> void:
 		return
 	_dirty = false
 	_scale = _base_scale() * float(view.zoom)
-	if canvas.material:
-		canvas.material.set_shader_parameter("corner",to_screen(-2560,-2560))
-		canvas.material.set_shader_parameter("span",5120*_scale)
-		canvas.material.set_shader_parameter("zoom",float(view.zoom))
+	paint.set_shader_parameter("closed", MapFog.texture() if MapBake.ok() and MapFog.has_land() else null)
+	paint.set_shader_parameter("win", vw.size)
+	paint.set_shader_parameter("corner", Vector2(view.cx, view.cz) - vw.size * 0.5 / _scale)
+	paint.set_shader_parameter("mpu", 1.0 / _scale)
+	paint.set_shader_parameter("grid", 500.0 if _scale < 0.32 else (200.0 if _scale < 0.8 else 100.0))
+	raw.render_target_update_mode = SubViewport.UPDATE_ONCE
+	art.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_trim.queue_redraw()
 	_routes.queue_redraw()
 	canvas.queue_redraw()
-	veil.queue_redraw()
 	for pl in places:
-		pl.place(to_screen(pl.wx, pl.wz))
+		pl.place(to_screen(pl.wx, pl.wz), vw.size)
 	for mk in marks:
 		mk.place(to_screen(mk.wx, mk.wz))
 		mk.bob(_t)
@@ -1575,9 +1576,9 @@ func _redraw() -> void:
 func _declutter() -> void:
 	_taken.clear()
 	var z := float(view.zoom)
-	_taken.append(Rect2(6,7,66,71))
-	_taken.append(Rect2(5,vw.size.y-44,201,42))
-	_taken.append(Rect2(vw.size.x-47,vw.size.y-83,45,81))
+	_taken.append(Rect2(10,12,80,86))
+	_taken.append(Rect2(9,vw.size.y-46,205,38))
+	_taken.append(Rect2(vw.size.x-52,vw.size.y-86,46,78))
 	if me:
 		_taken.append(Rect2(me.position,Vector2(34,35+me.nm.size.y)))
 	for mk in marks:
@@ -1652,23 +1653,20 @@ func _wash(mk: Marker) -> void:
 	var r := maxf(mk.area * _scale, 15.0)
 	if not Rect2(Vector2.ZERO, vw.size).grow(r).has_point(c):
 		return
-	_routes.draw_circle(c, r, Color(mk.accent, 0.20), true, -1.0, true)
+	D_.dab(_routes, c, r * 2.06, Color(mk.accent, 0.40 if mk.quiet else 0.34), 1, mk.wx)
 	if mk.quiet:
-		_routes.draw_circle(c, r * 0.7, Color(mk.accent, 0.16), true, -1.0, true)
 		var n := clampi(int(r / 7.0), 3, 12)
 		for i in n:
 			var a := i * 2.4
 			var p := c + Vector2.from_angle(a) * r * 0.82 * sqrt((i + 0.5) / n)
 			var s := Vector2(-2.2, 6.0)
-			_routes.draw_line(p - s, p + s, Color(Ink.DARK, 0.45), 2.4, true)
-			_routes.draw_line(p - s, p + s, Color(mk.accent.lightened(0.45), 0.95), 1.3, true)
+			D_.pen(_routes, p - s, p + s, 1.5, mk.accent.darkened(0.35), 3.0)
 		return
 	var ring := PackedVector2Array()
 	for i in 73:
 		var a := i * TAU * 1.5 / 72.0
 		ring.append(c + Vector2.from_angle(a - 1.0) * r * (1.0 + 0.022 * sin(a * 2.0 / 3.0) + 0.012 * sin(a * 3.0 + mk.wx)))
-	_routes.draw_polyline(ring, Color(Ink.DARK, 0.42), 2.6, true)
-	_routes.draw_polyline(ring, Color(mk.accent.lightened(0.35), 0.95), 1.4, true)
+	D_.stroke(_routes, ring, 1.7, Color(mk.accent.darkened(0.12), 0.95), 12.0, 30.0)
 
 
 ## Show closed passes even before the first crossing. Use the same ellipses and
@@ -1688,8 +1686,8 @@ func _draw_wind() -> void:
 			var foot := tip - heading * 6.5
 			var wing := heading.orthogonal() * 6.0
 			var path := PackedVector2Array([foot + wing, tip, foot - wing])
-			_routes.draw_polyline(path, Color("7d5038"), 4.0, true)
-			_routes.draw_polyline(path, Color("ffe6a5"), 2.25, true)
+			_routes.draw_polyline(path, Color(Ink.PAPER, 0.7), 4.4, true)
+			_routes.draw_polyline(path, Ink.RED, 2.1, true)
 	for i in bells.routes.size():
 		if bells.stage(i) == 3 or (not bells.discovered(i) and bells.approaching() != i):
 			continue
@@ -1699,9 +1697,9 @@ func _draw_wind() -> void:
 		var ring := PackedVector2Array()
 		for j in 64:
 			ring.append(c + Vector2.from_angle(j * TAU / 64.0) * radii)
-		_routes.draw_colored_polygon(ring, Color("de87441e"))
+		_routes.draw_colored_polygon(ring, Color(Ink.OCHRE, 0.13))
 		ring.append(ring[0])
-		_routes.draw_polyline(ring, Color("f1b265cd"), 1.3, true)
+		D_.stroke(_routes, ring, 1.4, Color(Ink.OCHRE.darkened(0.2), 0.85))
 		if not bells.discovered(i):
 			continue
 		if r.id == "post" or r.has("inner"):
@@ -1709,12 +1707,12 @@ func _draw_wind() -> void:
 				var path := PackedVector2Array()
 				for p: Vector3 in trail:
 					path.append(to_screen(p.x, p.z))
-				_routes.draw_polyline(path, Color("814e33"), 3.5, true)
-				_routes.draw_polyline(path, Color("ffe3a7"), 1.8, true)
+				_routes.draw_polyline(path, Color(Ink.PAPER, 0.7), 4.0, true)
+				_routes.draw_polyline(path, Color(Ink.INK, 0.9), 1.7, true)
 		for p: Vector3 in (r.points if r.id == "post" else [r.points[2]]):
 			var at := to_screen(p.x, p.z)
-			_routes.draw_circle(at, 3.8, Color("814e33"))
-			_routes.draw_circle(at, 2.4, Color("ffedc5"))
+			_routes.draw_circle(at, 3.8, Ink.INK)
+			_routes.draw_circle(at, 2.4, Ink.PAPER)
 
 
 func _draw_districts() -> void:
@@ -1759,16 +1757,6 @@ func _draw_map() -> void:
 	# outside the gradient's circle the corners keep the last colour
 	canvas.draw_rect(Rect2(0, 0, Wd, Hd), Color(0, 0, 0, 0))
 	canvas.draw_texture_rect(_vig, Rect2(Vector2(Wd, Hd) * 0.5 - Vector2(R, R), Vector2(R, R) * 2.0), false)
-
-
-## The veil over the square the explored-map grid covers (the bake's land cells; nothing without a bake).
-func _draw_veil() -> void:
-	if not MapBake.ok() or not MapFog.has_land():
-		return
-	var tx := MapFog.texture()
-	(veil.material as ShaderMaterial).set_shader_parameter("noise", MapFog.noise)
-	var o := to_screen(-MapFog.HALF, -MapFog.HALF)
-	veil.draw_texture_rect(tx, Rect2(o, Vector2.ONE * 2.0 * MapFog.HALF * _scale), false)
 
 
 func _to_screen_buf(p: Array) -> void:

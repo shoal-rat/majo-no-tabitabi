@@ -1,12 +1,42 @@
 # ui
 
-The whole interface, rebuilt as Godot Controls in the web edition's grimoire look: title, loading, HUD, dialogue,
-pause grimoire, settings, ceremonies, combat overlays. It ports `src/ui/*` of the web edition (2.1.0). Behaviour,
-numbers and wording follow the web; the code does not follow its DOM structure.
+The whole interface as Godot Controls: title, loading, HUD, dialogue, pause menu, settings, ceremonies, combat
+overlays. It is drawn as her travel sketchbook (next section). It began as a port of `src/ui/*` of the web edition
+(2.1.0): behaviour, numbers, layout and wording follow the web; the look does not, and the code does not follow its DOM.
 
 `systems/ui/ui.gd` builds the layers, owns the modal stack, menu mode, hotkeys and key input, and forwards the API.
 Every screen is a script in `ui/screens/`. Widgets live in `ui/widgets/`, the theme (tokens, fonts, skins, icons,
 shaders) in `ui/theme/`, and the capture gallery in `ui/gallery/`.
+
+## Sketchbook: the look
+
+Everything on the screen is something she could have in her satchel: paper, watercolour, ink. Nothing is glass, metal,
+a gradient bar or a glowing frame. The map is the measure (`## Field chart`); any other piece should look as if it had
+been cut out of the same book.
+
+- **Paper** carries text, always in ink (`T.INK`, `T.INK2`, quiet `T.INK3`, headings and marks in crimson `T.WINE`).
+  Its edge is cut or torn by hand, its frame is ruled with a pen, small things are held by washi tape.
+- **Wash**: indigo watercolour (`T.NIGHT0…3`) where the page needs depth: the cover, name plates, keys. On it, and on
+  the open picture, text is pale (`T.STAR`), with the soft dark halo when it stands on the game (`halo = true`).
+- **Ink**: every line is one stroke of the pen (it thins at its ends, wobbles a little). Crimson is for what matters
+  now: the choice, the goal, the route, a seal. Never two crimson things of equal weight side by side.
+- **Colour** comes in washes, not in rims: an element, a rank or a warning is a dab or a brush stroke in its colour
+  (`T.EL_WASH` on paper, `T.EL` on the open picture).
+- **Hand**: headings, names and buttons (`"display"`) are the kai face pressed harder, text (`"body"`) is the kai face.
+  The serif (`"print"`) is only for what is printed in the story (newspaper, stamps).
+- Small and few: one tape, one pressed flower or one picture a page. In play the pieces stay small and the picture
+  free; they are paper slips, not panels.
+
+What to use (all lengths in u):
+
+| piece | where |
+| --- | --- |
+| `MvBox.new(skin, overrides)`, skins `paper` `paper_flat` `scrap` (torn all round) `strip` (torn at both ends) `slip` `tracker` `choice` `choice_sel` `tab` `parch_pill` `glass_chip` (small paper chip) `status` `coin` `medallion` (rounds of paper) `cover` `night` `plate` `keycap` `medal_key` `orb` (washes) `seal` `rod` `row_sel` `opt_on` | `ui/theme/mv_skin.gd` |
+| shader parameters by hand: `edge` (how rough the cut is) `torn` (left, top, right, bottom) `wash` 0…1 + `wash_rim` (pigment pooled at the edge) `hand` (wobble of rings) `rule` + `rule_c` (pen frame) `pic` (a painting as the fill) | `ui/theme/mv_box.gdshader` |
+| `D_.pen` line, `D_.stroke` line through points, `D_.arc`, `D_.hline` rule, `D_.pen_frame`, `D_.swash` flat brush stroke, `D_.dab` round dab, `D_.paint` a picture from `assets/ui/` | `ui/widgets/mv_draw.gd` |
+| `K.scrap(parent, tape)` a taped slip that grows with its text | `ui/screens/menu/kit.gd` |
+| pictures: `tape_red/green/ochre/blue`, `press_corn/lavender/fern/cosmos`, `postmark`, `quill`, `inkpot`, `clip`, `witch`, `compass`, `sea_*`, `mark_*`, `page_*`, `blot_<element>`; masks to tint: `stroke0…3`, `dry0…2`, `dab0…2` | `assets/ui/`, cut by `tools/ui/cut.py` |
+| the tiles under all of it: `pigment.png`, `paper.png`, `ink.png` | `tools/ui/paint.py` |
 
 ## Units, scaling, fonts
 
@@ -18,16 +48,16 @@ shaders) in `ui/theme/`, and the capture gallery in `ui/gallery/`.
   size. In that mode ui leaves the root alone: it scales its own CanvasLayer by k = min(W/1280, H/720) and sizes the
   root to W/k × H/k (`_fit_offscreen`). Captures at 1920×1080 and 2560×1440 then lay out exactly like a window of
   that size.
-- **Fonts.** Four zh-CN faces: MV Serif (display), WenKai (body), Brush and Running, the last three from
+- **Fonts.** Four zh-CN faces: WenKai (display and body), MV Serif (print), Brush and Running, all but the serif from
   `assets/web/fonts/zh-CN/`. The serif is the client's own cut, `assets/fonts/NotoSerifSC-Client.woff2`: the web's subset lacked 610
   characters of the client's text, and headings borrowed them from the kai face. The cut holds GB 2312 whole besides
   the text, so new text seldom needs another; `tests/test_ui.gd` fails when one does (`tools/fonts/serif.py`, whose
   source is not in the repository).
   `ui/theme/mv_fonts.gd` hands out FontVariations per role, weight, letter spacing and size. Labels use
   `U.label` / `U.tlabel` (`ui/widgets/mv_ui.gd`). Line height follows the web's `line-height` via `line_spacing`.
-- **Look.** `mv_tok.gd` holds the web CSS tokens (ink, brass, wine, night, element colours). `mv_box.gdshader` and
-  `mv_box.gd` draw CSS boxes: radius per corner, linear/radial fills, rings, inner glows, shadows, left bars. The
-  named skins (`paper`, `slip`, `keycap`, `choice`, `tracker` …) are in `mv_skin.gd`. `mv_grad.gdshader` fills text
+- **Look.** `mv_tok.gd` holds the colours. `mv_box.gdshader` and `mv_box.gd` draw a sheet: radius per corner, fills,
+  rings, shadows, and what makes it paper or paint (cut and torn edges, washes, pen frames); each box is cut
+  differently. The named skins are in `mv_skin.gd`. `mv_grad.gdshader` fills text
   with a gradient plus the 100deg sheen (title name, credits title). `mv_blur.gdshader` is the desktop
   `backdrop-filter: blur(3px)` under modals (`U.backdrop_blur`). Pictograms are the web SVG icons rasterised per
   size (`mv_art.gd`, `mv_icons.json`).
@@ -584,9 +614,18 @@ In a journal from before the land grew they begin with 补记 (`menu/addenda.gd`
 - Quit: asks through the confirm box, saves, fades and returns to the title (`G.restart()` when core has it, else
   the scene reloads).
 
-**Map (`menu/map.gd`).** The island seen from straight above, painted like an illustrated atlas: soft relief, forests
-as puffy clumps with their shadows, water by depth with pale shallows and a foam line, roads as cream ribbons, the
-towns' roofs and walls. Over it go night clouds where she has not been, and on top the names and badges.
+**Map (`menu/map.gd`).** A sheet of her sketchbook. Under it lies the island seen from straight above as the bake paints
+it (relief, forests in clumps, water by depth, roads, the towns' roofs and walls); that picture is painted over, every
+time the view moves, in thin watercolour and ink. Where she has not been the sheet is still bare: she paints the map
+by travelling. Names, sights, pins and routes are drawn on top in ink.
+- Two viewports of the window's size, drawn only when the view changes (`_easel`): `raw` holds the baked tiles in view,
+  `art` paints them over with `menu/map_sheet.gdshader`; the page shows `art`, which costs one picture a frame.
+- The shader, in order: the calmest quarter round each point (a wide brush), the hue of the baked painting laid thinly
+  on paper with blooms and grain, a sea wash that thins away from the shore, sepia outlines where the brightness jumps,
+  pen hatching on slopes turned from the light, the coast and two depth lines from the height texture, a pencil grid
+  (500, 200 or 100 m), folds, and the margin with the ground measured off in grid halves. Line widths and grain stay the
+  same size at every zoom, but lie on the map. On phones (`fine` off) without the brush, the hatching and the wide sea wash.
+- Small pictures stand in the open sea at the scale of the whole island (`SEA_ART`) and fade out at zoom 3.6 to 5.
 - Bake (`tools/map/bake.sh`, writes the gitignored `assets/map/`). It reads `assets/world/`: the height and path
   fields, the woodland mask, every tree and ground-cover instance, and the static chunks and parts. It renders
   those straight down, tile by tile, and paints each tile with `tools/map/paint.gdshader`. Re-run it whenever the
@@ -602,11 +641,11 @@ towns' roofs and walls. Over it go night clouds where she has not been, and on t
   slices while playing, from `G.sys("world")` height_at or a stand-in field from `data/gen/world.json`) with vector
   roads and rivers.
 
-Explored map (`menu/map_fog.gd`, `menu/map_veil.gdshader`):
+Explored map (`menu/map_fog.gd`, the `closed` texture of the sheet's shader):
 - Cells: an 80 × 80 grid of 64 m cells. A cell opens when she passes within 190 m of it; her position is checked
   four times a second.
-- Veil: only land cells and two cells around them can be veiled, so the open sea stays clear. Closed cells sit under
-  blue-violet clouds with torn, pale-rimmed edges that drift slowly.
+- Veil: only land cells and two cells around them can be closed, so the open sea is always painted. Closed cells are
+  bare paper with a pencil coast, the land a tone darker than the water; the paint ends in a torn, darker edge.
 - Save: `state.mapFog` holds the 6400-bit bitset as base64 (800 bytes, 1068 characters). It is set through the save
   system's `set_value` whenever a cell opens, and the save's merge keeps it as stored, so no format change.
 - Old saves: a journey saved without the field is seeded from what it has seen: home, the forest, the trial and
@@ -616,26 +655,26 @@ Explored map (`menu/map_fog.gd`, `menu/map_veil.gdshader`):
   bellcrown). A region's name carries its explored share (`ui.map.explored`, "探索度 n%").
 
 On the base:
-- Names by zoom, in the game fonts with a soft shadow. Regions are 20u with the explored line, shown up to zoom 5.
-  Places are 14u, from zoom 1.35. The city's districts are 12u, from zoom 3.7. Where text overlaps, quest labels
+- Names by zoom, in ink with the paper left bare round the letters. Regions are 19u with the explored line, shown up to
+  zoom 5. Places are 15u, from zoom 1.35. The city's districts are 12.5u, from zoom 3.7. A name whose spot is on the
+  sheet stays inside the margin. Where text overlaps, quest labels
   win, then regions, places, districts. A name blocked by a badge or her arrow moves just above or below it (at most
   70 px), else it hides. While playing, the names are shaped one per frame ahead of time, so the first opening does
   not pay for the glyphs.
 - The country (`menu/chart_names.gd`): the lands of `lands.json`, the shaped regions, the towns, the coves and isles, the
   wayside huts and the travel notes' places, five tiers that come in one after the other as she zooms in. A name is there
   as soon as her eyes have been where it stands (`MapFog.seen_at`, which does not take open sea for seen), so nothing
-  that lies under the veil is told. None overlaps another; the smaller tier gives way. Lands, small places and huts are
-  written in the kai face (14.5 and 13 u), the hand she writes with. A word in two hands reads badly:
-  names that stand alone (banner, name plate, prompt, tracker, the chart's upper tiers) go through `U.write()`, which takes the
-  kai face for the whole of it, thickened to the serif's weight, when the serif lacks one character.
+  that lies under the veil is told. None overlaps another; the smaller tier gives way. Lands (brown) are 15u, small
+  places and huts 13.5u.
 - The footpaths (`data/map/trails.json`) are dotted from zoom 1.35 on, piece by piece where the veil has gone.
-- Badges: teardrop pins with a white rim and a glyph. Quests are gold, places teal, races blue, finds amber. Quest
-  badges carry their name in a dark pill below. Loose finds (chests, lanterns) are small diamonds. Every badge bobs
-  gently.
+- Badges (`menu/chart_ink.gd`): a sight is a little picture of itself, one she has only read about a question mark in a
+  ring. Quests (crimson), places (blue) and races (green) are pins cut out of paper, quests with their name on a paper
+  label below. Loose finds (ochre) are small diamonds. The pins bob gently.
 - A marker with `area` (m) means "somewhere in here": a thin wash and a pencil line gone round one and a half times,
   never smaller than its badge. With `quiet` it is weather on its way: a wash with slanted strokes and its name, no
   badge. The byways use both.
-- Her arrow is a gold wedge with a white rim inside a pale ring.
+- Her arrow is a crimson wedge on a rim of paper inside a ring that breathes. The line to a marked spot is dashed in
+  crimson and swings out a little, as one draws it.
 - Zoom .8–12: the wheel steps ×1.2, + / − step ×1.3, drag pans. Enter flies to her: 560 ms ease-out, log zoom,
   zoom ≥ 1.6.
 

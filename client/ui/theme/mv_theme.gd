@@ -1,7 +1,6 @@
 extends RefCounted
-## The Godot Theme of the grimoire look (web style.js BASE as Theme defaults): the hand-written face at 14u for every
-## Control that does not say otherwise, star-coloured text, thin brass scrollbars on parchment, no focus boxes (the
-## screens draw their own selection), tooltips on night glass. Screens style their own surfaces through mv_skin.gd;
+## The Godot Theme of the sketchbook look: the hand-written face at 14u for every Control that does not say otherwise,
+## pale text, thin sepia scrollbars on paper, no focus boxes (the screens draw their own selection), tooltips on a slip. Screens style their own surfaces through mv_skin.gd;
 ## this Theme covers the stock Controls (Label, ScrollContainer, RichTextLabel, LineEdit, Button) they reuse.
 
 const T = preload("res://ui/theme/mv_tok.gd")
@@ -34,10 +33,10 @@ static func build() -> Theme:
 	th.set_stylebox("normal", "RichTextLabel", StyleBoxEmpty.new())
 	th.set_stylebox("focus", "RichTextLabel", StyleBoxEmpty.new())
 	# scrollbars: a thin brass thumb on a clear track (style.js .scroll)
-	var thumb := _flat(Color(122 / 255.0, 92 / 255.0, 46 / 255.0, 0.38), 3)
+	var thumb := _flat(Color(100 / 255.0, 73 / 255.0, 58 / 255.0, 0.36), 3)
 	thumb.content_margin_left = 2.5
 	thumb.content_margin_right = 2.5
-	var thumb_h := _flat(Color(122 / 255.0, 92 / 255.0, 46 / 255.0, 0.55), 3)
+	var thumb_h := _flat(Color(152 / 255.0, 38 / 255.0, 47 / 255.0, 0.6), 3)
 	var track := StyleBoxEmpty.new()      # its margins are the bar's width: without them no thumb is drawn
 	track.set_content_margin_all(2.5)
 	for sb in ["VScrollBar", "HScrollBar"]:
@@ -55,11 +54,11 @@ static func build() -> Theme:
 		th.set_stylebox(st, "Button", StyleBoxEmpty.new())
 	th.set_color("font_color", "Button", T.INK)
 	th.set_color("font_hover_color", "Button", T.WINE)
-	# tooltips on night glass
-	var tip := _flat(T.GLASS2, 4, 1, T.HAIR)
+	# tooltips on a slip of paper
+	var tip := _flat(T.PARCH, 3, 1, T.a(T.INK2, 0.7))
 	tip.set_content_margin_all(6)
 	th.set_stylebox("panel", "TooltipPanel", tip)
-	th.set_color("font_color", "TooltipLabel", T.STAR)
+	th.set_color("font_color", "TooltipLabel", T.INK)
 	# text fields (key capture shows none; future name entry) on parchment
 	var le := _flat(Color(1, 1, 1, 0.35), 4, 1, Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.45))
 	le.set_content_margin_all(6)

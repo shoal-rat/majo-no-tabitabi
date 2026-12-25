@@ -1,6 +1,7 @@
 extends RefCounted
 ## The locale's faces, under the web's role names (docs/api/ui.md "Type"):
-##   display  `MV Serif`   — headings, names, labels, buttons, every numeral (Noto Serif SC, variable 200–900)
+##   display  `MV WenKai`  — headings, names, labels, buttons, numerals: the same hand as the body, pressed harder (`kai`).
+##              Until the sketchbook round this was the serif; it stays under `print` for what is printed: a newspaper
 ##   body     `MV WenKai`  — dialogue, descriptions, objectives, hints (the diary voice)
 ##   title    `MV Brush`   — world signs, place cards on canvases (the interface itself no longer uses it)
 ##   sign     `MV Running` — signboards
@@ -11,7 +12,7 @@ extends RefCounted
 const DIR := "res://assets/web/fonts/zh-CN/"
 ## role -> candidate files (in DIR unless the path is whole), first that exists wins
 const FILES := {
-	"display": ["res://assets/fonts/NotoSerifSC-Client.woff2", "NotoSerifSC-UI.woff2"],
+	"print": ["res://assets/fonts/NotoSerifSC-Client.woff2", "NotoSerifSC-UI.woff2"],
 	"body": ["LXGWWenKaiLite-Regular.ttf", "LXGWWenKaiLite-UI.woff2"],
 	"title": ["MaShanZheng-Regular.ttf", "MaShanZheng-UI.woff2"],
 	"sign": ["ZhiMangXing-Regular.ttf", "ZhiMangXing-UI.woff2"],
@@ -55,22 +56,24 @@ static func base(role: String) -> Font:
 ## A face with weight (100–900; only the variable serif honours it) and letter-spacing in em at `size`.
 static func face(role: String, weight: int = 400, spacing_em: float = 0.0, size: float = 15.0) -> Font:
 	var sp := int(round(spacing_em * size))
+	if role == "display":
+		return kai(weight, sp)
 	var key := "%s|%d|%d" % [role, weight, sp]
 	if _var.has(key):
 		return _var[key]
 	var fv := FontVariation.new()
 	fv.base_font = base(role)
-	if role == "display":
+	if role == "print":
 		fv.variation_opentype = {WGHT: clampi(weight, 200, 900)}
 	fv.spacing_glyph = sp
 	# the roles fall back to one another: a character the serif lacks is drawn in the kai face
-	var fb: Array[Font] = [kai(weight) if role == "display" else base("display")]
+	var fb: Array[Font] = [kai(weight) if role == "print" else base("print")]
 	fv.fallbacks = fb
 	_var[key] = fv
 	return fv
 
 
-## The kai face beside the serif: it has one weight only and is thickened to that of its neighbours. sp: letter-spacing in px.
+## Her hand, pressed harder: the kai face has one weight only and is thickened. sp: letter-spacing in px.
 static func kai(weight: int, sp := 0) -> Font:
 	var key := "kai|%d|%d" % [weight, sp]
 	if not _var.has(key):
@@ -78,13 +81,15 @@ static func kai(weight: int, sp := 0) -> Font:
 		fv.base_font = base("body")
 		fv.variation_embolden = clampf((weight - 400) / 700.0, 0.0, 0.6)
 		fv.spacing_glyph = sp
+		var fb: Array[Font] = [base("print")]
+		fv.fallbacks = fb
 		_var[key] = fv
 	return _var[key]
 
 
-## Has the serif every character of it? (Latin, digits and marks it always has.)
+## Has the hand every character of it? (Latin, digits and marks it always has.)
 static func whole(text: String) -> bool:
-	var f := base("display")
+	var f := base("body")
 	for i in text.length():
 		var c := text.unicode_at(i)
 		if c > 0x2e7f and not f.has_char(c):

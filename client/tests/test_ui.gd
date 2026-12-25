@@ -53,15 +53,16 @@ func _press(code: String) -> void:
 	await t.frames(2)
 
 
-## The letters of a heading are equally heavy, also those the serif lacks and the kai face lends it (the last three).
+## The letters of a heading are equally heavy. Headings are in her hand now, pressed harder (the interface is a
+## sketchbook); the printed serif, which lacks the last three, is kept for what is printed in the story.
 func _letters() -> void:
 	var F := preload("res://ui/theme/mv_fonts.gd")
 	var lent := 0
 	for ch in "落雁结蓝尾巴的贼燚喆堃":
-		lent += int(not F.base("display").has_char(ch.unicode_at(0)))
+		lent += int(not F.base("print").has_char(ch.unicode_at(0)))
 		var k := _ink(F.display(700), ch) / _ink(F.body(), ch)
 		t.ok(k > 1.25 and k < 1.8, "%s in a heading: %.2f times the ink of the text face" % [ch, k])
-	t.eq(lent, 3, "letters lent to the serif")
+	t.eq(lent, 3, "letters the printed serif has to borrow")
 
 
 ## No word of the game is written in two hands: the serif and the kai face have every character of its text.
@@ -74,7 +75,7 @@ func _coverage() -> void:
 			if ch.unicode_at(0) >= 0x80 and not used.has(ch):
 				used[ch] = key
 	t.ok(used.size() > 2000, "the text of the game was read: %d characters" % used.size())
-	for role in ["display", "body"]:
+	for role in ["print", "body"]:
 		var lack := PackedStringArray()
 		for ch in used:
 			if not F.base(role).has_char(ch.unicode_at(0)):
@@ -108,17 +109,19 @@ func _basics() -> void:
 	t.ok(InputMap.has_action("interact") and InputMap.has_action("wheel"), "web actions in the InputMap")
 	t.eq(ui.speaker_name("fran"), g.t("story.name.fran"), "speaker name from story.name.*")
 	t.ok(ui.portrait_of("fran").ends_with("ui_portrait_fran.webp"), "painted portrait path")
-	# a name is written in one hand: the serif when it has every character, else the kai face for all of it
+	# a name is written in one hand, whatever its characters are
 	var U = load("res://ui/widgets/mv_ui.gd")
 	var F = load("res://ui/theme/mv_fonts.gd")
 	var l: Label = U.label(null, "", "display", 20, Color.WHITE, 600, 0.1)
-	U.write(l, "魔法使")
-	t.eq(l.get_theme_font("font").base_font, F.base("display"), "a name the serif has every character of")
-	U.write(l, "魔法使\u9f98")
-	t.eq(l.get_theme_font("font").base_font, F.base("body"), "one character missing: all of it in the kai face")
-	t.ok(is_equal_approx(l.get_theme_font("font").variation_embolden, 200.0 / 700.0), "and as heavy as the serif was")
-	U.write(l, "Elaina 12")
-	t.eq([l.get_theme_font("font").base_font, l.text], [F.base("display"), "Elaina 12"], "and back again")
+	for text: String in ["魔法使", "魔法使\u9f98", "Elaina 12"]:
+		U.write(l, text)
+		t.eq([l.get_theme_font("font").base_font, l.text], [F.base("body"), text], "a name in her hand: %s" % text)
+	t.ok(is_equal_approx(l.get_theme_font("font").variation_embolden, 200.0 / 700.0), "and pressed harder than the text")
+	# measured before it is shown, a label has the size it is drawn with (names and boxes are laid out from it)
+	var before := l.get_minimum_size()
+	t.root.add_child(l)
+	t.eq(l.get_minimum_size(), before, "a label's size before it is shown")
+	t.root.remove_child(l)
 	l.free()
 
 

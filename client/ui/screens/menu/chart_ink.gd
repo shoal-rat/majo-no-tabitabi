@@ -1,140 +1,110 @@
 extends RefCounted
-## Ink, enamel and gold drawings in the coordinate system of the open book.
+## What the map page draws over its painted sheet (menu/map.gd, docs/systems/ui.md "Map"), all of it in ink and
+## watercolour: little pictures of the sights, pins, the dashed line to a mark, the scale, the compass.
 const Fonts := preload("res://ui/theme/mv_fonts.gd")
-const DARK := Color("1b3446")
-const GOLD := Color("f9d48b")
-const BONE := Color("fff4d7")
-const MINT := Color("9cfff0")
+const D_ := preload("res://ui/widgets/mv_draw.gd")
+const INK := Color("2f1a10")
+const PAPER := Color("fcf0d4")
+const RED := Color("a3202b")
+const OCHRE := Color("c5842a")
+const BLUE := Color("3a659c")
+const LEAF := Color("567a3c")
+## landmark kind -> its picture assets/ui/mark_<name>.webp (else the hill)
 const Symbols := {
-	"ancientTree":"grove", "swingTree":"grove","fallenGiant":"grove","snags":"grove","apiary":"grove","flowerValley":"flower",
-	"pier":"wave","tarn":"wave","cragFalls":"wave","boathouse":"wave","well":"wave",
-	"bridgeRuin":"arch","aqueduct":"arch","trilithons":"arch","stoneCircle":"arch","dolmen":"arch",
-	"watchtower":"spire","lighthouse":"spire","beaconKeep":"spire","windmills":"mill",
-	"farmstead":"roof","chapelRuin":"roof","shepherdHut":"roof","hermitCottage":"roof","wayShrine":"roof"
+	"ancientTree":"grove", "swingTree":"grove", "fallenGiant":"grove", "snags":"grove", "apiary":"flower", "flowerValley":"flower",
+	"pier":"wave", "tarn":"wave", "cragFalls":"wave", "boathouse":"wave", "cove":"wave",
+	"bridgeRuin":"arch", "aqueduct":"arch", "trilithons":"ring", "stoneCircle":"ring", "dolmen":"ring", "stoneCrown":"ring",
+	"watchtower":"spire", "lighthouse":"spire", "beaconKeep":"spire", "windmills":"mill", "windmill":"mill",
+	"farmstead":"roof", "farm":"roof", "chapelRuin":"roof", "shepherdHut":"roof", "hermitCottage":"roof", "wayShrine":"roof",
+	"charcoalCamp":"cart", "camp":"cart", "well":"cart",
 }
 
 
 static func text(ci: CanvasItem, p: Vector2, s: String, size: int, col: Color, width := 86.0) -> void:
 	var f := Fonts.face("display",600,0.035,size)
+	ci.draw_string_outline(f,p-Vector2(width*0.5,0),s,HORIZONTAL_ALIGNMENT_CENTER,width,size,5,Color(PAPER,0.72))
 	ci.draw_string(f,p-Vector2(width*0.5,0),s,HORIZONTAL_ALIGNMENT_CENTER,width,size,col)
 
 
-static func line(ci: CanvasItem, pts: Array, col: Color, w := 1.34) -> void:
-	var path := PackedVector2Array()
-	for point in pts:
-		path.append(Vector2(point[0],point[1]))
-	ci.draw_polyline(path,col,w,true)
-
-
-static func enamel(ci: CanvasItem, key: String, r: float, hover: bool, rumour: bool) -> void:
-	var ink := DARK
-	var kind: String = Symbols.get(key,"hill")
-	var paper := GOLD if hover else BONE
+## A sight: its picture on a dab of body colour. One she has only read about is a question mark in a ring.
+static func sight(ci: CanvasItem, key: String, r: float, hover: bool, rumour: bool) -> void:
+	var d := r * (3.4 if hover else 2.95)
+	D_.dab(ci, Vector2(0, r * 0.1), d * (0.95 if rumour else 1.2), Color(PAPER, 0.66), key.length(), key.length() * 0.7)
+	if hover:
+		D_.arc(ci, Vector2.ZERO, d * 0.60, -0.7, TAU - 0.35, 1.7, RED)
 	if rumour:
-		paper = Color("b5efee")
-	if hover or r > 10:
-		ci.draw_circle(Vector2.ZERO,r+3.8,Color(DARK,0.28),true,-1,true)
-	ci.draw_circle(Vector2(0,1.5),r+1.5,Color(DARK,0.48),true,-1,true)
-	ci.draw_circle(Vector2.ZERO,r+0.9,ink,true,-1,true)
-	ci.draw_circle(Vector2.ZERO,r,paper,true,-1,true)
-	ci.draw_circle(Vector2.ZERO,r-1.4,Color("186064") if not rumour else DARK,true,-1,true)
-	if r>10:
-		for i in 4:
-			var d := Vector2.UP.rotated(i*PI*0.5)
-			ci.draw_circle(d*r,1.42,GOLD,true,-1,true)
-	ci.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*(r/10.0))
-	if rumour:
-		line(ci,[[-6,-3],[0,-1],[6,-3],[0,4],[-6,-3]],paper)
-		line(ci,[[0,-1],[0,4]],paper)
-	else:
-		match kind:
-			"grove":
-				ci.draw_line(Vector2(0,-2),Vector2(0,6),paper,1.7,true)
-				for p in [Vector2(-3,-1),Vector2(3,-1),Vector2(0,-3.4)]:
-					ci.draw_circle(p,2.99,paper,true,-1,true)
-				line(ci,[[-4,5],[4,5]],paper)
-			"flower","mill":
-				for j in (5 if kind=="flower" else 4):
-					var v := Vector2.UP.rotated(j*TAU/(5 if kind=="flower" else 4)+0.36)
-					if kind=="flower":
-						ci.draw_circle(v*4.24,2.23,paper,true,-1,true)
-					else:
-						ci.draw_colored_polygon(PackedVector2Array([v*1.05,v*6.5,v*5.56+v.orthogonal()*3.16]),paper)
-				ci.draw_circle(Vector2.ZERO,1.23,GOLD,true,-1,true)
-			"wave":
-				for h in [-3,1,5]:
-					line(ci,[[-6,h],[-3,h-2],[0,h],[3,h-2],[6,h]],paper,1.53)
-			"arch":
-				line(ci,[[-5,5],[-5,-3],[5,-3],[5,5]],paper,2.33)
-				line(ci,[[-6,-5],[6,-5]],paper)
-				ci.draw_arc(Vector2(0,4),3,PI,TAU,12,paper,1.46,true)
-			"spire":
-				line(ci,[[-4,6],[-2,0],[-2,-4],[0,-6],[2,-4],[2,0],[4,6],[-4,6]],paper)
-				line(ci,[[-6,-1],[6,-1]],GOLD,1.74)
-			"roof":
-				line(ci,[[-6,1],[0,-5],[6,1]],paper,2.3)
-				line(ci,[[-4,0],[-4,5],[4,5],[4,0]],paper)
-			_:
-				line(ci,[[-6,4],[-1,-5],[2,1],[4,-2],[6,4],[-6,4]],paper,1.7)
-	ci.draw_set_transform(Vector2.ZERO)
+		D_.arc(ci, Vector2.ZERO, r * 1.02, -1.2, TAU - 1.0, 1.4, RED)
+		text(ci, Vector2(0, r * 0.56), "?", int(r * 1.6), RED, 40.0)
+		return
+	D_.paint(ci, "mark_" + str(Symbols.get(key, "hill")), Rect2(-d * 0.5, -d * 0.5, d, d))
 
 
-static func compass(ci: CanvasItem, c: Vector2) -> void:
-	ci.draw_circle(c,26,Color(DARK,0.82),true,-1,true)
-	for r in [21,25]:
-		ci.draw_arc(c,r,0,TAU,64,Color(GOLD,0.8),0.94,true)
-	for i in 32:
-		var d := Vector2.UP.rotated(i*TAU/32)
-		ci.draw_line(c+d*21,c+d*(24 if i%4==0 else 22),BONE,0.8,true)
-	for i in 8:
-		var d := Vector2.UP.rotated(i*PI*0.25)
-		var edge := d.orthogonal()*4.12
-		var k := 11 if i%2 else 21
-		var tip := c+d*k
-		ci.draw_colored_polygon(PackedVector2Array([c,tip,c+edge]),GOLD if i==0 else BONE)
-		ci.draw_colored_polygon(PackedVector2Array([c,tip,c-edge]),Color("e07952") if i==0 else Color("61948f"))
-	ci.draw_circle(c,3,DARK,true,-1,true)
-	ci.draw_circle(c,1.9,GOLD,true,-1,true)
-	ci.draw_circle(c+Vector2.UP*28,8, DARK, true,-1,true)
-	text(ci,c+Vector2.UP*24,G.t("chart.north"),11,BONE,25)
+## A pin cut out of paper and painted: `rim` the paper, `body` the paint on it.
+static func pin(ci: CanvasItem, rim: PackedVector2Array, body: PackedVector2Array, col: Color) -> void:
+	var sh := PackedVector2Array()
+	for p in rim:
+		sh.append(p + Vector2(1.0, 1.8))
+	ci.draw_colored_polygon(sh, Color(INK, 0.30))
+	ci.draw_colored_polygon(rim, PAPER)
+	var top := 0.0
+	for p in body:
+		top = minf(top, p.y)
+	var cs := PackedColorArray()
+	for p in body:
+		cs.append(col.lightened(0.20).lerp(col.darkened(0.16), clampf(1.0 - p.y / minf(top, -1.0), 0.0, 1.0)))
+	ci.draw_polygon(body, cs)
+	var line := rim.duplicate()
+	line.append(rim[0])
+	ci.draw_polyline(line, Color(INK, 0.86), 1.05, true)
 
 
-static func cartouche(ci: CanvasItem, rect: Rect2) -> void:
-	var c := rect.get_center()
-	var a := rect.size.x*0.5
-	var b := rect.size.y*0.5
-	var pts := PackedVector2Array([Vector2(-a,0),Vector2(-a+b,-b),Vector2(a-b,-b),
-		Vector2(a,0),Vector2(a-b,b),Vector2(-a+b,b),Vector2(-a,0)])
-	for i in pts.size():
-		pts[i]+=c
-	ci.draw_colored_polygon(pts, Color(DARK,0.9))
-	ci.draw_polyline(pts,Color(GOLD,0.88),1.1,true)
+## The compass rose of the sheet in `r`, its red point north, the letter over it.
+static func compass(ci: CanvasItem, r: Rect2) -> void:
+	D_.dab(ci, r.get_center(), r.size.x * 1.18, Color(PAPER, 0.5), 1)
+	D_.paint(ci, "compass", r)
+	text(ci, Vector2(r.get_center().x, r.position.y + 1.0), G.t("chart.north"), 13, RED, 30.0)
 
 
+## A round length on the ground, in four strokes of ink and paper, its number beside it.
 static func ruler(ci: CanvasItem, scale: float, h: float) -> void:
 	var metre := 50
 	for n in [1000,500,250,100]:
 		if n*scale < 113:
 			metre=n
 			break
-	var p := Vector2(23,h-19)
+	var p := Vector2(28,h-27)
 	var w := metre*scale
-	cartouche(ci, Rect2(p.x-14,p.y-16,w+75,24))
-	ci.draw_rect(Rect2(p.x,p.y-3,w,3),BONE)
-	ci.draw_rect(Rect2(p.x+0.5,p.y-2.5,w*0.5,2),DARK)
-	for i in 3:
-		var x := p + Vector2.RIGHT*i*w*0.5
-		ci.draw_line(x,x-Vector2.DOWN*6,BONE,1.1,true)
-	text(ci,p+Vector2(w+25,0),G.t("chart.m",{"n":metre}),11,BONE,50)
+	D_.swash(ci, Rect2(p.x-17,p.y-14,w+86,27), Color(PAPER,0.78), 1)
+	for i in 4:
+		var x := p.x + w*i*0.25
+		if i%2==0:
+			ci.draw_rect(Rect2(x,p.y-2.4,w*0.25,4.8),Color(INK,0.9))
+	for y: float in [-2.6, 2.6]:
+		D_.pen(ci, p+Vector2(-2,y), p+Vector2(w+2,y), 0.95, INK, 2.0, 0.25)
+	for i in 5:
+		var x := p + Vector2(w*i*0.25,0)
+		D_.pen(ci, x+Vector2(0,-6.5 if i%2==0 else -4.0), x+Vector2(0,3.0), 0.95, INK, 1.0, 0.1)
+	text(ci,p+Vector2(w+32,4.6),G.t("chart.m",{"n":metre}),12,INK,56)
 
 
-static func dashed(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, spacing := 9.0) -> void:
+## Short strokes of the pen from a to b, none quite like the next; `bow` swings the line out to one side (u).
+static func dashed(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, spacing := 9.0, w := 2.2, bow := 0.0) -> void:
 	var len := a.distance_to(b)
 	if len < 2:
 		return
 	var d := (b-a)/len
-	for i in ceili(len/spacing):
-		var p := a+d*i*spacing
-		var q := a+d*minf(len,(i+0.57)*spacing)
-		ci.draw_line(p,q,Color(DARK,0.66),3.0,true)
-		ci.draw_line(p,q,col,1.68,true)
+	var side := d.orthogonal()
+	var n := mini(ceili(len/spacing), 400)
+	for pass_i in 2:
+		for i in n:
+			var s := i*spacing
+			var e := minf(len,s+spacing*0.6)
+			var k0 := s/len
+			var k1 := e/len
+			var j := sin(i*2.13)*0.55
+			var p := a+d*s+side*(bow*4.0*k0*(1.0-k0)+j)
+			var q := a+d*e+side*(bow*4.0*k1*(1.0-k1)-j*0.6)
+			if pass_i==0:
+				ci.draw_line(p,q,Color(PAPER,0.55),w+2.4,true)
+			else:
+				ci.draw_line(p,q,col,w*(0.9+0.18*sin(i*3.7)),true)

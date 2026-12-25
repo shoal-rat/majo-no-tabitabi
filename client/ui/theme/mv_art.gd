@@ -14,7 +14,7 @@ static var k: float = 1.0
 static var _db: Dictionary = {}
 static var _painted: Dictionary = {}
 static var _tex: Dictionary = {}
-static var _parch: Texture2D
+static var _pics: Dictionary = {}      # assets/ui, kept once loaded
 static var _stars: Texture2D
 
 
@@ -102,7 +102,12 @@ static func _viewbox(svg: String) -> Vector2:
 	return Vector2(float(parts[2]), float(parts[3])) if parts.size() >= 4 else Vector2(24, 24)
 
 
-## The filigree frame / ribbon as nine slices: `src` = slice widths in SVG units (l, t, r, b), `dst` = shown widths
+## A picture painted for the interface (assets/ui/<name>.webp).
+static func painting(name: String) -> Texture2D:
+	return _kept(name + ".webp")
+
+
+## The ribbon as nine slices: `src` = slice widths in SVG units (l, t, r, b), `dst` = shown widths
 ## in design units. The ornament is rasterised so its slices map 1:1 to window pixels.
 static func nine(ci: CanvasItem, name: String, rect: Rect2, src: Vector4, dst: Vector4, modulate := Color.WHITE, fill_center := true) -> void:
 	var svg: String = db().orn.get(name, "")
@@ -133,63 +138,23 @@ static func nine(ci: CanvasItem, name: String, rect: Rect2, src: Vector4, dst: V
 
 # ---- generated tiles ----
 
-## Parchment grain (web parchTexture): warm mottling and faint fibres on near-white, tiled with multiply.
+## The three tiles of the sketchbook (tools/ui/paint.py): paper to multiply, the pigment fields, a pen line.
 static func parch() -> Texture2D:
-	if _parch:
-		return _parch
-	const N := 256
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var buf := PackedFloat32Array()
-	buf.resize(N * N * 3)
-	for i in N * N:
-		var v := (244.0 + rng.randf() * 11.0) / 255.0
-		buf[i * 3] = v
-		buf[i * 3 + 1] = v - 2.0 / 255.0
-		buf[i * 3 + 2] = v - 7.0 / 255.0
-	var mott := Color(170 / 255.0, 128 / 255.0, 70 / 255.0)
-	for _b in 26:   # soft mottling (source-over blobs, wrapped)
-		var cx := rng.randf() * N
-		var cy := rng.randf() * N
-		var rad := 18.0 + rng.randf() * 46.0
-		var al := 0.025 + rng.randf() * 0.035
-		for y in range(int(cy - rad), int(cy + rad) + 1):
-			for x in range(int(cx - rad), int(cx + rad) + 1):
-				var dd := Vector2(x - cx, y - cy).length() / rad
-				if dd >= 1.0:
-					continue
-				var aa := al * (1.0 - dd)
-				var i := (posmod(y, N) * N + posmod(x, N)) * 3
-				buf[i] = lerpf(buf[i], mott.r, aa)
-				buf[i + 1] = lerpf(buf[i + 1], mott.g, aa)
-				buf[i + 2] = lerpf(buf[i + 2], mott.b, aa)
-	for _f in 90:   # fibres
-		var x0 := rng.randf() * N
-		var y0 := rng.randf() * N
-		var ang := rng.randf() * TAU
-		var l := 5.0 + rng.randf() * 18.0
-		var white := rng.randf() < 0.5
-		var al := (0.2 + rng.randf() * 0.3) if white else (0.04 + rng.randf() * 0.06)
-		var c := Color.WHITE if white else Color(130 / 255.0, 100 / 255.0, 60 / 255.0)
-		var steps := int(l * 2.0)
-		for s in steps:
-			var px := posmod(int(x0 + cos(ang) * l * s / steps), N)
-			var py := posmod(int(y0 + sin(ang) * l * s / steps), N)
-			var i := (py * N + px) * 3
-			buf[i] = lerpf(buf[i], c.r, al)
-			buf[i + 1] = lerpf(buf[i + 1], c.g, al)
-			buf[i + 2] = lerpf(buf[i + 2], c.b, al)
-	var bytes := PackedByteArray()
-	bytes.resize(N * N * 4)
-	for i in N * N:
-		bytes[i * 4] = int(clampf(buf[i * 3], 0, 1) * 255)
-		bytes[i * 4 + 1] = int(clampf(buf[i * 3 + 1], 0, 1) * 255)
-		bytes[i * 4 + 2] = int(clampf(buf[i * 3 + 2], 0, 1) * 255)
-		bytes[i * 4 + 3] = 255
-	var img := Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, bytes)
-	img.generate_mipmaps()
-	_parch = ImageTexture.create_from_image(img)
-	return _parch
+	return _kept("paper.png")
+
+
+static func pigment() -> Texture2D:
+	return _kept("pigment.png")
+
+
+static func ink() -> Texture2D:
+	return _kept("ink.png")
+
+
+static func _kept(file: String) -> Texture2D:
+	if not _pics.has(file):
+		_pics[file] = load("res://assets/ui/" + file)
+	return _pics[file]
 
 
 ## A sparse starfield (transparent tile) for night covers (web starfield).

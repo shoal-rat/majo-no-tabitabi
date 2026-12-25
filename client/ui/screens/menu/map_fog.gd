@@ -1,6 +1,6 @@
 extends RefCounted
 ## The explored map (docs/systems/ui.md "Map"): a 64 m grid over the baked square, 80 × 80 cells. A cell opens when
-## she passes within REVEAL m of it; the map page draws night clouds (map_veil.gdshader) over the cells still closed.
+## she passes within REVEAL m of it; the map page leaves the cells still closed unpainted (map_sheet.gdshader).
 ## Only cells on land or near it can be closed: the open sea stays clear.
 ## Save: `state.mapFog` = base64 of the 6400-bit bitset (800 bytes, 1068 characters), set through the save system
 ## (set_value) whenever a cell opens, so every save carries it (a field the save's merge keeps as stored). A journey loaded
@@ -25,7 +25,6 @@ static var _open := PackedInt32Array()
 static var _state = null                 # the journey dictionary the bits belong to
 static var _img: Image
 static var tex: ImageTexture
-static var noise: NoiseTexture2D
 static var _full := true                 # the veil mask needs a full rebuild
 static var _changed: Array[int] = []      # cells opened since the mask was last drawn
 static var _last := Vector2i(-9999, -9999)
@@ -241,18 +240,6 @@ static func anchor_at(id: String):
 ## The veil's mask: 255 where a cell is still closed (on or near land), 0 where she has been or it is open sea.
 static func texture() -> Texture2D:
 	_ensure()
-	if noise == null:
-		noise = NoiseTexture2D.new()
-		noise.width = 256
-		noise.height = 256
-		noise.seamless = true
-		noise.generate_mipmaps = true
-		var fn := FastNoiseLite.new()
-		fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		fn.frequency = 0.012
-		fn.fractal_octaves = 4
-		fn.seed = 23
-		noise.noise = fn
 	if _full or _img == null:
 		_full = false
 		_changed.clear()

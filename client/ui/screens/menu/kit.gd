@@ -10,9 +10,9 @@ const MvArt = preload("res://ui/theme/mv_art.gd")
 const D_ = preload("res://ui/widgets/mv_draw.gd")
 
 
-## rgba(148,113,47,a): the brass ink every hairline on the page uses
+## The sepia ink every line on the page uses
 static func br(a: float) -> Color:
-	return Color(148 / 255.0, 113 / 255.0, 47 / 255.0, a)
+	return Color(108 / 255.0, 74 / 255.0, 50 / 255.0, a)
 
 
 static func sfx(name: String, vol := 1.0) -> void:
@@ -102,6 +102,28 @@ static func scroll(parent: Node, rect := Rect2(), sep := 0) -> Array:
 	v.add_theme_constant_override("separation", sep)
 	s.add_child(v)
 	return [s, v]
+
+
+## A scrap of paper stuck on the page with a strip of tape; it grows with what is written on it. → the column to fill
+static func scrap(parent: Node, tape := "", pad := Vector4(15, 12, 14, 11), over := {}) -> VBoxContainer:
+	var box := MvBox.new("scrap", over)
+	parent.add_child(box)
+	var m := MarginContainer.new()
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_theme_constant_override("margin_left", int(pad.x))
+	m.add_theme_constant_override("margin_top", int(pad.y))
+	m.add_theme_constant_override("margin_right", int(pad.z))
+	m.add_theme_constant_override("margin_bottom", int(pad.w))
+	box.add_child(m)
+	var fit := func():
+		m.size = Vector2(box.size.x, 0)
+		box.custom_minimum_size.y = m.get_combined_minimum_size().y
+	m.minimum_size_changed.connect(fit)
+	box.resized.connect(fit)
+	if tape != "":
+		var t := U.drawer(box, Rect2(0, -9, 62, 22), func(ci: CanvasItem): D_.paint(ci, tape, Rect2(0, 0, 62, 22), Color(1, 1, 1, 0.92), 0.05))
+		t.position.x = 22.0
+	return vbox(m)
 
 
 # ---------------------------------------------------------------------------------------------------------------

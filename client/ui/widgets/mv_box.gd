@@ -1,6 +1,6 @@
 extends Control
-## A grimoire surface: the CSS-like box shader (ui/theme/mv_box.gdshader) with a named skin from mv_skin.gd, plus the
-## filigree frame (paper / night) drawn as nine slices by a child. Children added after construction are content.
+## A sheet of the sketchbook: the box shader (ui/theme/mv_box.gdshader) with a named skin from mv_skin.gd. Paper, washes,
+## torn edges and ruled frames are all in the shader. Children added after construction are content.
 ## Usage: var b := MvBox.new("paper"); b.size = ...; or MvBox.make(parent, "glass_pill", rect)
 
 const MvArt = preload("res://ui/theme/mv_art.gd")
@@ -9,16 +9,17 @@ const SHADER := preload("res://ui/theme/mv_box.gdshader")
 
 var skin: String = ""
 var params: Dictionary = {}
-var frame_kind: String = ""       # "", "paper", "night"
-var frame_inset: float = 6.0
 var _mat: ShaderMaterial
-var _frame: Control
+static var _cut := 0               # sheets cut so far: no two have the same edge
+var _seed := Vector2.ZERO
 var _margin := 0.0
 var _synced := Vector2(-1, -1)
 
 
 func _init(skin_name: String = "", overrides: Dictionary = {}) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cut += 1
+	_seed = Vector2(fmod(_cut * 0.6180340, 1.0), fmod(_cut * 0.7548777, 1.0))
 	set_skin(skin_name, overrides)
 	resized.connect(_on_resized)
 
@@ -42,12 +43,15 @@ func set_skin(skin_name: String, overrides: Dictionary = {}) -> void:
 	params = MvSkin.get_skin(skin_name).duplicate()
 	for k in overrides:
 		params[k] = overrides[k]
-	frame_kind = params.get("frame", "")
-	frame_inset = params.get("frame_inset", 6.0)
 	for k in params:
-		if k in ["frame", "frame_inset", "grain"]:
+		if k == "grain":
 			continue
 		_mat.set_shader_parameter(k, params[k])
+	_mat.set_shader_parameter("pigment", MvArt.pigment())
+	_mat.set_shader_parameter("seed", _seed)
+	if params.has("pic"):
+		_mat.set_shader_parameter("pic_on", 1.0)
+		_mat.set_shader_parameter("pic_aspect", float(params.pic.get_width()) / maxf(1.0, params.pic.get_height()))
 	match params.get("grain", ""):
 		"parch":
 			_mat.set_shader_parameter("grain", MvArt.parch())
@@ -59,28 +63,13 @@ func set_skin(skin_name: String, overrides: Dictionary = {}) -> void:
 	for o in ["out_a", "out_b", "out_c"]:
 		var v: Vector2 = params.get(o, Vector2.ZERO)
 		outer = maxf(outer, v.x + v.y)
-	_margin = ceilf(maxf(maxf(sh_r, sh2_r), outer) + 2.0)
-	_ensure_frame()
+	_margin = ceilf(maxf(maxf(sh_r, sh2_r), outer) + 2.0 + float(params.get("edge", 0.0)) * 1.2)
 	_on_resized()
 
 
 func set_param(k: String, v) -> void:
 	params[k] = v
 	_mat.set_shader_parameter(k, v)
-
-
-func _ensure_frame() -> void:
-	if frame_kind == "":
-		if _frame:
-			_frame.queue_free()
-			_frame = null
-		return
-	if _frame == null:
-		_frame = Control.new()
-		_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_frame.draw.connect(_draw_frame)
-		add_child(_frame, false, Node.INTERNAL_MODE_FRONT)
-	_frame.queue_redraw()
 
 
 func _on_resized() -> void:
@@ -94,23 +83,9 @@ func _sync() -> void:
 		return
 	_synced = size
 	_mat.set_shader_parameter("box_size", size)
-	if _frame:
-		_frame.position = Vector2.ZERO
-		_frame.size = size
-		_frame.queue_redraw()
 
 
 func _draw() -> void:
 	_sync()
 	var m := _margin
 	draw_rect(Rect2(-m, -m, size.x + m * 2.0, size.y + m * 2.0), Color.WHITE)
-
-
-func _draw_frame() -> void:
-	# border-image: var(--fr-paper|night) 36 / 24u stretch, inset 6u
-	var i := frame_inset
-	var r := Rect2(Vector2(i, i), size - Vector2(i, i) * 2.0)
-	if r.size.x < 50 or r.size.y < 50:
-		return
-	var name := "filigree_paper" if frame_kind == "paper" else "filigree_night"
-	MvArt.nine(_frame, name, r, Vector4(36, 36, 36, 36), Vector4(24, 24, 24, 24), Color.WHITE, false)

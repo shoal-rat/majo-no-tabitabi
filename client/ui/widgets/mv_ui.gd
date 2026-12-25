@@ -1,5 +1,5 @@
 extends RefCounted
-## Small building blocks of the grimoire look and the helpers every screen uses (web `src/ui/dom.js` + the shared CSS of
+## Small building blocks of the sketchbook look and the helpers every screen uses (web `src/ui/dom.js` + the shared CSS of
 ## `style.js`): labels in the locale's faces, pictograms, key caps, rules, ornaments, wax seals, serif buttons.
 ## All sizes are design units (u). Screens: `const U = preload("res://ui/widgets/mv_ui.gd")`, then `U.label(...)`.
 
@@ -35,12 +35,8 @@ static func label(parent: Node, text: String, role := "body", size := 15.0, colo
 	return l
 
 
-## Write a name or a heading into a label of the display face: when the serif lacks one of its characters, all of it goes into
-## the kai face, as heavy as the serif was. A word in two hands reads badly.
+## Write a name or a heading into a label.
 static func write(l: Label, text: String) -> void:
-	var serif: FontVariation = l.get_meta("serif") if l.has_meta("serif") else l.get_theme_font("font")
-	l.set_meta("serif", serif)
-	l.add_theme_font_override("font", serif if MvFonts.whole(text) else MvFonts.kai(int(serif.variation_opentype.get(MvFonts.WGHT, 400)), serif.spacing_glyph))
 	l.text = text
 
 
@@ -204,7 +200,7 @@ static func mask_node(parent: Node, orn: String, rect: Rect2, col := Color.WHITE
 	return m
 
 
-## `.rule`: a hairline fading at both ends with a four-point star in the middle (ink = the parchment colourway).
+## `.rule`: a pen line that lifts at both ends, broken by a small star in the middle (ink = on paper).
 class Rule extends Control:
 	var ink := false
 
@@ -215,12 +211,11 @@ class Rule extends Control:
 
 	func _draw() -> void:
 		var y := size.y * 0.5
-		if ink:
-			D.hline(self, 0, size.x, y - 0.5, 1.0, Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.6), 0.14)
-			D.star(self, Vector2(size.x * 0.5, y), 11, T.BRASS3)
-		else:
-			D.hline(self, 0, size.x, y - 0.5, 1.0, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.75), 0.2)
-			D.star(self, Vector2(size.x * 0.5, y), 11, T.BRASS2)
+		var m := size.x * 0.5
+		var line := T.a(T.INK2, 0.62) if ink else T.a(T.BRASS2, 0.75)
+		D.pen(self, Vector2(0, y), Vector2(m - 9, y), 1.1, line, 34.0)
+		D.pen(self, Vector2(m + 9, y), Vector2(size.x, y), 1.1, line, 34.0)
+		D.star(self, Vector2(m, y), 11, T.WINE if ink else T.BRASS2, 0.12)
 
 
 static func rule(parent: Node, on_paper := false) -> Rule:
@@ -230,7 +225,7 @@ static func rule(parent: Node, on_paper := false) -> Rule:
 	return r
 
 
-## `.keycap`: a small night-glass key with a brass hairline (ivory with an ink rim on parchment).
+## `.keycap`: a small key painted in indigo (on paper: a box drawn round the letter with the pen).
 class Keycap extends Control:
 	var box: Control
 	var lab: Label
@@ -289,12 +284,7 @@ class Seal extends Control:
 		var dash := Control.new()
 		dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dash.size = size
-		dash.draw.connect(func():
-			var r := d * 0.5 - 3.5
-			var n := 18
-			for i in n:
-				var a0 := TAU * i / n
-				dash.draw_arc(size * 0.5, r, a0, a0 + TAU / n * 0.5, 4, Color(1, 226 / 255.0, 206 / 255.0, 0.42), 1.0, true))
+		dash.draw.connect(func(): D.arc(dash, size * 0.5, d * 0.5 - d * 0.13, 0.4, 0.4 + TAU, maxf(0.9, d * 0.03), Color(1.0, 0.87, 0.80, 0.42), false))
 		add_child(dash)
 		lab = Label.new()
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -317,7 +307,7 @@ static func seal(parent: Node, text: String, d := 30.0) -> Seal:
 	return s
 
 
-## `.btn`: a serif label; a brass underline grows from the centre and a star marks the choice. night = ivory colourway.
+## `.btn`: a word; when it is the choice a wash is brushed under it and the pen underlines it. night = on indigo.
 class Btn extends Control:
 	signal picked
 	var lab: Label
@@ -364,7 +354,9 @@ class Btn extends Control:
 		if night:
 			if sel and red:
 				return Color("#ffc9c4")
-			return Color("#fffaf0") if sel else (T.STAR if style == "btn" else Color(1, 247 / 255.0, 232 / 255.0, 0.86))
+			if style == "title":
+				return T.INK
+			return Color("#fffaf0") if sel else T.STAR
 		return T.WINE if (sel and red) else T.INK
 
 	func _layout() -> void:
@@ -417,29 +409,20 @@ class Btn extends Control:
 	func _draw() -> void:
 		var k := _k
 		if style == "title":
-			# Slim night leaves, open at the right so the illustration shows through.
-			var face := Rect2(0, 2, size.x, size.y - 4)
-			D.hgrad(self, face, Color("#0a1934a9").lerp(Color("#1b5058fa"), k), Color("#0c193300"))
-			var mid := Vector2(18, size.y * 0.5)
-			draw_rect(Rect2(0, 2, 2, size.y - 4), T.a(T.BRASS2, 0.24 + 0.76 * k))
+			# Paper slips stuck in at the left, torn off at the right so that the picture shows through.
+			var face := Rect2(-6, 1, size.x + 10, size.y - 2)
+			D.swash(self, face, Color("#f8ecd2").lerp(Color("#f3cf8a"), k) * Color(1, 1, 1, 0.90 + 0.10 * k), 1)
 			if k > 0.001:
-				var gleam := T.a(T.BRASS2, k)
-				D.hgrad(self, Rect2(0, 2, size.x * k, 1), gleam, Color.TRANSPARENT)
-				D.hgrad(self, Rect2(0, size.y - 3, size.x * k, 1), gleam, Color.TRANSPARENT)
-				D.star(self, mid, 14 * k, gleam)
+				D.pen(self, Vector2(26, size.y - 7), Vector2(26 + (size.x - 62) * k, size.y - 6), 1.5, T.a(T.WINE, 0.9 * k), 12.0, 0.8)
+				D.star(self, Vector2(17, size.y * 0.5), 13 * k, T.a(T.WINE, k), 0.2)
 			return
 		if k <= 0.001:
 			return
-		var bg := Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.1) if night else Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.1)
-		draw_rect(Rect2(Vector2.ZERO, size), T.a(bg, bg.a * k))
-		var lc := (Color("#e08490") if night else T.WINE2) if red else (T.BRASS2 if night else T.BRASS3)
-		var x0 := 16.0
-		var x1 := size.x - 14.0
-		var mid := (x0 + x1) * 0.5
-		var half := (x1 - x0) * 0.5 * k
-		D.hline(self, mid - half, mid + half, size.y - 4.5, 1.5, lc, 0.25)
-		var sc := (Color("#e08490") if night else T.WINE) if red else (T.BRASS2 if night else T.BRASS3)
-		D.star(self, Vector2(4 + 5 - 3 * (1.0 - k), size.y * 0.5), 10 * (0.5 + 0.5 * k), T.a(sc, k))
+		var paint := (Color("#e88c86") if red else T.BRASS2) if night else (Color("#dd8078") if red else Color("#e6b45c"))
+		D.swash(self, Rect2(2, 1, (size.x - 4) * (0.55 + 0.45 * k), size.y - 2), T.a(paint, (0.30 if night else 0.42) * k), 2)
+		var lc := (Color("#f0a09c") if night else T.WINE2) if red else (T.BRASS2 if night else T.WINE)
+		D.pen(self, Vector2(16, size.y - 4.5), Vector2(16 + (size.x - 30) * k, size.y - 3.8), 1.4, T.a(lc, 0.9), 10.0, 0.7)
+		D.star(self, Vector2(4 + 5 - 3 * (1.0 - k), size.y * 0.5), 10 * (0.5 + 0.5 * k), T.a(lc, k), 0.15)
 
 
 static func button(parent: Node, text: String, icon_name := "", night := false, red := false, fs := 15.0) -> Btn:
@@ -454,12 +437,9 @@ static func thumb(b: Btn, least: Vector2) -> void:
 	b.custom_minimum_size = b.size.max(least)
 	b.pad.x = (b.custom_minimum_size.x - b.lab.get_minimum_size().x) * 0.5
 	b.set_text(b.lab.text)
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(6)
-	sb.set_border_width_all(1)
-	sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.10)
-	sb.border_color = T.a(T.BRASS3, 0.6)
-	var rim := drawer(b, Rect2(Vector2.ZERO, b.size), func(ci: CanvasItem): ci.draw_style_box(sb, Rect2(Vector2.ZERO, b.size)))
+	var rim := drawer(b, Rect2(Vector2.ZERO, b.size), func(ci: CanvasItem):
+		ci.draw_rect(Rect2(Vector2.ZERO, b.size), T.a(T.BRASS, 0.12))
+		D.pen_frame(ci, Rect2(Vector2.ZERO, b.size), T.a(T.INK2, 0.7), 1.1, 4.0, 0.0))
 	rim.show_behind_parent = true
 
 
