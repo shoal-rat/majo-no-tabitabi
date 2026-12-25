@@ -74,7 +74,6 @@ var S
 var key := ""
 var _built := {}
 var _t := 0.0
-var _mats := {}
 
 # ep1-05
 var _taunt_t := 0.0
@@ -133,7 +132,7 @@ var _brim := {}                    # her mother's hands on the spare hat's brim 
 var purse: Node3D
 var _turn := {"on": false, "sum": 0.0, "last": 0.0}
 var bread_set: Node3D
-var bread_steam: Array = []
+var bread_steam: MeshInstance3D
 var bed_set: Node3D
 var bed_stems: Array = []         # pivots at the stems' feet; the heads hang until the bed is watered
 var _bloom := {"k": 0.0, "to": 0.0}
@@ -155,90 +154,16 @@ func _notification(what: int) -> void:
 				prop.free()
 
 
-# ---- materials of its own (the stage's toon set covers wood, stone, cloth …) ---------------------------------------------
+# ---- small helpers --------------------------------------------------------------------------------------------------------
 
-func mat(id: String) -> Material:
-	if _mats.has(id):
-		return _mats[id]
-	var m: Material
-	match id:
-		"flame", "flame2", "ice", "steam", "smoke", "mirror":
-			var s := StandardMaterial3D.new()
-			s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			s.cull_mode = BaseMaterial3D.CULL_DISABLED
-			match id:
-				"flame":
-					s.albedo_color = Color(1.0, 0.55, 0.18, 0.9)
-					s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-				"flame2":
-					s.albedo_color = Color(1.0, 0.85, 0.4, 0.85)
-					s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-				"ice":
-					s.albedo_color = Color(0.78, 0.93, 1.0, 0.8)
-					s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-				"steam":
-					s.albedo_color = Color(1, 1, 1, 0.35)
-				"smoke":
-					s.albedo_color = Color(0.45, 0.43, 0.42, 0.45)
-				"mirror":
-					s.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-					s.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-					s.albedo_color = Color(0.78, 0.84, 0.9)
-					s.metallic = 0.9
-					s.roughness = 0.06
-			m = s
-		"ash": m = Look.toon(Color("4b4542"), {"surface": "stone"})
-		"snow": m = Look.toon(Color("f3f6fa"), {"surface": "plaster"})
-		"blossom": m = Look.toon(Color("f2c4d0"), {"surface": "petal"})
-		"soil": m = Look.toon(Color("4b3526"), {"surface": "stone"})
-		_:
-			m = PR.mat(id)
-	_mats[id] = m
+## The looking glass: a bright, almost smooth plate.
+func _silvered() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.78, 0.84, 0.9)
+	m.metallic = 0.9
+	m.roughness = 0.06
 	return m
-
-
-func _mi(parent: Node3D, mesh: Mesh, mat_id: String, at: Vector3, sc := Vector3.ONE) -> MeshInstance3D:
-	var o := MeshInstance3D.new()
-	o.mesh = mesh
-	o.material_override = mat(mat_id)
-	o.position = at
-	o.scale = sc
-	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(o)
-	return o
-
-
-var _mesh_cache := {}
-
-func _box(parent: Node3D, sz: Vector3, id: String, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
-	var o: MeshInstance3D = PR.box(parent, sz, "wood", at, rot)
-	o.material_override = mat(id)
-	return o
-
-
-func _cyl(parent: Node3D, rt: float, rb: float, h: float, id: String, at: Vector3, seg := 10) -> MeshInstance3D:
-	var o: MeshInstance3D = PR.cyl(parent, rt, rb, h, "wood", at, Vector3.ZERO, seg)
-	o.material_override = mat(id)
-	return o
-
-
-func _ball(parent: Node3D, r: float, id: String, at: Vector3, sc := Vector3.ONE) -> MeshInstance3D:
-	var o: MeshInstance3D = PR.ball(parent, r, "wood", at, sc)
-	o.material_override = mat(id)
-	return o
-
-
-func _sphere(r: float) -> Mesh:
-	var k := "s%.3f" % r
-	if not _mesh_cache.has(k):
-		var m := SphereMesh.new()
-		m.radius = r
-		m.height = r * 2.0
-		m.radial_segments = 10
-		m.rings = 6
-		_mesh_cache[k] = m
-	return _mesh_cache[k]
 
 
 func _ground(x: float, z: float) -> float:
@@ -1166,8 +1091,7 @@ func theory_done(step_id: String) -> void:
 		"c_e1_theory1","c_e1_theory2","c_e1_theory3","c_e1_theory4","c_e1_theory5","c_e1_theory6":
 			winter_set.accepted()
 		"c_e1_roadCool":
-			for st in bread_steam:
-				(st.node as Node3D).visible = false
+			bread_steam.visible = false
 			B.burst(bread_set.global_position + Vector3(0, 0.6, 0), Color("dff3ff"), 0.25)
 		"c_e1_roadWater":
 			_bloom.to = 1.0
@@ -1344,8 +1268,7 @@ func _build_home() -> void:
 	mirror.position = m
 	mirror.rotation.y = S.layer.face("c_e1_mirror") if S and S.layer else 0.0
 	Keepsakes.stand(mirror, Keepsakes.mirror(), "frame")
-	var g := _box(mirror, Vector3(0.6, 1.58, 0.01), "paper", Vector3(0, 0.95, 0.04))
-	g.material_override = mat("mirror")
+	(PR.box(mirror, Vector3(0.6, 1.58, 0.01), "paper", Vector3(0, 0.95, 0.04)) as MeshInstance3D).material_override = _silvered()
 	mirror.visible = false
 	purse = Keepsakes.stand(self, Keepsakes.purse(), "purse")
 	var sill = PR.at("sill")
@@ -1472,9 +1395,14 @@ func _build_road() -> void:
 	bread_set.position = _at("c_e1_bakerCrate")
 	bread_set.rotation.y = S.layer.face("c_e1_bakerCrate") if S and S.layer else 0.0
 	Keepsakes.stand(bread_set, Keepsakes.bakery(), "crate")
-	for i in 3:
-		var st := _mi(bread_set, _sphere(0.04), "steam", Vector3(0.04, 0.72, 0))
-		bread_steam.append({"node": st, "ph": i / 3.0})
+	var curls := Kitchen.new()
+	curls.curls()
+	var vapor := ShaderMaterial.new()
+	vapor.shader = Vapor
+	bread_steam = curls.put(bread_set, "Steam", vapor)
+	bread_steam.position = Vector3(0.04, 0.66, 0)
+	bread_steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bread_steam.extra_cull_margin = 0.15
 	bread_set.visible = false
 	bed_set = Node3D.new()
 	add_child(bed_set)
@@ -1492,8 +1420,7 @@ func _build_road() -> void:
 func _road_set(id: String) -> void:
 	if bread_set:
 		bread_set.visible = id in ["c_e1_roadBread", "c_e1_roadCool"]
-		for st in bread_steam:
-			(st.node as Node3D).visible = bread_set.visible
+		bread_steam.visible = bread_set.visible
 	if bed_set:
 		bed_set.visible = ROAD.has(id)
 		_bloom.k = 1.0 if ROAD.find(id) > ROAD.find("c_e1_roadWater") else 0.0
@@ -1509,13 +1436,7 @@ func _bloom_pose() -> void:
 
 func _road_tick(dt: float) -> void:
 	if bread_set and bread_set.visible:
-		for st in bread_steam:
-			var n: Node3D = st.node
-			if not n.visible:
-				continue
-			var ph := fmod(_t * 0.5 + float(st.ph), 1.0)
-			n.position = Vector3(0.04 + sin(ph * 6.0) * 0.03, 0.72 + ph * 0.36, 0.0)
-			n.scale = Vector3.ONE * (0.5 + ph)
+		(bread_steam.material_override as ShaderMaterial).set_shader_parameter("elapsed", _t)
 	if float(_bloom.k) != float(_bloom.to):
 		_bloom.k = move_toward(float(_bloom.k), float(_bloom.to), dt / 1.2)
 		_bloom_pose()

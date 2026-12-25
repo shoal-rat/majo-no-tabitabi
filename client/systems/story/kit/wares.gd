@@ -648,10 +648,13 @@ func _herbs(fresh: bool) -> ArrayMesh:
 		for k in 6:
 			var a := TAU * k / 6.0 + i * 0.9
 			var out := radial(a)
-			var tall := (0.165 if fresh else 0.105) * (1.0 + 0.22 * sin(i * 3.1 + k * 1.7))
-			var d := (out * (0.55 if fresh else 1.25) + U * (1.0 if fresh else 0.55) + F * 0.25).normalized() * tall
+			var tall := (0.165 if fresh else 0.140) * (1.0 + 0.22 * sin(i * 3.1 + k * 1.7))
+			var d := (out * (0.55 if fresh else 0.80) + U * (1.0 if fresh else 0.90) + F * 0.25).normalized() * tall
 			frond(c + out * 0.008, d, 0.021 if fresh else 0.017, [Color("6fae4a"), Color("57933f"), Color("86b65a")][(i + k) % 3] if fresh else [Color("7a9a4c"), Color("668a45"), Color("94a35c")][(i + k) % 3],
-				0.12 if fresh else 1.05, out)
+				0.12 if fresh else 0.80, out)
+	for i in _p.size():                                                              # what hangs over the box lies on its rim
+		var over := maxf(smoothstep(0.25, 0.30, _p[i].z), smoothstep(0.43, 0.47, absf(_p[i].x)))
+		_p[i].y = maxf(_p[i].y, 0.062 * over)
 	for x: float in ([] if fresh else [-0.31, -0.02, 0.27]):                        # peppers, over the rim
 		var c := Vector3(x, 0.038, 0.330)
 		cord(PackedVector3Array([c + Vector3(0, 0.0, -0.05), c + Vector3(0, 0.025, -0.012), c]), 0.0034, Color("6b8a3e"), BASE, 4)

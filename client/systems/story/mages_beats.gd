@@ -18,6 +18,8 @@ extends Node
 
 signal _ladder_done
 
+const Shed := preload("res://systems/story/kit/shed.gd")
+
 const TAU := PI * 2.0
 const CITY := Vector3(-2160, 30, -520)          # web journey-map CITY (builds the props within 700 m)
 const BUILD_R := 700.0
@@ -223,10 +225,7 @@ func _mat(id: String) -> Material:
 	match id:
 		"wood": m = Look.toon(Color("6e5138"), {"surface": "wood"})
 		"dark": m = Look.toon(Color("4a3828"), {"surface": "wood"})
-		"iron": m = Look.toon(Color("3f3b38"), {"surface": "metal"})
 		"tile": m = Look.toon(Color("9c5a4a"), {"surface": "tile"})
-		"stone": m = Look.toon(Color("a59c90"), {"surface": "stone"})
-		"plaster": m = Look.toon(Color("e8d6b4"), {"surface": "plaster"})
 		"gold": m = Look.toon(Color("e2b54a"), {"surface": "metal"})
 		"glass":
 			var g := StandardMaterial3D.new()
@@ -435,73 +434,19 @@ static func _roof_pads() -> Array:
 	return out
 
 
-## The field shed with the bottle on its ridge (the wind lesson): a half-timbered tool shed on a stone footing, plaster
-## walls, corner posts, a plank door and a shuttered window, filled gables under a tiled roof, logs against the side.
+## The field shed with the bottle on its ridge (the wind lesson).
 func _build_shed() -> void:
 	var b: Vector3 = S.anchor("bottle")
 	var w = G.sys("world")
 	var gy: float = w.height_at(b.x, b.z) if w and w.has_method("height_at") else b.y
-	_shed = Node3D.new()
-	_root.add_child(_shed)
+	_shed = Shed.stand(_root, Shed.model(), "shed")
 	_shed.position = Vector3(b.x, gy, b.z)
 	_shed.rotation.y = 0.35
-	_box(Vector3(3.4, 0.3, 2.6), "stone", Vector3(0, 0.15, 0), _shed)
-	_box(Vector3(3.2, 1.95, 2.4), "plaster", Vector3(0, 1.27, 0), _shed)
-	for x in [-1.56, 1.56]:
-		for z in [-1.16, 1.16]:
-			_box(Vector3(0.16, 1.95, 0.16), "dark", Vector3(x, 1.27, z), _shed)
-	for z in [-1.2, 1.2]:
-		_box(Vector3(3.3, 0.14, 0.1), "dark", Vector3(0, 2.2, z), _shed)
-	_box(Vector3(0.95, 1.65, 0.08), "wood", Vector3(0.7, 1.12, 1.22), _shed)
-	for y in [0.6, 1.6]:
-		_box(Vector3(0.98, 0.07, 0.1), "dark", Vector3(0.7, y, 1.25), _shed)
-	_box(Vector3(0.62, 0.5, 0.06), "iron", Vector3(-0.75, 1.45, 1.22), _shed)
-	for x in [-1.15, -0.35]:
-		_box(Vector3(0.3, 0.56, 0.06), "wood", Vector3(x, 1.45, 1.25), _shed)
-	# the gables: a prism filling the roof space under the two tiled planes
-	var pm := PrismMesh.new()
-	pm.size = Vector3(2.4, 0.86, 3.2)
-	var gable := MeshInstance3D.new()
-	gable.mesh = pm
-	gable.material_override = _mat("plaster")
-	gable.position = Vector3(0, 2.22 + 0.43, 0)
-	gable.rotation.y = PI / 2.0
-	_shed.add_child(gable)
-	for s in [-1.0, 1.0]:
-		var plane := _box(Vector3(3.7, 0.1, 1.66), "tile", Vector3(0, 2.66, s * 0.66), _shed)
-		plane.rotation.x = s * 0.62
-	_box(Vector3(3.8, 0.12, 0.16), "dark", Vector3(0, 3.1, 0), _shed)
-	var log := CylinderMesh.new()
-	log.top_radius = 0.13
-	log.bottom_radius = 0.13
-	log.height = 1.1
-	log.radial_segments = 8
-	for xy in [[-1.88, 0.13], [-2.14, 0.13], [-2.4, 0.13], [-2.01, 0.36], [-2.27, 0.36], [-2.14, 0.59]]:
-		var m := MeshInstance3D.new()
-		m.mesh = log
-		m.material_override = _mat("wood")
-		m.rotation.x = PI / 2.0
-		m.position = Vector3(xy[0], xy[1], -0.3)
-		_shed.add_child(m)
 	_bottle = Node3D.new()
-	var body := CylinderMesh.new()
-	body.top_radius = 0.09
-	body.bottom_radius = 0.1
-	body.height = 0.26
-	body.radial_segments = 12
-	var neck := CylinderMesh.new()
-	neck.top_radius = 0.035
-	neck.bottom_radius = 0.06
-	neck.height = 0.12
-	neck.radial_segments = 10
-	for pair in [[body, 0.13], [neck, 0.32]]:
-		var m := MeshInstance3D.new()
-		m.mesh = pair[0]
-		m.material_override = _mat("glass")
-		m.position.y = pair[1]
-		_bottle.add_child(m)
 	_bottle.position = Vector3(0.4, 3.16, 0)
 	_shed.add_child(_bottle)
+	Shed.stand(_bottle, Shed.bottle(), "glass", false).material_override = _mat("glass")
+	Shed.stand(_bottle, Shed.cork(), "cork")
 
 
 # ---- pictograms (drawn, never written: the city's signs speak to anyone who can fly) ------------------------------------

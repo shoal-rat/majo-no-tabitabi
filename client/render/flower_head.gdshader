@@ -185,7 +185,7 @@ void vertex() {
 				// hang, each as far as it has withered; the seams between them hang less. UV keeps the head laid out flat, for
 				// the petals' outline (fragment). Close by it is hardly larger than life, far off it fills the field.
 				float angle = atan(d.y, d.x + 1e-6);
-				float rib = 0.5 + 0.5 * cos(5.0 * angle);
+				float rib = 0.80 + 0.20 * cos(5.0 * angle);
 				float edge = smoothstep(0.42, 1.0, rho);
 				float limp = 0.5 + 0.5 * sin(3.0 * angle + TAU * f_j);
 				vec2 radial = d / max(length(d), 1e-4);

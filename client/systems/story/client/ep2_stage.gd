@@ -981,17 +981,12 @@ func _build_town(n: Node3D) -> void:
 			var stripe := X.box(Vector3(0.52, 0.05, 1.8), "red" if k % 2 == 0 else "paper", Vector3(-1.04 + k * 0.52, 0, 0.6), hinge)
 			stripe.rotation.x = 0.28
 		_awnings.append({"node": hinge, "at": a, "give": 0.0})
-	# the kitchen hatch in the inn's west wall, in the bay between two of its posts: the dark opening in its frame, a sill
-	# with cups on it
+	# the kitchen hatch in the inn's west wall, in the bay between two of its posts
 	var kh := place("c_e2_kitchen") + Vector3(HATCH, 0, 0)
-	X.box(Vector3(0.05, 1.0, 1.2), "darkwood", kh + Vector3(-0.025, 1.59, 0), n)
-	for s in [-0.65, 0.65]:
-		X.box(Vector3(0.12, 1.0, 0.1), "wood", kh + Vector3(-0.06, 1.59, s), n)
-	X.box(Vector3(0.16, 0.1, 1.44), "wood", kh + Vector3(-0.08, 2.14, 0), n)
-	X.box(Vector3(0.5, 0.08, 1.4), "wood", kh + Vector3(-0.25, 1.05, 0), n)
+	var hatch := Counter.stand(n, Counter.hatch(), "hatch")
+	hatch.position = kh
+	hatch.rotation.y = -PI * 0.5
 	X.solid_box(Vector3(0.5, 0.08, 1.4), kh + Vector3(-0.25, 1.05, 0), n)
-	for k in 3:
-		X.cyl(0.04, 0.035, 0.08, 8, "plaster", kh + Vector3(-0.26, 1.13, -0.4 + k * 0.4), n)
 	# the copyist's balcony on a street wall: a slab on two struts, a railing, a desk with paper against the wall (built
 	# facing +x, turned to the place's face; the wall is WALL behind the seat)
 	var sb := place("c_e2_scribeSeat")

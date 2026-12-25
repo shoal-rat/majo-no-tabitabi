@@ -149,6 +149,35 @@ func board(p: Vector3, size: Vector3, col: Color, frame := Basis.IDENTITY, bevel
 		grain(first, p, (frame * long).normalized())
 
 
+## A board let into a wall or lying on one: its face (+z of `frame`), its sides and the broken edges between them, no back.
+func plate(p: Vector3, size: Vector3, col: Color, frame := Basis.IDENTITY, bevel := 0.008, kind := TIMBER) -> void:
+	var h := size * 0.5
+	var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.6)
+	var first := _p.size()
+	var edge := col.lightened(0.16)
+	var x := frame.x * h.x
+	var y := frame.y * h.y
+	var x1 := frame.x * (h.x - b)
+	var y1 := frame.y * (h.y - b)
+	var back := p - frame.z * h.z
+	var rim := p + frame.z * (h.z - b)
+	var top := p + frame.z * h.z
+	face(top - x1 - y1, top + x1 - y1, top + x1 + y1, top - x1 + y1, col, kind)
+	face(back + x - y, back + x + y, rim + x + y1, rim + x - y1, col, kind)
+	face(back - x + y, back - x - y, rim - x - y1, rim - x + y1, col, kind)
+	face(back + x + y, back - x + y, rim - x1 + y, rim + x1 + y, col, kind)
+	face(back - x - y, back + x - y, rim + x1 - y, rim - x1 - y, col, kind)
+	face(rim + x - y1, rim + x + y1, top + x1 + y1, top + x1 - y1, edge, kind)
+	face(rim - x + y1, rim - x - y1, top - x1 - y1, top - x1 + y1, edge, kind)
+	face(rim + x1 + y, rim - x1 + y, top - x1 + y1, top + x1 + y1, edge, kind)
+	face(rim - x1 - y, rim + x1 - y, top + x1 - y1, top - x1 - y1, edge, kind)
+	for i in range(first, _p.size()):
+		var at := frame.inverse() * (_p[i] - p)
+		_out(i, (frame * Vector3(signf(at.x), signf(at.y), signf(at.z))).normalized(), 1.0)
+	if kind == TIMBER:
+		grain(first, p, frame.x if size.x > size.y else frame.y)
+
+
 ## Cloth, paper, a petal: rows[j][i] its points, tones[j][i] their colours; seen from both sides. closed: the last column is
 ## the first one again (a cone, a cup).
 func sheet(rows: Array, tones: Array, kind := BASE, closed := false) -> void:
