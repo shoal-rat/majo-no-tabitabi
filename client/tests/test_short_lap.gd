@@ -1,6 +1,7 @@
 extends RefCounted
-## The flower girl sits in the grass and Saya on a bed, in a short skirt of one cut. Sitting, it lies over the lap and is tucked in
-## round the shins (actors/bench_cloth.gd): from no side does a line of sight end on a thigh or on the stocking over it. Measured on
+## The flower girl sits in the grass on her heels and Saya on a bed, in a short skirt of one cut. It lies over the lap and is tucked in
+## round the shins, or spread round her on the grass (actors/bench_cloth.gd): her legs are side by side, and from no side does a line of
+## sight end on a thigh. Under it she wears tights (actors/garment_fit.gd): whatever she does, no skin shows below the belt. Measured on
 ## the drawn pose, without a picture.
 const Route := preload("res://tests/story/route.gd")
 const Hems := preload("res://tests/test_hems.gd")
@@ -21,7 +22,8 @@ func run(t) -> void:
 	await r.place(r.S.anchor("flowerGirl") + Vector3(0.0, 0.0, 2.4))
 	await r.wait(1.5)
 	r.ok(n.actor != null and n.actor.current == "sit_ground", "she sits in the grass")
-	r.ok(n.folds and n.folds._pieces.size() == 1 and n.folds._amount.y > 0.98, "her skirt is laid over the lap")
+	r.ok(n.folds and n.folds._pieces.size() == 4 and n.folds._amount.y > 0.98, "her skirt is spread round her, the jacket's tails and the belt on it")
+	_tights(r, n)
 	if n.actor and n.folds:
 		await _legs(r, n, true)
 		n.actor.play("idle")
@@ -35,6 +37,17 @@ func run(t) -> void:
 	_look.marks.clear()
 	_look = null
 	r.inp.sim_release_all()
+
+
+func _tights(r, n) -> void:
+	var body: ArrayMesh = n.actor.skeleton.get_node("akari_body").mesh
+	var low := INF
+	for p in (body.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+		low = minf(low, p.y)
+	var high := -INF
+	for p in (body.surface_get_arrays(1)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+		high = maxf(high, p.y)
+	r.ok(low > 1.0 and high > 0.93, "tights up to the belt: her skin begins at %.2f m, the knit ends at %.2f m" % [low, high])
 
 
 func _legs(r, n, ground: bool) -> void:
@@ -64,6 +77,8 @@ func _legs(r, n, ground: bool) -> void:
 	var low := INF
 	for p: Vector3 in faces:
 		low = minf(low, p.y)
+	var knee: Vector3 = _look.gp[_look.sk.find_bone("J_Bip_L_LowerLeg")].origin - _look.gp[_look.sk.find_bone("J_Bip_R_LowerLeg")].origin
+	r.ok(knee.length() < 0.17, "her knees are side by side (%.0f cm)" % (100.0 * knee.length()))
 	var at: Vector3 = _look.gp[_look.sk.find_bone("J_Bip_C_Hips")].origin
 	var under := low if ground else at.y - 0.10        # the grass, the seat
 	var tm := TriangleMesh.new()
