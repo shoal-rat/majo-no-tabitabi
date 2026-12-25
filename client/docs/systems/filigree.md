@@ -40,14 +40,15 @@ the motion of every small ripple.
 ## Forest and coastline
 
 `systems/world/skyline.gd` reads only eligible tree blocks from the existing 20-float instance
-records, applies the normal world fixes and shares one 18-triangle crown and stem mesh.
+records, applies the normal world fixes and shares one crown and stem mesh of 18 triangles, or
+of 30 with a second belt on low and medium, where the hulls begin nearer than 800 m.
 One MultiMesh covers a 256 m cell. Near instances take priority and the outer queue drains
 during a settle. Switching the flood state invalidates affected cells. The canopy shader varies
 the outline by species, slope and season and tapers the outer transition. The terrain shader
 uses curvature, woodland and rock masks to separate cooler low ground from exposed shelves.
 
-The upper distance limit is 1.51 times the tree range on medium (650 to 981.5 m) and 1.82 times
-on high (900 to 1,638 m). These are fade limits. Terrain, fog and cell culling can hide trees sooner.
+The upper distance limit is 2.2 times the tree range on low (450 to 990 m), 1.51 times on medium
+(650 to 981.5 m) and 1.82 times on high (900 to 1,638 m). These are fade limits. Terrain, fog and cell culling can hide trees sooner.
 At home the high-tier test found 18,315 outer trees across 51 populated batches.
 `sea_stacks.gd` instances four mesh compositions at ten locations beyond the 2,800 m movement
 boundary. All ten bounding boxes lie outside the playable square. They are scenery with no
@@ -128,8 +129,10 @@ the posed body. The empty-handed travel coat turn is checked on every frame from
 to 288, including the stop. Extreme combinations of motion and wind still need visual review.
 
 Fine garment relief is visible up to 10 m on medium and 18 m on high and ultra.
-Low omits the extra garment surface, skyline, stacks, place relief and window gardens.
-It keeps the added waves and mesh fire. The existing low water preset disables screen refraction.
+Low omits the extra garment surface. It draws place relief at half its range, the street's
+dressing to 46 m and window gardens to 26 m, all without shadows, and keeps skyline, stacks,
+the added waves and mesh fire. Phones and touch browsers on low (`compact_world`) omit skyline,
+stacks, relief, dressing and window gardens; a browser without worker threads has no skyline.
 
 ## Fire
 

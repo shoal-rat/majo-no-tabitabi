@@ -41,8 +41,9 @@ static func configure(settings: Dictionary, stored: bool) -> void:
 
 
 # Also used by touch browsers on low. Keep the high-resolution terrain at
-# least as far out as the collision radius. The tree skyline, encounters and
-# room streaming distances are the same as on a desktop of this tier.
+# least as far out as the collision radius. Encounters and room streaming
+# distances are the same as on a desktop of this tier. Its far woods, street
+# dressing and painted walls stay away.
 static func compact(q: Dictionary) -> void:
 	q.compact_world = true
 	q.shadow_splits = 1
