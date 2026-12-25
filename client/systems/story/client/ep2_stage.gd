@@ -990,9 +990,9 @@ func _hover(id: String, i: int, at: String) -> void:
 	var to: Vector3 = (P.pos - a).slide(Vector3.UP) if P else Vector3.ZERO
 	var near := to.length() < 16.0 and to.length() > 0.1
 	if i == 0:
-		# (as she comes up already: the first picture of the talk must not have one of them flying through its lens)
-		_line = move_toward(_line, 1.0 if near and (S.dialogue.active or to.length() < 14.0) else 0.0,
-			get_process_delta_time() / 0.9)
+		# (as she comes up to them already: the first picture of the talk must not have one of them flying through its lens)
+		var comes: bool = near and to.length() < 14.0 and absf(P.pos.y - a.y) < 5.0
+		_line = move_toward(_line, 1.0 if comes or near and S.dialogue.active else 0.0, get_process_delta_time() / 0.9)
 	var w := smoothstep(0.0, 1.0, _line)
 	if w > 0.0:
 		# they come up or down to her level to talk: nobody talks to the soles of somebody's boots
