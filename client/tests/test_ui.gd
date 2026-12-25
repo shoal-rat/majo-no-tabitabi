@@ -20,6 +20,7 @@ func run(tt) -> void:
 		return
 	_basics()
 	_letters()
+	_coverage()
 	var updates := preload("res://ui/desktop_update.gd")
 	if updates.home() != "" and updates.home().contains("/.tmp/"):
 		var enabled := updates.enabled()
@@ -52,15 +53,33 @@ func _press(code: String) -> void:
 	await t.frames(2)
 
 
-## The letters of a heading are equally heavy, also those the serif lacks and the kai face lends it.
+## The letters of a heading are equally heavy, also those the serif lacks and the kai face lends it (the last three).
 func _letters() -> void:
 	var F := preload("res://ui/theme/mv_fonts.gd")
 	var lent := 0
-	for ch in "落雁结蓝尾巴的贼染坊七口缸":
+	for ch in "落雁结蓝尾巴的贼燚喆堃":
 		lent += int(not F.base("display").has_char(ch.unicode_at(0)))
 		var k := _ink(F.display(700), ch) / _ink(F.body(), ch)
 		t.ok(k > 1.25 and k < 1.8, "%s in a heading: %.2f times the ink of the text face" % [ch, k])
-	print("  letters lent to the serif: %d of 13" % lent)
+	t.eq(lent, 3, "letters lent to the serif")
+
+
+## No word of the game is written in two hands: the serif and the kai face have every character of its text.
+## Red after new text: cut the serif again (tools/fonts/serif.py).
+func _coverage() -> void:
+	var F := preload("res://ui/theme/mv_fonts.gd")
+	var used := {}
+	for key in g._text:
+		for ch in str(g._text[key]):
+			if ch.unicode_at(0) >= 0x80 and not used.has(ch):
+				used[ch] = key
+	t.ok(used.size() > 2000, "the text of the game was read: %d characters" % used.size())
+	for role in ["display", "body"]:
+		var lack := PackedStringArray()
+		for ch in used:
+			if not F.base(role).has_char(ch.unicode_at(0)):
+				lack.append("%s (%s)" % [ch, used[ch]])
+		t.eq(", ".join(lack.slice(0, 20)), "", "characters the %s face lacks" % role)
 
 
 ## How much of a letter's square is black.

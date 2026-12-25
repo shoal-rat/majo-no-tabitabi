@@ -85,7 +85,7 @@ Activities, life and weather moved into round 3. Round 4 is CI and packaging fir
   the candidates with the accepted story.
 - **Time is judged by people.** AI playthroughs prove the route only. The five-hour check is a normal first play
   without idling, timed per chapter with the play clock.
-- **Open for the director** (kept as they are until decided): the serif font (the current fallback stays);
+- **Open for the director** (kept as they are until decided):
   signing identities (Apple Developer ID + notarization, Windows code signing); who plays the timed first run; merging
   the web CI PR.
 

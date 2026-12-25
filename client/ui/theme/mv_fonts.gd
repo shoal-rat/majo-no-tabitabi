@@ -4,14 +4,14 @@ extends RefCounted
 ##   body     `MV WenKai`  — dialogue, descriptions, objectives, hints (the diary voice)
 ##   title    `MV Brush`   — world signs, place cards on canvases (the interface itself no longer uses it)
 ##   sign     `MV Running` — signboards
-## Desktop has no size limit, so the full TTFs from assets/web/fonts/zh-CN are used. Noto Serif SC exists there only
-## as the web's WOFF2 subset (the locale's characters); a full face can be dropped in later (FILES below).
+## Desktop has no size limit, so the full TTFs from assets/web/fonts/zh-CN are used. Noto Serif SC exists there only as
+## the web's WOFF2 subset; the client's own cut (tools/fonts/serif.py) has GB 2312 and every character of its text.
 ## Letter-spacing (CSS em) and weight are FontVariations, cached per (role, weight, spacing).
 
 const DIR := "res://assets/web/fonts/zh-CN/"
-## role -> candidate files, first that exists wins (put a full NotoSerifSC-*.otf first when it is added)
+## role -> candidate files (in DIR unless the path is whole), first that exists wins
 const FILES := {
-	"display": ["NotoSerifSC-VF.ttf", "NotoSerifSC-Regular.otf", "NotoSerifSC-UI.woff2"],
+	"display": ["res://assets/fonts/NotoSerifSC-Client.woff2", "NotoSerifSC-UI.woff2"],
 	"body": ["LXGWWenKaiLite-Regular.ttf", "LXGWWenKaiLite-UI.woff2"],
 	"title": ["MaShanZheng-Regular.ttf", "MaShanZheng-UI.woff2"],
 	"sign": ["ZhiMangXing-Regular.ttf", "ZhiMangXing-UI.woff2"],
@@ -28,7 +28,7 @@ static func base(role: String) -> Font:
 		return _base[role]
 	var f: FontFile = null
 	for name in FILES.get(role, FILES["body"]):
-		var p: String = DIR + name
+		var p: String = name if name.begins_with("res://") else DIR + name
 		# Exports contain a remap to .fontdata, not the original file bytes.
 		if ResourceLoader.exists(p):
 			f = ResourceLoader.load(p, "FontFile") as FontFile
@@ -63,7 +63,7 @@ static func face(role: String, weight: int = 400, spacing_em: float = 0.0, size:
 	if role == "display":
 		fv.variation_opentype = {WGHT: clampi(weight, 200, 900)}
 	fv.spacing_glyph = sp
-	# the roles fall back to one another: a character missing from the serif subset is drawn in the kai face
+	# the roles fall back to one another: a character the serif lacks is drawn in the kai face
 	var fb: Array[Font] = [kai(weight) if role == "display" else base("display")]
 	fv.fallbacks = fb
 	_var[key] = fv
@@ -82,7 +82,7 @@ static func kai(weight: int, sp := 0) -> Font:
 	return _var[key]
 
 
-## Has the serif subset every character of it? (Latin, digits and marks it always has.)
+## Has the serif every character of it? (Latin, digits and marks it always has.)
 static func whole(text: String) -> bool:
 	var f := base("display")
 	for i in text.length():

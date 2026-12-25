@@ -18,8 +18,12 @@ shaders) in `ui/theme/`, and the capture gallery in `ui/gallery/`.
   size. In that mode ui leaves the root alone: it scales its own CanvasLayer by k = min(W/1280, H/720) and sizes the
   root to W/k × H/k (`_fit_offscreen`). Captures at 1920×1080 and 2560×1440 then lay out exactly like a window of
   that size.
-- **Fonts.** The four zh-CN faces from `assets/web/fonts/zh-CN/`: MV Serif (display), WenKai (body), Brush and
-  Running. `ui/theme/mv_fonts.gd` hands out FontVariations per role, weight, letter spacing and size. Labels use
+- **Fonts.** Four zh-CN faces: MV Serif (display), WenKai (body), Brush and Running, the last three from
+  `assets/web/fonts/zh-CN/`. The serif is the client's own cut, `assets/fonts/NotoSerifSC-Client.woff2`: the web's subset lacked 610
+  characters of the client's text, and headings borrowed them from the kai face. The cut holds GB 2312 whole besides
+  the text, so new text seldom needs another; `tests/test_ui.gd` fails when one does (`tools/fonts/serif.py`, whose
+  source is not in the repository).
+  `ui/theme/mv_fonts.gd` hands out FontVariations per role, weight, letter spacing and size. Labels use
   `U.label` / `U.tlabel` (`ui/widgets/mv_ui.gd`). Line height follows the web's `line-height` via `line_spacing`.
 - **Look.** `mv_tok.gd` holds the web CSS tokens (ink, brass, wine, night, element colours). `mv_box.gdshader` and
   `mv_box.gd` draw CSS boxes: radius per corner, linear/radial fills, rings, inner glows, shadows, left bars. The
@@ -621,7 +625,7 @@ On the base:
   wayside huts and the travel notes' places, five tiers that come in one after the other as she zooms in. A name is there
   as soon as her eyes have been where it stands (`MapFog.seen_at`, which does not take open sea for seen), so nothing
   that lies under the veil is told. None overlaps another; the smaller tier gives way. Lands, small places and huts are
-  written in the kai face (14.5 and 13 u): the serif subset lacks some of their characters. A word in two hands reads badly:
+  written in the kai face (14.5 and 13 u), the hand she writes with. A word in two hands reads badly:
   names that stand alone (banner, name plate, prompt, tracker, the chart's upper tiers) go through `U.write()`, which takes the
   kai face for the whole of it, thickened to the serif's weight, when the serif lacks one character.
 - The footpaths (`data/map/trails.json`) are dotted from zoom 1.35 on, piece by piece where the veil has gone.
