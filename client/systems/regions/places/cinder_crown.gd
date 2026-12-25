@@ -483,6 +483,7 @@ func wake() -> void:
 		o.position = lakes[i].at + U_ * [24.0, 9.0][i]
 		o.light_energy = 0.0
 		near_root.add_child(o)
+		wide_lamp(o)
 		_glow.append(o)
 	guests("swallows", PackedVector2Array([Vector2(-1600, -1230), Vector2(-1740, -1180), Vector2(-1500, -1150)]), 6.0, 19.0)
 	guests("eagles", PackedVector2Array([Vector2(-1560, -1330), Vector2(-1800, -1240)]), 8.0, 17.0)

@@ -83,6 +83,16 @@ func run(t) -> void:
 	lf.settle()
 	t.ok(lf.ready_ok, "landforms built (%s)" % str(lf.stats))
 	t.ok(int(lf.stats.get("groups", 0)) > 5 and int(lf.stats.get("instances", 0)) > 200, "rock groups and trees placed")
+	# a draw is as near as its middle: what lies far apart is not one draw
+	var rows := PackedFloat32Array()
+	for i in 40:
+		rows.resize(rows.size() + 20)
+		rows[i * 20 + 3] = -1150.0 + i * 37.0
+		rows[i * 20 + 11] = 640.0 - i * 41.0
+	var squares: Array = lf.get_script()._squares(rows)
+	t.ok(squares.size() > 10 and squares.reduce(func(n: int, q: PackedFloat32Array) -> int: return n + q.size(), 0) == rows.size()
+		and squares.all(func(q: PackedFloat32Array) -> bool: return range(0, q.size(), 20).all(func(o: int) -> bool:
+			return absf(q[o + 3] - q[3]) <= lf.SQUARE and absf(q[o + 11] - q[11]) <= lf.SQUARE)), "fallen blocks far apart are drawn apart, none is lost")
 	var hero: Dictionary = {}
 	for tw: Dictionary in L.towers:
 		if tw.kind == "stack" and tw.x == -905.0:

@@ -96,6 +96,7 @@ func begin(quest := "mages", step := "") -> void:
 	g.mode = "play"
 	g.params["god"] = true
 	sv.state["byways"] = {}
+	sv.set_flag("addenda", -1)      # a journey of today: no page about what is new opens (systems/onboarding/addenda.gd)
 	R.Q.debug_skip_to(quest, step if step != "" else str(R.Q.defs[quest].steps[0].id))
 	B.start()
 	dry()

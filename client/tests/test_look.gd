@@ -474,7 +474,8 @@ func run(t) -> void:
 		if str(c.name).begins_with("Flowers"):
 			fl.append(c)
 	var fr: Array = Look.FLOWER_RINGS.get(tier, Look.FLOWER_RINGS.high)
-	t.ok(fl.size() >= fr.size() * 4 and fl.size() <= fr.size() * Look.FLOWER_SECTORS + 1, "the flower rings are in wedges, the sprays at her feet by themselves (%d)" % fl.size())
+	var hearts := fr.filter(func(r): return r[2] < 2.5 * r[0]).size()      # rings that begin within the wedges' common heart
+	t.ok(fl.size() >= fr.size() * 4 and fl.size() <= fr.size() * Look.FLOWER_SECTORS + hearts, "the flower rings are in wedges, the sprays at her feet by themselves (%d)" % fl.size())
 	var fm: ShaderMaterial = (fl[0] as MultiMeshInstance3D).material_override if fl.size() > 0 else null
 	t.ok(fm != null and fm.get_shader_parameter("flowers") == true and fm.shader == Look.shader("grass"),
 		"a flower ring is the grass shader in its flower mode")

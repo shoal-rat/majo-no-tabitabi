@@ -132,8 +132,9 @@ two inns, which are rooms of `parts.json`, take the same way.
   faces, which stands in for it from 64 m on (40, 50, 110 on low, med, ultra). Each layer has its own range by tier
   (`REACH`) and its own squares, 4 to 10 to a side of a chunk. A square is built on a worker thread, the nearest first,
   when the camera is within its range and 56 m, and goes again 112 m beyond it: a cup on a sill is seen to 24 m and need
-  not lie in the video memory for a whole town. Low keeps roofline and crest only. Crates, casks, tubs, wood piles, benches,
-  buttresses, chimneys, dormers, lofts, turrets and stair towers are solid and not climbable.
+  not lie in the video memory for a whole town. Low keeps the roofline, the crest and, to 26 m, what people keep outside;
+  phones the first two only. Crates, casks, tubs, wood piles, benches, buttresses, chimneys, dormers, lofts, turrets and
+  stair towers are solid and not climbable.
 - The bake's houses have no backs to their walls, so a camera inside one looks out through them. Sills, bands, hoods and
   buttresses follow suit (`house_kit.gd` `OUTER`): their hidden side is not drawn.
 - `street.gd`, `shopfront.gd`, `window_trim.gd` and `place_detail.gd` keep the street floor: shops, doors, lamps, carts.

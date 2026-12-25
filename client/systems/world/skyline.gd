@@ -14,12 +14,13 @@ var _outer := 0.0
 var _inner := 0.0
 
 
-func setup(reach: float, tier: String) -> void:
-	if tier == "low" or reach < 450.0:
+## Not on phones, nor where no worker threads read the plots (the web): there the woods end with the grove.
+func setup(reach: float, q: Dictionary) -> void:
+	if reach < 450.0 or q.get("compact_world", false) or OS.has_feature("nothreads"):
 		return
 	_inner = reach
-	_outer = reach * (1.51 if tier == "med" else 1.82)
-	_mesh = _crown()
+	_outer = reach * float({"low": 2.2, "med": 1.51}.get(q.get("name"), 1.82))
+	_mesh = _crown([[0.60, 0.78, 1.0], [0.0, 1.0, 0.74]] if reach < 800.0 else [[0.0, 1.0, 0.77]])
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
 	_material.set_shader_parameter("skyline", Vector2(_inner, _outer))
@@ -42,30 +43,39 @@ func consider(key: String, d: float) -> void:
 		queue.append(key)
 
 
-func _crown() -> ArrayMesh:
-	# Two pyramids meet at an irregular belt. The shader reshapes the two
-	# peaks and shifts the belt down for conifers. The lower stem is tapered.
+## rings: [height, radius, shade] from the crown's shoulder down to its belt. Two of them round it off where the hulls begin
+## nearer than 800 m (30 triangles a tree instead of 18).
+func _crown(rings: Array) -> ArrayMesh:
+	# Two peaks over and under irregular belts. The shader reshapes the
+	# peaks and shifts the belts down for conifers. The lower stem is tapered.
 	var pos := PackedVector3Array([Vector3(0.14, 1.0, -0.08), Vector3(-0.07, -0.82, 0.04)])
 	var norms := PackedVector3Array([Vector3.UP, Vector3.DOWN])
 	var uv := PackedVector2Array([Vector2(2, 1.14), Vector2(2, 0.42)])
 	var ids := PackedInt32Array()
-	for i in SIDES:
-		var a := i * TAU / SIDES
-		var d := Vector3(cos(a), 0.0, sin(a))
-		pos.append(d * (0.98 + 0.13 * sin(i * 3.73)) + Vector3.UP * 0.24 * sin(2.42 * i))
-		norms.append((d + Vector3.UP * 0.28).normalized())
-		uv.append(Vector2(2, 0.77 + 0.13 * cos(2.73 * i)))
-		var j := i + 2
-		var k := (i + 1) % SIDES + 2
-		ids.append_array(PackedInt32Array([0, j, k, 1, k, j]))
+	for r in rings.size():
+		for i in SIDES:
+			var a := (i + 0.5 * r) * TAU / SIDES
+			var d := Vector3(cos(a), 0.0, sin(a))
+			pos.append(d * (float(rings[r][1]) * (0.98 + 0.13 * sin(i * 3.73))) + Vector3.UP * (float(rings[r][0]) + 0.24 * float(rings[r][1]) * sin(2.42 * i) * (1.0 if rings.size() == 1 else 0.5)))
+			norms.append((d + Vector3.UP * (0.28 + float(rings[r][0]))).normalized())
+			uv.append(Vector2(2, float(rings[r][2]) + 0.13 * cos(2.73 * i)))
+			var j := 2 + r * SIDES + i
+			var k := 2 + r * SIDES + (i + 1) % SIDES
+			if r == 0:
+				ids.append_array(PackedInt32Array([0, j, k]))
+			else:
+				ids.append_array(PackedInt32Array([j - SIDES, j, k - SIDES, k - SIDES, j, k]))
+			if r == rings.size() - 1:
+				ids.append_array(PackedInt32Array([1, k, j]))
+	var foot := pos.size()
 	for i in 3:
 		var d := Vector3(cos(i * TAU / 3), 0, sin(i * TAU / 3))
 		for y in [0.0, 1.0]:
 			pos.append(d * (0.25 - 0.10 * y) + Vector3.UP * y)
 			norms.append(d)
 			uv.append(Vector2(0, 0.82))
-		var j := SIDES + 2 + i * 2
-		var k := SIDES + 2 + ((i + 1) % 3) * 2
+		var j := foot + i * 2
+		var k := foot + ((i + 1) % 3) * 2
 		ids.append_array(PackedInt32Array([j, k, k + 1, j, k + 1, j + 1]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

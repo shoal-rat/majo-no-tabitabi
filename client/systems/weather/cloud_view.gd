@@ -5,14 +5,15 @@ extends Node
 ##   follow(cam, size, flow) -> int   draws the picture for this camera; which of pictures() holds it (shader global
 ##                         mv_cloud_flow.z, cloud_look.gdshaderinc cloud_picture)
 ##   renew()               the light or the weather jumped: the next picture starts afresh
-## With over_time a frame sends rays through a quarter of the pixels only and carries the rest over from the last picture,
-## moved along with the camera and the wind (cloud_keep.gdshader); so there are two pictures, written in turn.
+## With over_time a frame sends rays through one pixel of every BLOCK x BLOCK only and carries the rest over from the last
+## picture, moved along with the camera and the wind (cloud_keep.gdshader); so there are two pictures, written in turn.
 
 const RAYS := preload("res://systems/weather/cloud_view.gdshader")
 const KEEP := preload("res://systems/weather/cloud_keep.gdshader")
-const TURNS: Array[Vector2] = [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 1)]   # the pixels of a block, in order
 const SHARE := 0.5               # of the view's resolution, per axis
+const BLOCK := 3                 # pixels of the picture, per axis: a ray goes through each one of them once in nine frames
 var share := SHARE
+var block := BLOCK
 var over_time := RenderingServer.get_current_rendering_method() != "gl_compatibility":
 	set(v):
 		over_time = v
@@ -91,7 +92,7 @@ func renew() -> void:
 ## this before every frame of the view).
 func follow(cam: Camera3D, picture: Vector2, flow: Vector2) -> int:
 	var s := Vector2i(maxi(ceili(picture.x * share), 2), maxi(ceili(picture.y * share), 2))
-	var r := Vector2i((s.x + 1) / 2, (s.y + 1) / 2) if over_time else s
+	var r := Vector2i((s.x + block - 1) / block, (s.y + block - 1) / block) if over_time else s
 	if size != s or _rays.size != r:
 		size = s
 		_fresh = true
@@ -107,9 +108,11 @@ func follow(cam: Camera3D, picture: Vector2, flow: Vector2) -> int:
 	put("px", 2.0 / (p.y.y * s.y))
 	var rays := _mat(_rays)
 	if over_time:
-		_turn = (_turn + 1) % TURNS.size()
-		var turn := TURNS[_turn]
-		rays.set_shader_parameter("grid", Vector4(2.0 * r.x / s.x, 2.0 * r.y / s.y, (turn.x - 0.5) / s.x, (turn.y - 0.5) / s.y))
+		_turn = (_turn + 1) % (block * block)
+		var pixel := _turn * (block + 1) % (block * block)   # of its block, each one far from the one before
+		var turn := Vector2(pixel % block, pixel / block)
+		var middle := 0.5 * block - 0.5
+		rays.set_shader_parameter("grid", Vector4(float(block * r.x) / s.x, float(block * r.y) / s.y, (turn.x - middle) / s.x, (turn.y - middle) / s.y))
 		_now = 1 - _now
 		var kept := _mat(_kept[_now])
 		for vp in _kept:
@@ -117,6 +120,7 @@ func follow(cam: Camera3D, picture: Vector2, flow: Vector2) -> int:
 		var moved := eye - _eye + Vector3(flow.x - _flow.x, 0.0, flow.y - _flow.y)
 		kept.set_shader_parameter("fresh", _fresh or moved.length() > 60.0 or b.z.dot(_basis.z) < 0.8)
 		kept.set_shader_parameter("dots", Vector2(s))
+		kept.set_shader_parameter("block", block)
 		kept.set_shader_parameter("turn", turn)
 		kept.set_shader_parameter("moved", moved)
 		kept.set_shader_parameter("was_u", _was[0])

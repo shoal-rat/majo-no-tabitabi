@@ -462,6 +462,12 @@ func attach(is_near: bool) -> void:
 		begin()
 
 
+## A lamp so wide that what it lights shows from beyond the sun's shadow maps: the ground there goes on taking its light.
+func wide_lamp(l: OmniLight3D) -> void:
+	if W and W.get("skin"):
+		W.skin.lamp.call_deferred(l.position, l.omni_range)
+
+
 ## A part steps into the world.
 func _set_out(p: Array, holder: Node3D) -> GeometryInstance3D:
 	var o: Dictionary = p[2]

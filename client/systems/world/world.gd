@@ -107,7 +107,7 @@ var _anchors: Dictionary = {}
 var _water: Dictionary = {}
 var _pools: Array = []
 var _terrain_mat: ShaderMaterial     # what the ground wears close by
-var skin: RefCounted = null          ## the ground's two materials (systems/world/ground_skin.gd): its parameters are set there
+var skin: RefCounted = null          ## the ground's three materials (systems/world/ground_skin.gd): its parameters are set there
 var _data_tex: ImageTexture          # the web terrain data texture (r height, g path m, b river m, a wall shade)
 var _wall_tex: ImageTexture          # which way a whole wall faces: the normals of its heights smoothed over 16 m, at 8 m a texel
 var districts = preload("res://systems/world/districts.gd").new()
@@ -308,13 +308,14 @@ func setup() -> void:
 		landforms = preload("res://systems/world/landforms.gd").new()
 		landforms.hew(self, _mp)
 	country.setup(self)
-	if q.get("name") != "low":
+	if not q.get("compact_world", false):
 		preload("res://systems/world/sea_stacks.gd").coast(root, details.material())
-	skyline.setup(float(R.tree), str(q.get("name", "high")))
+	skyline.setup(float(R.tree), q)
 	if opening:
 		await _progress(0.34, "flora")
 	_hook_look()
-	skin = preload("res://systems/world/ground_skin.gd").new(_terrain_mat, _look_cls.ground_shader(true) if _look_cls else null)
+	skin = preload("res://systems/world/ground_skin.gd").new(_terrain_mat, _look_cls.ground_shader(true) if _look_cls else null,
+		_look_cls.ground_beyond() if _look_cls else null, float(q.get("shadow_distance", 200.0)))
 	grove.setup(root, _look_cls, str(q.get("name", "high")), {"tree": R.tree, "plant": R.plant, "shade": R.cast_tree,
 		"lit": INF if q.get("name", "high") == "ultra" else float(q.get("shadow_distance", 200.0))})
 	for id: String in _protos:   # readers of a crown's box see the body that is drawn; height and stem radius are the bake's

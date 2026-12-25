@@ -17,6 +17,7 @@ const Crags := preload("res://systems/world/crags.gd")
 const Dykes := preload("res://systems/world/dykes.gd")
 const Skerries := preload("res://systems/world/skerries.gd")
 const WAYTREE := "waytree"
+const SQUARE := 160.0            # m: what lies within one is one draw (_squares)
 const GROUP := 160.0
 const NEAR := 560.0
 const PINES := ["flora_pine1", "flora_pine2", "flora_pine3"]
@@ -205,8 +206,6 @@ func _build() -> void:
 	for run: Dictionary in MP.streams.runs:
 		_channel(run.site, run.samples, _brinks.get(run.outlet, PackedVector3Array()))
 	_brinks.clear()
-	for s: Dictionary in L.get("surf", []):
-		_surf(s)
 	for z: Dictionary in L.get("flora", []):
 		_forest(z)
 	for tr: Dictionary in L.get("trees", []):
@@ -587,21 +586,16 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 			_rock(Vector3(px, maxf(W.height_at(px, pz), -0.8), pz), rng.randf_range(0.8, 2.6) * clampf(r / 8.0, 0.6, 1.5), rng)
 
 
-## A ring of surf on the sea round a foot: from just inside the rock (u = 1 in the shader) out w metres (u = 0).
+## A strip on the sea round a foot for the surf there, from just inside the rock out w metres (UV.x: metres off the rock).
 func _foot_foam(ring: PackedVector3Array, c: Vector2, w: float) -> void:
 	var o := _foam_v.size()
 	var n := ring.size()
-	var along := 0.0
 	for k in n + 1:
 		var p := ring[k % n]
 		var d := Vector2(p.x - c.x, p.z - c.y).normalized()
-		var pin := Vector3(p.x - d.x * 0.6, 0.05, p.z - d.y * 0.6)
-		if k > 0:
-			along += pin.distance_to(_foam_v[_foam_v.size() - 2])
-		_foam_v.append(pin)
-		_foam_uv.append(Vector2(0.0, along))
-		_foam_v.append(Vector3(p.x + d.x * w, 0.05, p.z + d.y * w))
-		_foam_uv.append(Vector2(1.0, along))
+		for off: float in [-0.6, w]:
+			_foam_v.append(Vector3(p.x + d.x * off, 0.05, p.z + d.y * off))
+			_foam_uv.append(Vector2(off, 0.0))
 	for k in n:
 		var a := o + k * 2
 		_foam_i.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
@@ -1459,39 +1453,6 @@ func _channel(site: String, samples: PackedVector4Array, brink := PackedVector3A
 		_wonders.banks(W,site,samples)
 
 
-func _surf(s: Dictionary) -> void:
-	var pts: Array = s.pts
-	var w := float(s.get("w", 2.5))
-	var v := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var idx := PackedInt32Array()
-	var along := 0.0
-	var rows := 0
-	var slices := 1
-	for i in pts.size() - 1:
-		var a := Vector2(float(pts[i][0]), float(pts[i][1]))
-		var b := Vector2(float(pts[i + 1][0]), float(pts[i + 1][1]))
-		var n := maxi(2, int(a.distance_to(b) / 2.0))
-		for k in n + (1 if i == pts.size() - 2 else 0):
-			var p := a.lerp(b, float(k) / n)
-			var d := (b - a).normalized()
-			var sd := Vector2(-d.y, d.x) * w * 0.5
-			var wob := sin(along * 0.11) * 0.8
-			for j in slices + 1:
-				var e := 2.0 * j / slices - 1.0
-				var q := p + sd * e + Vector2(-d.y, d.x) * wob
-				v.append(Vector3(q.x, 0.05, q.y))
-				uv.append(Vector2(e * 0.5 + 0.5, along))
-			along += p.distance_to(a.lerp(b, float(k + 1) / n))
-			rows += 1
-	for r in rows - 1:
-		for j in slices:
-			var a := r * (slices + 1) + j
-			var b := a + slices + 1
-			idx.append_array([a, b, a + 1, a + 1, b, b + 1])
-	_water.append([4, _arrays(v, uv, PackedColorArray(), idx), {}])
-
-
 func _arrays(v: PackedVector3Array, uv: PackedVector2Array, cl: PackedColorArray, idx: PackedInt32Array) -> Array:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -1638,6 +1599,18 @@ func _outside(buf: PackedFloat32Array) -> PackedFloat32Array:
 	return out
 
 
+## The rows of a batch by squares of the country. The engine measures how far a draw is from its middle, and hands all of it
+## to every shadow map it touches: one draw for the whole country is never near.
+static func _squares(buf: PackedFloat32Array) -> Array:
+	var out := {}
+	for o in range(0, buf.size(), 20):
+		var key := Vector2i(floori(buf[o + 3] / SQUARE), floori(buf[o + 11] / SQUARE))
+		if not out.has(key):
+			out[key] = PackedFloat32Array()
+		out[key].append_array(buf.slice(o, o + 20))
+	return out.values()
+
+
 func _attach() -> void:
 	var body := StaticBody3D.new()
 	body.name = "landform_solid"
@@ -1675,38 +1648,41 @@ func _attach() -> void:
 		if W.grove.takes(proto) and pid != WAYTREE:
 			W.grove.add("landforms", proto, buf, PackedInt32Array(), 1.4)
 			continue
-		for part in W._proto(proto):
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = true
-			mm.use_custom_data = true
-			mm.mesh = part[0]
-			mm.instance_count = count
-			mm.buffer = buf
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
-			mmi.name = "waytree_%d" % part[1] if pid == WAYTREE else pid
-			if int(part[1]) >= 0:
-				mmi.material_override = W._inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]))
-			var vis: float = W._range_for(proto)
-			mmi.visibility_range_end = _wonders.far_range() + 32.0 if pid == WAYTREE else vis * 1.4
-			mmi.visibility_range_end_margin = 72.0 if pid == WAYTREE else vis * 0.08
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			root.add_child(mmi)
-			W.botany.index_block("landforms", proto, part, mmi, buf, W._protos)
+		for square: PackedFloat32Array in _squares(buf):
+			for part in W._proto(proto):
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_colors = true
+				mm.use_custom_data = true
+				mm.mesh = part[0]
+				mm.instance_count = square.size() / 20
+				mm.buffer = square
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
+				mmi.name = "waytree_%d" % part[1] if pid == WAYTREE else pid
+				if int(part[1]) >= 0:
+					mmi.material_override = W._inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]))
+				var vis: float = W._range_for(proto)
+				mmi.visibility_range_end = _wonders.far_range() + 32.0 if pid == WAYTREE else vis * 1.4
+				mmi.visibility_range_end_margin = 72.0 if pid == WAYTREE else vis * 0.08
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				root.add_child(mmi)
+				W.botany.index_block("landforms", proto, part, mmi, square, W._protos)
 	# water
 	var fs: Shader = load("res://render/falls.gdshader")
 	var noise = W._look_cls.noise() if W._look_cls and W._look_cls.has_method("noise") else null
 	for w in _water:
 		if int(w[0]) == 4 and _q != "low":
-			continue   # the sea lays its own foam round whatever stands in it (render/water.gdshader w_contact)
+			continue   # there the sea lays its own foam round whatever stands in it (render/water.gdshader w_contact)
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, w[1])
 		var sm := ShaderMaterial.new()
 		sm.shader = fs
 		sm.set_shader_parameter("mode", int(w[0]))
 		sm.set_shader_parameter("look_noise", noise)
+		if int(w[0]) == 4:
+			sm.set_shader_parameter("foam_tex", load("res://systems/water/sea_tiles.png"))
 		for p in w[2]:
 			sm.set_shader_parameter(p, w[2][p])
 		sm.render_priority = 1 if int(w[0]) == 1 else 0
