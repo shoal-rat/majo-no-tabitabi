@@ -162,6 +162,9 @@ func _layout() -> void:
 	_layout_prompt()
 	_layout_hints()
 	dial.position = Vector2(s.x - 30.0, s.y - 24.0)
+	if G.quality.get("web_touch", false):     # the page lays its own buttons into this corner (tools/web/shell.css .actions)
+		dial.position.x -= s.x * 0.03 + s.y * 0.355
+		hints.visible = false
 
 
 func input_changed() -> void:

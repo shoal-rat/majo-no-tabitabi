@@ -34,7 +34,7 @@ a:hover{text-decoration:underline}
 button{cursor:pointer;touch-action:none;color:inherit;font:inherit;border:1px solid #ffe9b299;background:#12243bc2}
 .loader button{margin-top:16px;padding:.42em 1.64em;background:#fff3cf;color:#26314b;font-family:var(--serif);font-weight:700;letter-spacing:.15em;border-radius:2px}
 .loader button:hover{background:#fffaf0}
-#full{position:absolute;top:max(18px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));width:36px;height:36px;background:#12243b70;border-radius:50%;color:#fff4d2}
+#full{position:absolute;top:max(18px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));width:36px;height:36px;background:#f6ecd2d6;border-color:#2b355a8c;border-radius:50%;color:#2a2c45}
 #full svg{display:block;width:100%}
 #notice{position:absolute;top:12%;left:50%;transform:translateX(-50%);padding:.55em 1.5em;border-radius:3px;max-width:92%}
 .playing #arrival{pointer-events:none;opacity:0}
@@ -42,15 +42,19 @@ button{cursor:pointer;touch-action:none;color:inherit;font:inherit;border:1px so
 @media(pointer:coarse){
     .playing:is([data-mode=play],[data-mode=menu]) #touch{display:block;pointer-events:none}
     #touch *{pointer-events:auto;touch-action:none;-webkit-touch-callout:none}
-    #touch button,#move{border-radius:50%;border:1px solid #f3deb392;background:#0e223a78;color:#fff7db;font:600 clamp(11px,1.7vmin,16px) var(--serif);height:clamp(39px,10.5vmin,70px);aspect-ratio:1}
-    #touch button.held{background:#c5a773cf}
+    /* paper buttons with a pen ring, as in ui/screens/touch.gd */
+    #touch button,#move{border-radius:50%;border:1px solid #2b355a8c;background:#f6ecd2d6;box-shadow:inset 0 0 0 3px #fbf4e0,inset 0 0 0 4px #2b355a4d,0 2px 7px #1420385c;color:#2a2c45;font:600 clamp(11px,1.7vmin,16px) 'Kaiti SC','STKaiti','KaiTi',var(--serif);height:clamp(39px,10.5vmin,70px);aspect-ratio:1}
+    #touch [data-action=attack]{background:#dc9a8ae0}
+    #touch [data-action=cast]{background:#eb9560e0}
+    #touch button.held{background:#efc561ed}
     .actions,.tools,.back,.arts{position:absolute;bottom:5%;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;right:max(3%,env(safe-area-inset-right))}
     .back{grid-template-columns:1fr;place-items:center}
     .arts{left:3%;right:auto;bottom:38%;grid-template-columns:repeat(2,1fr)}
-    .tools{top:3%;bottom:auto;grid-template-columns:repeat(4,1fr);right:24%}
+    /* under the slip with the goal, clear of the compass */
+    .tools{top:19%;bottom:auto;grid-template-columns:repeat(4,1fr)}
     #view{position:absolute;inset:0}
-    #move{position:absolute;left:max(6%,env(safe-area-inset-left));bottom:9%;height:clamp(95px,24vmin,144px);display:grid;place-items:center}
-    #stick{width:40%;height:40%;background:#fff3cd8a;border-radius:50%}
+    #move{position:absolute;left:max(6%,env(safe-area-inset-left));bottom:9%;height:clamp(95px,24vmin,144px);display:grid;place-items:center;background:#f6ecd270}
+    #stick{width:40%;height:40%;background:#fbf4e0d9;border:1px solid #2b355a66;border-radius:50%}
     [data-mode=menu] #touch>:not(.back),[data-mode=play] .back{display:none}
 }
 @media(max-height:560px){
