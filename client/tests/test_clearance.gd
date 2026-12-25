@@ -56,4 +56,4 @@ func _boot_lining(t, m: Node) -> void:
 			heel = minf(heel, p.z)
 		top = maxf(top, p.y)
 	t.ok(toe > 0.0 and toe < 0.06 and heel > -0.05, "knit stays tucked into the boot at the toe and heel")
-	t.ok(top > 0.690 and top < 0.694, "stocking welt stays at its original height")
+	t.ok(top > 0.930 and top < 0.960, "the knit goes up as tights, under the belt")

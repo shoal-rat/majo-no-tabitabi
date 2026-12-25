@@ -1155,11 +1155,13 @@ func _gesture_hands(sk: Skeleton3D, dt: float) -> void:
 		return
 	var k := smoothstep(0.0, 1.0, _made_k)
 	var f: Vector2 = CLOSED[_made]
+	var near := 1.0
 	if reach.R == null and not _holding(0) and mini(_b.head, mini(_b.armR, mini(_b.foreR, _b.handR))) >= 0:
 		if AT_MOUTH.has(_made):
 			var head := sk.get_bone_global_pose(_b.head)
 			var to: Array = AT_MOUTH[_made]
-			var up := k * smoothstep(-0.32, -0.12, _gpos(sk, _b.handR).y - head.origin.y)
+			near = smoothstep(-0.32, -0.12, _gpos(sk, _b.handR).y - head.origin.y)      # on its way up it stays open: closed it hooked into a shirt front
+			var up := k * near
 			arm_toward(sk, _b.armR, _b.foreR, _b.handR, head * (to[0] as Vector3), Vector3(-0.62, -0.80, 0.10), up)
 			var turn := head.basis.orthonormalized()
 			var x := -(turn * (to[1] as Vector3)).normalized()
@@ -1167,7 +1169,7 @@ func _gesture_hands(sk: Skeleton3D, dt: float) -> void:
 			var p := sk.get_bone_global_pose(_b.handR)
 			p.basis = p.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), up)
 			sk.set_bone_global_pose(_b.handR, p)
-		relax_hand(sk, true, k * f.x, f.y, 0.7)
+		relax_hand(sk, true, k * near * f.x, f.y, 0.7)
 	if reach.L == null and not _holding(1) and _b.handL >= 0:
 		relax_hand(sk, false, k * f.x, f.y, 0.7)
 
