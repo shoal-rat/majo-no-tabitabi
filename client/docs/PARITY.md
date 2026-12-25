@@ -24,7 +24,7 @@ Everything else reads these. Owner: R1 data.
 | Web tables converted (161 tables, quests, index) | `tools/convert-data.mjs` ← `src/**` | R1 | done | `tests/test_data.gd`: every table in index.json loads through `G.data`, key counts match the summary |
 | zh-CN text (1716 keys, 20 namespaces) + client keys | `src/locales/zh-CN/*`, `data/locales_client.json` | R1 | done | `tests/test_data.gd`: zh_CN key count matches the summary; known strings resolve through `G.t`, groups through `G.raw` |
 | Web assets synced and imported (570 GLB, 195 audio as MP3 from the web Opus, fonts, textures, lettering) | `assets/` → `tools/sync-web-assets.sh` | R1 | done | data PROGRESS.md: Godot 4.7.2 import 0 errors 0 warnings; `tests/test_audio.gd`: every synced audio file is used and present |
-| Fonts: the four zh-CN faces (WenKai, MaShanZheng, ZhiMangXing, Noto Serif SC) + painted lettering | `core.meta.fonts`, `assets/fonts/zh-CN`, `assets/lettering` | R2 | wip | gallery `title` / `dialogue` captures (ui.md); gap: no glyph-coverage test |
+| Fonts: the four zh-CN faces (WenKai, MaShanZheng, ZhiMangXing, Noto Serif SC) + painted lettering | `core.meta.fonts`, `assets/fonts/zh-CN`, `assets/lettering` | R2 | wip | gallery `title` / `dialogue` captures (ui.md); `tests/test_ui.gd`: the serif and the kai face have every character of the text |
 
 ## World (baked from the web build)
 
