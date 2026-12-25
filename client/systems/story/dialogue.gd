@@ -392,17 +392,25 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 	if partner is Vector3:
 		b = Lens.eyes(_actor_of(ctx.partner), partner)
 	# Hold the shot for a thought that spans several lines.
-	if ctx.get("framed", "") == who and ctx.get("partner_shot") == ctx.partner and (
-			a.distance_squared_to(ctx.mark_a) < 0.09 and (b == ctx.mark_b or b.distance_squared_to(ctx.mark_b) < 0.09)):
-		return
+	var gone: Vector3 = cam.shot_drift()
+	if ctx.get("framed", "") == who and ctx.get("partner_shot") == ctx.partner:
+		var a_was: Vector3 = ctx.mark_a + (gone if who == "elaina" else Vector3.ZERO)
+		var b_was: Vector3 = ctx.mark_b + (gone if who != "elaina" and b.is_finite() else Vector3.ZERO)
+		if a.distance_squared_to(a_was) < 0.09 and (b == b_was or b.distance_squared_to(b_was) < 0.09):
+			return
 	var others: Array[Vector3] = []
+	var cast = G.sys("cast")
 	for id in ctx.voices:
 		if id == "elaina" or id == ctx.partner:
 			continue
 		var at = _pos_of(id)
 		if at is Vector3:
 			others.append(Lens.eyes(_actor_of(id), at))
-	var cast = G.sys("cast")
+			# whoever hangs in the air on a broom has skirts and boots before the lens as well
+			var n = cast.get_npc(id) if cast else null
+			if n and n.air:
+				others.append(others[-1] + Vector3.DOWN * 0.55)
+				others.append(others[-2] + Vector3.DOWN * 1.0)
 	if cast:
 		for n in cast.bystanders(ctx.voices, a, b):
 			others.append(Lens.eyes(n.actor, n.holder.global_position))
@@ -430,14 +438,21 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 			shot = Lens.compose(cam,a,Vector3.INF,heading,true,true,_side,others,false,brim)
 	elif actor is Node3D and (_separate(actor, a, b) or (in_grass and ctx.shots > 0 and actor.is_visible_in_tree())):
 		others.append(a)
-		var front: Vector3 = actor.get_parent().global_transform.basis.z.normalized()
+		var front := _heading(actor, who, a, b)
 		if actor.get("current") in ["sit", "sit_ground"]:
+			# beside somebody on the ground her coat and skirt are as near the lens as her face
+			var feet = _pos_of("elaina")
+			if feet is Vector3 and not P.on_broom and a.y - b.y > 0.3:
+				others.append(feet + Vector3.UP * 0.35)
+				others.append(feet + Vector3.UP * 0.9)
 			shot = Lens.seated(cam, b, front, a, _side, others)
 		if shot.is_empty():
 			shot = Lens.compose(cam, b, Vector3.INF, front, true, true, _side, others, false, brim)
 	else:
 		shot = Lens.compose(cam, a, b, Vector3(sin(P.yaw), 0, cos(P.yaw)),
 			who == "elaina", ctx.shots == 0, _side, others, in_grass, brim)
+	if not shot.is_empty():
+		shot["with"] = _middle.bind(ctx.partner) if shot.wide else _stance.bind(who)
 	cam.conversation(shot)
 	if shot.is_empty():
 		return
@@ -447,6 +462,33 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 	ctx.partner_shot = ctx.partner
 	ctx.mark_a = a
 	ctx.mark_b = b
+
+
+## Which way a speaker filmed on her own will be facing: on her feet or her broom, and in earshot, she turns to the
+## listener as she talks (cast.tick, the riders' stages); on a seat she keeps her heading.
+func _heading(actor: Node3D, who: String, a: Vector3, b: Vector3) -> Vector3:
+	var C = G.sys("cast")
+	var n = C.get_npc(who) if C else null
+	var to := (a - b).slide(Vector3.UP)
+	if n and not n.walking and not n.still and n.pose != "sit" and n.pose != "sit_ground" \
+			and to.length_squared() > 0.01 and a.distance_squared_to(b) < 225.0:
+		return to.normalized()
+	return actor.get_parent().global_transform.basis.z.normalized()
+
+
+## Where somebody is with her whole body: a nod or a bow leaves it alone; sitting down, getting off a broom and riding one
+## on the wind do not. The shot goes along with it (camera.conversation `with`).
+func _stance(who: String) -> Variant:
+	var at = _pos_of(who)
+	var actor = _actor_of(who) if at is Vector3 else null
+	var hips = actor.bone_pos("hips") if actor and actor.has_method("bone_pos") else null
+	return hips if hips is Vector3 and hips.distance_squared_to(at) < 8.0 else at
+
+
+func _middle(who: String) -> Variant:
+	var a = _stance("elaina")
+	var b = _stance(who) if who != "" else null
+	return (a + b) * 0.5 if a is Vector3 and b is Vector3 else a
 
 
 static func _separate(actor: Node3D, a: Vector3, b: Vector3) -> bool:

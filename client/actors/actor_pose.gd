@@ -33,6 +33,7 @@ var style := ""                 # "" none, "girl" the heroine's demeanor
 var strength := 1.0            # the heroine's: GIRL_STRENGTH (or -- --demeanor=k while tuning)
 ## { "R": {w, target: Vector3 (world)} | null, "L": …, "FR": …, "FL": … }
 var greeting := false
+var fingers_top := INF         # m over the head's joint: how high the gesture's fingers may stand before the face (set by the Actor)
 var passenger    # A companion shares the player grip, without the input layer.
 var stage_wand   # Draw and recall on a live actor, independent of player inputs.
 var motion   # Player-only layered motion and grip, advanced by Actor.
@@ -483,6 +484,11 @@ func _process_modification_with_delta(dt: float) -> void:
 			_hand_off_brim(sk, _b.armR, _b.foreR, _b.handR)
 		if style == "girl":
 			_hand_off_brim(sk, _b.armL, _b.foreL, _b.handL)
+	if fingers_top < 1.0 and _b.head >= 0 and _near(sk):
+		if reach.R == null and not _holding(0):
+			_hand_off_eyes(sk, _b.armR, _b.foreR, _b.handR, _hbR)
+		if reach.L == null and not _holding(1):
+			_hand_off_eyes(sk, _b.armL, _b.foreL, _b.handL, _hbL)
 	if seated_grass > 0.001:
 		# One leg is drawn up, the other rests on the back of the heel.
 		_meadow_foot(sk, _b.thighR, _b.kneeR, _b.footR, 0.059)
@@ -504,6 +510,11 @@ func _process_modification_with_delta(dt: float) -> void:
 		if r != null and r.w > 0.01:
 			var hand: int = _b["hand" + side]
 			if r.has("palm"):
+				if r.has("joint"):
+					# Something carried against the ribs: hand and thing move with this frame's body.
+					var rib := sk.get_bone_global_pose(r.joint).orthonormalized()
+					r.target = sk.global_transform * (rib * (r.socket as Vector3))
+					r.palm = rib.basis * (r.hold as Basis)
 				_service(sk, side == "R", r, inv)
 				continue
 			if r.has("crossbar"):
@@ -1817,6 +1828,33 @@ func _hand_off_brim(sk: Skeleton3D, arm: int, fore: int, hand: int) -> void:
 	var k := clampf(minf(ax - BRIM_BAND.x, BRIM_BAND.y - ax) / 0.08, 0.0, 1.0)
 	var out := rad / r if r > 1e-4 else head.basis.z.normalized()
 	_two_bone(sk, arm, fore, hand, hx.origin + out * need * k)
+
+
+## A hand lifted to laugh behind it, or to think, laid its palm over the whole face: the clips come from a taller body. The
+## fingers end at the lips or under the chin, the eyes stay free. Whatever of the hand stands higher before the face takes the
+## wrist down with it.
+func _hand_off_eyes(sk: Skeleton3D, arm: int, fore: int, hand: int, bones: PackedInt32Array) -> void:
+	var head := sk.get_bone_global_pose(_b.head).orthonormalized()
+	var back := head.affine_inverse()
+	var need := 0.0
+	for i in range(6, 19, 3):
+		if bones[i] < 0 or bones[i - 1] < 0:
+			continue
+		var joint := back * _gpos(sk, bones[i])
+		var tip := joint + (joint - back * _gpos(sk, bones[i - 1])) * TIP
+		var q := tip if tip.y > joint.y else joint
+		var before := smoothstep(-0.02, 0.05, q.z) * (1.0 - smoothstep(0.26, 0.36, q.z))
+		need = maxf(need, (q.y - fingers_top) * (1.0 - smoothstep(0.09, 0.15, absf(q.x))) * before)
+	if need <= 0.0:
+		return
+	# The wrist comes nearer the shoulder: the elbow goes down and out, not up before the face, and the hand keeps its turn.
+	var pose := sk.get_bone_global_pose(hand)
+	var to := pose.origin - head.basis.y * need
+	_two_bone(sk, arm, fore, hand, to)
+	var side := signf(_gpos(sk, arm).x - head.origin.x)
+	arm_toward(sk, arm, fore, hand, to, Vector3(0.45 * side, -1.0, 0.1), smoothstep(0.0, 0.05, need))
+	pose.origin = _gpos(sk, hand)
+	sk.set_bone_global_pose(hand, pose)
 
 
 # ---- IK (web rig.js twoBoneTo / legTwoBone), skeleton space --------------------------------------------------------

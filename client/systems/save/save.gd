@@ -28,6 +28,7 @@ const UNWRITTEN := 300.0  # seconds between two words about a disk that takes no
 const DESKTOP_SETTINGS := {"display": "window", "vsync": true, "adaptive": true, "cap60": true, "vibration": true}
 
 const Flow = preload("res://systems/save/flow.gd")
+const DayKeys = preload("res://systems/sky/day_keys.gd")
 
 var state: Dictionary = {}
 var settings: Dictionary = {}
@@ -530,13 +531,16 @@ func write_settings() -> void:
 	G.emit("settings:changed", settings)
 
 
-## What the title shows of the stored save: {player: Vector3, play_time, place?}
+## What the title shows of the stored save: {player: Vector3, play_time, hour (0..24, of her journey's day)}
 func save_info() -> Dictionary:
 	var s = peek()
 	if not (s is Dictionary):
 		return {}
 	var sp = s.get("player", {})
 	var out := {"play_time": float(s.get("playTime", 0.0)) if _num(s.get("playTime")) else 0.0}
+	var fl = s.get("flags")
+	var off = fl.get("journey_sun_offset", 0.0) if fl is Dictionary else 0.0
+	out["hour"] = DayKeys.hour_at(out.play_time + (float(off) if _num(off) else 0.0))
 	if sp is Dictionary and _num(sp.get("x")) and _num(sp.get("z")):
 		out["player"] = Vector3(float(sp.x), float(sp.y) if _num(sp.get("y")) else 0.0, float(sp.z))
 	return out

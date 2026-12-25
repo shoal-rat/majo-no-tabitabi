@@ -16,7 +16,7 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 
 - **`F.burst(name, at, o)`**, o: `scale`, `color`, `color2`, `dir`, `normal`, `power` (0.25–3), `radius`, `count`,
   `grounded`. Names: `explosion explosion_big crater hit_fire hit_water hit_ice hit_wind hit_thunder hit_earth hit_sun
-  hit_moon hit_dark hit_charm splash wash damp crown steam shatter_ice shatter_rock charge_done summon clash clash_big dust dust_ring spark
+  hit_moon hit_dark hit_charm splash wash damp crown steam shatter_ice shatter_rock charge_done summon find clash clash_big dust dust_ring spark
   leaves petals feathers purify ignite extinguish embers wood_break magic_circle debris smoke snow land jump dash
   pickup heal levelup sparkle_hang`. An unknown name makes a small puff and warns once.
 - **`F.emitter(name, o)`** → handle `pos`, `rate`, `active`, `stop()` (live particles finish), `remove()`. o: `pos`,

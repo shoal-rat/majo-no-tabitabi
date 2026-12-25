@@ -405,6 +405,11 @@ func build() -> void:
 		glints.append({"id": str(s.id), "x": float(s.x), "y": float(s.y), "z": float(s.z), "pos": p, "node": sp,
 			"mat": sp.material_override})
 	_lantern = _billboard(_glint_tex, 1.6, Color("ffd9a0"))
+	# seen across the roofs; near the lens (her lines) it would be a wall of light before her face
+	var lm := _lantern.material_override as BaseMaterial3D
+	lm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	lm.distance_fade_min_distance = 3.0
+	lm.distance_fade_max_distance = 9.0
 	_root.add_child(_lantern)
 	_lantern.visible = false
 	# the old witch's fee

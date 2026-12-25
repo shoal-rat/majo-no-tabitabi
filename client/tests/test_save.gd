@@ -88,6 +88,7 @@ func _round_trip() -> void:
 	t.ok(sv.exists(), "the save is on disk")
 	var info: Dictionary = sv.save_info()
 	t.ok(absf(float(info.get("play_time", 0.0)) - 123.5) < 0.01 and info.get("player") is Vector3, "the title's save info %s" % info)
+	t.ok(absf(float(info.get("hour", -1.0)) - 11.305) < 0.01, "and the hour her journey stands at (%.2f)" % info.get("hour", -1.0))
 	sv.reset()
 	t.ok(not sv.flag("majo_named"), "reset clears the state")
 	t.ok(sv.load_save(), "load")

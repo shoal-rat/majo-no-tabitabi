@@ -25,18 +25,13 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 
 
 static func _dinner(S, ok: Callable) -> void:
-	var ctx = await X.say("c_e2_dinner_a")
-	if not ok.call():
-		return
-	var feast := X.choice(ctx) == 1
-	X.lset("dinner", "feast" if feast else "soup")
-	await X.say("c_e2_dinner_feast" if feast else "c_e2_dinner_soup")
+	await X.seated(ok, "c_e2_table", func(): await _order(ok))
 	if not ok.call():
 		return
 	# her plate on her table
 	var root := X.root()
 	var mine: Vector3 = S.anchor("c_e2_myTable")
-	var plate := X.cyl(0.13, 0.09, 0.05, 12, "plaster", mine + Vector3(0, 0.81, 0), root)
+	var plate := X.cyl(0.13, 0.09, 0.05, 12, "plaster", mine + Vector3(-0.2, 0.81, 0), root)
 	var heard := {}
 	var hots: Array = []
 	X.coach("count.tables", {"n": 0}, 4.0)
@@ -56,5 +51,12 @@ static func _dinner(S, ok: Callable) -> void:
 	if not ok.call():
 		plate.queue_free()
 		return
-	await X.say("c_e2_dinner_daze")
+	await X.seated(ok, "c_e2_table", func(): await X.say("c_e2_dinner_daze"))
 	plate.queue_free()
+
+
+static func _order(ok: Callable) -> void:
+	var feast := X.choice(await X.say("c_e2_dinner_a", {"narration": func(): return X.TABLE_VIEW})) == 1
+	if ok.call():
+		X.lset("dinner", "feast" if feast else "soup")
+		await X.say("c_e2_dinner_feast" if feast else "c_e2_dinner_soup")

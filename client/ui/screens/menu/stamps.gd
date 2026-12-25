@@ -449,7 +449,7 @@ class Stamp extends Control:
 		lab = U.label(self, name_text, "display", 11.0, T.a(a.ink, 0.92) if on else T.INK3, 600, 0.02, false, 1.15)
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		U.wrap(lab, TextServer.AUTOWRAP_ARBITRARY)
+		U.wrap(lab, TextServer.AUTOWRAP_WORD_SMART)
 		mouse_entered.connect(func(): hover = true; _lay())
 		mouse_exited.connect(func(): hover = false; _lay())
 		gui_input.connect(func(e):

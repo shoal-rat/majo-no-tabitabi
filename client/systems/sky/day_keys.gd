@@ -5,6 +5,7 @@ extends RefCounted
 ## curve and that hour's grade (the first column is the clear day's own dome).
 ##   at(row, y)   the colour of a row with the sun at height y (its sine)
 ##   evening(y)   0 by day .. 1: how far the low sun's dome has taken over from the day's
+##   hour_at(s)   the hour (6 sunrise, 18 sunset) at s seconds of the journey clock (playTime + flags.journey_sun_offset)
 
 ## day · gold (16.6 h) · sunset (17.5 h) · afterglow (18.2 h) · last light (18.9 h) · night
 const Y: Array[float] = [0.30, 0.17, 0.06, -0.03, -0.11, -0.19]
@@ -36,3 +37,7 @@ static func at(row: String, y: float) -> Vector3:
 
 static func evening(y: float) -> float:
 	return 1.0 - smoothstep(Y[1], Y[0], y)
+
+
+static func hour_at(seconds: float) -> float:
+	return fposmod((0.85 + seconds * TAU / 1440.0) / PI * 12.0 + 6.0, 24.0)

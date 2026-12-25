@@ -1,9 +1,10 @@
 extends Control
-## The title screen (web `src/ui/title.js`): the painted still of Elaina banking through the City of Magic under a
-## night-blue wash, the gold-lettered name with its slow sheen, the flourish and tagline, the menu (continue with the
-## place and time of the save, new journey, settings, controls), the key hint, the version, and the load line while
-## the world still wakes behind it (continue / new are dimmed; a choice made early is kept and carried out when ready).
-##   var id = await ui.show_title({has_save, save_info: {place | player: Vector3, play_time}, ready: Signal | bool})
+## The title screen (web `src/ui/title.js`): a picture of the game by the hour of the stored journey (ui/theme/mv_stills.gd),
+## drifting slowly nearer, under a night-blue wash; the gold-lettered name with its slow sheen, the flourish and tagline, the
+## menu (continue with the place and time of the save, new journey, settings, controls), the key hint, the version, and the
+## load line while the world still wakes behind it (continue / new are dimmed; a choice made early is kept and carried out
+## when ready).
+##   var id = await ui.show_title({has_save, save_info: {place | player: Vector3, play_time, hour}, ready: Signal | bool})
 
 const Updates = preload("res://ui/desktop_update.gd")
 const T = preload("res://ui/theme/mv_tok.gd")
@@ -11,7 +12,7 @@ const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
 const TravelNotes = preload("res://systems/travel_notes/travel_notes.gd")
 const GRAD := preload("res://ui/theme/mv_grad.gdshader")
-const STILL := "res://assets/web/textures/journey/magic-country-title.webp"
+const Stills := preload("res://ui/theme/mv_stills.gd")
 
 const LEFT := 0.074
 const SOFT := Color(1, 247 / 255.0, 232 / 255.0, 0.86)
@@ -21,6 +22,8 @@ class Wait extends RefCounted:
 
 var ui
 var R: Control
+var pic: TextureRect         # the picture of her hour, and the first one under it while it comes up
+var under: TextureRect
 var name_box: Control
 var nm: Label
 var nm_shadow: Label
@@ -70,14 +73,13 @@ func _build(save_info: Dictionary) -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	R.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var still := TextureRect.new()
-	still.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	still.stretch_mode = TextureRect.STRETCH_SCALE
-	still.name = "still"
-	if ResourceLoader.exists(STILL):
-		still.texture = load(STILL)
-	R.add_child(still)
+	# While the world still loads she comes from the loading page: its picture turns into this one.
+	var its := Stills.pick(save_info)
+	under = null if world_ready or its == Stills.FIRST else _picture(Stills.FIRST)
+	pic = _picture(its)
+	if under:
+		pic.modulate.a = 0.0
+		pic.create_tween().tween_property(pic, "modulate:a", 1.0, 0.9)
 	# the wash: a dusk pool behind the words, the left side darkened, the foot darkened (.tt-wash)
 	for o in [
 		{"fill_kind": 2, "fill0": Color(8 / 255.0, 12 / 255.0, 28 / 255.0, 0.42), "fill1": Color(8 / 255.0, 12 / 255.0, 28 / 255.0, 0.0),
@@ -176,6 +178,16 @@ func _build(save_info: Dictionary) -> void:
 	_layout()
 
 
+func _picture(name: String) -> TextureRect:
+	var t := TextureRect.new()
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.texture = Stills.texture(name)
+	R.add_child(t)
+	return t
+
+
 func _halo_all(box: Node) -> void:
 	for c in box.get_children():
 		if c is Label:
@@ -251,13 +263,15 @@ func _layout() -> void:
 	if R == null:
 		return
 	var S := R.size
-	var still: TextureRect = R.get_node("still")
-	if still.texture:
-		# cover, anchored 60% 45% (web background-position)
-		var ts := still.texture.get_size()
+	for still in [under, pic]:
+		if still == null or still.texture == null:
+			continue
+		# cover, anchored 60% 45% (web background-position); the drift goes towards her, right of the middle
+		var ts: Vector2 = still.texture.get_size()
 		var k := maxf(S.x / ts.x, S.y / ts.y)
 		still.size = ts * k
 		still.position = Vector2((S.x - ts.x * k) * 0.6, (S.y - ts.y * k) * 0.45)
+		still.pivot_offset = still.size * Vector2(0.58, 0.5)
 	var x := roundf(S.x * LEFT)
 	R.get_node("windrose").position = Vector2(x, roundf(S.y * 0.06))
 	# name block: its bottom (with 26u padding) at 49% from the bottom
@@ -316,6 +330,9 @@ func show_title(opts: Dictionary = {}) -> String:
 	queued = ""
 	_has_save = bool(opts.get("has_save", false))
 	var info = opts.get("save_info", {})
+	# boot: the title may open while the world still loads (opts.ready = a Signal, or false until set_ready())
+	var r = opts.get("ready", true)
+	world_ready = not (r is Signal) and bool(r)
 	_build(info if info is Dictionary else {})
 	_w = Wait.new()
 	visible = true
@@ -323,9 +340,6 @@ func show_title(opts: Dictionary = {}) -> String:
 		G.mode = "title"
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	# boot: the title may open while the world still loads (opts.ready = a Signal, or false until set_ready())
-	var r = opts.get("ready", true)
-	world_ready = not (r is Signal) and bool(r)
 	if r is Signal:
 		_await_ready(r)
 	_paint_ready()
@@ -424,6 +438,7 @@ func _refresh_update() -> void:
 
 func _update(rdt: float) -> void:
 	_t += rdt
+	pic.scale = Vector2.ONE * Stills.drift(_t)
 	if load_box and load_box.visible:
 		# Alternate with the actual stage. A repeated heartbeat is not progress.
 		var idle := Time.get_ticks_msec() - _progress_at

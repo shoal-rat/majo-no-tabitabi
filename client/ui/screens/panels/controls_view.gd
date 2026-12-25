@@ -151,7 +151,7 @@ func _layout() -> void:
 		for r in b.rows:
 			r.h = _height()
 			if ui.touch != null:          # whole sentences: two lines take the room of two
-				U.wrap(r.ds, TextServer.AUTOWRAP_ARBITRARY)
+				U.wrap(r.ds, TextServer.AUTOWRAP_WORD_SMART)
 				r.ds.size = Vector2(cw - 12, 0)
 				r.h = maxf(r.h, r.ds.get_minimum_size().y + 18.0)
 		total += _block_h(b)

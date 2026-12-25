@@ -113,6 +113,9 @@ const BURSTS := {
 		["p", "motes", 9, 0.71, 0x8bece8 | FIXED], ["light", 0xffdb96, 3.0, 0.27, 3.0]],
 	"summon": [["sigil", 1.6, 0xdfe9ff, 1.2], ["p", "star", 1, 1.0, 0xfff8e6], ["p", "pillar", 8, 0.6, 0xfff8e6], ["p", "paper", 10], ["p", "puff", 8],
 		["p", "twinkle", 10, 1.0, 0xdfe9ff], ["light", 0xfff8e6, 40.0, 0.35, 10.0]],
+	# something small of the story found, caught or put right beside her: no pillar, the talk that follows looks through it
+	"find": [["p", "star", 1, 0.8, 0xfff8e6], ["p", "pring", 1, 0.7, 0xfff8e6], ["p", "twinkle", 10, 1.0, 0xdfe9ff],
+		["p", "motes", 9, 1.0, 0xfff8e6], ["light", 0xfff8e6, 24.0, 0.35, 8.0]],
 	"sparkle_hang": [["p", "hang_twinkle", 18], ["p", "hang_dot", 26]],   # web B.sparkle_hang (after a big cast)
 	"magic_circle": [["sigil", 2.0, 0xffd98a, 1.7], ["disc@g", 2.4, 0xffd98a, 1.5, 0.5], ["p", "runes", 10], ["p", "rise", 14, 1.0, 0xffd98a]],
 	# ---- movement / pickups (extras the player and ui may use) ----

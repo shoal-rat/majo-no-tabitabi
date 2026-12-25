@@ -103,7 +103,7 @@ func setup(u) -> void:
 	var ruled := U.drawer(box, Rect2(), func(ci): _draw_rules(ci))
 	ruled.name = "rules"
 	text = U.label(box, "", "body", 20, T.INK, 400, 0.04, false, 1.75)
-	U.wrap(text, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(text, TextServer.AUTOWRAP_WORD_SMART)
 	next_mark = U.drawer(box, Rect2(0, 0, 14, 14), func(ci): U.star(ci, Vector2(7, 7), 14, T.BRASS3))
 	instruction = HBoxContainer.new()
 	instruction.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -154,10 +154,20 @@ func _layout() -> void:
 	text.size = Vector2(tw, 10)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _narr else HORIZONTAL_ALIGNMENT_LEFT
 	var lines := maxi(1, text.get_line_count())
-	var fs := 19.0 if _narr else 20.0
+	var wide := tw
+	if _narr and lines > 1:
+		# the centred lines of the narrator end about alike: no word is left over for the last one
+		var em := text.get_theme_font_size("font_size")
+		var full := text.get_theme_font("font").get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, em).x
+		wide = minf(tw, full / lines + em * 2.5)
+		text.size = Vector2(wide, 10)
+		if text.get_line_count() > lines:
+			wide = tw
+			text.size = Vector2(wide, 10)
+		text.position.x = pl + (tw - wide) * 0.5
 	var lh: float = text.get_line_height() + text.get_theme_constant("line_spacing")
 	var th := maxf(lines * lh, 70.0 if not _narr else lh)
-	text.size = Vector2(tw, th)
+	text.size = Vector2(wide, th)
 	var h := maxf(MIN_H, pt + th + pb)
 	var by := size.y - 38.0 - h + (1.0 - _show_k) * 14.0
 	box.position = Vector2((size.x - W) * 0.5, by)
@@ -328,7 +338,7 @@ func _show_choices() -> void:
 		num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		num.size = Vector2(26, 26)
 		var l := U.label(n, str(label), "body", 17, T.STAR, 400, 0.04, false, 1.5)
-		U.wrap(l, TextServer.AUTOWRAP_ARBITRARY)
+		U.wrap(l, TextServer.AUTOWRAP_WORD_SMART)
 		var font: Font = l.get_theme_font("font")
 		var tw := minf(font.get_string_size(str(label), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 4.0, 540.0 - 9 - 26 - 12 - 26)
 		l.size = Vector2(tw, 10)

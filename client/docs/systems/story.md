@@ -286,11 +286,17 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   sweep, alternate sides and foreground clearance. At each new cut, nearby non-participating actors
   also contribute their actual eye positions. A head immediately behind a portrait steers composition
   to a cleaner bearing if one is free. A crowd cannot suppress the last safe angle.
+  The listener is wholly in the picture or out of it: a shot whose edge runs through her face, or that shows her body
+  with the eyes over its upper edge, costs more than a nearer one or one from higher up (beside somebody on a seat the
+  lens stands back and rises until both heads fit). Whoever hangs in the air on a broom counts with skirts and boots.
+  A shot goes along with the one it films once she is 0.12 m from her mark: down with a landing, and never more than
+  0.3 m behind a rider who still has way on her.
   A non-solid prop can register a marker at face height in
   `dialogue_foreground`. Checked shots hold through consecutive lines. Cuts and the return to play do not
   interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.
   A first-line `insert` ({eye, aim, fov}) can frame a prop. The normal conversation takes over if the lens
   would intersect the world or the player's head. For example, both pinwheel scenes cut to the child's hand.
+  In the canteen the narrator's words show the small table from the side (`X.TABLE_VIEW`).
   A narrator's cut to a stationary object (`object_only`) can exclude the rider layer
   from that camera, for example when reading the plate above the lighthouse knocker at arm's length.
   The world sweep stays active. On the next shot, release, cancellation or skip, the original layer
@@ -639,6 +645,13 @@ Normal saves capture each change, with explicit writes at lap starts, the high-l
 restores this lesson on the first play frame. An older save without counters uses the original
 conversation. The subsequent timed `course` uses a different set of hoops and rules.
 
+The words before the third lesson (`letGo`) fall in the air, right after the second one: `scenes.gd` keeps Saya on her
+broom beside her, facing her, until the talk is over. At dinner and breakfast in the canteen `ep2_lib.gd` `seated(ok,
+seat, play)` sits the heroine on a stool of the stage while the words run and gets her up behind a blink (a route has to
+wait for that before it walks on); Saya's breakfast stool stands opposite hers. On the tray errands `draw_up(ok, who, seat,
+turn)` glides her on her broom to a free place two metres before whoever takes the tray, eye to eye, over a parapet if it
+must be. The roof children gather beside their leader while she is still coming up.
+
 ## Episode three — `S.flowers` (`systems/story/flowers_beats.gd`, web `flowers-beats.js`)
 
 Quest `flowers`, 15 steps (woods, canopy, snag, meadow, girl, crown, stopped, contraband, tour, inn, dawnGate, grey,
@@ -653,7 +666,8 @@ choice back after it (`story_outfit` / `ownOutfit`).
 API: `PLAYED` (the talk / look steps `play()` handles) · `guard_left` · `grey` (0..1, the grey grade) · `fade` (-1
 unset, 0 bright, 1 faded) · `glints` · `tour` · `snag` · `wake` · `reset(id, restore)` · `tick(dt)` · `targets(c)` ·
 `handles(id)` · `await play(step, ok)` · `enter_wood()` · `dress(npc, recolor)` (the cast calls it per spawn) ·
-`bouquet()` (who holds it) · dialogue hooks `pick`, `give`, `snatch`, `wand`, `senior`, `leave`, `return`, `handover`,
+`bouquet()` (who holds it: in the crook of the left arm, the other hand at its paper, standing, walking and on the broom;
+measures in `kit/bunch.gd`; a gesture of the free hand leaves it lying there) · dialogue hooks `pick`, `give`, `snatch`, `wand`, `senior`, `leave`, `return`, `handover`,
 `paperCoin`.
 World and sky hooks it added: `world.set_fade(source, k, how)` / `fade_of(source)` (the baked flower-sea heads and
 stems dulled and drooped, rewritten once per change and on chunk load, never per frame) and `sky.set_custom_grade(grade,
@@ -699,9 +713,19 @@ Events `quest:started`, `quest:updated`, `quest:completed`. A step's logic (ques
 
 The web's beats (sprint, broom call / climb / boost / dive / land, heal, respawn, wheel, element tips, map, journal,
 pages, rings, shop, wardrobe, touch look), one card at a time, ≥ 20 s apart (`--tipGap=`), never while busy (story
-beat, dialogue, menu, lessons, duel, the card of a new [knot](knots.md)). Done flags `tip_<id>`. Other systems queue their own:
+beat, dialogue, menu, lessons, duel, the card of a new [knot](knots.md)); a card that was cut short comes back for the
+rest of its time (at least 4 s); the words about steering the broom go when she gets off it. When
+somebody else speaks on the card (a call in a chase, a task) the note and its key give way and wait. Done flags `tip_<id>`. Other systems queue their own:
 `add({id, ctx(s), check?(s), ev?: "name" | ["name", filter], max, after?, shown_only?, calm?, key?, flag?})`.
 Event `onboarding:tip {id, how}`. The settings key `hints = false` turns them off.
+
+**The page 补记** (`systems/onboarding/addenda.gd`, `ui/screens/menu/addenda.gd`, words `addenda.*`). A journal from before
+the land grew opens by itself, once, 4 s into the first quiet moment after a load: not in a talk, a scene, a fight, near
+danger, while a card is up, or before she has left home. It says what is new in seven entries: the nine lands, the wind on
+the slopes, the birds' columns, the wayside fires, the knots, the two boards with small jobs, the camps. Each entry has a
+pen drawing and names the place of its kind that is nearest to her now (the lands she has not seen, the knot she has not
+got, a camp that is not quiet); Enter or the button rings it on the map. The page stays the first of 手记 → 见闻.
+`flags.addenda`: absent = an older journal, not shown yet; 1 = shown; -1 = the journey began with all of it there, no page.
 
 ## Events the story emits / listens to
 
@@ -755,6 +779,8 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
 - `tests/test_story_route.gd` — the route mode's autopilot (one flown leg in CI); with `--story_route` the route
   baseline of the three chapters (`docs/story/BASELINE-route.md`).
 - `tests/test_interact.gd` — reach, priority, height, enabled, prompt text, the key fires once, removal, play only.
+- `tests/test_addenda.gd` — the page 补记 on the old journals of `tests/fixtures/story/`: opens once, waits for quiet, its
+  places and the ring on the map; none in a new journey.
 - `tests/test_onboarding.gd` — a journey of its own (`user://test_onboarding/`, nothing written headless): when a card
   shows, busy hides it, done / skip / known, the gap between cards, `after`, `hints = false`. Resets the save state after.
 - `tests/test_save.gd` — see `docs/systems/save.md`.

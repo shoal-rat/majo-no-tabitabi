@@ -567,8 +567,7 @@ func set_hour(h: float) -> void:
 
 
 func hour() -> float:
-	var angle := 0.85 + (time + clock_offset) * TAU / 1440.0
-	return fposmod(angle / PI * 12.0 + 6.0, 24.0)
+	return DayKeys.hour_at(time + clock_offset)
 
 
 func set_weather(w: Dictionary) -> void:

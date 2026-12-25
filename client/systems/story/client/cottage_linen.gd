@@ -46,6 +46,15 @@ func build(parent, root: Node3D) -> void:
 	_cloth.shader = Cloth
 	curtains = hanging.put(line, "RoseAndIndigo", _cloth)
 	curtains.extra_cull_margin = 0.46
+	# No lens stands behind the washing in a talk: marks on both sheets for the conversation's camera.
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			for j in 2:
+				var mark := Marker3D.new()
+				var x := side * 1.765 + (i - 1) * 0.6
+				mark.position = Vector3(x, Weave.string_y(x) - 0.35 - 0.65 * j, 0.05)
+				mark.add_to_group(&"dialogue_foreground")
+				curtains.add_child(mark)
 	var cloth := Weave.new()
 	initial = parent._place("c_e1_fallen")
 	cloth.loose(initial, world)
