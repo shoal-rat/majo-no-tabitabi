@@ -285,7 +285,8 @@ func check_music() -> void:
 	t.ok(_deck("bgm_sun") != null and _deck("bgm_sun").level > 0.99, "crossfade brings sun in")
 	t.eq(_deck("bgm_battle"), null, "the old track is gone once faded")
 	t.ok(A._resume.has("bgm_battle"), "the stopped track's playhead is remembered")
-	await wait(1.0)
+	# the playhead runs on the sound clock; a quick headless machine puts a second of game time into a sixth of a real one
+	await until(func(): return _deck("bgm_sun").player.get_playback_position() > 0.5, 60.0)
 	A.music("dusk", {"fade": 0.2})
 	await until(func(): return _deck("bgm_sun") == null, 4.0)
 	var stored: float = A._resume.get("bgm_sun", {}).get("offset", -1.0)
