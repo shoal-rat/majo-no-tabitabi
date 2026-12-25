@@ -209,7 +209,7 @@ func _build() -> void:
 	_line_l = U.label(_sheet, "", "body", 15, WRONG, 400, 0.0, false, 1.5)
 	_line_l.position = Vector2(32, H - 82)
 	_line_l.custom_minimum_size = Vector2(W - 64, 0)
-	_line_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_line_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var keys := U.hint_line(null, "android.board" if ui.touch != null else "story.kit.board.keys", {"pick": ["←", "→"], "slot": ["↑", "↓"],
 		"put": ui.input.code_label("Enter"), "close": ui.input.code_label("Escape")}, 12.5, INK_SOFT, true, true, 0.1)
 	keys.position = Vector2(32, H - 40)
@@ -244,12 +244,12 @@ func _refresh() -> void:
 		var sid := str(s.get("id", ""))
 		var row := _box(_slots_box, i == cur_slot, sid in _flash)
 		var q := U.label(row, G.t("story.board.%s.%s" % [board, sid]), "body", 15, INK, 700, 0.0, false, 1.4)
-		q.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		q.custom_minimum_size = Vector2(W * 0.58 - 80, 0)
 		var got := str(pl.get(sid, ""))
 		var txt := G.t("story.clue.%s.title" % got) if got != "" else _hint(sid)
 		var a := U.label(row, txt, "body", 13.5, GOLD if got != "" else INK_SOFT, 400, 0.0, false, 1.4)
-		a.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		a.custom_minimum_size = Vector2(W * 0.58 - 80, 0)
 		row.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed:

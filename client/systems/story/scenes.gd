@@ -139,11 +139,11 @@ static func _mesh(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
 	return o
 
 
-## A small flash of light where something happened (web G.fx.burst 'summon'); the fx system's when there is one.
+## A small flash of light where something happened; the fx system's when there is one.
 func burst(p: Vector3, color: Color, scale_k: float = 0.7) -> void:
 	var fx = G.sys("fx")
 	if fx and fx.has_method("burst"):
-		fx.burst("summon", p, {"color": color, "scale": scale_k})
+		fx.burst("find", p, {"color": color, "scale": scale_k})
 		return
 	var parent: Node = stars.get_parent()
 	var m := MeshInstance3D.new()

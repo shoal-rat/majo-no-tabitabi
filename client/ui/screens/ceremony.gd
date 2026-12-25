@@ -276,7 +276,7 @@ func _reveal_one(o: Dictionary) -> void:
 	if str(o.get("desc", "")) != "":
 		l.desc = U.label(l.tx, str(o.desc), "body", 16.5, STAR_C, 400, 0.05, false, 1.9)
 		l.desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		U.wrap(l.desc, TextServer.AUTOWRAP_ARBITRARY)
+		U.wrap(l.desc, TextServer.AUTOWRAP_WORD_SMART)
 		l.desc.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 		l.desc.add_theme_constant_override("shadow_offset_y", 1)
 		l.desc.add_theme_constant_override("shadow_outline_size", 3)
@@ -524,7 +524,7 @@ func _open_end(d: Dictionary, lines: Array, vertical: bool, phase: String, at: f
 	# the story line (horizontal label or vertical columns)
 	e.line = U.label(R, "", "display", 24, Color("#f6efe0"), 500, 0.1, false, 2.1)
 	e.line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	U.wrap(e.line, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(e.line, TextServer.AUTOWRAP_WORD_SMART)
 	e.line.add_theme_color_override("font_shadow_color", Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.06))
 	e.line.add_theme_constant_override("shadow_outline_size", 6)
 	e.line.modulate.a = 0.0

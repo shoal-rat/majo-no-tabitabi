@@ -436,7 +436,7 @@ func _detail(S: Dictionary, i: int) -> void:
 	var act_y := msg_y - 8.0 - act_h
 	var told: String = str(S.o.news.call()) if it.get("out", false) and S.o.get("news") is Callable and it.get("says") == "news" else ""
 	var ds := U.label(D, told if told != "" else str(it.get("desc", "")), "body", 15.5, T.INK2, 400, 0.03, false, 1.75)
-	U.wrap(ds, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(ds, TextServer.AUTOWRAP_WORD_SMART)
 	ds.clip_text = true
 	ds.position = Vector2(0, y)
 	ds.size = Vector2(W, maxf(20.0, act_y - y))
