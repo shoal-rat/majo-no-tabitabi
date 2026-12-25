@@ -119,6 +119,7 @@ const float SHADE_DARK = 0.58;    // dark cloth's (the tone curve's toe would si
 const float SHADE_SKIN = 0.46;    // skin's (its warm ramp reads lighter)
 const float CAST_K = 0.72;         // ... under a cast shadow (a figure in the shade stays readable)
 const vec3 SKIN_RAMP = vec3(1.0, 0.8, 0.82);   // the skin's shade turns warm peach-pink
+const float LAMP_NIGHT = 1.5;      // the most a lamp gives cloth and skin at night (the sun gives about 5)
 const vec3 CLOTH_RAMP = vec3(0.97, 0.88, 1.0); // cloth turns toward plum (with its own shade hue)
 bool body_part() { return kind == 0 || kind == 1; }
 // how black the hair is, 0..1 (Look._hair_band)
@@ -689,7 +690,12 @@ void light() {
 		vec3 col = mix(shade_col(a) * (1.0 - v_own.x * 0.7), a * mix(vec3(1.0), vec3(1.035, 1.0, 0.94), gm), r);
 		float band = r * (1.0 - r) * 4.0;
 		col += a * vec3(1.0, 0.36, 0.22) * band * (cel_q.x + gm * 0.1);
-		if (kind <= 3) Lc *= min(1.0, 3.2 / max(cel_lum(Lc), 1e-4));   // no lamp past full sun on cloth / skin
+		if (kind <= 3) {
+			// no lamp past full sun on cloth / skin. At night the picture is exposed for the dark: there the light bends over
+			// long before, so that a white blouse beside a lamp keeps its folds and a face its drawing
+			float ly = max(cel_lum(Lc), 1e-4);
+			Lc *= mix(min(1.0, 3.2 / ly), LAMP_NIGHT * (1.0 - exp(-ly / LAMP_NIGHT)) / ly, night_k);
+		}
 		float hair_day = smoothstep(0.6, 1.8, cel_lum(Lc)) * smoothstep(0.25, 0.08, (Lc.r - Lc.b) / max(cel_lum(Lc), 1e-3));
 		if (kind == 3) col *= mix(vec3(0.42, 0.46, 0.62), vec3(1.0), max(hair_day, 1.0 - hair_dark()));   // black hair keeps its value
 		vec3 add = col;

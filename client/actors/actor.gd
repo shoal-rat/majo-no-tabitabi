@@ -1577,6 +1577,7 @@ func _process(dt: float) -> void:
 	if pose:
 		if upper_state != "" or _u <= 0.0:
 			pose.greeting = upper_state == "wave"
+			pose.fingers_top = HAND_TO_FACE.get(upper_state, INF)
 		if pose.stage_wand:
 			pose.stage_wand.perform(self,dt)
 		# Match the current spine mask, including its first and last frame.
@@ -1602,6 +1603,10 @@ func _process(dt: float) -> void:
 			pose.motion.advance(self, dt)
 	_face(dt)
 
+
+## Gestures that lift a hand before the face, and how high its fingers may stand there (m over the head's joint: the lips at
+## 0.04, the chin at 0, the eyes at 0.085).
+const HAND_TO_FACE := {"laugh": 0.042, "think": -0.008}
 
 ## The full-body states a person stands in (ActorPose keeps the hands out of the body there; walking too, fading out
 ## toward a run): not riding, sitting, kneeling, swimming, climbing, in the air or at work with a tool.

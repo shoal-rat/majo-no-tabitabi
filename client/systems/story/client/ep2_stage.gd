@@ -78,6 +78,8 @@ var _tgt_on := false
 var _resume_lesson := false
 var _lesson_line := ""
 var _top_said := false          # the children's chase: the bark at the keep's top (ep2-14), once a step
+var _low := 0.0                 # the merchant on the borrowed broom has come down to talk (0 … 1)
+var _line := 0.0                # the roof children hang side by side for a talk (0 … 1)
 var _race_said := 0             # the race's shouted tips given so far (c_e2_race_r1..r3)
 var _home_said := false         # ep2-08's flight home: her lines once (c_e2_home_a)
 var opened := ""                # the step whose opening lines (OPENS) have played (tests wait on it)
@@ -766,6 +768,7 @@ func _build_inn(n: Node3D) -> void:
 	for id in DINERS.values():
 		_stool(n, place(id))
 	_stool(n, place("c_e2_table"))
+	_stool(n, place("c_e2_sayaSeat"))
 	# bowls and cups
 	for t in [["c_e2_tableRivals", 0.45], ["c_e2_tableRivals", -0.45], ["c_e2_tableParent", 0.0], ["c_e2_tableOld", 0.0]]:
 		var c := place(t[0])
@@ -826,18 +829,34 @@ func _people() -> void:
 			var npc = C.get_npc(id)
 			if npc == null or npc.anchor == null:
 				continue
-			var at := place(DINERS[id])
-			npc.pose = "sit"
-			C.walk_pose(id, at + Vector3(0, 0.06, 0), S.layer.face(DINERS[id]))
+			_sit_down(C, npc, DINERS[id])
+	if step == "c_e2_breakfast" and not hold.has("saya"):
+		var saya = C.get_npc("saya")
+		if saya and saya.anchor != null:
+			_sit_down(C, saya, "c_e2_sayaSeat")
+
+
+func _sit_down(C, npc, seat: String) -> void:
+	npc.pose = "sit"
+	C.walk_pose(npc.id, place(seat) + Vector3(0, 0.06, 0), S.layer.face(seat))
 
 
 func _wobble(id: String, anchor_id: String, amount: float) -> void:
 	var C = G.sys("cast")
 	if C == null:
 		return
+	# He practises over the stone; with somebody before him he comes down until they can look at each other.
+	var P = X.player()
 	var a := place(anchor_id)
-	var p := a + Vector3(sin(_t * 1.3) * 0.6 * amount, 1.6 + 0.35 * sin(_t * 2.7) * amount, cos(_t * 0.9) * 0.4 * amount)
-	C.air_pose(id, p, S.layer.face(anchor_id) + 0.5 * sin(_t * 1.9) * amount, true)
+	var met: bool = P != null and Vector2(P.pos.x - a.x, P.pos.z - a.z).length() < 7.0
+	_low = move_toward(_low, 1.0 if met or S.dialogue.active else 0.0, get_process_delta_time() / 1.4)
+	var low := smoothstep(0.0, 1.0, _low)
+	var k := amount * lerpf(1.0, 0.24, low)
+	var p := a + Vector3(sin(_t * 1.3) * 0.6 * k, lerpf(1.6, 0.42, low) + 0.35 * sin(_t * 2.7) * k, cos(_t * 0.9) * 0.4 * k)
+	var yaw: float = S.layer.face(anchor_id)
+	if P and met:
+		yaw = lerp_angle(yaw, atan2(P.pos.x - p.x, P.pos.z - p.z), low)
+	C.air_pose(id, p, yaw + 0.5 * sin(_t * 1.9) * k, true)
 
 
 ## ep2-04's hatch launch, every frame of c_e2_race (see HATCH_MAN). He waits inside, out of sight; when she comes near
@@ -966,14 +985,34 @@ func _hover(id: String, i: int, at: String) -> void:
 	var C = G.sys("cast")
 	if C == null:
 		return
+	var P = X.player()
 	var a := place(at)
+	var to: Vector3 = (P.pos - a).slide(Vector3.UP) if P else Vector3.ZERO
+	var near := to.length() < 16.0 and to.length() > 0.1
+	if i == 0:
+		# (as she comes up to them already: the first picture of the talk must not have one of them flying through its lens)
+		var comes: bool = near and to.length() < 14.0 and absf(P.pos.y - a.y) < 5.0
+		_line = move_toward(_line, 1.0 if comes or near and S.dialogue.active else 0.0, get_process_delta_time() / 0.9)
+	var w := smoothstep(0.0, 1.0, _line)
+	if w > 0.0:
+		# they come up or down to her level to talk: nobody talks to the soles of somebody's boots
+		var level := clampf(a.y, P.pos.y - 0.4, P.pos.y + 0.3)
+		a.y = lerpf(a.y, maxf(level, S.ground(a.x, a.z, a.y + 1.0) + 0.5), w)
+	var yaw: float = atan2(to.x, to.z) if near else S.layer.face(at)
 	# the leader waits in place (she talks to him from her broom); the other two circle him
 	if i == 0:
-		C.air_pose(id, a + Vector3(0, 0.3 * sin(_t * 1.6), 0), S.layer.face(at), true)
+		C.air_pose(id, a + Vector3(0, lerpf(0.3, 0.05, w) * sin(_t * 1.6), 0), yaw, true)
 		return
 	var ph := _t * 0.8 + i * PI
 	var p := a + Vector3(cos(ph) * 3.6, 0.8 + 0.4 * sin(_t * 1.6 + i), sin(ph) * 3.6)
-	C.air_pose(id, p, ph + PI, true)
+	var turn := ph + PI
+	if w > 0.0:
+		# while they talk the two hang beside him, a little behind, and look at her: whoever speaks is there to be seen
+		var side := to.normalized().cross(Vector3.UP) * (1.75 if i == 1 else -1.75)
+		var post := a + side - to.normalized() * 0.55 + Vector3(0, (0.18 if i == 1 else -0.12) + 0.05 * sin(_t * 1.6 + i), 0)
+		p = p.lerp(post, w)
+		turn = lerp_angle(turn, atan2(P.pos.x - post.x, P.pos.z - post.z), w)
+	C.air_pose(id, p, turn, true)
 
 # ---- the town's days (ep2-10 … ep2-18) -----------------------------------------------------------------------------------
 

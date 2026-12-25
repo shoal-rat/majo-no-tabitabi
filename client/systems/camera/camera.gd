@@ -44,6 +44,10 @@ const OVER_WATER := 0.35
 const SHOT_REACH := 14.0
 ## What the lens may not look through is at least this wide; a trunk or a post belongs in the picture (m).
 const WALL_W := 0.7
+## a conversation's shot goes along with somebody who has moved this far from her mark, and no further than that (m)
+const GO_FROM := 0.12
+const GO_FAR := 5.0
+const GO_BEHIND := 0.3
 const PEEK := 1.16
 const PEEK_DEPTH := 2.24
 ## Lock-on never tilts the look more than this above level (rad): a rider high overhead is framed by craning up and
@@ -423,6 +427,13 @@ func conversation(shot: Dictionary) -> void:
 	_cine = {"from_pos": eye, "from_look": aim, "to_pos": eye, "to_look": aim, "t": 0.0,
 		"dur": 2.8, "ease": "out", "cur_pos": eye, "cur_look": aim, "done": true, "dialogue_fov": shot.fov,
 		"wide": bool(shot.get("wide", false)), "object_only": bool(shot.get("object_only", false))}
+	# Whoever is filmed may still be coming down from her broom, or ride at anchor on it: the lens goes with her.
+	var mark = shot.with.call() if shot.get("with") is Callable else null
+	if mark is Vector3:
+		_cine["with"] = shot.with
+		_cine["mark"] = mark
+		_cine["drift"] = Vector3.ZERO
+		_cine["going"] = false
 	# Follow a falling object from its contact down to its landing.
 	# Hold the camera itself fixed, with both sight lines unobstructed.
 	var end = shot.get("pan")
@@ -433,6 +444,29 @@ func conversation(shot: Dictionary) -> void:
 		_cine.ease = "in"
 	_release_t = 0.0
 	_angle_hold = -1.0
+
+
+## How far the shot on now has gone along with the one it films.
+func shot_drift() -> Vector3:
+	return _cine.drift if _cine != null and _cine.has("with") else Vector3.ZERO
+
+
+## The lens leaves its place once she is further from her mark than a shift of weight, and goes along until it has caught up.
+## It stays out of the walls, and does not run after somebody who flies off. Beside a rider with way on her it keeps step:
+## trailing behind her it would end in her hat.
+func _go_along(c: Dictionary, dt: float) -> void:
+	var at = c.with.call() if c.with.is_valid() else null
+	if not at is Vector3:
+		return
+	var gone: Vector3 = at - c.mark
+	var rest: Vector3 = gone - c.drift
+	if rest.length() < (0.015 if c.going else GO_FROM) or gone.length() > GO_FAR:
+		c.going = false
+		return
+	c.going = true
+	var to: Vector3 = gone - (rest * exp(-7.0 * dt)).limit_length(GO_BEHIND)
+	if not dialogue_blocked(c.to_look + to, c.to_pos + to):
+		c.drift = to
 
 
 ## A brief look at a moving prop. It never owns controls and has no
@@ -947,6 +981,10 @@ func _process(rdt: float) -> void:
 			view_fov = float(c.dialogue_fov) + 1.2 * (1.0 - e)
 		c.cur_pos = (c.from_pos as Vector3).lerp(c.to_pos, e)
 		c.cur_look = (c.from_look as Vector3).lerp(c.to_look, e)
+		if c.has("with"):
+			_go_along(c, rdt)
+			c.cur_pos += c.drift
+			c.cur_look += c.drift
 		pos = c.cur_pos
 		_look = c.cur_look
 		if c.t >= 1.0 and not c.done:

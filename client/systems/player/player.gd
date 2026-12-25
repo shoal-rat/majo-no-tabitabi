@@ -743,6 +743,8 @@ func stage_seat(mark := Vector3.INF, heading := 0.0, grass := false) -> bool:
 		return false
 	_on_grass = grass and sitting
 	_bench = mark
+	if sitting and broom.vanishing:
+		broom.visuals(1.0, _broom_holder)   # seated straight from the saddle: nothing of it stays under her
 	visual_pos = talk_mark()
 	if is_instance_valid(_visual):
 		_visual.global_transform = Transform3D(Basis(Vector3.UP, heading if sitting else yaw), visual_pos)
