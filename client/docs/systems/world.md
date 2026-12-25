@@ -296,6 +296,7 @@ spots, sites, camps, byways, signs, landmarks).
 | `things.gd` | what is drawn against what is solid: walked through, invisible, no floor; `--lens` the follow camera |
 | `people.gd` | the cast at every step, the byways' people, the travellers: in the air, sunk, in a wall, in each other |
 | `talks.gd` | the shots of every conversation from three sides: the lens in something, a face behind something |
+| `props.gd` | what the story sets out at every step: groups of pieces with no land, wall or floor within a hand |
 | `boost.gd` | hurried flights over the island: what comes or goes before her eyes, ground that does not carry |
 | `hanging.py` | from the triangles of `things.gd --dump`: what hangs in the air or has sunk |
 

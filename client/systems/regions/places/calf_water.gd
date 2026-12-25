@@ -667,6 +667,7 @@ func _hut() -> void:
 	var b := F.basis(HUT_YAW)
 	for s: Array in F.hut(k, at, HUT_YAW, Vector3(6.4, 2.5, 4.8), Color("7f8f58"), false, 2.4):        # turf on the roof
 		solid_box(s[0], s[1])
+	solid_roof(at + U_ * 2.87, b, 3.2, 2.4)
 	# a chimney of field stones, ice tools on the gable, a drying rack
 	k.block(at + b * Vector3(-1.9, 3.9, -0.9), Vector3(0.74, 2.3, 0.74), F.SLATE_STONE, b, F.FIELD_STONE)
 	for i in 3:
