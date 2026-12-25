@@ -554,7 +554,7 @@ in the atelier's paint material + one for its ink line (`render/prop_ink.gdshade
 
 - `handwork.gd` extends the atelier's shapes (`systems/world/atelier_mesh.gd`) by `sheet(rows, tones, kind, closed)` (a
   curved sheet, soft normals: petals, cloth, paper), `turn(at, profile, tone, sides)` (a turned piece), `board(at, size,
-  tone, basis, bevel)` (planed edges), `cord(points, r, tone)`; `shade(from, fn)` paints the shade of the corners into the
+  tone, basis, bevel)` (planed edges), `plate(…)` (a board let into a wall: no back), `cord(points, r, tone)`; `shade(from, fn)` paints the shade of the corners into the
   vertex colours, `place(from, xf)` moves what was made since point `from`, `unlined(from)` keeps the ink off it.
   `build()` → mesh · `stand(parent | null, mesh, name, inked)` → `MeshInstance3D` (null parent: for `Actor.attach`).
 - `posy.gd`: the flower sea's flowers one by one (poppy, cornflower, marigold, buttercup, buds, ears, fern) ·
