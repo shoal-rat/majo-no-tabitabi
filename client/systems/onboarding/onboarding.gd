@@ -400,7 +400,7 @@ func _process(dt: float) -> void:
 			if evs.has(b.id) or (b.get("check") is Callable and not b.get("shown_only", false) and G.mode == "play" and _safe(b.check)):
 				_mark(b, "known")
 	if addenda:
-		addenda.tick(dt, s.cur == null and _danger_t <= 0.0 and not _busy() and not _rings_running())
+		addenda.tick(dt, s.cur == null and _danger_t <= 0.0 and not P().dead and not _busy() and not _rings_running())
 	var cur = s.cur
 	if cur:
 		if _busy() or _called() or _flight_paused(cur.id) or (_danger_t > 0.0 and not _compact):
