@@ -5,10 +5,12 @@ extends RefCounted
 
 const Walk := preload("res://systems/regions/star_walk.gd")
 const Mirror := preload("res://systems/water/mirror.gd")
+const Silver := preload("res://systems/regions/silver_tree.gd")
 
 
 func run(t) -> void:
 	_rules(t)
+	_twigs(t)
 	await t.boot()
 	var g = t.root.get_node("G")
 	var R = g.sys("regions")
@@ -40,6 +42,27 @@ func run(t) -> void:
 		p.state().merge(kept)
 		p.begin()
 	R.set_process(true)
+
+
+## The Tree Below's finest twigs grow on its wood: the foot of each on the last piece of the twig that bears it.
+func _twigs(t) -> void:
+	var tree = Silver.new()
+	tree.grow(19, 150)
+	var off := 0.0
+	var many := 0
+	var i := 0
+	while i < tree.p.size():
+		if tree.c[i].g > 0.0:                    # (a limb: only the spikes have no girth)
+			i += 1
+			continue
+		var knee: Vector3 = (tree.p[i - 10] + tree.p[i - 9] + tree.p[i - 8] + tree.p[i - 7]) * 0.25
+		var end: Vector3 = (tree.p[i - 5] + tree.p[i - 4] + tree.p[i - 3] + tree.p[i - 2]) * 0.25
+		for k in 5:
+			var foot: Vector3 = (tree.p[i + k * 4] + tree.p[i + k * 4 + 1] + tree.p[i + k * 4 + 2]) / 3.0
+			off = maxf(off, foot.distance_to(Geometry3D.get_closest_point_to_segment(foot, knee, end)))
+			many += 1
+		i += 20
+	t.ok(many == 750 and off < 0.03, "%d twigs of the tree stand on its wood (%.2f m off)" % [many, off])
 
 
 ## Every figure can be drawn in one stroke from each star the hint shows, and from no other.

@@ -175,11 +175,14 @@ func _tube(a: Vector3, da: Vector3, b: Vector3, db: Vector3, ra: float, rb: floa
 			hull.append_array(PackedVector3Array([a0, b0, a1, a1, b0, b1]))
 
 
-## The last fine wood: three-sided spikes.
+## The last fine wood: three-sided spikes. They stand on the last piece of the twig that `_tube` has just drawn (its two
+## last rings of four): the twig bends, and a spike set straight behind its end hung beside it in the air.
 func _twigs(at: Vector3, out: Vector3) -> void:
+	var o0 := p.size() - 10
+	var knee := (p[o0] + p[o0 + 1] + p[o0 + 2] + p[o0 + 3]) * 0.25
 	for i in 5:
 		var d := (out + _some(0.9)).normalized()
-		var from := at - out * rng.randf_range(0.0, 2.2)
+		var from := at.move_toward(knee, rng.randf_range(0.0, 2.2))
 		var tip := from + (d + U * 0.25).normalized() * rng.randf_range(1.7, 3.4)
 		var x := d.cross(U).normalized() * 0.055
 		var y := d.cross(x).normalized() * 0.055

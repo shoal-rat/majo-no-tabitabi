@@ -324,7 +324,7 @@ func reset(id: String, _restore := false) -> void:
 		winter_set.stage(id,WINTER.has(id))
 		roof.reset(id == Roof.STEP, id == Porch.AFTER)
 	if spring_set:
-		spring_set.visible = id == "c_e1_spring"
+		spring_set.visible = id in ["c_e1_spring", "c_e1_springThaw"]      # as long as the kit's bottles stand on them
 		for stump in spring_set.get_children():
 			stump.collision_layer = 1 if spring_set.visible else 0
 	dry_out()
