@@ -256,6 +256,7 @@ func _found() -> void:
 		l.omni_attenuation = 1.1
 		root.add_child(l)
 	_glow.omni_range = 46.0
+	wide_lamp(_glow)
 	_carry.omni_range = 8.0
 
 

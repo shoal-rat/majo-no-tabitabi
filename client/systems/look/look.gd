@@ -2087,6 +2087,11 @@ static func ground_shader(far := false) -> Shader:
 	return shader(("terrain_far" if far else "terrain") + ("_gi" if _painted_depth() else ""))
 
 
+## And past the end of the sun's shadow maps; null where indirect light needs the engine's own loops over the lights.
+static func ground_beyond() -> Shader:
+	return null if _painted_depth() else shader("terrain_out")
+
+
 static func _painted_depth() -> bool:
 	return G != null and (bool(G.quality.get("sdfgi", false)) or bool(G.quality.get("ssil", false)))
 

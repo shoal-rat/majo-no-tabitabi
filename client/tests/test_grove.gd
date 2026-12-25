@@ -107,6 +107,33 @@ func _kit(t) -> void:
 		and TreeKit._made.pine2.is_empty(), "a body made ready elsewhere is the same, and handed over once")
 
 
+## A tree is left out of a picture by one ball round it (render/botanical_lod.gdshaderinc): none of its corners may reach
+## beyond, its cards grown as far as the shader lets them (render/crown_place.gdshaderinc).
+func _ball(t) -> void:
+	var beyond := []
+	for id: String in TreeKit._rows():
+		for tier: String in ["near", "mid", "far", "speck", "wood", "trunk", "shade", "shade_far"]:
+			if id == "" or not TreeKit.has_tier(id, tier):
+				continue
+			var ball := TreeKit.ball(TreeKit.mesh(id, tier))
+			var a := TreeKit._arrays(id, tier)
+			var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var off: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+			var root: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+			var most := 0.0
+			for i in at.size():
+				var w := root[i * 4 + 3]
+				var bough := w > 3.5
+				var grown := maxf(1.0, w - 4.0 if bough else absf(w)) if tier == "mid" else 1.0
+				var p := at[i]
+				if bough:
+					p = Vector3(root[i * 4], root[i * 4 + 1], root[i * 4 + 2]).lerp(p, minf(grown, 1.12))
+				most = maxf(most, p.distance_to(Vector3(ball.x, ball.y, ball.z)) + (0.0 if tier in ["wood", "trunk"] else off[i].length() * grown))
+			if most > ball.w:
+				beyond.append("%s/%s %.2f of %.2f" % [id, tier, most, ball.w])
+	t.ok(beyond.is_empty(), "no tree is larger than what is asked for in the picture (%s)" % ", ".join(beyond))
+
+
 ## How much of the atlas a crown's leaf cards cover (tiles); sizes = how large the cards are on the tree, in steps of 2 %, with
 ## the side they turn to the eye as the sign (the shader's light goes by it).
 func _cards(a: Array, sizes: Dictionary) -> float:
@@ -216,6 +243,7 @@ func _world(t) -> void:
 
 func run(t) -> void:
 	_kit(t)
+	_ball(t)
 	_rows(t)
 	_tiers(t)
 	await _world(t)

@@ -30,6 +30,7 @@ uniform float reach = 0.0;                // the close crown's distance (m), 0: 
 uniform vec2 thin = vec2(60.0, 175.0);    // the common crown thins to its far cards between these distances (m)
 uniform vec2 few = vec2(315.0, 415.0);    // and the far one gives way to the smallest
 uniform vec2 vanish = vec2(740.0, 900.0); // the last stretch: whole trees sink away
+uniform vec4 ball = vec4(0.0, 0.0, 0.0, 1e6);      // the middle and radius of the whole body (model): botanical_unseen()
 uniform vec3 twig_col = vec3(0.10, 0.075, 0.05);   // where the atlas' tint mask is off
 uniform vec3 bark_col = vec3(0.12, 0.08, 0.05);
 uniform vec3 fruit_col = vec3(0.55, 0.03, 0.02);
@@ -73,32 +74,31 @@ vec3 crown_light(vec3 n, vec3 to_key, vec3 eye, vec3 key, float open, vec3 left,
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
 	bool ortho = PROJECTION_MATRIX[3][3] > 0.5;
-	bool gone = dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz) < 1e-5;   // felled
-	if (gone) {
+	mat3 M = mat3(MODEL_MATRIX);
+	float sc = length(M[1]), rank = CUSTOM0.w, keep = 1.0;
+	bool axial = CUSTOM1.w > 3.5, main_view = !ortho && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u;
+	// one continuous level of detail: the close crown's cards shrink away as the common one's grow in, and the
+	// common crown sheds cards with distance down to the few that make the far mesh
+	float d = ortho ? 0.0 : botanical_distance(CAMERA_POSITION_WORLD - org, M[1], season_kind), ds = d / clamp(sc, 0.75, 2.2);
+	if (tier == 1) {
+		keep = 1.0 - smoothstep(0.71, 1.0, d / reach);
+	} else if (tier == 0) {
+		if (reach > 0.0 && main_view) keep = smoothstep(0.57, 0.9, d / reach);
+		float l = smoothstep(thin.x, thin.y, ds);
+		if (rank < 0.995) keep *= 1.0 - smoothstep(rank * 0.9, rank * 0.9 + 0.1, l);
+		else keep *= mix(1.0, axial ? CUSTOM1.w - 4.0 : abs(CUSTOM1.w), l);
+	} else if (!ortho) {
+		float l = smoothstep(few.x, few.y, ds);   // both bodies stand in the same light: a plain cross growth
+		if (season_kind != 3) keep = tier == 2 ? 1.0 - smoothstep(0.55, 1.0, l) : smoothstep(0.0, 0.45, l);
+	}
+	if (!ortho && vanish.y > 0.0) keep *= 1.0 - smoothstep(vanish.x, vanish.y, d + (season_kind != 3 ? 60.0 : 20.0) * crown_hash(org.xz + 1.3));
+	// felled, shed, not this body's turn, or outside the picture: no more work
+	if (sc < 0.00316 || keep <= 0.0 || botanical_unseen(MODEL_MATRIX, ball, VIEW_MATRIX, PROJECTION_MATRIX)) {
 		VERTEX = vec3(0.0);
 	} else {
-		mat3 M = mat3(MODEL_MATRIX);
-		float sc = length(M[1]);
-		bool fixed_card = dot(UV2, UV2) < 1e-8, axial = CUSTOM1.w > 3.5;
+		bool fixed_card = dot(UV2, UV2) < 1e-8;
 		v_solid = UV.x > -0.5 ? 0 : UV.x > -1.5 ? 1 : 2;
-		float number = CUSTOM0.z, rank = CUSTOM0.w, keep = 1.0;
-		bool main_view = !ortho && (CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) != 0u;
-
-		// one continuous level of detail: the close crown's cards shrink away as the common one's grow in, and the
-		// common crown sheds cards with distance down to the few that make the far mesh
-		float d = ortho ? 0.0 : botanical_distance(CAMERA_POSITION_WORLD - org, M[1], season_kind), ds = d / clamp(sc, 0.75, 2.2);
-		if (tier == 1) {
-			keep = 1.0 - smoothstep(0.71, 1.0, d / reach);
-		} else if (tier == 0) {
-			if (reach > 0.0 && main_view) keep = smoothstep(0.57, 0.9, d / reach);
-			float l = smoothstep(thin.x, thin.y, ds);
-			if (rank < 0.995) keep *= 1.0 - smoothstep(rank * 0.9, rank * 0.9 + 0.1, l);
-			else keep *= mix(1.0, axial ? CUSTOM1.w - 4.0 : abs(CUSTOM1.w), l);
-		} else if (!ortho) {
-			float l = smoothstep(few.x, few.y, ds);   // both bodies stand in the same light: a plain cross growth
-			if (season_kind != 3) keep = tier == 2 ? 1.0 - smoothstep(0.55, 1.0, l) : smoothstep(0.0, 0.45, l);
-		}
-		if (!ortho && vanish.y > 0.0) keep *= 1.0 - smoothstep(vanish.x, vanish.y, d + (season_kind != 3 ? 60.0 : 20.0) * crown_hash(org.xz + 1.3));
+		float number = CUSTOM0.z;
 
 		v_season = vec4(0.0);
 		if (season_kind > 0 && mv_season.x + mv_season.y > 0.001) {

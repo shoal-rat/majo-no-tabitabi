@@ -331,7 +331,7 @@ Cotswolds (moss and lichen on stone tiles).
 | `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render). `even()` evens the baked values along the cloth's edges before they are written, or a wide mesh shows dark squares |
 | `systems/player/broom_mesh.gd` | her birch broom, the web's twig-by-twig mesh (`BroomMesh.mesh()`) |
 | `render/terrain_body.gdshaderinc` | the ground: biome colour from the baked field (r height, g path m, b river m, a wall shade): grass with the web's lawn detail (blade strokes, clover, flower flecks, relief) and the cool shade between the roots near, paths (paved inside settlements), the web's settlement and farm ground (gravel rings, flagstones, dirt yards, plot beds), bank sand, tide line and shingle, painted rock on slopes, sea bed |
-| `render/terrain.gdshader`, `render/terrain_far.gdshader`, `systems/world/ground_skin.gd` | that body whole, the same without what has faded from afar, and who wears which; `terrain_gi`, `terrain_far_gi` for ultra (§The ground, near and far) |
+| `render/terrain.gdshader`, `render/terrain_far.gdshader`, `render/terrain_out.gdshader`, `systems/world/ground_skin.gd` | that body whole, the same without what has faded from afar, the same past the shadow maps with its own light, and who wears which; `terrain_gi`, `terrain_far_gi` for ultra (§The ground, near and far) |
 | `render/rock.gdshaderinc`, `render/tex/rock_tiles.png` | the broken planes of every rock face and the two tiles they come from, imported as an array, `node tools/look/gen-facets.mjs` (§Rock) |
 | `render/grass.gdshader` | grass blades on patch rings, to each land's measure, and in its flower mode the wild flower sprays of its drifts (below) |
 | `render/flora_card.gdshader` | the bake's camera-facing foliage cards with the flora light |
@@ -663,20 +663,26 @@ ms on an idle machine.
 
 ## The ground, near and far
 
-The ground is one shader body (`render/terrain_body.gdshaderinc`) in two shaders. `render/terrain.gdshader` is all of it;
+The ground is one shader body (`render/terrain_body.gdshaderinc`) in three shaders. `render/terrain.gdshader` is all of it;
 `render/terrain_far.gdshader` sets `TR_FAR`, which makes `close_by` and `det_k` constants, so everything that has faded by then is
 compiled away: the lawn's strokes and clover, the paths' trodden grain, paving, setts and pebbles, furrows, puddles, tide marks,
 the shade between the blades' roots, the rock's chips, fine breaks, near strokes and moss leaves, sparkles on snow.
+`render/terrain_out.gdshader` is the far one `unshaded` (`TR_OUT`), for the ground past the end of the sun's shadow maps: no
+shadow is to be looked up there, so the pixel asks for the key light itself (`ground_light`, the one function `light()` calls
+too) and is spared the engine's loops over lamps, probes and splits. The picture is the same to a level or two of 255.
 
 - **Who wears which** (`systems/world/ground_skin.gd`): a tile or a rock of the landforms wears the far one when the nearest point
   of its box is farther off than `reach()`: 190 m, where the lawn's detail ends (`DET_FAR`), or where a pixel covers 0.216 m
   (`step_k` 4), whichever is farther: 224 m on 1080 lines through the game's lens, 449 m on 2160, and a zoom moves it at once. It
-  goes over 28 m behind that line and comes back 12 m behind it. Places' own parts (`finish` "rock") keep the near one.
+  goes over 28 m behind that line and comes back 12 m behind it. Past the tier's `shadow_distance` (260 m on high) and 16 m
+  more it wears the outer one; ultra has none, for its bounce light reaches that far. Ground that a wide lamp lights
+  (`place.wide_lamp`: the crater's two wells, the glow over the lamp fen) stays in the far one, so that the light shows from
+  afar. Places' own parts (`finish` "rock") keep the near one.
   `tests/test_ground_skin.gd` holds the constants to the shader's.
-- **Its parameters** are set through `world.skin.put(name, value)`, never on a material, so both have them.
-- **Both are ready at once.** The engine builds a shader anew for every kind of mesh (its vertex format) and a frame that draws the
-  first of its kind waits for it: 21 such builds when one first flew up to the bay's rocks. So `wear()` lets each kind meet both
-  materials on arrival, on a twin that is never shown.
+- **Its parameters** are set through `world.skin.put(name, value)`, never on a material, so all have them.
+- **All are ready at once.** The engine builds a shader anew for every kind of mesh (its vertex format) and a frame that draws the
+  first of its kind waits for it: 21 such builds when one first flew up to the bay's rocks. So `wear()` lets each kind meet every
+  material on arrival, on a twin that is never shown.
 - **A pixel pays for what it is.** A wall (`bare_rock`: rock whatever the brush says) reads no lawn, land, farm, path or shore,
   open ground no rock, and nothing asks for snow where none lies. Branches are only safe for texture reads that bring their own
   mip: `tr_mip` / `tr_noise` give it from the pixel's size (`px`, `face_px`, `aa`), measured before the first branch. A plain
@@ -1011,7 +1017,7 @@ See [water.md](water.md): every open water, its mirror, the sky it reflects, and
 |---|---|---|---|---|
 | render scale (FSR2 below 1) | 0.75 | 0.85 | 1.0 | 1.0 |
 | MSAA / FXAA | – / FXAA | 2× | 4× | 4× |
-| shadows | 2048, 2 splits, 120 m | 2048, 4 splits, 180 m | 4096, 260 m | 4096, 360 m |
+| shadows | 2048, 2 splits, 120 m | 2048, 4 splits, 180 m | 4096, 260 m, the splits not mixed where they meet | 4096, 360 m |
 | flora shadow reach (rocks / trees, in view only) | 30 / 100 m | 42 / 150 m | 52 / 170 m | 52 / 170 m |
 | cloud steps | 4 | 6 | 8 | 12 |
 | SSAO / SSIL / SDFGI / volumetric fog | – | – | SSAO | all |
@@ -1082,8 +1088,18 @@ those numbers for shares at most. CPU (systems' process pass + one physics step)
 
   What is left to win is written down where it was measured: the wood pays for its triangles (the common crowns 16 ms), a
   slope of firs for the engine's light loops over leaf pixels inside the shadow maps (8-14 ms), every view for SSAO (2-4 ms,
-  7-9 %; its quality makes no difference, half size is on). The far ground lit at its corners like the outer crowns would
-  save 1-2 ms (4 %) over slopes and bays.
+  7-9 %; its quality makes no difference, half size is on).
+- After that (25 December, high, five pairs a view in one process, ms won):
+
+  | view | ground past the shadow maps lights itself | rays through a ninth of the clouds' picture | four shadow maps meet unmixed | trees outside the picture end early |
+  |---|---|---|---|---|
+  | frost | 2.6 (8 %) | 0.9 (3 %) | 1.9 (6 %) | 1.2 (3 %) |
+  | bay | 0.8 (3 %) | 0.8 (3 %) | 0.5 (2 %) | 0.8 (3 %) |
+  | cliffs | 1.2 (5 %) | | 0.8 (2 %) | noise |
+  | over the city's roofs | 0.4 (2 %) | 0.9 (3 %) | 0.4 (1 %) | |
+  | wood | none in view | 0.5 (1 %) | 0.5 (1 %) | 2.2 (5 %) |
+  | flowers | none in view | 0.8 (2 %) | 1.4 (3 %) | 2.2 (4 %) |
+  | the market | none in view | noise | 0.8 (4 %) | |
 - Open: the mirror where buildings or hills hide all the water (an occlusion test in `water_columns`); ultra (SDFGI + SSIL +
   volumetric fog) stays meant for desktop GPUs. Cheap wins for a later round:
   fewer near-ring blades on med and high, ultra's SDFGI cascades.

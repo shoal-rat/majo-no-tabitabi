@@ -293,7 +293,6 @@ func _build() -> void:
 	sun.layers = SUN_LAYER
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_blend_splits = true
 	# .75, not 1.5: the wide soft-shadow kernel reached past the near cascade's depth under her hat brim and lit her
 	# face and hair with white dots (character A/B: 1.5 dots, .75 clean, as clean as no pancaking, which instead put
 	# acne on the lit deep-wood trunks)
@@ -546,6 +545,8 @@ func _shadow_reach(moon: bool, again := false) -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if splits == 1 \
 		else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if splits >= 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = minf(far, MOON_SHADOW_M) if moon else far
+	# on high four fine maps meet without a seam to be seen, and to mix two of them costs 1-4 % of a frame
+	sun.directional_shadow_blend_splits = str(_q.get("name", "high")) != "high"
 	sun.shadow_normal_bias = 2.4 if splits == 2 else 1.2      # (two maps for it all: the far one's texels striped paths and meadows)
 
 

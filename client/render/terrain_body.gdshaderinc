@@ -1,4 +1,4 @@
-// The ground's one body, in two shaders: render/terrain.gdshader is all of it, render/terrain_far.gdshader (TR_FAR) leaves out
+// The ground's one body, in three shaders: render/terrain.gdshader is all of it, render/terrain_far.gdshader (TR_FAR) leaves out
 // what has faded away before the distance it is used from (systems/world/ground_skin.gd says from where; `close_by` and `det_k`
 // are constants there, so the compiler drops what hangs on them). Whatever a pixel is not, it does not pay for: a wall reads no
 // lawn, a meadow no rock, a summer no snow. So no read of a texture here leaves its mip to the engine: tr_mip and tr_noise
@@ -410,6 +410,52 @@ float tr_stroke(vec2 xz, float dist, float px, float pix_k) {
 	return mix(0.5, 0.42, far) * stroke + mix(0.26, 0.07, far) * (smoothstep(-0.07, 0.07, stroke) - 0.5);
 }
 #include "res://render/lake_front.gdshaderinc"
+
+// The key light and the sky's on the ground, before its own colour: N the painted normal, L the way to the light, V to the eye
+// (view space), open how much of the light nothing takes; glow = what the ground gives back whatever its colour. The rest
+// as fragment() leaves it for light(). Past the end of the sun's shadow maps (TR_OUT) fragment() asks for it itself.
+vec3 ground_light(vec3 N, vec3 L, vec3 V, vec3 key, float open, vec3 albedo, vec3 wp, mat4 inv_view, vec3 face, vec3 wall, vec4 rock,
+		float turf, float pool, float rounded, out vec3 glow) {
+	float ndl = dot(N, L);
+	vec3 lay = vec3(0.0);
+	glow = vec3(0.0);
+	// a painted plane takes part of its light by the way the stone really faces: turned from the sun it is a tone, not a hole
+	ndl = mix(ndl, dot(normalize(face), L), 0.42 * rock.x);
+	// where the sun grazes a cliff the flutes' shadows run far along it: there the wall's own facing decides
+	float facing = dot(wall, L) / max(rock.z, 0.01);
+	float sh = mix(open, smoothstep(-0.3, -0.02, facing), rock.z * (1.0 - smoothstep(0.2, 0.5, facing)))
+		* mv_cloud_shadow(look_noise, wp);
+	// (on a round slope the grid's triangles would show where the sun leaves it: there it fades out before they shadow each other)
+	sh *= mix(1.0, smoothstep(0.0, 0.22, ndl), rounded) * (1.0 - 0.85 * rock.w);   // (no sun runs down inside a crack: it would be a bright string)
+	float lit = smoothstep(-0.03 - 0.09 * rock.x, 0.09 + 0.2 * rock.x, ndl) * sh;   // (rock has faces in half light)
+	float soft = clamp((ndl + 0.4) / 1.4, 0.0, 1.0);
+	float inc = clamp(ndl, 0.0, 1.0);
+	float planes = 0.27 + 0.32 * smoothstep(0.16, 0.35, inc) + 0.41 * smoothstep(0.57, 0.79, inc);
+	lay += key * mix(vec3(1.0), vec3(2.3, 2.2, 1.5), pool * lit) * (lit * mix(0.17 + 0.83 * inc, planes, 0.62) + (1.0 - lit) * soft * 0.075 * sh) / PI;
+	// the rim toward the sun (the web's terrain look rim 0.3, 35 % white; r17: 0.12, 15 %, the web's paled the ground):
+	// ground seen at a grazing angle brightens toward the light
+	float ndv = clamp(dot(N, V), 0.0, 1.0);
+	float fres = (1.0 - ndv) * (1.0 - ndv); fres *= fres;
+	float back = 0.4 + 0.6 * clamp(dot(-V, L), 0.0, 1.0);
+	glow += key * mix(albedo, vec3(1.0), 0.15) * (1.7 * 0.12 * fres * clamp(ndl * 0.6 + 0.55, 0.0, 1.0) * back * sh * mv_light.z) / PI;
+	vec3 nw = normalize((inv_view * vec4(N, 0.0)).xyz);
+	// lawn out of the sun (r18): the open sky's blue on the blades and a slow value drift, so a verge in a wall's
+	// shadow reads as cool shaded grass rather than a flat green (its albedo has no blue for the sky fill to tint)
+	float shade = (1.0 - lit) * turf;
+	float drift = shade > 0.0 ? texture(look_noise, wp.xz * 0.09 + 0.17).g : 0.5;
+	// rock out of the sun still turns: the faces on the sun's side take more of the bright air, the ones away less. Dark
+	// stone is lifted more than pale: a gorge stays cool and clear, and a shadow on chalk is no pane of glass
+	float turn = dot(nw.xz, normalize(mv_sun_dir.xz + 1e-4)) * (1.0 - lit) * rock.x;
+	// (red sandstone and the painted beds keep more of their colour there than grey stone does of its own)
+	float vivid = smoothstep(0.35, 0.8, 1.0 - min(albedo.r, min(albedo.g, albedo.b)) / max(max(albedo.r, max(albedo.g, albedo.b)), 0.02));
+	lay += mv_ambient_at(nw, lit, 1.0, wp, inv_view[3].xyz) * (1.0 - shade * (0.12 - (drift - 0.5) * 0.3))
+		* mix(vec3(1.0), mix(vec3(4.0, 4.0, 4.1), vec3(1.66, 1.66, 1.78), smoothstep(0.05, 0.42, mv_lum(albedo))), (1.0 - lit) * rock.x) * (1.0 + 0.45 * turn) * rock.y / PI
+		* mix(vec3(1.0), dot(albedo, vec3(0.3, 0.5, 0.2)) * vec3(0.92, 0.975, 1.12) / max(albedo, vec3(0.03)), (1.0 - lit) * mix(0.2 * (1.0 - min(turf, 1.0)), mix(0.52, 0.26, vivid), rock.x));
+	glow += mv_hemi_sky * vec3(0.44, 0.81, 0.68) * (0.026 + 0.046 * drift) * shade / PI;
+	// (and on rock and bare ground, the darker the more: black cinder in the shade is no hole in the picture)
+	glow += mv_hemi_sky * vec3(1.0, 0.82, 0.95) * mix(0.13, 0.03, smoothstep(0.02, 0.2, mv_lum(albedo))) * (1.0 - lit) * (1.0 - min(turf, 1.0)) * mix(1.0, rock.y, rock.x) / PI;
+	return lay;
+}
 
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1350,7 +1396,13 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	EMISSION += sheen + paddy_sky;
 	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);   // the env fog with the web's near fade (look.gdshaderinc)
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#ifdef TR_OUT
+	vec3 own_glow, own_light = ground_light(normalize(v_n), mat3(VIEW_MATRIX) * mv_fog.xyz, -normalize(VERTEX), mv_sun_col, 1.0, c, v_wp,
+		INV_VIEW_MATRIX, v_face, v_wall, v_rock, v_lawn, v_pool, v_round, own_glow);
+	ALBEDO = mix(c * own_light + own_glow + EMISSION, FOG.rgb, FOG.a);
+	FOG = vec4(0.0);
+	EMISSION = vec3(0.0);
+#elif CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	mv_key_layer = mv_key_terms(FOG, EMISSION);
 	FOG = vec4(0.0);
 	EMISSION = vec3(0.0);
@@ -1359,50 +1411,19 @@ void fragment() {
 	ALBEDO = mv_surface_out(ALBEDO);
 }
 
+#ifndef TR_OUT
 void light() {
-	vec3 N = normalize(v_n), L = LIGHT, V = VIEW;
-	float ndl = dot(N, L);
+	vec3 N = normalize(v_n);
 	if (LIGHT_IS_DIRECTIONAL) {
-		// a painted plane takes part of its light by the way the stone really faces: turned from the sun it is a tone, not a hole
-		ndl = mix(ndl, dot(normalize(v_face), L), 0.42 * v_rock.x);
-		// where the sun grazes a cliff the flutes' shadows run far along it: there the wall's own facing decides
-		float facing = dot(v_wall, L) / max(v_rock.z, 0.01);
-		float sh = mix(ATTENUATION, smoothstep(-0.3, -0.02, facing), v_rock.z * (1.0 - smoothstep(0.2, 0.5, facing)))
-			* mv_cloud_shadow(look_noise, v_wp);
-		// (on a round slope the grid's triangles would show where the sun leaves it: there it fades out before they shadow each other)
-		sh *= mix(1.0, smoothstep(0.0, 0.22, ndl), v_round) * (1.0 - 0.85 * v_rock.w);   // (no sun runs down inside a crack: it would be a bright string)
-		float lit = smoothstep(-0.03 - 0.09 * v_rock.x, 0.09 + 0.2 * v_rock.x, ndl) * sh;   // (rock has faces in half light)
-		float soft = clamp((ndl + 0.4) / 1.4, 0.0, 1.0);
-		float inc = clamp(ndl, 0.0, 1.0);
-		float planes = 0.27 + 0.32 * smoothstep(0.16, 0.35, inc) + 0.41 * smoothstep(0.57, 0.79, inc);
-		DIFFUSE_LIGHT += LIGHT_COLOR * mix(vec3(1.0), vec3(2.3, 2.2, 1.5), v_pool * lit) * (lit * mix(0.17 + 0.83 * inc, planes, 0.62) + (1.0 - lit) * soft * 0.075 * sh) / PI;
-		// the rim toward the sun (the web's terrain look rim 0.3, 35 % white; r17: 0.12, 15 %, the web's paled the ground):
-		// ground seen at a grazing angle brightens toward the light
-		float ndv = clamp(dot(N, V), 0.0, 1.0);
-		float fres = (1.0 - ndv) * (1.0 - ndv); fres *= fres;
-		float back = 0.4 + 0.6 * clamp(dot(-V, L), 0.0, 1.0);
-		SPECULAR_LIGHT += LIGHT_COLOR * mix(ALBEDO, vec3(1.0), 0.15) * (1.7 * 0.12 * fres * clamp(ndl * 0.6 + 0.55, 0.0, 1.0) * back * sh * mv_light.z) / PI;
-		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz);
-		// lawn out of the sun (r18): the open sky's blue on the blades and a slow value drift, so a verge in a wall's
-		// shadow reads as cool shaded grass rather than a flat green (its albedo has no blue for the sky fill to tint)
-		float shade = (1.0 - lit) * v_lawn;
-		float drift = shade > 0.0 ? texture(look_noise, v_wp.xz * 0.09 + 0.17).g : 0.5;
-		// rock out of the sun still turns: the faces on the sun's side take more of the bright air, the ones away less. Dark
-		// stone is lifted more than pale: a gorge stays cool and clear, and a shadow on chalk is no pane of glass
-		float turn = dot(nw.xz, normalize(mv_sun_dir.xz + 1e-4)) * (1.0 - lit) * v_rock.x;
-		// (red sandstone and the painted beds keep more of their colour there than grey stone does of its own)
-		float vivid = smoothstep(0.35, 0.8, 1.0 - min(ALBEDO.r, min(ALBEDO.g, ALBEDO.b)) / max(max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b)), 0.02));
-		DIFFUSE_LIGHT += mv_ambient_at(nw, lit, 1.0, v_wp, INV_VIEW_MATRIX[3].xyz) * (1.0 - shade * (0.12 - (drift - 0.5) * 0.3))
-			* mix(vec3(1.0), mix(vec3(4.0, 4.0, 4.1), vec3(1.66, 1.66, 1.78), smoothstep(0.05, 0.42, mv_lum(ALBEDO))), (1.0 - lit) * v_rock.x) * (1.0 + 0.45 * turn) * v_rock.y / PI
-			* mix(vec3(1.0), dot(ALBEDO, vec3(0.3, 0.5, 0.2)) * vec3(0.92, 0.975, 1.12) / max(ALBEDO, vec3(0.03)), (1.0 - lit) * mix(0.2 * (1.0 - min(v_lawn, 1.0)), mix(0.52, 0.26, vivid), v_rock.x));
-		SPECULAR_LIGHT += mv_hemi_sky * vec3(0.44, 0.81, 0.68) * (0.026 + 0.046 * drift) * shade / PI;
-		// (and on rock and bare ground, the darker the more: black cinder in the shade is no hole in the picture)
-		SPECULAR_LIGHT += mv_hemi_sky * vec3(1.0, 0.82, 0.95) * mix(0.13, 0.03, smoothstep(0.02, 0.2, mv_lum(ALBEDO))) * (1.0 - lit) * (1.0 - min(v_lawn, 1.0)) * mix(1.0, v_rock.y, v_rock.x) / PI;
+		vec3 glow;
+		DIFFUSE_LIGHT += ground_light(N, LIGHT, VIEW, LIGHT_COLOR, ATTENUATION, ALBEDO, v_wp, INV_VIEW_MATRIX, v_face, v_wall, v_rock, v_lawn, v_pool, v_round, glow);
+		SPECULAR_LIGHT += glow;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		mv_composite_key(mv_key_layer, DIFFUSE_LIGHT, SPECULAR_LIGHT);
 #endif
 	} else {
-		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(ndl * 0.75 + 0.25, 0.0, 1.0) / PI;
+		vec3 e = LIGHT_COLOR * ATTENUATION * clamp(dot(N, LIGHT) * 0.75 + 0.25, 0.0, 1.0) / PI;
 		DIFFUSE_LIGHT += e * mv_roll_k(e * ALBEDO, 0.9, 1.6);
 	}
 }
+#endif

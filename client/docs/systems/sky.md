@@ -91,7 +91,7 @@ the clouds; both turn it into colour at full resolution (`cloud_look.gdshaderinc
   and in creases. The foot sees the bright skyline instead, and a low sun glows in under the edge that is turned to it.
   Against the light, thin edges shine.
 - **Over time** (`cloud_keep.gdshader`; off in Compatibility). A frame sends rays through one pixel of
-  each 2 × 2 block and takes the other three from the last picture, from where that piece of cloud stood in it: the
+  each 3 × 3 block and takes the other eight from the last picture, from where that piece of cloud stood in it: the
   distance is known, so the camera's way and the wind can be undone. The faster it moves on the screen, the closer the
   carried pixel must keep to the rays round it. Cloud within some 200 m changes with every metre flown: there the gaps are
   filled from this frame's rays alone. What comes into view, and all of it after a cut or a jump of the clock, is traced at
@@ -115,8 +115,8 @@ hang from its thick cores as grey curtains, down to the land where a front reall
 
 ### Cost
 
-The march is the one dear part. Its picture has half the view's width and height, and a frame sends rays through a quarter of
-that: one ray for sixteen pixels of the screen. Everything is traced at once only after a cut or a jump of the clock, and in
+The march is the one dear part. Its picture has half the view's width and height, and a frame sends rays through a ninth of
+that: one ray for thirty-six pixels of the screen (blocks of 2 × 2 cost 0.5-0.9 ms more and look the same, also on the move). Everything is traced at once only after a cut or a jump of the clock, and in
 Compatibility, which has no second picture to take from. An open sky is a few long steps; dearest is a view along the
 underside of a grey deck. The dome and the veil read finished pictures, the giants' panorama draws one strip of 96 a frame.
 `tools/perf/run.sh` compares two states of a view in pairs of frames.

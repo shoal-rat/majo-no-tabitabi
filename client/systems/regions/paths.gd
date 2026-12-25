@@ -1,8 +1,8 @@
 extends RefCounted
 ## What stands along the footpaths (data/map/trails.json, systems/world/trails.gd): a finger post where paths part, stone
-## steps where they climb. Built once on a worker thread by regions.gd, by the same calls as a place. All posts are one
-## draw, all boards another; the steps are sown in cells and drawn near her only. The words on the boards are a few
-## labels that move to the posts she is close to.
+## steps where they climb. Built once on a worker thread by regions.gd, by the same calls as a place. The posts of one square
+## of the country are one draw, their boards another; the steps are sown in cells and drawn near her only. The words on the
+## boards are a few labels that move to the posts she is close to.
 ##
 ##   nearest_post(x, z) -> int, posts: [{x, z, boards: [[place, yaw, paces], …]}]   a place is a region, a site or lm.<landmark>
 
@@ -12,6 +12,7 @@ const U := Vector3.UP
 const STEEP := 0.42             # rise over run from which a path has steps
 const RISE := 0.19              # m from step to step
 const CELL := 80.0
+const SQUARE := 320.0           # m: the posts within one are one draw
 const SEEN := 115.0             # m steps are drawn
 const READ := 26.0              # m from which a board has its words
 const TOP := 2.16               # m: the highest board, the next ones lower by GAP
@@ -53,17 +54,21 @@ func build(_near: bool) -> void:
 func _posts() -> void:
 	if posts.is_empty():
 		return
-	var poles := PackedFloat32Array()
-	var boards := PackedFloat32Array()
+	var poles := {}
+	var boards := {}
 	_heights.resize(posts.size())
 	for i in posts.size():
 		var p: Dictionary = posts[i]
 		var y: float = W.height_at(p.x, p.z)
 		_heights[i] = y
 		var lean := Basis(Vector3(sin(i * 2.1), 0, cos(i * 2.1)).normalized(), 0.02 + 0.03 * fposmod(i * 0.618, 1.0))
-		poles.append_array(sys.Place.row_of(Transform3D(lean * Basis(U, _free_side(p.boards)), Vector3(p.x, y, p.z))))
+		var key := Vector2i(floori(p.x / SQUARE), floori(p.z / SQUARE))
+		if not poles.has(key):
+			poles[key] = PackedFloat32Array()
+			boards[key] = PackedFloat32Array()
+		poles[key].append_array(sys.Place.row_of(Transform3D(lean * Basis(U, _free_side(p.boards)), Vector3(p.x, y, p.z))))
 		for j in p.boards.size():
-			boards.append_array(sys.Place.row_of(_board(i, j)))
+			boards[key].append_array(sys.Place.row_of(_board(i, j)))
 	var k = Kit.new()
 	k.rng.seed = 4
 	k.limb(-U * 0.5, Vector3(0.01, 1.2, 0.01), Vector3(0.0, 2.42, 0.0), 0.085, 0.066, 8, Forms.OAK.lightened(0.10))
@@ -74,7 +79,7 @@ func _posts() -> void:
 	k.beam(U * 2.28, Vector3(0.0, 2.30, 0.34), 0.030, Forms.IRON)
 	k.beam(Vector3(0, 2.10, 0.0), Vector3(0.0, 2.28, 0.22), 0.020, Forms.IRON)
 	k.lamp(Vector3(0.0, 2.06, 0.34), 0.62)
-	_many("posts", k.build(), poles, 0.0, true)
+	var post: ArrayMesh = k.build()
 	k = Kit.new()
 	var wood: Color = Forms.PALE_WOOD.lightened(0.10)
 	k.block(Vector3(0, 0, 0.62), Vector3(0.045, 0.235, 1.10), wood, Basis(), Forms.WOOD)
@@ -82,7 +87,10 @@ func _posts() -> void:
 	for z in [0.09, 0.16]:
 		k.bead(Vector3(0.030, 0.0, z), 0.012, 0.012, Forms.IRON, 4)
 		k.bead(Vector3(-0.030, 0.0, z), 0.012, 0.012, Forms.IRON, 4)
-	_many("boards", k.build(), boards, 0.0, true)
+	var board: ArrayMesh = k.build()
+	for key: Vector2i in poles:
+		_many("posts %d %d" % [key.x, key.y], post, poles[key], 0.0, true)
+		_many("boards %d %d" % [key.x, key.y], board, boards[key], 0.0, true)
 
 
 ## The way that is farthest from what the boards point at: there hangs the lantern, and hides none of them.

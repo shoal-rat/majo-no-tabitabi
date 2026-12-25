@@ -365,6 +365,7 @@ func _kind(proto: String, far: float) -> Kind:
 		t.mm.use_colors = true
 		t.mm.use_custom_data = true
 		t.mm.mesh = TreeKit.mesh(species, name)
+		m.set_shader_parameter("ball", TreeKit.ball(t.mm.mesh))
 		t.view = MultiMeshInstance3D.new()
 		t.view.name = "Grove_%s_%s" % [id.replace("@", "_"), name]
 		t.view.multimesh = t.mm
