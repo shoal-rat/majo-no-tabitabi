@@ -16,6 +16,7 @@ const X = preload("res://systems/story/client/ep2_lib.gd")
 const Lesson = preload("res://systems/story/client/ep2_lesson.gd")
 const Search = preload("res://systems/story/client/ep2_search.gd")
 const Hearth = preload("res://systems/fx/hearth.gd")
+const Keepsakes = preload("res://systems/story/kit/keepsakes.gd")
 
 ## the gorge's road: A (east mouth) → B (west end); u along it, n across it (+n = north-west side)
 const GA := Vector2(-1060.0, -225.0)
@@ -352,14 +353,11 @@ func _build_camp(n: Node3D) -> void:
 	_bedroll.position = b
 	_bedroll.rotation.y = 0.55
 	n.add_child(_bedroll)
-	X.box(Vector3(0.82, 0.09, 1.85), "cloth", Vector3(0, 0.045, 0), _bedroll)
-	X.cyl(0.17, 0.17, 0.82, 8, "cloth_b", Vector3(0, 0.17, -0.82), _bedroll).rotation.z = PI / 2
-	var hat := Node3D.new()
-	hat.position = Vector3(0.05, 0.1, 0.45)
-	_bedroll.add_child(hat)
-	X.cyl(0.36, 0.36, 0.02, 14, "soot", Vector3(0, 0.01, 0), hat)
-	X.cyl(0.0, 0.17, 0.42, 10, "soot", Vector3(0, 0.22, 0), hat).rotation.x = -0.25
-	X.box(Vector3(0.42, 0.34, 0.26), "darkwood", Vector3(-0.75, 0.17, -0.5), _bedroll)
+	Keepsakes.stand(_bedroll, Keepsakes.bedroll(), "roll")
+	Keepsakes.stand(_bedroll, Keepsakes.hat(), "hat").position = Vector3(0.05, 0.115, 0.42)
+	var bag := Keepsakes.stand(_bedroll, Keepsakes.bag(), "bag")
+	bag.position = Vector3(-0.72, 0, -0.5)
+	bag.rotation.y = 0.35
 	_bedroll.visible = false
 
 

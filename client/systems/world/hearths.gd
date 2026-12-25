@@ -66,6 +66,8 @@ const Contacts := preload("res://systems/world/room_contacts.gd")
 const Dressing := preload("res://systems/world/room_dress.gd")
 const Pools := preload("res://systems/world/room_light.gd")
 const Page := preload("res://systems/world/illuminated_page.gd")
+const Bed := preload("res://systems/world/bed.gd")
+const BEDS := [[Vector3(-6.12, 0, 1.5)], [Vector3(-6.07, 0, 1.5)], [Vector3(4.4, 0, -7.0), Vector3(-4.6, 0, -7.3)]]
 const BOOKS := [Vector3(0.1, 0.96, -3.34), Vector3(0, 0.8, 0.6), Vector3(4.5, 1.39, 4.25)]
 
 
@@ -120,6 +122,8 @@ static func _furnish(parent: Node3D, m: Material) -> void:
 		var book := _add(parent, "Folio%d" % i, atlas if i < 2 else ledger, m, at + BOOKS[plan], 25)
 		if i < 2:
 			_entry(book)
+		for spot: Vector3 in BEDS[plan]:
+			_add(parent, "Bed%d" % i, Bed.model(Bed.HOME if i < 2 else Bed.INN), m, at + spot, 36).material_overlay = Bed.ink()
 
 
 func setup(parent: Node3D, material: Material = null) -> void:

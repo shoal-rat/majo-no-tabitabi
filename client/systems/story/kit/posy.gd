@@ -73,7 +73,7 @@ func poppy(c: Vector3, axis: Vector3, r: float, seed: float, open := 1.0, tones 
 		var go := f * radial(k * PI + (0.0 if outer else PI * 0.5) + 0.12 * sin(seed + k))
 		var size := r * (1.06 if outer else 0.96)
 		petal(c + axis * (0.0 if outer else r * 0.05), go, axis, size, size * 0.86, lerpf(1.25, 0.72, open), lerpf(1.0, 0.02 if outer else 0.22, open),
-			tones, seed + k * 1.7, 0.30, 0.10, 4 if _plain else 6, 2 if _plain else 4, 0.72)
+			tones, seed + k * 1.7, 0.30, 0.10, 4 if _plain else 5, 2 if _plain else 3, 0.72)
 	# the seed box with its rayed lid, and the ring of dark anthers round it
 	turn(c + axis * r * 0.03, PackedVector2Array([Vector2(0.10, 0.0) * r, Vector2(0.17, 0.16) * r, Vector2(0.19, 0.27) * r, Vector2(0.05, 0.33) * r,
 		Vector2(0.001, 0.32) * r]), [Color("4c6b34"), Color("7f9a4c"), Color("a9b964"), Color("4a3448"), Color("4a3448")], 7, f)
@@ -93,9 +93,9 @@ func cornflower(c: Vector3, axis: Vector3, r: float, seed: float, open := 1.0) -
 		var go := f * radial(TAU * k / 9.0 + 0.10 * sin(k * 5.1 + seed))
 		var rise := lerpf(1.2, 0.62 + 0.12 * (k % 2), open)
 		_floret(c + go * r * 0.08, go, axis, r * (0.98 + 0.10 * sin(k * 2.7 + seed)), rise, seed + k)
-	for k in 5 if _plain else 11:
+	for k in 5 if _plain else 9:
 		var d := f * radial(2.4 * k)
-		var k1 := sqrt((k + 0.5) / 11.0)
+		var k1 := sqrt((k + 0.5) / 9.0)
 		var foot := c + d * r * 0.10 * k1
 		var tip := c + (d * 0.36 * k1 + axis * (0.52 - 0.16 * k1)) * r
 		var x := d.cross(axis) * r * 0.045
@@ -152,9 +152,9 @@ func buttercup(c: Vector3, axis: Vector3, r: float, seed: float) -> void:
 func bud(c: Vector3, axis: Vector3, r: float, tint: Color) -> void:
 	var f := axis_basis(axis)
 	turn(c, PackedVector2Array([Vector2(0.16, -1.0) * r, Vector2(0.60, -0.62) * r, Vector2(0.72, -0.05) * r, Vector2(0.52, 0.46) * r]),
-		[Color("4f7a34"), Color("6d9240"), Color("88a850"), Color("5a7d3a")], 7, f)
+		[Color("4f7a34"), Color("6d9240"), Color("88a850"), Color("5a7d3a")], 5, f)
 	turn(c, PackedVector2Array([Vector2(0.48, 0.34) * r, Vector2(0.44, 0.72) * r, Vector2(0.20, 1.02) * r, Vector2(0.001, 1.06) * r]),
-		[tint.darkened(0.45), tint, tint.lightened(0.14), tint.lightened(0.1)], 7, f)
+		[tint.darkened(0.45), tint, tint.lightened(0.14), tint.lightened(0.1)], 5, f)
 
 
 ## A long leaf folded along its middle: from c along d, falling over by `droop`.
@@ -217,7 +217,7 @@ func _bouquet() -> ArrayMesh:
 func _heads(mid: Vector3, r: float) -> void:
 	turn(mid, PackedVector2Array([Vector2(0.62, -0.50) * r, Vector2(0.66, 0.10) * r, Vector2(0.46, 0.48) * r, Vector2(0.001, 0.66) * r]), HOLLOW, 8)
 	var first := _p.size()
-	for i in 26:                                                                    # leaves: a bed under the heads, a ruff over the hem
+	for i in 22:                                                                    # leaves: a bed under the heads, a ruff over the hem
 		var low := i % 2 == 0
 		var a := 2.39996 * i + 0.5
 		var d := Basis(U, a) * Basis(R, deg_to_rad(97.0 if low else 18.0 + 2.6 * i)) * U
@@ -229,7 +229,7 @@ func _heads(mid: Vector3, r: float) -> void:
 		var d := Basis(U, deg_to_rad(h[1])) * Basis(R, deg_to_rad(h[2])) * U
 		var over := 1.0 + 0.05 * sin(i * 2.9) + (0.05 if h[0] == "B" else 0.0)
 		var axis := (d + Vector3(sin(i * 4.1), 0.35, cos(i * 5.3)) * 0.22).normalized()
-		_plain = absf(h[1]) > 105.0                                                 # these look at her who carries it
+		_plain = absf(h[1]) > 105.0 or absf(h[1]) > 60.0 and h[2] > 70               # these look at her who carries it, or down
 		head(h[0], mid + d * r * over, axis, i + 0.37, 1.0 + 0.10 * sin(i * 1.7))
 		if h[0] == "B":
 			cord(PackedVector3Array([mid + d * r * 0.7, mid + d * r * over]), 0.0014, STALK, BASE, 3)
@@ -250,8 +250,8 @@ func _heads(mid: Vector3, r: float) -> void:
 ## edges crossed over each other in front, small white flowers sewn all along the hem.
 func _shawl() -> void:
 	var first := _p.size()
-	var wide := 52
-	var high := 8
+	var wide := 48
+	var high := 7
 	var rows := []
 	var cols := []
 	for j in high:
@@ -276,7 +276,10 @@ func _shawl() -> void:
 	sheet(rows, cols)
 	shade(first, func(p: Vector3): return smoothstep(-0.20, -0.04, p.y))
 	var hem: PackedVector3Array = rows[high - 1]
-	cord(hem, 0.0017, SHAWL[2].lightened(0.4), BASE, 3)
+	var line := PackedVector3Array()
+	for i in range(0, wide + 1, 2):
+		line.append(hem[i])
+	cord(line, 0.0017, SHAWL[2].lightened(0.4), BASE, 3)
 	for i in range(1, wide, 2):                                  # a thumb under the hem, on the side one sees
 		var up: Vector3 = (hem[i] - rows[high - 2][i]).normalized()
 		var along: Vector3 = (hem[i + 1] - hem[i - 1]).normalized()

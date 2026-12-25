@@ -25,6 +25,7 @@ const Vapor := preload("res://systems/story/client/hearth_vapor.gdshader")
 const Craft := preload("res://systems/story/client/clearing_craft.gd")
 const Tricks := preload("res://systems/story/client/clearing_magic.gd")
 const Hearth := preload("res://systems/fx/hearth.gd")   # the story fires (fx flame cards, smoke, embers, light)
+const Keepsakes := preload("res://systems/story/kit/keepsakes.gd")
 const STEPS := ["storm", "c_e1_clap", "c_e1_breakdown", "honest", "c_e1_hearth", "c_e1_cook", "c_e1_kettle", "c_e1_stove",
 	"c_e1_weeds", "c_e1_spring", "c_e1_springThaw", "c_e1_summer", "c_e1_summerIce",
 	"c_e1_autumn", "c_e1_autumnSteam", "c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4", "c_e1_theory5",
@@ -188,10 +189,7 @@ func mat(id: String) -> Material:
 			m = s
 		"ash": m = Look.toon(Color("4b4542"), {"surface": "stone"})
 		"snow": m = Look.toon(Color("f3f6fa"), {"surface": "plaster"})
-		"hat": m = Look.toon(Color("2f2b3d"), {"surface": "cloth"})
-		"purse": m = Look.toon(Color("8d5a3a"), {"surface": "cloth"})
 		"blossom": m = Look.toon(Color("f2c4d0"), {"surface": "petal"})
-		"bread": m = Look.toon(Color("d39a55"), {"surface": "cloth"})
 		"soil": m = Look.toon(Color("4b3526"), {"surface": "stone"})
 		_:
 			m = PR.mat(id)
@@ -238,19 +236,6 @@ func _sphere(r: float) -> Mesh:
 		m.height = r * 2.0
 		m.radial_segments = 10
 		m.rings = 6
-		_mesh_cache[k] = m
-	return _mesh_cache[k]
-
-
-func _cone(r: float, h: float) -> Mesh:
-	var k := "k%.3f_%.3f" % [r, h]
-	if not _mesh_cache.has(k):
-		var m := CylinderMesh.new()
-		m.top_radius = 0.0
-		m.bottom_radius = r
-		m.height = h
-		m.radial_segments = 8
-		m.rings = 1
 		_mesh_cache[k] = m
 	return _mesh_cache[k]
 
@@ -1347,34 +1332,22 @@ func fran_mount() -> void:
 # ---- ep1-08: the newspaper, the mirror, the purse, the spare hat ---------------------------------------------------------------
 
 func _build_home() -> void:
-	paper = Node3D.new()
-	_box(paper, Vector3(0.46, 0.32, 0.01), "paper", Vector3.ZERO)
-	for i in 4:
-		_box(paper, Vector3(0.18, 0.01, 0.012), "char", Vector3(-0.1, 0.1 - i * 0.05, 0.0))
-	add_child(paper)
+	paper = Keepsakes.stand(self, Keepsakes.newspaper(), "paper")
 	paper.visible = false
-	spare_hat = Node3D.new()
-	add_child(spare_hat)
+	spare_hat = Keepsakes.stand(self, Keepsakes.hat(), "spare_hat")
 	spare_hat.visible = false
-	_mi(spare_hat, _cone(0.15, 0.42), "hat", Vector3(0, 0.22, 0))
-	_cyl(spare_hat, 0.33, 0.33, 0.012, "hat", Vector3(0, 0.01, 0), 16)
 	mirror = Node3D.new()
 	add_child(mirror)
 	var m := _at("c_e1_mirror")
 	mirror.position = m
 	mirror.rotation.y = S.layer.face("c_e1_mirror") if S and S.layer else 0.0
-	_box(mirror, Vector3(0.74, 1.74, 0.07), "dark", Vector3(0, 0.95, 0))
+	Keepsakes.stand(mirror, Keepsakes.mirror(), "frame")
 	var g := _box(mirror, Vector3(0.6, 1.58, 0.01), "paper", Vector3(0, 0.95, 0.04))
 	g.material_override = mat("mirror")
-	for x in [-0.3, 0.3]:
-		_box(mirror, Vector3(0.06, 0.1, 0.4), "dark", Vector3(x, 0.05, -0.12))
 	mirror.visible = false
-	purse = Node3D.new()
-	add_child(purse)
+	purse = Keepsakes.stand(self, Keepsakes.purse(), "purse")
 	var sill = PR.at("sill")
 	purse.position = (sill as Vector3) + Vector3(0.35, 0.04, 0.0) if sill is Vector3 else _at("c_e1_window", 1.1)
-	_box(purse, Vector3(0.14, 0.08, 0.05), "purse", Vector3.ZERO)
-	_ball(purse, 0.012, "yellow", Vector3(0, 0.045, 0.026))
 	purse.visible = false
 
 
@@ -1450,11 +1423,7 @@ func _build_road() -> void:
 	add_child(bread_set)
 	bread_set.position = _at("c_e1_bakerCrate")
 	bread_set.rotation.y = S.layer.face("c_e1_bakerCrate") if S and S.layer else 0.0
-	_box(bread_set, Vector3(0.56, 0.44, 0.42), "wood", Vector3(0, 0.22, 0))
-	_box(bread_set, Vector3(0.58, 0.04, 0.44), "dark", Vector3(0, 0.3, 0))
-	_box(bread_set, Vector3(0.22, 0.24, 0.14), "paper", Vector3(0.04, 0.56, 0))
-	for k in 3:
-		_ball(bread_set, 0.055, "bread", Vector3(-0.02 + k * 0.05, 0.69, -0.01 + (k % 2) * 0.03), Vector3(1.0, 0.8, 1.0))
+	Keepsakes.stand(bread_set, Keepsakes.bakery(), "crate")
 	for i in 3:
 		var st := _mi(bread_set, _sphere(0.04), "steam", Vector3(0.04, 0.72, 0))
 		bread_steam.append({"node": st, "ph": i / 3.0})
@@ -1464,18 +1433,10 @@ func _build_road() -> void:
 	bed_set.position = _at("c_e1_flowerBed")
 	bed_set.rotation.y = S.layer.face("c_e1_flowerBed") if S and S.layer else 0.0
 	# a plank box of earth beside him, seven flowers in a row
-	_box(bed_set, Vector3(1.9, 0.26, 0.56), "wood", Vector3(0, 0.13, 0))
-	_box(bed_set, Vector3(1.8, 0.04, 0.46), "soil", Vector3(0, 0.25, 0))
-	var cols := ["pink", "yellow", "white", "blossom", "pink", "yellow", "white"]
+	Keepsakes.stand(bed_set, Keepsakes.row_box(), "box")
 	for i in BED_N:
-		var pv := Node3D.new()
-		bed_set.add_child(pv)
-		pv.position = Vector3(-0.78 + i * 0.26, 0.26, (i % 2) * 0.1 - 0.05)
-		_cyl(pv, 0.01, 0.013, 0.44, "green2", Vector3(0, 0.22, 0), 6)
-		_ball(pv, 0.075, cols[i], Vector3(0, 0.46, 0), Vector3(1.0, 0.55, 1.0))
-		_ball(pv, 0.03, "dark" if cols[i] == "yellow" else "yellow", Vector3(0, 0.49, 0))
-		var leaf := _mi(pv, _cone(0.045, 0.15), "leafdark", Vector3(0.035, 0.12, 0))
-		leaf.rotation.z = -0.8
+		var pv := Keepsakes.stand(bed_set, Keepsakes.row_flower(i), "flower%d" % i)
+		pv.position = Vector3(-0.78 + i * 0.26, 0.24, (i % 2) * 0.1 - 0.05)
 		bed_stems.append(pv)
 	bed_set.visible = false
 
