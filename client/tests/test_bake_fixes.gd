@@ -51,6 +51,8 @@ const LANDMARKS := {
 func _landmarks() -> void:
 	var through: Array = []
 	for name: String in LANDMARKS:
+		if name == "the stack on the sea pier" and t.root.get_node("G").quality.get("name") == "low":
+			continue                                          # countryside.gd does not build it there
 		var a: Vector3 = LANDMARKS[name][0]
 		var b: Vector3 = LANDMARKS[name][1]
 		W.reach(b)

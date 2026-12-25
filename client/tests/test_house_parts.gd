@@ -69,7 +69,11 @@ func run(t) -> void:
 			if layer in Parts.NAMES:
 				tiers[layer] = tiers.get(layer, 0) + 1
 				t.ok(n.visibility_range_end > 0.0 and n.material_override != null, "%s %s leaves with distance" % [key, n.name])
-		t.ok(tiers.has("Lived") and tiers.has("Shade") and (tiers.has("Fine") or FARMS.has(key)), "%s is lived in %s" % [key, tiers])
+		var fitted := true                                     # and nothing the tier leaves out hangs there unseen
+		for layer in [Parts.LIFE, Parts.FINE, Parts.SHADE]:
+			var hung: bool = tiers.has(Parts.NAMES[layer])
+			fitted = fitted and (hung == (parts._reach[layer] > 0.0) or (layer == Parts.FINE and FARMS.has(key)))
+		t.ok(fitted, "%s is lived in %s" % [key, tiers])
 		var body = local.get_node_or_null("HouseThings")
 		t.ok(body and not body.get_meta("climb", true), key + ": her hands do not climb crates")
 		if body == null:
@@ -256,7 +260,7 @@ func _budget(t, w, p, name: String, from: Vector3, to: Vector3) -> void:
 			tris += some
 			by[Parts.NAMES[layer]] = by.get(Parts.NAMES[layer], 0) + some
 	eye.free()
-	t.ok(draws > 10 and draws <= 60 and tris <= 250000, "%s adds %d draws, %d triangles %s" % [name, draws, tris, by])
+	t.ok(draws > (10 if w.trim.fronts.parts._reach[Parts.TRIM] > 0.0 else 4) and draws <= 60 and tris <= 250000, "%s adds %d draws, %d triangles %s" % [name, draws, tris, by])
 
 
 ## A square of trim or of roofs is there while the camera is near enough to see it, and no longer; where a square of roofs

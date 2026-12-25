@@ -20,16 +20,17 @@ func _places(t, g) -> void:
 	var grove_count := 0
 	var tree_count := 0
 	var good := true
+	var hull := 30 if world.R.tree < 800.0 else 18        # two belts where the hulls begin nearer
 	for node in world.skyline.cells.values():
 		if not node:
 			continue
 		grove_count += 1
 		tree_count += node.multimesh.instance_count
-		good = good and node.multimesh.mesh.surface_get_array_index_len(0) == 54
+		good = good and node.multimesh.mesh.surface_get_array_index_len(0) == hull * 3
 		good = good and node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		good = good and node.visibility_range_end > world.R.tree
 	print("[skyline] home ", grove_count, " batches, ", tree_count, " crowns")
-	t.ok(good and (grove_count == 0 if phone else grove_count > 0), "18 triangles per outer tree, culled separately")
+	t.ok(good and (grove_count == 0 if phone else grove_count > 0), "%d triangles per outer tree, culled separately" % hull)
 	var instances := 0
 	var vertices := 0
 	for key in world.details.LAYOUT:
