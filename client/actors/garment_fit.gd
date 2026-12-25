@@ -51,14 +51,13 @@ static func _fit_panel(root: Node, label: String) -> void:
 	if shirt:
 		out.add_blend_shape(TUCK)
 	var inner: Array
+	var tights := _tights(src, _bind_like(mi.skin, "J_Bip_C_Hips")) if label == "akari_body" else []
 	for s in src.get_surface_count():
-		var a := src.surface_get_arrays(s)
+		var a: Array = tights[s] if s < tights.size() else src.surface_get_arrays(s)
 		var morphs: Array[Array] = []
 		if shirt:
 			morphs = src.surface_get_blend_shape_arrays(s)
 			morphs.append(_tuck(a, s >= 4))
-		elif label == "akari_body":
-			_saya_lining(a, s)
 		elif label == "traveller_coat":
 			_jacket(a)
 			_swing(a, 12 if s < 2 else 0)
@@ -319,6 +318,137 @@ static func _front(v: PackedVector3Array) -> PackedFloat32Array:
 ## Strap and line have four points a section, the first two sections in mixed order.
 static func _section(i: int) -> int:
 	return i / 4 if i > 7 else int(i in [1, 5, 6, 7])
+
+
+## Who wears the apprentice's short skirt (Saya, the flower girl, children, a rider over the city's streets) wears tights under it: the
+## knit of her stockings goes up over the thighs, and short trousers of the same knit close them above, so nothing is bare from whatever
+## side one looks at her.
+const TIGHTS := 0.985           # m, what lies lower on the body is knit (bind pose)
+const SHORTS := [[0.772, 0.012, 0.010], [0.782, 0.100, 0.066], [0.800, 0.148, 0.094], [0.836, 0.150, 0.098], [0.890, 0.134, 0.092],
+	[0.945, 0.110, 0.078]]      # height, half width, half depth
+
+
+static func _tights(src: ArrayMesh, hips: int) -> Array:
+	var skin := src.surface_get_arrays(0)
+	var knit := src.surface_get_arrays(1)
+	_saya_lining(skin, 0)
+	_saya_lining(knit, 1)
+	var v: PackedVector3Array = skin[Mesh.ARRAY_VERTEX]
+	var bare := PackedInt32Array()
+	var legs := PackedInt32Array()
+	var tris: PackedInt32Array = skin[Mesh.ARRAY_INDEX]
+	for i in range(0, tris.size(), 3):
+		var hidden := maxf(v[tris[i]].y, maxf(v[tris[i + 1]].y, v[tris[i + 2]].y)) < TIGHTS
+		for k in 3:
+			(legs if hidden else bare).append(tris[i + k])
+	var cut := _only(skin, legs)
+	var uv := PackedVector2Array()
+	var thread := _thread(knit)
+	for p in (cut[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+		uv.append(Vector2(p.x + p.z, p.y) * thread)
+	cut[Mesh.ARRAY_TEX_UV] = uv
+	return [_only(skin, bare), _joined(_joined(knit, cut), _shorts(knit, hips, thread))]
+
+
+static func _shorts(knit: Array, hips: int, thread: float) -> Array:
+	const SIDES := 18
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var index := PackedInt32Array()
+	for r in SHORTS.size():
+		var low: Array = SHORTS[maxi(r - 1, 0)]
+		var high: Array = SHORTS[mini(r + 1, SHORTS.size() - 1)]
+		for k in SIDES:
+			var a := TAU * k / SIDES
+			var p := Vector3(sin(a) * SHORTS[r][1], SHORTS[r][0], cos(a) * SHORTS[r][2] - 0.004)
+			v.append(p)
+			var out := Vector3(sin(a) * SHORTS[r][2], 0.0, cos(a) * SHORTS[r][1]).normalized()
+			n.append((out * (high[0] - low[0]) + Vector3.UP * (low[1] - high[1])).normalized())
+			uv.append(Vector2(p.x + p.z, p.y) * thread)
+			if r:
+				var i := r * SIDES + k
+				var j := r * SIDES + (k + 1) % SIDES
+				index.append_array([i, j, i - SIDES, j, j - SIDES, i - SIDES])
+	var first := PackedInt32Array()
+	first.resize(v.size())
+	var out := _only(knit, first)       # the other channels: as at the knit's first point
+	for slot in Mesh.ARRAY_INDEX:
+		if out[slot] == null:
+			continue
+		var one = out[slot].duplicate()
+		while out[slot].size() < one.size() * v.size():
+			out[slot].append_array(one)
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_INDEX] = index
+	var bones: PackedInt32Array = out[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = out[Mesh.ARRAY_WEIGHTS]
+	bones.fill(0)
+	weights.fill(0.0)
+	for i in v.size():
+		bones[i * (bones.size() / v.size())] = hips
+		weights[i * (weights.size() / v.size())] = 1.0
+	out[Mesh.ARRAY_BONES] = bones
+	out[Mesh.ARRAY_WEIGHTS] = weights
+	return out
+
+
+## How far the chart of a cloth goes per metre.
+static func _thread(a: Array) -> float:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var tris: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var long := 0.0
+	var chart := 0.0
+	for i in range(0, tris.size(), 33):
+		long += v[tris[i]].distance_to(v[tris[i + 1]])
+		chart += uv[tris[i]].distance_to(uv[tris[i + 1]])
+	return chart / maxf(long, 0.001)
+
+
+## The triangles `tris` of a surface with the points they use.
+static func _only(a: Array, tris: PackedInt32Array) -> Array:
+	var count: int = a[Mesh.ARRAY_VERTEX].size()
+	var to := PackedInt32Array()
+	to.resize(count)
+	to.fill(-1)
+	var from := PackedInt32Array()
+	var index := PackedInt32Array()
+	for i in tris:
+		if to[i] < 0:
+			to[i] = from.size()
+			from.append(i)
+		index.append(to[i])
+	var out := a.duplicate()
+	for slot in Mesh.ARRAY_INDEX:
+		if a[slot] == null:
+			continue
+		var per: int = a[slot].size() / count
+		out[slot] = a[slot].duplicate()
+		out[slot].clear()
+		for i in from:
+			for k in per:
+				out[slot].append(a[slot][i * per + k])
+	out[Mesh.ARRAY_INDEX] = index
+	return out
+
+
+static func _joined(a: Array, b: Array) -> Array:
+	var out := a.duplicate()
+	var count: int = a[Mesh.ARRAY_VERTEX].size()
+	for slot in Mesh.ARRAY_INDEX:
+		if a[slot] == null or b[slot] == null:
+			out[slot] = null
+			continue
+		out[slot] = a[slot].duplicate()
+		out[slot].append_array(b[slot])
+	var index: PackedInt32Array = a[Mesh.ARRAY_INDEX].duplicate()
+	for i in (b[Mesh.ARRAY_INDEX] as PackedInt32Array):
+		index.append(count + i)
+	out[Mesh.ARRAY_INDEX] = index
+	return out
 
 
 ## The apprentice's dark knit runs all the way to the toes, under a

@@ -111,6 +111,9 @@ static func library_for(asset_id: String, skel: Skeleton3D, clip_defs: Dictionar
 			var stand := lib.get_animation(UPRIGHT[str(src.resource_name)]).duplicate() as Animation
 			stand.length = src.length
 			lib.add_animation(src.resource_name, stand)
+	if not heroine and lib.has_animation(SEAT_FROM):
+		for id: String in SEATS:
+			lib.add_animation(id, _side_by_side(lib.get_animation(SEAT_FROM), SEATS[id]))
 	# 'Name@tag' states: the same tracks as a separate animation
 	for c in tags:
 		var base := anim_name(c.substr(0, c.find("@")))
@@ -283,6 +286,33 @@ static func _walk_tall(a: Animation) -> void:
 				a.track_remove_key(t, a.track_get_key_count(t) - 1)
 			for i in times.size():
 				a.rotation_track_insert_key(t, times[i], (keys[side * 3 + part][i] as Quaternion).normalized())
+
+
+# ---- seats for a short skirt -------------------------------------------------------------------------------------------
+
+## The library sits like a boy: on a chair with the knees a foot apart, on the ground leaning back on both hands with one knee drawn
+## up to the chest. Who wears a short skirt (actor.gd _anim_of) sits with her legs side by side, and in the grass on her heels, with the
+## back and the hands of the seat on a chair. [hips (m; NAN leaves the clip's), thigh, shin and foot: degrees round x in her frame]
+const SEAT_FROM := "Sitting_Idle"
+const SEATS := {"Sit_Close": [NAN, NAN, -87.4, -4.8, 0.0], "Sit_Heels": [0.230, -0.020, -68.0, 88.0, 150.0]}
+const SEATED := {"sit": "Sit_Close", "sit_ground": "Sit_Heels"}
+
+
+static func _side_by_side(from: Animation, seat: Array) -> Animation:
+	var a := from.duplicate(true) as Animation
+	for t in a.get_track_count():
+		if a.track_get_type(t) == Animation.TYPE_POSITION_3D:
+			for i in (a.track_get_key_count(t) if is_finite(seat[0]) else 0):
+				a.track_set_key_value(t, i, Vector3((a.track_get_key_value(t, i) as Vector3).x, seat[0], seat[1]))
+			continue
+		var bone := str(a.track_get_path(t).get_concatenated_subnames())
+		var part := 0 if bone.ends_with("UpperLeg") else (1 if bone.ends_with("LowerLeg") else (2 if bone.ends_with("Foot") else -1))
+		if part < 0 or a.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		while a.track_get_key_count(t):
+			a.track_remove_key(t, a.track_get_key_count(t) - 1)
+		a.rotation_track_insert_key(t, 0.0, Quaternion(Vector3.RIGHT, deg_to_rad(seat[2 + part] - (seat[1 + part] if part else 0.0))))
+	return a
 
 
 # ---- how the head is carried -------------------------------------------------------------------------------------------

@@ -64,7 +64,7 @@ R1 look: Godot shaders in `render/`; the soft look is the default (web F look).
 | feature | web source | round | status | how verified |
 |---|---|---|---|---|
 | Cel toon shading: bands, rim, outlines, per-material `look` knobs and the manifest `mats` | `src/core/mats.js`, `look.md` §1–2, `assets/manifest.json` | R1 | done | `tests/test_look.gd` (toon / cel conversion, world rows) + `look-contact-sheet.jpg` (look PROGRESS) |
-| Character shading: face shading, hair shading, garment cel (faces and models unchanged) | `src/actors/celmat.js`, `face-shading.js`, `hair-shading.js`, `actors-look.md` | R1 | wip | `.tmp/lookfix2/lookfix2-before-after.jpg`; gap: face normals, detail layers not ported |
+| Character shading: face shading, hair shading, garment cel (faces, hair and clothes are the client's own since the overhaul: `docs/systems/atelier.md`) | `src/actors/celmat.js`, `face-shading.js`, `hair-shading.js`, `actors-look.md` | R1 | wip | `.tmp/lookfix2/lookfix2-before-after.jpg`; gap: face normals, detail layers not ported |
 | Surfaces painted not printed (stone, thatch, plaster …) | `src/render/surfaces.js`, `look.md` "Look round — surfaces" | R1 | wip | gap: world texture repeat and offset ignored; no capture named |
 | Sky dome, sun and moon path (noon ≈ 50°, `DAY_ARC`), day–night cycle | `src/world/veil.js`, `src/world/sky.js`, `sky.md` | R1 | done | `tests/test_look.gd`: day clock, sun up at noon, night at midnight; look captures per hour |
 | Volumetric cumulus (330 m billow noise), grey-blue bases, cloud shadows | `src/render/cloudVolume.js`, `cloud-shafts.js` | R1 | done | its own look now: one solid for the view, the land's veil and the shadows (sky.md "Clouds"); `tests/test_sky.gd`, `tests/test_weather.gd` |

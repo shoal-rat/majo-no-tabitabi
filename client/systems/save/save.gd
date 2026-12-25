@@ -295,9 +295,10 @@ func peek():
 	return v
 
 
-## A fresh journey in `state`.
+## A fresh journey in `state`. It knows nothing else than the land as it is: no page about what is new (addenda.gd).
 func reset() -> Dictionary:
 	state = default_state()
+	state.flags["addenda"] = -1
 	_world_trial_lake(false)
 	return state
 

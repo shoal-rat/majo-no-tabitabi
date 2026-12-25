@@ -289,6 +289,8 @@ func _anim_of(state: String) -> String:
 	if c == "":
 		return ""
 	var n := ClipLib.anim_name(c)
+	if asset_id == "char_saya":                                    # in a short skirt
+		n = ClipLib.SEATED.get(state, n)
 	return n if tree and tree.has_animation(n) else ""
 
 
@@ -1585,6 +1587,7 @@ func _process(dt: float) -> void:
 			pose.passenger.advance(self,dt)
 		pose.stand = move_toward(pose.stand, _stand_to(), dt * 4.0)
 		var gs: String = upper_state if upper_state != "" else current
+		pose.gesture = gs
 		var quiet := current == "idle" or (current == "move" and _move_v * _ground_k < 0.1 and not busy)
 		# Turning in place drives the walk blend for the feet. Preserve
 		# the conversation on the upper layer through those little steps.

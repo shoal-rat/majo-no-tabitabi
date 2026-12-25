@@ -116,6 +116,8 @@ static func seated(camera, face: Vector3, front: Vector3, listener: Vector3, sid
 			cost_here += maxf(0.0, 1.0 - absf(edge) / 0.31) * 0.89
 			if edge < 0.0 and depth < span:
 				cost_here += 0.87
+			elif depth < span:   # who stands beside the lens hangs a hand and a sleeve into the corner of the picture
+				cost_here += maxf(0.0, 1.0 - edge / 0.60) * 1.2
 		if cost_here < cost:
 			cost = cost_here
 			best = {eye = eye, aim = aim, fov = fov, side = hand if hand != 0.0 else side, wide = false}
