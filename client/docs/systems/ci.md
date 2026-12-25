@@ -167,7 +167,10 @@ SHA-256 in `SHA256SUMS`. Inside, one folder of the same name:
 arm64 slice natively. Thinning would need a re-sign after `lipo`; not worth it for a candidate.
 
 Export presets (`export_presets.cfg`, committed): `*.json` and `*.bin` are included (the world, data and text are read
-with `FileAccess`), `tests/`, `tools/`, `docs/` and `builds/` are excluded; macOS uses Godot's built-in ad-hoc signing
+with `FileAccess`), `tests/`, `tools/`, `docs/` and `builds/` are excluded, and so are the models nothing in this game asks for:
+the cast and the big sculpts of the engine it grew out of (`assets/web/models/chars/char_…`, `sculpt/akari_*`, …), a hundred
+megabytes of every download. All presets leave out the same files, and `tests/test_smoke.gd` fails when a script or a data file
+names one of them. macOS uses Godot's built-in ad-hoc signing
 and no notarization; Windows is not signed and does not rewrite the exe's resources (that needs rcedit + Wine on
 Linux). Credentials never go in this file; `tests/test_smoke.gd` checks that the credential fields stay empty.
 
