@@ -196,7 +196,7 @@ Their white line fades out between 26 and 66 m from the eye; farther off a ring 
 | mirror (share of the view per axis, every n-th frame) | none | 0.5, 2 | 0.6, 2 | 0.75, 1 |
 | rider's picture (px) | 224 | 384 | 384 | 512 |
 | rings round rocks (taps) | strips at the cliffs' feet | 5 | 6 | 6 |
-| bed seen through the water | by alpha | bent | bent | bent |
+| bed seen through the water | bent (phones and touch browsers: by alpha) | bent | bent | bent |
 
 GL (web, Android) drops the scenery mirror, the ground's foam map and the probe in the rice beds: its texture units are
 spoken for.
