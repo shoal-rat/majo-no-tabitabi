@@ -570,7 +570,11 @@ in the atelier's paint material + one for its ink line (`render/prop_ink.gdshade
   `bookstall.gd` `model()` · `keepsakes.gd`: chapter one's last morning and the camp (`newspaper`, `mirror`, `purse`,
   `bakery`, `row_box`, `row_flower(k)`, `bedroll`, `hat`) · `counter.gd`: the jeweller's `cabinet`, his balance in parts
   (`foot`, `arm`, `pan`: `ep2_hands.gd` swings them), the canteen's `price_board`, the inn's kitchen `hatch` · `shed.gd`:
-  the wind lesson's shed, the `bottle` on its ridge.
+  the wind lesson's shed, the `bottle` on its ridge ·
+  `roof_patch.gd`: the roof of chapter two's accident (`scenes.gd` `_roof`): `open()` boards, battens and a torn rim from the
+  crash until it is mended, `whole(chunk, at)` the tiles before and after, cut out of the same roof four courses further
+  north and painted as they were there (`paint_from` of `render/toon.gdshader`); the bake's own shards are cut away
+  (`data/world_fixes.json` `cuts`).
 
 The stages place them; a model's origin is where the box it replaced had its own, so words, steps and cameras stay.
 
@@ -816,4 +820,3 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
 ## Not yet
 
 - Fran's spar visuals beyond the chalk ring and the stand-in bolts (combat's).
-- The accident roof's own repaired mesh (`structures` in the web): the tiles gather, the roof does not change.

@@ -51,6 +51,7 @@ uniform sampler2D frame_map : filter_linear, repeat_disable;
 // into one vertex-coloured material, so the panes are found by colour (blue over red, at least as blue as green) on
 // upright faces; they take a dark interior and the sky / street they face, by a soft Fresnel
 uniform float glass_k = 0.0;
+uniform vec3 paint_from = vec3(0.0);   // a piece cut out of one place and laid in another keeps the paint of the first: the way back there (m)
 
 varying vec3 v_wp;
 varying float v_det_h;   // the surface pattern's height at the fragment (0.5 flat): shifts the cel band in light()
@@ -214,6 +215,7 @@ bool in_star(vec3 p) { return distance(p.xz, vec2(-2165.0, -516.0)) < 6.6; }
 void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (surf.x == 6.0 && weather_k > 0.0) VERTEX.y += mv_sag(v_wp);
+	v_wp += paint_from;
 	v_low = 0.0;
 	if (surf.x == 3.0 && weather_k > 0.0 && v_wp.x < -1800.0) {
 		v_low = step(v_wp.y, 30.12);

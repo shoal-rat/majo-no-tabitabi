@@ -37,6 +37,11 @@ var course: Node3D
 var hoops: Array = []         # [{frame, torus}]
 var broken: Node3D
 var tiles: Array = []         # [{piece, origin, dest, from_yaw}]
+const RoofPatch := preload("res://systems/story/kit/roof_patch.gd")
+var _hole: MeshInstance3D     # the roof they go through (chapter two): open …
+var _whole: MeshInstance3D    # … or with its tiles on
+var _open := false
+var _look_t := 0.0            # s until the next look for that house
 var _shake_t := 0.0
 var _shake_amp := 0.0
 
@@ -84,7 +89,7 @@ func _ready() -> void:
 	broken = Node3D.new()
 	holder.add_child(broken)
 	for i in 7:
-		var piece := _mesh(broken, _box(Vector3(0.36, 0.075, 0.25)), _lit(Color8(0x9a, 0x55, 0x4f) if i % 2 else Color8(0xb4, 0x75, 0x66)))
+		var piece := RoofPatch.stand(broken, RoofPatch.loose(i), "Tile%d" % i)
 		tiles.append({"piece": piece, "origin": Vector3.ZERO, "dest": Vector3.ZERO, "yaw": float(SCATTERED[i][2])})
 	reset("")
 	G.on("spell:cast", _on_spell)
@@ -97,13 +102,6 @@ static func _flat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = c
-	return m
-
-
-static func _lit(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.94
 	return m
 
 
@@ -206,16 +204,11 @@ func reset(id: String) -> void:
 	if broken == null:
 		return
 	broken.visible = id == "repair"
+	_roof(id == "repair")
 	_remove_mark()
 	course.visible = id == "course"
 	if broken.visible:
-		broken.global_position = S.anchor("repair")
-		for i in tiles.size():
-			var tile: Dictionary = tiles[i]
-			tile.origin = Vector3(SCATTERED[i][0], 0.04, SCATTERED[i][1])
-			tile.dest = Vector3(GATHERED[i][0], 0.04, GATHERED[i][1])
-			tile.piece.position = tile.origin
-			tile.piece.rotation = Vector3(0, tile.yaw, 0)
+		_scatter()
 	if course.visible:
 		# each ring faces along the arc (the tangent: from the ring before to the ring after)
 		for i in hoops.size():
@@ -436,6 +429,37 @@ func repair() -> void:
 	await _repaired
 
 
+## Chapter two's roof is open from the crash until it is mended; before and after its tiles lie on it. The baked house has
+## none there: they are cut out of the rest of its roof as soon as that part of the land is loaded (`tick`).
+func _roof(open: bool) -> void:
+	_open = open
+	var W = G.sys("world")
+	if not _hole:
+		if not (W and W.root):
+			return
+		_hole = RoofPatch.stand(broken.get_parent(), RoofPatch.open(), "RoofHole")
+		_hole.position = S.anchor("repair")
+		_hole.visibility_range_end = 160.0
+	if not _whole:
+		_whole = RoofPatch.whole(W.root.find_child("chunk_1_8", true, false), S.anchor("repair"))
+		if _whole:
+			_whole.visibility_range_end = 500.0
+			broken.get_parent().add_child(_whole)
+	_hole.visible = open or not _whole
+	if _whole:
+		_whole.visible = not open
+
+
+## The tiles that came off lie about the hole.
+func _scatter() -> void:
+	broken.global_position = S.anchor("repair")
+	for i in tiles.size():
+		var tile: Dictionary = tiles[i]
+		tile.origin = Vector3(SCATTERED[i][0], 0.0, SCATTERED[i][1])
+		tile.dest = Vector3(GATHERED[i][0], 0.0, GATHERED[i][1])
+		tile.piece.transform = RoofPatch.lay(tile.origin.x, tile.origin.z, tile.yaw, RoofPatch.BATTEN + 0.017)
+
+
 func _animate_repair(dt: float) -> void:
 	if not repairing:
 		return
@@ -444,11 +468,12 @@ func _animate_repair(dt: float) -> void:
 	for i in tiles.size():
 		var tile: Dictionary = tiles[i]
 		var p: Vector3 = (tile.origin as Vector3).lerp(tile.dest, k)
-		p.y += sin(k * PI) * (0.36 + i * 0.09)
-		tile.piece.position = p
-		tile.piece.rotation = Vector3(0, lerp_angle(float(tile.yaw), 0.0, k), 0)
+		tile.piece.transform = RoofPatch.lay(p.x, p.z, lerp_angle(float(tile.yaw), 0.0, k), RoofPatch.BATTEN + 0.017)
+		tile.piece.position.y += sin(k * PI) * (0.36 + i * 0.09)
 	if k >= 1.0:
 		burst(broken.global_position, Color8(0xb4, 0xe6, 0xec), 0.6)
+		_roof(false)
+		broken.visible = not _whole      # the loose ones are on the roof again
 		repairing = false
 		_repaired.emit()
 
@@ -487,6 +512,9 @@ func _animate_crash(dt: float) -> void:
 	var pos: Vector3 = (c.start as Vector3).lerp(c.end, t)
 	if t >= 1.0 and not c.hit:
 		c.hit = true
+		_roof(true)
+		_scatter()
+		broken.visible = true
 		burst(c.end, Color8(0xf2, 0xda, 0xb3), 0.65)
 		shake(0.22, 0.25)
 		if P:
@@ -536,6 +564,12 @@ func tick(dt: float) -> void:
 		_pull_up(dt)
 	if id == "repair":
 		_animate_repair(dt)
+	_look_t -= dt
+	if not _whole and _look_t <= 0.0:
+		_look_t = 1.0
+		var P = G.sys("player")
+		if P and P.pos.distance_squared_to(S.anchor("repair")) < 320.0 * 320.0:
+			_roof(_open)
 	if _shake_t > 0.0:
 		_shake_t -= dt
 		var cam = G.sys("camera")

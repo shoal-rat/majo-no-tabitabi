@@ -710,6 +710,8 @@
    {"wm": 46, "box": [-2217.07, 59.34, -697.62, -2215.86, 60.25, -694.91], "why": "an oriel's little roof came up through the floor of the balcony above it"}
   ],
   "1_8": [
+   {"wm": 33, "box": [-2175.07, 39.13, -482.33, -2172.67, 40.0, -479.81], "why": "the shards of chapter two's broken roof lay there for good: the story lays its own (systems/story/kit/roof_patch.gd)"},
+   {"wm": 34, "box": [-2175.07, 39.13, -482.33, -2172.67, 40.0, -479.81], "why": "the shards of chapter two's broken roof lay there for good: the story lays its own (systems/story/kit/roof_patch.gd)"},
    {"wm": 46, "box": [-2151.62, 43.34, -505.2, -2148.91, 44.25, -504.0], "why": "an oriel's little roof came up through the floor of the balcony above it"},
    {"wm": 15, "box": [-2168.08, 29.98, -515.51, -2167.12, 30.76, -513.15], "why": "a flower trough stood in the basin of the square's fountain"},
    {"wm": 16, "box": [-2168.0, 30.68, -515.5, -2167.2, 31.12, -513.15], "why": "its flowers"}
