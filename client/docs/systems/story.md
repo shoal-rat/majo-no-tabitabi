@@ -286,11 +286,17 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   sweep, alternate sides and foreground clearance. At each new cut, nearby non-participating actors
   also contribute their actual eye positions. A head immediately behind a portrait steers composition
   to a cleaner bearing if one is free. A crowd cannot suppress the last safe angle.
+  The listener is wholly in the picture or out of it: a shot whose edge runs through her face, or that shows her body
+  with the eyes over its upper edge, costs more than a nearer one or one from higher up (beside somebody on a seat the
+  lens stands back and rises until both heads fit). Whoever hangs in the air on a broom counts with skirts and boots.
+  A shot goes along with the one it films once she is 0.12 m from her mark: down with a landing, and never more than
+  0.3 m behind a rider who still has way on her.
   A non-solid prop can register a marker at face height in
   `dialogue_foreground`. Checked shots hold through consecutive lines. Cuts and the return to play do not
   interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.
   A first-line `insert` ({eye, aim, fov}) can frame a prop. The normal conversation takes over if the lens
   would intersect the world or the player's head. For example, both pinwheel scenes cut to the child's hand.
+  In the canteen the narrator's words show the small table from the side (`X.TABLE_VIEW`).
   A narrator's cut to a stationary object (`object_only`) can exclude the rider layer
   from that camera, for example when reading the plate above the lighthouse knocker at arm's length.
   The world sweep stays active. On the next shot, release, cancellation or skip, the original layer
@@ -639,6 +645,13 @@ Normal saves capture each change, with explicit writes at lap starts, the high-l
 restores this lesson on the first play frame. An older save without counters uses the original
 conversation. The subsequent timed `course` uses a different set of hoops and rules.
 
+The words before the third lesson (`letGo`) fall in the air, right after the second one: `scenes.gd` keeps Saya on her
+broom beside her, facing her, until the talk is over. At dinner and breakfast in the canteen `ep2_lib.gd` `seated(ok,
+seat, play)` sits the heroine on a stool of the stage while the words run and gets her up behind a blink (a route has to
+wait for that before it walks on); Saya's breakfast stool stands opposite hers. On the tray errands `draw_up(ok, who, seat,
+turn)` glides her on her broom to a free place two metres before whoever takes the tray, eye to eye, over a parapet if it
+must be. The roof children gather beside their leader while she is still coming up.
+
 ## Episode three — `S.flowers` (`systems/story/flowers_beats.gd`, web `flowers-beats.js`)
 
 Quest `flowers`, 15 steps (woods, canopy, snag, meadow, girl, crown, stopped, contraband, tour, inn, dawnGate, grey,
@@ -653,7 +666,8 @@ choice back after it (`story_outfit` / `ownOutfit`).
 API: `PLAYED` (the talk / look steps `play()` handles) · `guard_left` · `grey` (0..1, the grey grade) · `fade` (-1
 unset, 0 bright, 1 faded) · `glints` · `tour` · `snag` · `wake` · `reset(id, restore)` · `tick(dt)` · `targets(c)` ·
 `handles(id)` · `await play(step, ok)` · `enter_wood()` · `dress(npc, recolor)` (the cast calls it per spawn) ·
-`bouquet()` (who holds it) · dialogue hooks `pick`, `give`, `snatch`, `wand`, `senior`, `leave`, `return`, `handover`,
+`bouquet()` (who holds it: in the crook of the left arm, the other hand at its paper, standing, walking and on the broom;
+measures in `kit/bunch.gd`; a gesture of the free hand leaves it lying there) · dialogue hooks `pick`, `give`, `snatch`, `wand`, `senior`, `leave`, `return`, `handover`,
 `paperCoin`.
 World and sky hooks it added: `world.set_fade(source, k, how)` / `fade_of(source)` (the baked flower-sea heads and
 stems dulled and drooped, rewritten once per change and on chunk load, never per frame) and `sky.set_custom_grade(grade,

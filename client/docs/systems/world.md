@@ -370,7 +370,9 @@ The baked world is generated, so the client corrects it at load (systems/world);
   landmark trunk retains its two-end fit so the attached details follow it. The panels of fences and field walls follow
   the land under both ends too: the bake pitched them for its own relief, and hung where the client's differs.
 - `grass_clear`: paved boxes the bake's clearings miss (kind `paved`; band −0.2 … 0.8 m): the crown country's gates,
-  the City of Magic's wall line outside the gate, the trial ground's paving, decks and floors by the paths.
+  the City of Magic's wall line outside the gate, the trial ground's paving, decks and floors by the paths, and the stone
+  floors `tools/audit/clip_audit.gd` found blades in (at most twelve boxes within 150 m of each other: the shader takes
+  32 zones round the eye).
 - Rural compounds also stamp packed earth around equipment, thresholds, plinths and equipment tracks with
   `yard_ground.gd` at boot. It rotates each stamp with the landmark, keeps existing paths and paving,
   and reuses the terrain map's green distance channel for ground cover and the terrain material.

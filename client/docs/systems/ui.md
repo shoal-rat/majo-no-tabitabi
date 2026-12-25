@@ -181,6 +181,8 @@ Port of the web's toasts, place banner, foe banner, letterbox, fade, hurt vignet
 - **Banners.** `banner(title, sub, opts)` shows the place card, or the foe banner with `foe: true`. A country she comes to
   for the first time ([the passport](travel_notes.md#passport), event `country:enter`) has its card with the episode over
   the name (`episode`) and its own stamp on a slip of parchment beside it (`country`: its row in `data/gen/episodes.json`).
+  A card asked for while somebody speaks waits for the end of the talk, and one that is up fades as a talk begins: none
+  lies over a face (`{"now": true}` shows it all the same).
 - **Screen effects.** `fade(alpha, dur, color)`, `letterbox(on)`, `hurt(k)`, `saved()`.
 
 ## API
