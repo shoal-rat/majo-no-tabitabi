@@ -18,6 +18,9 @@ const PLAYED := ["girl", "stopped", "contraband", "inn", "dawnGate", "field", "p
 const GREY_TINT := ["grey", "field", "rain"]
 const BOUQUET_STEPS := ["crown", "stopped", "contraband"]
 const FlowerSea = preload("res://systems/look/flower_sea.gd")
+const Posy := preload("res://systems/story/kit/posy.gd")
+const Bloom := preload("res://systems/story/kit/bloom.gd")
+const Bookstall := preload("res://systems/story/kit/bookstall.gd")
 const Bunch = preload("res://systems/story/kit/bunch.gd")
 const Lens = preload("res://systems/camera/conversation.gd")
 const SEA_HEADS := "flowerSea:heads"
@@ -80,18 +83,8 @@ var _branch: Node3D
 var _sway: Node3D
 var _petals: CPUParticles3D
 var _stall: Node3D
-var _vines := {}
-var _bloom: Node3D
 var _mats := {}
 var _sphere: SphereMesh
-var _cyl: CylinderMesh
-var _box: BoxMesh
-
-
-func _notification(what: int) -> void:
-	# Only duplicates of the flower cup ever enter the scene tree.
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(_bloom):
-		_bloom.free()
 
 
 func _init(story) -> void:
@@ -958,13 +951,12 @@ func dress(n, recolor: Callable) -> void:
 		rig.fidgets = false
 		rig.set_expression("surprised", 0.18)
 		recolor.call("^(Face|Body)$", 0xd3dcbf)
-		_build_vines()
-		_vine(rig, "upperChest", "chest", "y", 0.15, 6)
-		_vine(rig, "neck", "neck", "y", 0.065, 2)
+		_vine(rig, "upperChest", "chest")
+		_vine(rig, "neck", "neck")
 		for side in ["L", "R"]:
-			_vine(rig, "arm" + side, "upper", "x", 0.06, 4)
-			_vine(rig, "fore" + side, "arm", "x", 0.048, 4)
-			_vine(rig, "thigh" + side, "thigh", "-y", 0.085, 4)
+			_vine(rig, "arm" + side, "upper")
+			_vine(rig, "fore" + side, "arm")
+			_vine(rig, "thigh" + side, "thigh")
 		# faint spots: cheeks, throat, the backs of the hands
 		for s in [["head", Vector3(0.045, 0.045, 0.075), 0.022], ["head", Vector3(-0.05, 0.03, 0.07), 0.017],
 				["head", Vector3(0.0, 0.11, 0.08), 0.015], ["neck", Vector3(0.02, 0.04, 0.045), 0.018],
@@ -975,12 +967,11 @@ func dress(n, recolor: Callable) -> void:
 			d.scale = Vector3(s[2], s[2] * 0.8, s[2] * 0.35)
 			d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_on_bone(rig, d, s[0], s[1])
-		_on_bone(rig, _bloom.duplicate(), "hips", Vector3(0, -0.05, 0.08))
+		_on_bone(rig, Bloom.stand(null, Bloom.cup(), "bloom"), "hips", Vector3(0, -0.05, 0.08))
 	elif n.id == "brother":
 		n.still = true
-		_build_vines()
-		for b in [["thighL", "thigh", 0.085], ["thighR", "thigh", 0.085], ["kneeL", "shin", 0.06], ["kneeR", "shin", 0.06]]:
-			_vine(rig, b[0], b[1], "-y", b[2], 4)
+		for b in [["thighL", "thigh"], ["thighR", "thigh"], ["kneeL", "shin"], ["kneeR", "shin"]]:
+			_vine(rig, b[0], b[1])
 
 
 func _on_bone(rig, node: Node3D, key: String, pos := Vector3.ZERO) -> bool:
@@ -992,25 +983,8 @@ func _on_bone(rig, node: Node3D, key: String, pos := Vector3.ZERO) -> bool:
 	return true
 
 
-func _vine(rig, bone: String, kind: String, axis: String, r: float, leaves: int) -> void:
-	var o := MeshInstance3D.new()
-	o.mesh = _vines[kind]
-	o.material_override = _mat(0x46683a, "paint")
-	for k in leaves:
-		var u := (float(k) / float(leaves - 1) - 0.5) * 0.3
-		var a := k * 2.1
-		var l := MeshInstance3D.new()
-		l.mesh = _sphere
-		l.material_override = o.material_override
-		l.scale = Vector3(0.032, 0.007, 0.02)
-		var rr := r + 0.01
-		if axis == "x":
-			l.position = Vector3(u, cos(a) * rr, sin(a) * rr)
-		else:
-			l.position = Vector3(cos(a) * rr, -u if axis == "-y" else u, sin(a) * rr)
-		l.rotation = Vector3(a, a * 0.7, 0.4)
-		o.add_child(l)
-	_on_bone(rig, o, bone)
+func _vine(rig, bone: String, limb: String) -> void:
+	_on_bone(rig, Bloom.stand(null, Bloom.shoot(limb), "shoot"), bone)
 
 
 # ---- props ------------------------------------------------------------------------------------------------------------
@@ -1061,13 +1035,6 @@ func _build() -> void:
 	_sphere.height = 2.0
 	_sphere.radial_segments = 10
 	_sphere.rings = 7
-	_cyl = CylinderMesh.new()
-	_cyl.top_radius = 1.0
-	_cyl.bottom_radius = 1.0
-	_cyl.height = 1.0
-	_cyl.radial_segments = 7
-	_cyl.rings = 1
-	_box = BoxMesh.new()
 	_bouquet = _make_bouquet()
 	_bunch = _make_bouquet()
 	_build_branch()
@@ -1077,61 +1044,16 @@ func _build() -> void:
 
 ## Her flowers wrapped in the girl's shawl, knotted at the stems (held against the chest).
 func _make_bouquet() -> Node3D:
-	var g := Node3D.new()
-	g.name = "bouquet"
-	var shawl := CylinderMesh.new()
-	shawl.top_radius = 0.15
-	shawl.bottom_radius = 0.06
-	shawl.height = 0.34
-	shawl.radial_segments = 10
-	shawl.rings = 1
-	_mesh(g, shawl, _mat(0xeae4d0, "cloth"))
-	_mesh(g, _sphere, _mat(0xc85a5e, "cloth"), Vector3(0, -0.16, 0), Vector3(0.07, 0.05, 0.07))
-	var petal := [0xd8303a, 0x4f6fd0, 0xf0c43a]
-	for i in 17:
-		var a := i * 2.39996
-		var r := 0.04 + 0.1 * sqrt(i / 17.0)
-		var x := cos(a) * r
-		var z := sin(a) * r
-		var y := 0.2 + 0.07 * (1.0 - r / 0.14)
-		_mesh(g, _cyl, _mat(0x5d8a3e, "paint"), Vector3(x * 0.8, y - 0.06, z * 0.8), Vector3(0.007, 0.12, 0.007))
-		_mesh(g, _sphere, _mat(petal[i % 3], "paint"), Vector3(x, y, z), Vector3(0.045, 0.028, 0.045))
+	var g := Posy.stand(_root, Posy.bouquet(), "bouquet")
 	g.visible = false
-	_root.add_child(g)
 	return g
 
 
-## The branch that hooks her hat: a bough with four twigs, leaves along both (its base at the node, its tip up +y).
+## The branch that hooks her hat: its base at the node, its tip up +y, 2.8 m long.
 func _build_branch() -> void:
 	_branch = Node3D.new()
 	_branch.name = "snag_branch"
-	_sway = Node3D.new()
-	_branch.add_child(_sway)
-	var wood := _mat(0x5b4532, "wood")
-	var leaf := _mat(0x4f7a3a, "paint")
-	var L := 2.8
-	var bough := CylinderMesh.new()
-	bough.top_radius = 0.018
-	bough.bottom_radius = 0.055
-	bough.height = L
-	bough.radial_segments = 7
-	_mesh(_sway, bough, wood, Vector3(0, L / 2.0, 0))
-	for t in [[0.9, 0.9, 0.7], [1.6, -1.1, 0.55], [2.2, 0.7, 0.45], [2.6, -0.5, 0.3]]:
-		var tw := Node3D.new()
-		tw.position.y = t[0]
-		tw.rotation.z = t[1]
-		_sway.add_child(tw)
-		var twig := CylinderMesh.new()
-		twig.top_radius = 0.008
-		twig.bottom_radius = 0.018
-		twig.height = t[2]
-		twig.radial_segments = 5
-		_mesh(tw, twig, wood, Vector3(0, t[2] / 2.0, 0))
-		for k in 4:
-			var o := _mesh(tw, _sphere, leaf, Vector3(0.05 if k % 2 else -0.05, t[2] * (0.35 + k * 0.18), 0.02), Vector3(0.07, 0.012, 0.045))
-			o.rotation.z = 0.6 if k % 2 else -0.6
-	for k in 6:
-		_mesh(_sway, _sphere, leaf, Vector3(0.06 if k % 2 else -0.06, 1.2 + k * 0.26, 0), Vector3(0.08, 0.012, 0.05))
+	_sway = Bloom.stand(_branch, Bloom.bough(), "bough")
 	_branch.visible = false
 	_root.add_child(_branch)
 
@@ -1244,7 +1166,7 @@ func _place_on(node: Node3D, rig) -> void:
 	_arms[node].tick(rig, get_process_delta_time())
 
 
-## The bookstall (half a year on): a trestle under a striped awning, books in stacks and rows, the paper under a stone.
+## The bookstall (half a year on): systems/story/kit/bookstall.gd, 1.1 m before the place she stops at.
 func _build_stall() -> void:
 	if _stall or G.sys("world") == null:
 		return
@@ -1259,94 +1181,8 @@ func _build_stall() -> void:
 	var z := a.z + cos(f) * 1.1
 	_stall.global_position = Vector3(x, _height(x, z), z)
 	_stall.rotation.y = f
-	var plank := _mat(0x7a5a3c, "wood")
-	var cloth := _mat(0x8a5a7a, "cloth")
-	var cloth2 := _mat(0xefe6d6, "cloth")
-	var paper := _mat(0xf1ead8, "paper")
-	_mesh(_stall, _box, plank, Vector3(0, 0.86, 0), Vector3(2.2, 0.08, 0.85))
-	for lx in [-1.0, 1.0]:
-		for lz in [-0.35, 0.35]:
-			_mesh(_stall, _box, plank, Vector3(lx, 0.43, lz), Vector3(0.07, 0.86, 0.07))
+	Bookstall.stand(_stall, Bookstall.model(), "stall")
 	for px in [-1.12, 1.12]:
 		for pz in [-0.42, 0.42]:
-			_mesh(_stall, _box, plank, Vector3(px, 1.12, pz), Vector3(0.05, 2.25, 0.05))
 			Lens.keep_off(_stall, Vector3(px, 1.28, pz))
-	_mesh(_stall, _box, cloth, Vector3(0, 2.3, 0.08), Vector3(2.5, 0.04, 1.2)).rotation.x = -0.18
-	for i in 5:
-		_mesh(_stall, _box, cloth2 if i % 2 else cloth, Vector3(-1.0 + i * 0.5, 2.31, 0.08), Vector3(0.5, 0.045, 1.21)).rotation.x = -0.18
-	var spines := [0x6a3a2e, 0x2e4a6a, 0x5a6a3a, 0x8a6a3a, 0x4a3a5a, 0x7a2e3a]
-	for i in 9:
-		_mesh(_stall, _box, _mat(spines[i % 6], "cloth"), Vector3(-0.95 + i * 0.075, 1.02 + (i % 2) * 0.025, -0.18),
-			Vector3(0.05 + (i % 3) * 0.012, 0.24 + (i % 2) * 0.05, 0.17))
-	for i in 4:
-		_mesh(_stall, _box, _mat(spines[(i + 2) % 6], "cloth"), Vector3(0.0, 0.925 + i * 0.05, -0.12), Vector3(0.24, 0.05, 0.18)).rotation.y = i * 0.2
-	for i in 6:
-		_mesh(_stall, _box, paper, Vector3(0.62, 0.91 + i * 0.012, 0.12), Vector3(0.42, 0.012, 0.3)).rotation.y = 0.04 if i % 2 else -0.05
-	_mesh(_stall, _sphere, _mat(0x9a9488, "stone"), Vector3(0.62, 0.99, 0.12), Vector3(0.07, 0.045, 0.06))
 	_stall.visible = false
-
-
-## The vines (helix tubes round a limb) and the great red bloom, built once and shared by every dressing.
-func _build_vines() -> void:
-	if not _vines.is_empty():
-		return
-	if not _built:
-		_build()
-	_vines = {"chest": _helix(0.42, 0.15, 2.3, "y", 0.0), "neck": _helix(0.12, 0.065, 1.5, "y", 1.0),
-		"arm": _helix(0.26, 0.048, 2.6, "x", 0.0), "upper": _helix(0.26, 0.06, 2.0, "x", 2.0),
-		"thigh": _helix(0.38, 0.085, 2.4, "-y", 0.0), "shin": _helix(0.36, 0.06, 2.6, "-y", 1.4)}
-	# a cup of petals too big for any flower: outer ring spread wide, inner ring standing up round her waist
-	_bloom = Node3D.new()
-	_bloom.name = "bloom"
-	var red := _mat(0xb3172b, "paint")
-	var deep := _mat(0x7e0f22, "paint")
-	for i in 13:
-		var p := Node3D.new()
-		p.rotation.y = TAU * i / 13.0
-		_bloom.add_child(p)
-		_mesh(p, _sphere, red, Vector3(0, 0.12, 0.6), Vector3(0.3, 0.05, 0.5)).rotation.x = -0.55
-	for i in 9:
-		var p := Node3D.new()
-		p.rotation.y = TAU * (i + 0.5) / 9.0
-		_bloom.add_child(p)
-		_mesh(p, _sphere, deep if i % 2 else red, Vector3(0, 0.26, 0.3), Vector3(0.2, 0.04, 0.34)).rotation.x = -1.1
-	_mesh(_bloom, _sphere, _mat(0x6a7a3a, "paint"), Vector3(0, -0.02, 0), Vector3(0.36, 0.08, 0.36))
-
-
-func _helix(length: float, r: float, turns: float, axis: String, phase: float) -> ArrayMesh:
-	var pts := PackedVector3Array()
-	for i in 29:
-		var k := i / 28.0
-		var a := phase + k * turns * TAU
-		var u := (k - 0.5) * length
-		var c := cos(a) * r
-		var s := sin(a) * r
-		pts.append(Vector3(u, c, s) if axis == "x" else (Vector3(c, -u, s) if axis == "-y" else Vector3(c, u, s)))
-	return _tube(pts, 0.011, 5)
-
-
-## A thin tube along the points (outward faces wound clockwise, Godot's front).
-static func _tube(pts: PackedVector3Array, r: float, sides: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := pts.size()
-	for i in n:
-		var t := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
-		var nx := t.cross(Vector3.UP if absf(t.y) < 0.9 else Vector3.RIGHT).normalized()
-		var ny := t.cross(nx)
-		for j in sides:
-			var a := TAU * j / sides
-			var d := nx * cos(a) + ny * sin(a)
-			st.set_normal(d)
-			st.add_vertex(pts[i] + d * r)
-	for i in n - 1:
-		for j in sides:
-			var a := i * sides + j
-			var b := i * sides + (j + 1) % sides
-			st.add_index(a)
-			st.add_index(a + sides)
-			st.add_index(b)
-			st.add_index(b)
-			st.add_index(a + sides)
-			st.add_index(b + sides)
-	return st.commit()

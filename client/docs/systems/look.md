@@ -327,6 +327,7 @@ Cotswolds (moss and lichen on stone tiles).
 | `render/tex/hair_strands.png` | the strands combed hair is cut from, 1024 × 512, eight locks side by side: r tone, g lines, b gloss, a outline with its points (`node tools/look/gen-hair.mjs sheet`, procedural) |
 | `render/cel_paint.gdshaderinc` | the painted parts of the cel look: grain, the face key mask and edge light, the paint of combed hair, the lock planes of the models' own silver hair |
 | `render/outline.gdshader` | inverted hull (next_pass), 1.35 px at a 900-line viewport, thinner past 4–20 m, ≤ 5.5 mm, gone by `outline_far`; HSL ink from a 64 px copy of the map; per-part weight |
+| `render/prop_ink.gdshader` | the ink line of the story's handmade things (`systems/story/kit/handwork.gd`), their `material_overlay`: the piece again, a line wider and 3.5 mm behind; `CUSTOM0` xyz = which way is out, w 1 a solid piece (only its far side is drawn) or 0 a free edge (petal, page); width and reach as `outline.gdshader` |
 | `systems/look/cel_head.gd` | per rig: the head bone's posed → bind frame on the face / hair / eye meshes (`head_x/y/z`) |
 | `systems/look/char_ao.gd` | per model: the crease shade baked per vertex from the rest pose on the GPU (§Round 19: character render). `even()` evens the baked values along the cloth's edges before they are written, or a wide mesh shows dark squares |
 | `systems/player/broom_mesh.gd` | her birch broom, the web's twig-by-twig mesh (`BroomMesh.mesh()`) |
@@ -810,12 +811,14 @@ Alpha to coverage on MSAA tiers (scissor otherwise), mipmapped.
 Light: the toon bands and rim plus the sun through thin petals and leaves from behind. A soft nod in the world wind.
 Chapter three's moving heads (ep3_flowersea.gd) copy the head material and add their vertex block at the shader's
 `// K5` line; the stalks are pinned back to the stem after it.
-The grey return keeps the story's fade, lean and five-pointed silhouette.
-Dullness from .35 to .75 closes the side flowers. The main flower's two rings
-fold into a star with alternating points and notches, raised tips, fine veins and
-a recessed eye. The original stem-top pivot remains in effect for the story
-shader. The bunch and bed disappear. The segment counts are 10, 6, 5, 5, 5 so
-the same 105 triangles per clump serve both states. Living petals get a small
+The grey return keeps the story's fade and lean; its heads are spent flowers.
+Dullness from .35 to .75 closes the side flowers. The main flower's petals fall
+over a raised shoulder and hang, sagging to the ground's side, five to a head:
+worn, dry at the edge, each its own length and grey, round a dark heart. Near
+the eye a head is 0.46 of the living one and grows to its full width at 18 m,
+where the field has to close. The original stem-top pivot remains in effect for
+the story shader. The bunch and bed disappear. The segment counts are 10, 6, 5,
+5, 5 so the same 105 triangles per clump serve both states. Living petals get a small
 pleat in the foreground. See the [island art guide](atlas.md).
 Loose petals (the broom's wake in flowers_beats.gd, the wind whirl in ep3_flowersea.gd): `FlowerSea.petals(p)` turns a
 CPUParticles3D into curved 4 cm cards (2.2–5 cm by scale) that tumble about their own axis and flutter, lit like the

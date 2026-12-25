@@ -6,6 +6,8 @@ extends Node
 ## The way is the web's lane (journey-map DEEPWOOD.lane). The wood keeps a traveller on it: more than OFF m off the lane
 ## in these steps, a short fade and she is back on it where she left it, facing on (seconds, never a trip back).
 
+const Bloom := preload("res://systems/story/kit/bloom.gd")
+const Thicket := preload("res://systems/story/kit/thicket.gd")
 const DAY1 := ["canopy", "snag", "c_e3_fork", "c_e3_moss", "c_e3_gust"]
 const OWN1 := ["c_e3_fork", "c_e3_moss", "c_e3_gust"]
 const OFF := 18.0
@@ -165,7 +167,7 @@ func _build1() -> void:
 	d_edge = e[1]
 	var er := Vector3(-d_edge.z, 0, d_edge.x)
 	var eyaw := yaw_x(er)
-	boughs = P.curtain(g1, 7.5, 7.0, 13, 0x4f7a3a, 0x3f6a32)
+	boughs = P.boughs(g1, 7.5, 7.0, 13)
 	boughs.position = _loc(p_edge)
 	boughs.rotation.y = eyaw
 	boughs_body = P.solid(g1, Vector3(7.5, 13.0, 0.6), _loc(p_edge) + Vector3(0, 6.5, 0), Vector3(0, eyaw, 0))
@@ -527,13 +529,12 @@ func _aimed(from: Vector3, d: Vector3, at: Vector3, rng: float) -> bool:
 
 const DAY2 := ["c_e3_prints", "c_e3_vines"]
 const CEIL2 := 7.0
-const VINE_GREEN := 0x4a5a46
 const VINE_DARK := 0x2c2a26
 
 var built2 := false
 var g2: Node3D
 var walls: Array = []           # [{node, vines, meshes, bodies, pos, s, burnt, wait, near_t, back_told}]
-var _m_green: Material
+var _m_live: Material
 var _m_dark: Material
 var _hint_told := false
 
@@ -649,7 +650,7 @@ func _regrow(w: Dictionary, behind: bool) -> void:
 
 
 func _wall_whole(w: Dictionary, on: bool) -> void:
-	var m: Material = _m_green if on else _m_dark
+	var m: Material = _m_live if on else _m_dark
 	for mi in w.meshes:
 		mi.material_override = m
 	if not on:
@@ -664,7 +665,7 @@ func _build2() -> void:
 	built2 = true
 	var Pr = X.props
 	g2 = Pr.group("e3_lane2")
-	_m_green = Pr.mat(VINE_GREEN, "paint")
+	_m_live = Bloom.paint()
 	_m_dark = Pr.mat(VINE_DARK, "paint")
 	# closed bluebells along the prints under the trees
 	for id in ["c_e3_print2", "c_e3_print3", "c_e3_print4", "c_e3_print5"]:
@@ -691,12 +692,16 @@ func _build2() -> void:
 func _vine_wall(w: Dictionary, sag: bool) -> void:
 	var Pr = X.props
 	var node: Node3D = w.node
-	var bark = Pr.mat(0x4e4640, "paint")
 	var half := 3.5
 	for sx in [-half - 0.4, half + 0.4]:
 		var at: Vector3 = node.global_transform * Vector3(sx, 0, 0)
 		var foot := minf(0.0, X.height(at.x, at.z) - at.y) - 0.2      # the lane's shoulders can lie lower than its middle
-		Pr.mesh(node, Pr.cyl, bark, Vector3(sx, (6.0 + foot) * 0.5, 0), Vector3(0.36, 6.0 - foot, 0.36))
+		Pr.mesh(node, Bloom.trunk(), _m_live, Vector3(sx, (6.0 + foot) * 0.5, 0), Vector3(1.0, 6.0 - foot, 1.0))
+		var crown := []
+		for k in 7:                                                                  # leaves close the top of it
+			crown.append(Transform3D(Basis(Vector3.UP, k * 2.4).scaled(Vector3(1.0, 0.95, 1.0) * (1.15 + 0.2 * sin(k * 2.1))),
+				Vector3(sx + cos(k * 2.4) * 0.75 * float(k > 0), 4.75 + 0.32 * (k % 3), sin(k * 2.4) * 0.75 * float(k > 0))))
+		Thicket.clumps(node, "hedge", crown)
 		Pr.solid(node, Vector3(0.5, 6.0 - foot, 0.5), Vector3(sx, (6.0 + foot) * 0.5, 0))      # the trunk stays when the vines burn
 	var vines := Node3D.new()
 	node.add_child(vines)
@@ -704,32 +709,7 @@ func _vine_wall(w: Dictionary, sag: bool) -> void:
 	var gap := 0.0 if sag else 1.5
 	var x0 := -half + gap
 	var span := 2.0 * half - gap
-	# strands across, each a run of short twisted segments with a sag
-	for r in 6:
-		var h0 := 0.35 + r * 0.45
-		var n := 9
-		for j in n:
-			var u0 := x0 + span * j / n
-			var u1 := x0 + span * (j + 1) / n
-			var um := (u0 + u1) * 0.5
-			var t := (um - x0) / span
-			var y := h0 - sin(t * PI) * 0.25
-			if sag:
-				y = maxf(y, 1.9 + r * 0.3) if absf(um) < 1.3 else y
-			var mi = Pr.mesh(vines, Pr.cyl, _m_green, Vector3(um, y, fmod(r * 0.17 + j * 0.05, 0.24) - 0.12),
-				Vector3(0.06 + 0.02 * (r % 2), (u1 - u0) * 1.15, 0.06), Vector3(0, 0, PI * 0.5 + 0.15 * sin(j * 1.7 + r)))
-			w.meshes.append(mi)
-	# hanging tendrils and a few leaves
-	for j in 12:
-		var u := x0 + span * (j + 0.5) / 12.0
-		var top := 2.9
-		var bottom := 0.3 + fmod(j * 0.37, 0.8)
-		if sag and absf(u) < 1.3:
-			bottom = 2.0
-		var mi2 = Pr.mesh(vines, Pr.cyl, _m_green, Vector3(u, (top + bottom) * 0.5, 0.08), Vector3(0.03, top - bottom, 0.03))
-		w.meshes.append(mi2)
-		var lf = Pr.mesh(vines, Pr.box, _m_green, Vector3(u + 0.08, bottom + 0.3, 0.1), Vector3(0.14, 0.02, 0.09), Vector3(0.3, j, 0.4))
-		w.meshes.append(lf)
+	w.meshes.append(Bloom.stand(vines, Bloom.vines(sag), "vines"))
 	# what stops her: the strung part (wall 1: all of it below 3 m; wall 2: the ends, and the middle only overhead)
 	if sag:
 		var side := half - 1.3

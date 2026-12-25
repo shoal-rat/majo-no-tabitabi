@@ -415,6 +415,8 @@ standing lamp, the stacked books. `room_contacts.gd`
 follows the room builder dimensions. The camera, spells and player share those solids.
 On restore, a capsule embedded in new furniture moves to the nearest tested clear spot
 on its own floor. This check leaves players standing on furniture in place.
+The bake's beds are boxes: `hearths.gd` makes them up (`bed.gd` over each: head end with posts, pillow, linen turned
+down over a quilt with a hem and stitched lozenges, one mesh of 2.2 k triangles a colour, drawn within 36 m).
 `hearths.gd` adds a local
 `room_dress.gd` mesh, a `room_light.gd` mesh and an `illuminated_page.gd` spread per room.
 The inns reuse all three resources. Window light responds to cloud, night and eclipse.
