@@ -8,6 +8,8 @@ const CLOUD := preload("res://systems/winds/heap.gdshader")
 const COLOURS := ["cloud_lit", "cloud_mid", "cloud_sh", "cloud_belly"]
 const STEPS := {"mobile": 3, "low": 4}
 
+static var _clear: Shader
+
 var node := MultiMeshInstance3D.new()
 var mat := ShaderMaterial.new()
 var _buf := PackedFloat32Array()
@@ -24,18 +26,30 @@ func _init(most: int) -> void:
 	mm.instance_count = most
 	mm.visible_instance_count = 0
 	_buf.resize(most * 16)
-	mat.shader = CLOUD
+	mat.shader = _shader()
+	if mat.shader != CLOUD:
+		mat.render_priority = -100                       # under every other see-through thing
 	mat.set_shader_parameter("steps", int(STEPS.get(str(G.quality.get("name", "high")), 6)))
 	node.multimesh = mm
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED      # it writes its own depth, and ultra's light grid is drawn without one
 	node.custom_aabb = AABB(Vector3(-4000, -200, -4000), Vector3(8000, 2400, 8000))
 	node.visible = false
 	var K = G.sys("sky")
 	if K and K.clouds:
 		mat.set_shader_parameter("cloud_billow", K.clouds.get_param("cloud_billow"))
 	tint()
+
+
+## Bounced light (ultra) has every solid surface drawn once more without a depth buffer, and Metal makes no pipeline there for a
+## shader that writes its depth. What counts as see-through is left out: there the cloud does, as thick as ever.
+static func _shader() -> Shader:
+	if not G.quality.get("sdfgi", false):
+		return CLOUD
+	if _clear == null:
+		_clear = Shader.new()
+		_clear.code = CLOUD.code.replace("render_mode ", "render_mode depth_draw_always, ").replace("void fragment() {", "void fragment() {\n\tALPHA = 1.0;")
+	return _clear
 
 
 ## The sky's colours of the moment.
