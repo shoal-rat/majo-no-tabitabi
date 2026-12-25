@@ -19,6 +19,7 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform float weight = 1.0;          // face 0.45, hair 0.85 (her hair mesh x0.65), hat x0.12, double-sided garments -0.85, rest 1
 uniform float alpha_scissor = 0.0;
 uniform float ink_k = 0.0;           // round 19: 1 on skin and clothes (the coloured ink), 0 face / hair / fur
+uniform float deep = 0.0;            // m by which the hull lies further off than its cloth: a gown full of folds gets one line round it, not one along each fold
 // the hull of a face takes the person's shape with it (render/cel.gdshader, actors/faces.gd)
 uniform int face_part = 0;
 uniform vec4 shape_eye = vec4(0.0);
@@ -40,6 +41,7 @@ MV_LOCAL vec4 head_z = vec4(0.0, 0.0, 1.0, 0.0);
 // How much of the ink a line carries. Round a face it is thinner than a pixel from two metres on, and such a line breaks
 // into dots (a dotted profile): there it is drawn a pixel wide and as much paler.
 varying float v_ink;
+varying float v_line;
 
 void vertex() {
 	v_ink = 1.0;
@@ -50,6 +52,7 @@ void vertex() {
 	mv_draw_skin(VERTEX, NORMAL, ivec4(BONE_INDICES), BONE_WEIGHTS);
 #endif
 	float calm = 1.0;
+	v_line = ink_k > 0.5 ? COLOR.a : 1.0;   // clothes may tell where they want no line (actors/neckwear.gd)
 	if (face_part > 0) {
 		vec3 pb = vec3(dot(head_x.xyz, VERTEX) + head_x.w, dot(head_y.xyz, VERTEX) + head_y.w, dot(head_z.xyz, VERTEX) + head_z.w);
 		vec3 q = face_shape(pb, face_part, shape_eye, shape_lid, shape_mid, shape_jaw, shape_lip, shape_grow, 0.0) - pb;
@@ -70,13 +73,14 @@ void vertex() {
 		float px_world = 2.0 * depth / (abs(PROJECTION_MATRIX[1][1]) * vh);
 		float px = mv_look.x * (vh / 900.0) * mix(1.0, 0.5, smoothstep(2.0, 14.0, depth));
 		float t = min(px * px_world, 0.0055) * abs(weight);
-		t *= calm * (1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth));
+		t *= calm * v_line * (1.0 - smoothstep(mv_look.y * 0.55, mv_look.y, depth));
 		if (face_part > 0) {
 			float drawn = t / px_world, whole = max(drawn, min(1.1, drawn * 3.0));
 			v_ink = drawn / max(whole, 1e-4);
 			t = whole * px_world;
 		}
 		vec3 off_view = vn * t + vec3(0.0, 0.0, (weight > 0.0 ? -t * 0.6 : 0.0) - 0.02 * (1.0 - calm));
+		off_view += vp.xyz * (deep / depth);
 		vec3 off_world = (INV_VIEW_MATRIX * vec4(off_view, 0.0)).xyz;
 		mat3 m = mat3(MODEL_MATRIX);
 		float s2 = max(dot(m[0], m[0]), 1e-8);
@@ -98,6 +102,7 @@ vec3 hsl2rgb(vec3 h) {
 }
 
 void fragment() {
+	if (v_line < 0.3) discard;
 	if (mv_cast_cut(VERTEX, FRAGCOORD.xy, NODE_POSITION_WORLD, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS, PROJECTION_MATRIX[3][3], false)) discard;
 	// the web samples a 64 px copy of the map per vertex: a coarse mip keeps the ink free of texel noise
 	float lod = max(0.0, log2(float(textureSize(albedo_tex, 0).y) / 64.0));

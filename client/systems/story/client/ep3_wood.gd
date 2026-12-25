@@ -694,8 +694,10 @@ func _vine_wall(w: Dictionary, sag: bool) -> void:
 	var bark = Pr.mat(0x4e4640, "paint")
 	var half := 3.5
 	for sx in [-half - 0.4, half + 0.4]:
-		Pr.mesh(node, Pr.cyl, bark, Vector3(sx, 3.0, 0), Vector3(0.36, 6.0, 0.36))
-		w.bodies.append(Pr.solid(node, Vector3(0.5, 6.0, 0.5), Vector3(sx, 3.0, 0)))
+		var at: Vector3 = node.global_transform * Vector3(sx, 0, 0)
+		var foot := minf(0.0, X.height(at.x, at.z) - at.y) - 0.2      # the lane's shoulders can lie lower than its middle
+		Pr.mesh(node, Pr.cyl, bark, Vector3(sx, (6.0 + foot) * 0.5, 0), Vector3(0.36, 6.0 - foot, 0.36))
+		Pr.solid(node, Vector3(0.5, 6.0 - foot, 0.5), Vector3(sx, (6.0 + foot) * 0.5, 0))      # the trunk stays when the vines burn
 	var vines := Node3D.new()
 	node.add_child(vines)
 	w.vines = vines

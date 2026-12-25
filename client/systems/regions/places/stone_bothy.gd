@@ -211,7 +211,7 @@ func near() -> void:
 	var b := _b()
 	var at := on_ground(HUT.x, HUT.y)
 	solid_box(Transform3D(b, at + U_ * (TALL * 0.5 + 0.1)), Vector3(HX * 2.0 + 0.1, TALL + 0.5, HZ * 2.0 + 0.2))
-	solid_box(Transform3D(b, at + U_ * (TALL + 0.8)), Vector3(HX * 2.0 + 0.9, 1.0, HZ * 1.6))
+	solid_roof(at + U_ * (TALL + 0.1), b, HX + 0.05, HZ, false, 0.62)
 	solid_box(Transform3D(b, at - U_ * 1.35), Vector3(HX * 2.0 + 0.9, 2.94, HZ * 2.0 + 0.9))
 	for s in [-2.35, 2.35]:
 		solid_cylinder(on_ground(RACK.x + s, RACK.y, -0.2), 0.18, 2.5)

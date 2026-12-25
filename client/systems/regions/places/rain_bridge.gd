@@ -30,9 +30,13 @@ var _run := 0                  # pictures passed in one go, + southwards, - nort
 var _t := 0.0
 var _bells := 0
 var _bell_t := 0.0
+var _slopes := PackedVector3Array()    # the tiles of the walk and of its towers, as drawn
+var _cores := []                       # their plaster walls: [middle, size]
 
 
 func far() -> void:
+	_slopes.clear()
+	_cores.clear()
 	var k = part("bridge")
 	_piers(k)
 	_frame(k)
@@ -172,7 +176,9 @@ func _roof(k) -> void:
 				for j in PROFILE.size() - 1:
 					var hi: Vector2 = PROFILE[j]
 					var lo: Vector2 = PROFILE[j + 1]
-					_slab(k, Vector3(X + s * hi.x, DECK + hi.y, z0), Vector3(X + s * hi.x, DECK + hi.y, z1), Vector3(X + s * lo.x, DECK + lo.y, z0), Vector3(X + s * lo.x, DECK + lo.y, z1), s, ROOF, 0.14)
+					var q0 := [Vector3(X + s * hi.x, DECK + hi.y, z0), Vector3(X + s * hi.x, DECK + hi.y, z1), Vector3(X + s * lo.x, DECK + lo.y, z0), Vector3(X + s * lo.x, DECK + lo.y, z1)]
+					_slab(k, q0[0], q0[1], q0[2], q0[3], s, ROOF, 0.14)
+					_slopes.append_array([q0[0], q0[1], q0[3], q0[0], q0[3], q0[2]])
 		k.beam(Vector3(X, DECK + 4.98, cuts[q]), Vector3(X, DECK + 4.98, cuts[q + 1]), 0.30, RIDGE, F.WORN, 0.34)
 		for i in n * 3 + 1:
 			k.bead(Vector3(X, DECK + 5.22, lerpf(cuts[q], cuts[q + 1], float(i) / (n * 3))), 0.13, 0.15, RIDGE, F.WORN)
@@ -199,6 +205,7 @@ func _hip(k, c: Vector3, a: Vector2, b: Vector2, rise: float, lift: float) -> vo
 			if j:
 				for i in n:
 					k.face(last[i], last[i + 1], line[i + 1], line[i], ROOF, F.TILES)
+					_slopes.append_array([last[i], last[i + 1], line[i + 1], last[i], line[i + 1], line[i]])
 					if j == 1:
 						k.face(last[i + 1], last[i], line[i] - Vector3.UP * 0.12, line[i + 1] - Vector3.UP * 0.12, LINING)
 			else:
@@ -231,6 +238,7 @@ func _tower(k, z: float, size: float) -> void:
 		var h := 1.05
 		var w := Vector2(1.80, 2.15) * (1.0 - 0.26 * i)
 		k.block(c + Vector3.UP * (y + h * 0.5 - 0.1), Vector3(w.x * 2.0, h + 0.3, w.y * 2.0), F.PLASTER)
+		_cores.append([c + Vector3.UP * (y + h * 0.5 - 0.1), Vector3(w.x * 2.0, h + 0.3, w.y * 2.0)])
 		for s in [-1.0, 1.0]:
 			for q in 3:
 				k.block(c + Vector3((q - 1) * w.x * 0.62, y + h * 0.5, s * (w.y + 0.01)), Vector3(w.x * 0.44, h * 0.62, 0.05), Color("f3cf8c"), Basis(), 10, 0.31)
@@ -427,16 +435,13 @@ func wake() -> void:
 		var z := Z0 - 1.9 if s < 0.0 else Z1 + 1.9
 		solid_box(Transform3D(Basis(), Vector3(X, DECK - 0.29, z)), Vector3(4.4, 0.60, 3.8))
 		solid_box(Transform3D(Basis(), Vector3(X + s * (WALK + 0.24), DECK + 0.55, (Z0 + Z1) * 0.5)), Vector3(0.24, 1.1, Z1 - Z0))
-		# the roof carries her too
-		var a := Vector2(0.0, 4.86)
-		var b := Vector2(3.15, 3.06)
-		var tilt := atan2(a.y - b.y, b.x)
-		solid_box(Transform3D(Basis(Vector3.BACK, -s * tilt), Vector3(X + s * 1.57, DECK + (a.y + b.y) * 0.5 - 0.10, (Z0 + Z1) * 0.5)), Vector3(a.distance_to(b), 0.2, Z1 - Z0 + 1.6))
 	for i in PIERS.size():
 		var top := DECK - 0.9
 		var foot := float(FEET[i]) - 1.5
 		solid_box(Transform3D(Basis(), Vector3(X, (top + foot) * 0.5, PIERS[i])), Vector3(6.2, top - foot, 3.9))
-		solid_box(Transform3D(Basis(), Vector3(X, DECK + 5.3, PIERS[i])), Vector3(4.2, 2.6, 5.0))
+	for r in _cores:
+		solid_box(Transform3D(Basis(), r[0]), r[1])
+	solid_mesh(_slopes)               # every roof of the bridge carries her too
 	guests("swallows", PackedVector2Array([Vector2(X + 14.0, 404.0), Vector2(X - 16.0, 428.0)]), 6.0, 19.0)
 	_show()
 

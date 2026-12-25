@@ -4,6 +4,7 @@ extends RefCounted
 const Route := preload("res://tests/story/route.gd")
 const Stage := preload("res://systems/story/client/ep1_stage.gd")
 const Chapter := "apprentice"
+const LINING := preload("res://actors/lap_drape.gd").DARK      # its place on the silk sheet
 var _pending := false
 var _seat_samples := 0
 var _seat_bottom := INF
@@ -122,8 +123,11 @@ func _sample_folds(p, seat: Vector3) -> void:
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
 			var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 			var stride := b.size() / v.size()
 			for i in v.size():
+				if s == 0 and absf(uv[i].y - LINING.y) < 0.0001 and uv[i].x < 0.05:      # it goes with her thighs, out of sight between them and the wood
+					continue
 				var point := Vector3.ZERO
 				for j in range(i * stride, (i + 1) * stride):
 					point += (jobs[b[j]] * v[i]) * w[j]

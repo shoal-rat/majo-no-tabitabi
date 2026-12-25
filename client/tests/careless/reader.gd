@@ -53,6 +53,10 @@ func node(r) -> bool:
 	var n: String = r.node
 	var id: String = r.id
 	out.nodes.append(n)
+	if out.nodes.count(n) > 3:
+		_say("%s goes in a circle: %s" % [id, ", ".join(out.nodes)])
+		B.leave(id)
+		return false
 	var t0: float = R.game_time()
 	for k in 3 + todo.size():
 		r = B.runs.get(id)

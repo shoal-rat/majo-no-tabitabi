@@ -883,6 +883,7 @@ func wake() -> void:
 	solid_cylinder(t, 0.10, 2.6)
 	var h := _house()
 	solid_box(Transform3D(Basis(), h + Vector3(0, 1.67, 0)), Vector3(6.4, 3.3, 4.8))
+	solid_roof(h + Vector3(0, 3.07, 0), Basis(), 3.2, 2.4)
 	solid_box(Transform3D(Basis(), h + Vector3(0, -2.4, -1.6)), Vector3(8.4, 4.97, 8.2))
 	guests("cranes", PackedVector2Array([Vector2(-948, -22), Vector2(-925, 34), Vector2(-990, 78), Vector2(-905, 130), Vector2(-792, 104), Vector2(-760, 48), Vector2(-812, 20), Vector2(-930, -78)]), 5.5, 19.0)
 	guests("dragonflies", PackedVector2Array([Vector2(-890, -84), Vector2(-864, -30), Vector2(-888, 20), Vector2(-958, -52), Vector2(-930, 90)]), 8.0, 18.0)

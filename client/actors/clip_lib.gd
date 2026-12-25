@@ -10,6 +10,9 @@ extends RefCounted
 const LIB_HIPS := 0.887
 const LIB_FILES := ["res://assets/web/models/chars/anim_ual.glb", "res://assets/web/models/chars/anim_miko.glb"]
 const HEROINE := ["char_elaina_apprentice", "char_elaina", "char_elaina_swim_a", "char_elaina_swim_b", "char_elaina_voile"]
+## Nobody goes head over heels in these clothes: under the name and with the length of the library's somersault she stands, and
+## wind_step.gd carries her.
+const UPRIGHT := {"Roll": "Idle"}
 ## Bones of the upper-body layer (web clips.js UPPER_BONE).
 static var UPPER := RegEx.create_from_string("Spine|Chest|Neck|Head|Shoulder|Arm|Hand|Thumb|Index|Middle|Ring|Little|Hair|Bust|Eye")
 
@@ -101,8 +104,13 @@ static func library_for(asset_id: String, skel: Skeleton3D, clip_defs: Dictionar
 		return _libs[key]
 	var lib := AnimationLibrary.new()
 	for src in _src:
-		var a := _retarget(src, mask, heroine)
-		lib.add_animation(src.resource_name, a)
+		if not UPRIGHT.has(str(src.resource_name)):
+			lib.add_animation(src.resource_name, _retarget(src, mask, heroine))
+	for src in _src:
+		if UPRIGHT.has(str(src.resource_name)):
+			var stand := lib.get_animation(UPRIGHT[str(src.resource_name)]).duplicate() as Animation
+			stand.length = src.length
+			lib.add_animation(src.resource_name, stand)
 	# 'Name@tag' states: the same tracks as a separate animation
 	for c in tags:
 		var base := anim_name(c.substr(0, c.find("@")))

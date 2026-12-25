@@ -42,6 +42,11 @@ static func fit(root: Node, fine := false) -> void:
 	var key := NEAR if fine else KEY
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
+		if part.name == &"akari_body" and part.get_node_or_null("../father_blouse") and part.mesh.get_surface_count() == 1 and part.mesh.get_blend_shape_count() == 0:
+			if not part.mesh.has_meta(key):
+				part.mesh.set_meta(key, Waistcoat.slim(part.mesh))
+			part.mesh = part.mesh.get_meta(key)
+			continue
 		var hat := str(part.name).get_slice("_", 1) in ["hat", "hatRibbon", "hatUnder", "starDust"]
 		if not hat and not PALETTE.has(part.name) and not LOCKS.has(part.name) and not Folds.takes(part.name):
 			continue

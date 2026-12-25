@@ -38,7 +38,7 @@ vec3 face_shape(vec3 p, int part, vec4 f_eye, vec4 f_lid, vec4 f_mid, vec4 f_jaw
 	}
 	if (part == 3) {
 		vec2 c = vec2(x, y) - FACE_IRIS;
-		o += c * f_lid.z;
+		o += c * vec2(f_lid.z - 0.08, f_lid.z);   // a drawn iris stands upright
 	} else if (part == 1 || part == 5) {
 		// a lowered or raised lid: a share of its height over the other one, so a closing eye still meets its line
 		float s = (x - 0.0145) / 0.039;
