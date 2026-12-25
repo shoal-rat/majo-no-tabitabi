@@ -219,10 +219,11 @@ func boughs(parent: Node3D, w: float, h: float, many: int) -> Node3D:
 		g.add_child(pivot)
 		var long := h * (0.82 + fmod(i * 0.29, 0.18))
 		var places := []
-		for k in 8:
-			var s := lerpf(1.25, 0.62, k / 7.0) * (1.0 + 0.12 * sin(k * 2.9 + i))
-			places.append(Transform3D(Basis(Vector3.UP, k * 2.4 + i).scaled(Vector3(s * 0.82, s * 1.35, s * 0.78)),
-				Vector3(0.16 * sin(k * 1.9 + i * 1.3), -long * (k + 1.0) / 8.0, 0.16 * sin(k * 2.3 + i * 1.7))))
+		for k in 12:                                                                 # a long spray that runs out in a tip
+			var u := (k + 0.6) / 12.0
+			var s := lerpf(1.25, 0.42, u * u) * (1.0 + 0.10 * sin(k * 2.9 + i))
+			places.append(Transform3D(Basis(Vector3.UP, k * 2.4 + i).scaled(Vector3(s * 0.74, s * 1.75, s * 0.70)),
+				Vector3(0.14 * sin(k * 1.3 + i * 1.3), -long * u - 0.3 * s, 0.14 * sin(k * 1.7 + i * 1.7))))
 		Thicket.clumps(pivot, "bush3", places, false)
 		var twig := Bloom.stand(pivot, Bloom.bough(), "twig", false)
 		twig.transform = Transform3D(Basis(Vector3.BACK, PI).scaled(Vector3.ONE * long / 2.9), Vector3(0, 0, 0))

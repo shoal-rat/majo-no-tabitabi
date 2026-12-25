@@ -174,7 +174,7 @@ func _vines(sag: bool) -> ArrayMesh:
 			y = lerpf(y, 2.16 + r * 0.17 + 0.28 * stray, smoothstep(2.0, 1.35, absf(x)))
 		return maxf(y, 0.06)
 	var deep := func(x: float, r: int) -> float: return 0.15 * sin(x * 2.3 + r * 1.7) + 0.05 * sin(x * 5.9 + r)
-	var tones := [Color("5d5546"), Color("5a6249"), Color("665c48")]
+	var tones := [Color("7c705a"), Color("727d56"), Color("85775c")]
 	for r in 6:
 		var path := PackedVector3Array()
 		var from := -end if sag else x0 - 0.05 * r
@@ -183,14 +183,14 @@ func _vines(sag: bool) -> ArrayMesh:
 			path.append(Vector3(x, high.call(x, r), deep.call(x, r)))
 		if r % 2:
 			path.reverse()
-		_stem(path, 0.060 - 0.004 * r, 0.030, tones[r % 3], r, 6)
+		_stem(path, 0.082 - 0.005 * r, 0.040, tones[r % 3], r, 6)
 	if not sag:                                                                      # where the way round is: up from the ground, over to the trunk
 		var up := PackedVector3Array()
 		for j in 19:
 			var k := j / 18.0
 			var over := smoothstep(0.52, 1.0, k)
 			up.append(Vector3(-2.0 - 1.9 * over + 0.12 * sin(k * 9.0), 3.05 * smoothstep(0.0, 0.62, k) - 0.1 + 0.25 * over, 0.10 * sin(k * 7.0)))
-		_stem(up, 0.075, 0.034, tones[0], 9)
+		_stem(up, 0.095, 0.042, tones[0], 9)
 	var n := 0
 	for r in 6:
 		for i in 11:
@@ -198,7 +198,7 @@ func _vines(sag: bool) -> ArrayMesh:
 			var face := F * (1.0 if n % 2 else -1.0)
 			var at := Vector3(x, high.call(x, r), deep.call(x, r)) + face * 0.05
 			var way := (face * 0.35 + R * 0.7 * sin(n * 1.9) - U * (0.45 + 0.35 * sin(n * 3.1))).normalized()
-			_heart(at, way * (0.15 + 0.045 * sin(n * 2.3)), face, Color("5c7a50").lerp(Color("8aa06a"), 0.5 + 0.5 * sin(n * 1.7)) if n % 7 else Color("8d7d4e"))
+			_heart(at, way * (0.235 + 0.06 * sin(n * 2.3)), face, Color("5c7a50").lerp(Color("8aa06a"), 0.5 + 0.5 * sin(n * 1.7)) if n % 7 else Color("8d7d4e"))
 			n += 1
 	for j in 14:                                                                    # what hangs from them
 		var x := lerpf(x0 + 0.1, 3.4, (j + 0.5) / 14.0)
@@ -216,10 +216,10 @@ func _vines(sag: bool) -> ArrayMesh:
 			var a := i * 1.05
 			var c := 0.055 * (1.0 - i * 0.11)
 			path.append(tip + Vector3(side * (0.055 - cos(a) * c), -sin(a) * c, 0.0))
-		_stem(path, 0.017, 0.006, Color("6f7f52"), j, 4)
+		_stem(path, 0.021, 0.007, Color("829360"), j, 4)
 		for i in 2:
 			var at: Vector3 = path[1 + i * 2]
-			_heart(at, (R * side * (1.0 if i % 2 else -1.0) - U * 0.6 + F * 0.4 * side).normalized() * (0.115 - 0.018 * i), F * side, Color("6d8a58").lerp(Color("93a870"), 0.5 + 0.5 * sin(j + i)))
+			_heart(at, (R * side * (1.0 if i % 2 else -1.0) - U * 0.6 + F * 0.4 * side).normalized() * (0.17 - 0.03 * i), F * side, Color("6d8a58").lerp(Color("93a870"), 0.5 + 0.5 * sin(j + i)))
 	return build()
 
 
