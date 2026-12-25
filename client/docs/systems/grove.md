@@ -71,11 +71,16 @@ dithered double image.
 | --- | --- | --- |
 | near + wood | fine crown; trunk with forked limbs and roots | inside the species' `reach` |
 | mid + trunk | common crown; plain trunk | to `THIN` (62–180 m) |
-| far | the ranked cards and a stem | to about 415 m |
-| speck | a handful of triangles | to the flora distance |
+| far | the ranked cards and a stem | to about 415 m (low 195, med 290) |
+| speck | a handful of triangles | from about 315 m (low 150, med 220) to the flora distance |
 | far_out | the far body, lit at its corners | past the sun's shadow maps (260 m) |
 | shade | the far body, shadow maps only | where a shadow falls less than 45 m from the camera |
 | shade_far | the same, solid | other shadows inside the tree shadow distance |
+
+Low has no near bodies: its crowns are common and its trunks plain from the first metre. The firs' plain trunks darken by
+height into the dusk of their crown (`crown_in` in `wood.gdshader`), or their stems would show red through the thin crowns.
+A cell of tall and small trees stands in both lists, far and speck, until the smallest tree in its farthest corner has
+changed over (`Bed.least`); each tree still picks its own body in the shader, and `_between` in the tests counts them.
 
 `TreeKit.stature(species)` is 1 for trees up to 20 m and grows with the height (2.4 for the cedar): the distances of all tiers,
 the thinning of the crown and the height the moss climbs are multiplied by it. A cell knows its tallest tree, so the shadow of

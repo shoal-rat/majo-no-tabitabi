@@ -146,7 +146,7 @@ func _plants(t, world, low: bool) -> void:
 	t.eq(buried, 0, "reject excavated ground")
 
 
-func _streets(t, world, low: bool) -> void:
+func _streets(t, world, phone: bool) -> void:
 	world.settle(world.anchor("home"))
 	for i in 3:                # let Jolt see the freshly loaded shell (three drawn frames can pass between two of its steps)
 		await t.physics_frame
@@ -166,9 +166,9 @@ func _streets(t, world, low: bool) -> void:
 		if node.has_meta("lanterns"):
 			points += node.get_meta("lanterns").size()
 			roots.append(node)
-	t.ok((batches == 0 and points == 0) if low else (batches >= 5 and points > 2), "street furniture follows tier")
-	t.ok(supported and (bases == 0 if low else bases > 0), "solid planters only where their instances were drawn")
-	if not low:
+	t.ok((batches == 0 and points == 0) if phone else (batches >= 5 and points > 2), "street furniture follows tier")
+	t.ok(supported and (bases == 0 if phone else bases > 0), "solid planters only where their instances were drawn")
+	if not phone:
 		# Standing in front of the herbalist, looking up and back across
 		# the street. The former lens centre was *inside* the planter.
 		var camera = t.root.get_node("G").sys("camera")
@@ -237,4 +237,4 @@ func run(t) -> void:
 	_gorge(t)
 	_sites(t, world, low)
 	_plants(t, world, low)
-	await _streets(t, world, low)
+	await _streets(t, world, g.quality.get("compact_world", false))

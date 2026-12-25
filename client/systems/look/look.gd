@@ -664,16 +664,16 @@ static func apply(root: Node, asset_id := "", opts := {}) -> Node:
 	var atlas: ImageTexture
 	var ao := {}
 	if character:
-		var shade := G == null or str(G.quality.get("name", "high")) != "low"
-		var sheet := FittedLight.find(asset_id, meshes, shade)
+		var sheet := FittedLight.find(asset_id, meshes, true)
+		if sheet.is_empty():          # another cut of the clothes (Low's shorter sleeves): its measures alone
+			sheet = FittedLight.find(asset_id, meshes, false)
 		if sheet:
 			head_c = sheet.head
 			panels = sheet.panel
 			atlas = sheet.atlas
 		else:
 			head_c = _head_centre(meshes)
-			if shade:
-				ao = _char_ao(meshes)
+			ao = _char_ao(meshes)
 	var brim_y := _brim(meshes, head_c) if character else 0.0
 	for mi: MeshInstance3D in meshes:
 		if mi.mesh == null:
@@ -2010,8 +2010,8 @@ static func lawn_tiles() -> Texture2DArray:
 
 ## The terrain look for the baked island: render/terrain.gdshader over the bake's data texture (terrain/
 ## data_rgba16f.bin: height, footpath m, river m, wall shade) covering rect (x0, z0, w, d).
-## A world toon material weathers by its surface kind (WEATHER; data/quality.json "weathering", off on low: two more
-## reads per wall pixel);
+## A world toon material weathers by its surface kind (WEATHER; data/quality.json "weathering", off on phones: the
+## brush of the painted walls, half a dozen reads per wall pixel);
 ## the painted kind also finds its window glass (render/toon.gdshader glass_k).
 static func _weather(m: ShaderMaterial, kind: String) -> void:
 	var wk := float(WEATHER.get(kind, 0.0))

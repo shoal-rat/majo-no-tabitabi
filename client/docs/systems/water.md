@@ -91,7 +91,8 @@ on the screen. Thick foam has tones of its own, white heaps over pale aqua hollo
 a hand above where the highest waves turn. On rock only threads are left.
 
 Round everything that breaks the surface (rocks, piers, hulls) foam gathers in a ring found from the depth buffer, within
-300 m of the eye and 110 m of the coast.
+300 m of the eye and 110 m of the coast. Low feels for nothing: there a strip round each cliff's foot carries the same ring
+(`landforms.gd` `_foot_foam`, `render/falls.gdshader` mode 4).
 
 Rivers, lakes, closed bays and the sheltered rounds have no surf. Fresh water laps at its bank in a thin broken line. The
 rounds are the lake, every region with a `calm: [x, z, r]` row in `data/map/regions.json` (a tidal flat), four at most, and
@@ -112,7 +113,8 @@ the current, and threads of foam that bend round what lies on the bed. Behind a 
 `systems/water/mirror.gd` draws the world above the plane from the reflected camera, for all water on the sea's plane, or, while she is
 near a lake that lies higher (`water.plane_near`: at least 18 m across, within 150 m of its edge, not behind her), for that
 lake: the plane moves there and its picture fades in within half a second. One plane at a time.
-Pools higher up and the GL renderers walk the reflected ray through the picture on the screen instead (`w_walk`).
+Pools higher up, the GL renderers and Low, which has no mirror, walk the reflected ray through the picture on the screen
+instead (`w_walk`): 15 steps, on Low 10 wider ones, on a phone on Low none.
 
 - It draws no sky, no water, no grass rings and no fx, is lit by its own sun without shadows, and clears to alpha 0: its
   alpha says where something stands, and the water shows the sky everywhere else. Things under the plane are fogged with a
@@ -193,8 +195,8 @@ Their white line fades out between 26 and 66 m from the eye; farther off a ring 
 |---|---|---|---|---|
 | mirror (share of the view per axis, every n-th frame) | none | 0.5, 2 | 0.6, 2 | 0.75, 1 |
 | rider's picture (px) | 224 | 384 | 384 | 512 |
-| rings round rocks (taps) | 0 | 5 | 6 | 6 |
-| bed seen through the water | by alpha | bent | bent | bent |
+| rings round rocks (taps) | strips at the cliffs' feet | 5 | 6 | 6 |
+| bed seen through the water | bent (phones and touch browsers: by alpha) | bent | bent | bent |
 
 GL (web, Android) drops the scenery mirror, the ground's foam map and the probe in the rice beds: its texture units are
 spoken for.

@@ -308,9 +308,9 @@ func setup() -> void:
 		landforms = preload("res://systems/world/landforms.gd").new()
 		landforms.hew(self, _mp)
 	country.setup(self)
-	if q.get("name") != "low":
+	if not q.get("compact_world", false):
 		preload("res://systems/world/sea_stacks.gd").coast(root, details.material())
-	skyline.setup(float(R.tree), str(q.get("name", "high")))
+	skyline.setup(float(R.tree), q)
 	if opening:
 		await _progress(0.34, "flora")
 	_hook_look()

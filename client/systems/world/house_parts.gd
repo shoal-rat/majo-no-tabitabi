@@ -41,8 +41,8 @@ const TOWER := 1.22                  # radius of a stair tower: a round pillar, 
 ## Balcony sets that fill the floor: nobody else stands or lands there.
 const FULL := ["bal_linen", "bal_parlour", "bal_herbs", "bal_witch"]
 ## Metres at which each layer goes, by tier; the Crest begins where the Roofline ends. 0: not built.
-const REACH := {"low": [40.0, 0.0, 0.0, 0.0, 0.0, 180.0], "med": [50.0, 60.0, 32.0, 18.0, 80.0, 240.0],
-	"high": [64.0, 74.0, 40.0, 24.0, 130.0, 300.0], "ultra": [110.0, 150.0, 80.0, 46.0, 180.0, 600.0]}
+const REACH := {"phone": [40.0, 0.0, 0.0, 0.0, 0.0, 180.0], "low": [40.0, 26.0, 0.0, 0.0, 0.0, 180.0],
+	"med": [50.0, 60.0, 32.0, 18.0, 80.0, 240.0], "high": [64.0, 74.0, 40.0, 24.0, 130.0, 300.0], "ultra": [110.0, 150.0, 80.0, 46.0, 180.0, 600.0]}
 
 var towers: Dictionary = {}         # house of data/city_houses.json -> where a stair tower stands along its back
 var piers: Dictionary = {}          # house -> its faces with a buttress at either end
@@ -146,7 +146,7 @@ func hang(local: Node3D, rows: Dictionary, fittings: Array, origin: Vector3, mat
 	if material == null or rows.is_empty() and fittings.is_empty():
 		return
 	if _reach.is_empty():
-		_reach = REACH.get(str(G.quality.get("name")), REACH.high)
+		_reach = REACH.get("phone" if G.quality.get("compact_world", false) else str(G.quality.get("name")), REACH.high)
 	_solids(local, rows, origin)
 	_lots.append({"local": local, "rows": rows, "fit": fittings, "origin": origin, "material": material, "put": [], "squares": [], "eye": Vector3.INF, "sorted": false})
 

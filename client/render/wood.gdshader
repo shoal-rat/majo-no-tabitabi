@@ -19,10 +19,16 @@ uniform bool close = false;                     // the detailed body, inside rea
 uniform float reach = 0.0;                      // 0: this body shows at every distance
 uniform float size = 1.0;                       // how much more than a common tree (tree_kit.gd stature)
 uniform vec4 ball = vec4(0.0, 0.0, 0.0, 1e6);   // the middle and radius of the whole body (model): botanical_unseen()
+uniform vec2 thin = vec2(1e5, 2e5);             // m: where the crown sheds its leaves (render/crown_body.gdshaderinc)
+uniform bool evergreen = false;
+// A fir's plain stem has too few rings to hold the dusk of its crown: m up the stem where it begins, 1/m in which it closes
+uniform vec2 crown_in = vec2(0.0);              // 0: as baked
 
 varying vec3 v_wp;
 varying vec4 v_misc;   // sky light, height over the foot (m), the tree's number, winter
-varying float v_deep;   // the crown's dusk round the wood
+varying float v_deep;   // the crown's dusk round the wood, 0..1 once clamped
+varying float v_roof;   // the share of the sun the crown keeps off the wood in the midst of it
+varying vec4 v_leaf;    // the shade of the tree's own leaves, and how far it has closed over the wood
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -42,7 +48,12 @@ void vertex() {
 		v_wp = wp;
 		float th = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453);
 		v_misc = vec4(UV2.x, VERTEX.y * sc, th, mv_season.x > 0.001 ? mv_season_at(org.xz).x * mv_season.x : 0.0);
-		v_deep = UV2.y * (1.0 - v_misc.w);
+		v_deep = (crown_in.y > 0.0 ? (VERTEX.y - crown_in.x) * crown_in.y : UV2.y) * (evergreen ? 1.0 : 1.0 - v_misc.w);
+		// near by the shadow map does the most of it; further off no crown throws a shade on its own stem, which would glow
+		v_roof = mix(0.6, 0.94, smoothstep(reach, reach + 45.0, distance(CAMERA_POSITION_WORLD, org)));
+		// far off the crown has shed the leaves that hid the wood inside it: there the wood wears their shade instead
+		float shed = smoothstep(thin.x, mix(thin.x, thin.y, 0.8), botanical_distance(CAMERA_POSITION_WORLD - org, M[1], 4) / clamp(sc, 0.75, 2.2));
+		v_leaf = vec4(COLOR.rgb * INSTANCE_CUSTOM.rgb * vec3(0.24, 0.44, 0.52), shed);
 		VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 		NORMAL = normalize(mat3(VIEW_MATRIX) * (M * NORMAL));
 	}
@@ -87,7 +98,8 @@ void fragment() {
 		c = mix(c, vec3(mv_lum(c)) * vec3(1.02, 0.94, 0.86), 0.6 * v_misc.w);
 		c = mix(c, MV_SNOW, smoothstep(0.42, 0.72, up + (drift - 0.5) * 0.6) * smoothstep(0.1, 0.5, v_misc.w));
 	}
-	ALBEDO = c * mix(vec3(1.0), vec3(0.36, 0.40, 0.42), v_deep);
+	float deep = clamp(v_deep, 0.0, 1.0);
+	ALBEDO = mix(c * mix(vec3(1.0), vec3(0.36, 0.40, 0.42), deep), v_leaf.rgb, v_leaf.a * smoothstep(0.10, 0.55, deep));
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 	AO_LIGHT_AFFECT = mv_ao_affect(ALBEDO, dist);
@@ -102,9 +114,9 @@ void fragment() {
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	if (LIGHT_IS_DIRECTIONAL) {
-		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp);
+		float sh = ATTENUATION * mv_cloud_shadow(look_noise, v_wp) * (1.0 - clamp(v_deep, 0.0, 1.0) * v_roof);
 		float form = smoothstep(-0.10, 0.82, ndl), plane = 0.62 * smoothstep(0.02, 0.16, ndl) + 0.38 * smoothstep(0.42, 0.64, ndl);
-		float sun = mix(form, plane, 0.42) * sh * (1.0 - 0.6 * v_deep);
+		float sun = mix(form, plane, 0.42) * sh;
 		vec3 lit = LIGHT_COLOR * sun;
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * clamp(ndl * 0.7 + 0.45, 0.0, 1.0);
 		lit += LIGHT_COLOR * rim * 0.30 * sh;

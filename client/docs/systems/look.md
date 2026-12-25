@@ -158,7 +158,7 @@ frame (Rec.709), main → round 17: see the table in the round's report; the cau
   texture (r = ground height, 2 m cells), which `Look.terrain_material` keeps and hands to every weathered material
   (also those made before it). Plaster, stone, timber, tiles and thatch of the baked houses then go to the brush of
   "Painted walls" below; paint and metal keep a ragged splash at the foot and faint rain streaks from 0.8 m up.
-  `data/quality.json` `weathering` (off on low). Hand-built props (`Look.toon`) keep their plain look.
+  `data/quality.json` `weathering` (off on phones and touch browsers). Hand-built props (`Look.toon`) keep their plain look.
 - **Window glass** (`render/toon.gdshader` `glass_k`, on the weathered "paint" materials): the bake merges every
   painted part of a building into one vertex-coloured material, so the panes are found by colour (blue / red ≥ 1.2-1.55,
   blue ≥ green, linear blue ≥ 0.06-0.14: not the near-black navy of iron lamp posts, which also leaves the cottage's
@@ -1176,11 +1176,12 @@ The expression reel and the four views in `tools/look/atelier_face.json` check b
 
 ## Portable character lighting
 
-`systems/look/actor_light.gd` unpacks one 512-wide R8 texture per figure. On Medium and above,
-each opaque skin or cloth surface addresses that texture with `VERTEX_ID + ao_first`. The offset
-is zero for a runtime bake. On Low, the same small record supplies the head centre and fabric
-scale without a texture upload or occlusion lookup. A lighter cut (currently the apprentice sleeves)
-gets its own measured layout without adding any occlusion samples. A model switch does not require a new local
+`systems/look/actor_light.gd` unpacks one 512-wide R8 texture per figure, on every tier (a few
+kilobytes, one lookup per vertex). Each opaque skin or cloth surface addresses that texture with
+`VERTEX_ID + ao_first`. The offset is zero for a runtime bake. The same small record supplies the
+head centre and fabric scale. A lighter cut (currently the apprentice sleeves on Low) gets its own
+measured layout without any occlusion samples (length 0 under `low` in the index: the story's
+nine main figures, whose clothes are simpler on Low; townsfolk and guests wear their creases there too). A model switch does not require a new local
 RenderingDevice. Instances of a figure reuse its texture.
 
 The checked-in `data/actor_light.bin` has a 32-byte SHA-256 checksum, a four-byte little-endian
