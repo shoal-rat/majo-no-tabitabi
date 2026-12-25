@@ -318,6 +318,11 @@ static func _flight_paused(id: String) -> bool:
 			return true
 	if id not in FLIGHT_LESSONS:
 		return false
+	# how to put the broom away is no advice for one who flies after somebody
+	var S = G.sys("story")
+	var step = S.current() if S and id == "land" else null
+	if step is Dictionary and step.get("kind") == "follow_trail" and step.get("broom", false):
+		return true
 	var p = P()
 	# a word about steering the broom goes when she gets off it
 	if p != null and not p.on_broom and id in ["broom_climb", "boost", "empty", "dive"]:
@@ -349,6 +354,14 @@ func _busy() -> bool:
 	# a page of the old stones being taught (trials/page_lessons.gd) uses the same card
 	var T = G.sys("trials")
 	return T != null and T.lessons != null and T.lessons.L != null
+
+
+## Somebody else has the card: a call in a chase, a task, a word on the road. A note, and the key that puts it away, give
+## way and come back when it is quiet.
+static func _called() -> bool:
+	var ui = G.sys("ui")
+	var card = ui.screens.get("coach") if ui else null
+	return card != null and card.speaks()
 
 
 func _pressure(dt: float) -> void:
@@ -390,7 +403,7 @@ func _process(dt: float) -> void:
 		addenda.tick(dt, s.cur == null and _danger_t <= 0.0 and not _busy() and not _rings_running())
 	var cur = s.cur
 	if cur:
-		if _busy() or _flight_paused(cur.id) or (_danger_t > 0.0 and not _compact):
+		if _busy() or _called() or _flight_paused(cur.id) or (_danger_t > 0.0 and not _compact):
 			var ui = G.sys("ui")
 			if ui:
 				ui.coach({}, &"onboarding")
@@ -405,7 +418,7 @@ func _process(dt: float) -> void:
 		if s.cur_t >= (minf(float(cur.max), 6.0) if _compact else float(cur.max)):
 			_close("timeout" if cur.get("check") is Callable or cur.has("ev") else "done")
 		return
-	if not _want() or _busy() or (addenda and Addenda.due()):
+	if not _want() or _busy() or (_danger_t <= 0.0 and _called()) or (addenda and Addenda.due()):
 		return
 	s.gap_t -= dt
 	if s.gap_t > 0.0:

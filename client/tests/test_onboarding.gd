@@ -8,7 +8,7 @@ extends RefCounted
 ## save state at its defaults and her where she stood (test_player follows and expects no flags).
 
 const TEST_DIR := "user://test_onboarding/"
-const OURS := ["probe", "probe_after", "probe_known", "probe_off", "probe_page", "probe_rest"]
+const OURS := ["probe", "probe_after", "probe_known", "probe_off", "probe_page", "probe_rest", "probe_call"]
 
 var t
 var g
@@ -173,6 +173,21 @@ func run(tt) -> void:
 	t.ok(O.state.cur == "probe_rest" and O.s.cur_t >= 3.9 and O.s.cur_t < 5.0, "it comes back for its last seconds (%s)" % O.s.cur_t)
 	await _until(func(): return sv.flag("tip_probe_rest"), 5.0)
 	t.ok(sv.flag("tip_probe_rest"), "and is done with")
+
+	# somebody calls to her on the same card, as Fran does in the chase
+	if card:
+		O.add({"id": "probe_call", "ctx": func(_s): return true, "max": 60.0, "key": "gameplay.tips.sprint"})
+		O.s.gap_t = 0.0
+		t.ok(await _until(func(): return O.state.cur == "probe_call" and is_same(I.current, O.s.skip.o), 4.0), "a note is up with its key")
+		ui.coach({"who": "fran", "line": "This way!", "dur": 1.2})
+		await t.frames(20)
+		t.ok(O.state.cur == null and not is_same(I.current, O.s.skip.o), "a call takes the note and its key off the screen")
+		O.s.gap_t = 0.0
+		await t.frames(20)
+		t.ok(O.state.cur == null and card.speaks() and card._line == "This way!", "the note does not talk over the call")
+		O.s.gap_t = 0.0
+		t.ok(await _until(func(): return O.state.cur == "probe_call", 8.0), "and is back when it is quiet")
+		O._close("skip")
 
 	# she got off the broom while the words about steering it were up
 	var climb: Dictionary = O.beats.filter(func(b): return b.id == "broom_climb")[0]

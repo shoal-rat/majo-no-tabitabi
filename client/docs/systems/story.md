@@ -700,7 +700,8 @@ Events `quest:started`, `quest:updated`, `quest:completed`. A step's logic (ques
 The web's beats (sprint, broom call / climb / boost / dive / land, heal, respawn, wheel, element tips, map, journal,
 pages, rings, shop, wardrobe, touch look), one card at a time, ≥ 20 s apart (`--tipGap=`), never while busy (story
 beat, dialogue, menu, lessons, duel, the card of a new [knot](knots.md)); a card that was cut short comes back for the
-rest of its time (at least 4 s); the words about steering the broom go when she gets off it. Done flags `tip_<id>`. Other systems queue their own:
+rest of its time (at least 4 s); the words about steering the broom go when she gets off it. When
+somebody else speaks on the card (a call in a chase, a task) the note and its key give way and wait. Done flags `tip_<id>`. Other systems queue their own:
 `add({id, ctx(s), check?(s), ev?: "name" | ["name", filter], max, after?, shown_only?, calm?, key?, flag?})`.
 Event `onboarding:tip {id, how}`. The settings key `hints = false` turns them off.
 
