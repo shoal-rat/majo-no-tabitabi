@@ -98,10 +98,10 @@ On a touchscreen, hold the device sideways. Walk with the stick on the left, dra
 
 | | How to start | Notes |
 | --- | --- | --- |
-| **Browser** | [Play](https://weikezhang.cn/majo-no-tabitabi/play/) | Needs WebGL 2. The first visit downloads about @WEB@, so use Wi-Fi if you can. It resumes after a lost connection. |
+| **Browser** | [Play](https://weikezhang.cn/majo-no-tabitabi/play/) | Needs WebGL 2. The first visit downloads about 430 MB, so use Wi-Fi if you can. It resumes after a lost connection. |
 | **Windows** | [Download](https://weikezhang.cn/majo-no-tabitabi/#download), extract everything, run the top-level `majo-client.exe` | The program is unsigned, so Windows may ask you to confirm. |
 | **macOS** | [Download](https://weikezhang.cn/majo-no-tabitabi/#download), open `Majo.app` | Apple silicon and Intel. It is not notarised. If your system blocks it, play in the browser. |
-| **Android** | [Download](https://weikezhang.cn/majo-no-tabitabi/#download), play in landscape | A preview of about @APK@. Needs ARM64, Android 7.0 or later and OpenGL ES 3. |
+| **Android** | [Download](https://weikezhang.cn/majo-no-tabitabi/#download), play in landscape | A preview of about 460 MB. Needs ARM64, Android 7.0 or later and OpenGL ES 3. |
 
 Every edition has the same story and the same play. Saves stay on the device, and existing saves carry on. The pictures above come from the desktop edition. Lighting is simpler in the browser and on phones.
 
@@ -111,7 +111,7 @@ Every edition has the same story and the same play. Saves stay on the device, an
 - **Desktop** games update themselves, which you can turn off in Settings. With 0.2.0, 0.3.0 or the earlier 0.3.1, start the game as usual and restart when the update is ready. It may ask for a second restart. For 0.1.0 or earlier, download again into a new folder and keep the same OS account to keep your save.
 - **Android**: install each update over the old one. Uninstalling the app or clearing its data deletes the save.
 - **Browser**: keep using the same browser and address. The save lives in the browser.
-- Downloads are verified before they are saved. If one stops, select Resume. To check a file yourself, see the SHA-256 list on the [release page](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/@TAG@).
+- Downloads are verified before they are saved. If one stops, select Resume. To check a file yourself, see the SHA-256 list on the [release page](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.5.1-atelier.2).
 
 </details>
 

@@ -98,10 +98,10 @@
 
 | | 怎么开始 | 说明 |
 | --- | --- | --- |
-| **网页** | [点开就玩](https://weikezhang.cn/majo-no-tabitabi/play/) | 要支持 WebGL 2 的浏览器。第一次要下载约 @WEB@，建议连 Wi-Fi，断线后会接着下 |
+| **网页** | [点开就玩](https://weikezhang.cn/majo-no-tabitabi/play/) | 要支持 WebGL 2 的浏览器。第一次要下载约 430 MB，建议连 Wi-Fi，断线后会接着下 |
 | **Windows** | [下载](https://weikezhang.cn/majo-no-tabitabi/#download)，完整解压，运行最外层的 `majo-client.exe` | 程序没有签名，系统可能会多问一句 |
 | **macOS** | [下载](https://weikezhang.cn/majo-no-tabitabi/#download)，打开 `Majo.app` | Apple 芯片和 Intel 都能用。没有经过公证，被系统拦下的话可以先玩网页版 |
-| **安卓** | [下载](https://weikezhang.cn/majo-no-tabitabi/#download)，横屏游玩 | 预览版，约 @APK@，要 ARM64、Android 7.0 以上和 OpenGL ES 3 |
+| **安卓** | [下载](https://weikezhang.cn/majo-no-tabitabi/#download)，横屏游玩 | 预览版，约 460 MB，要 ARM64、Android 7.0 以上和 OpenGL ES 3 |
 
 各个版本的剧情和玩法一样，存档留在各自的设备上，旧存档可以接着用。上面的画面录自桌面版，网页版和手机上的光影会简单一些。
 
@@ -111,7 +111,7 @@
 - **桌面版**会自己更新，也可以在设置里关掉。0.2.0、0.3.0 和旧版 0.3.1 照常从原来的入口打开，等提示更新就绪后重启，有时要多重启一次。0.1.0 及更早的版本请重新下载，解压到新的文件夹，用原来的系统账户就能继续存档。
 - **安卓版**更新时直接覆盖安装。卸载或清除应用数据，存档就没有了。
 - **网页版**请一直用同一个浏览器打开同一个网址，存档在浏览器里。
-- 下载的文件会先校验再保存，中断以后点「继续下载」。想自己核对的话，[发布页](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/@TAG@)里有每个文件的 SHA-256。
+- 下载的文件会先校验再保存，中断以后点「继续下载」。想自己核对的话，[发布页](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.5.1-atelier.2)里有每个文件的 SHA-256。
 
 </details>
 
