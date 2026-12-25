@@ -8,7 +8,7 @@
 
 本项目是爱好者制作的非官方、非营利同人游戏，与原作权利方没有关系。
 
-**客户端 0.2.0** 支持后台更新。旧版玩家请从[体验入口](https://weikezhang.cn/majo-no-tabitabi/)重新下载一次，完整解压后运行最外层的 `majo-client.exe` 或 `Majo.app`。以后打开同一个入口即可继续更新，已有进度保留。可在设置中关闭自动更新。Windows 应用未签名，Mac 应用仅本地签名，未经 Apple 公证。详见[发布说明](../tools/updater/README.md)。
+桌面版会在后台更新：从[体验入口](https://weikezhang.cn/majo-no-tabitabi/)下载一次，完整解压，以后一直打开最外层的 `majo-client.exe` 或 `Majo.app` 就好，进度保留，也可以在设置里关掉自动更新。Windows 应用未签名，Mac 应用仅本地签名，未经 Apple 公证。详见[更新说明](../tools/updater/README.md)。
 
 ## 画面：同一种画风，用本机的光来画
 
@@ -58,7 +58,7 @@
 
 ![跟在伊蕾娜身后，她沿着魔法使之国一条挂着路灯的街道走向集市的摊位和大教堂的台阶，魔女袍上是分明的卡通明暗。](docs/images/city-street.webp)
 
-玩法和网页版一致：骑扫帚飞、攀爬、游泳，六种元素的魔法和它们之间的组合，看得见起手的斗法，六处残页试炼，牵星线和溯光，原野上的地标、迷星和机关，路边旅人的委托，魔法使之国的城市生活，换装和原创配乐。完整介绍和操作表见网页版的 [README](https://github.com/shoal-rat/majo-no-tabitabi#readme)。键位可以在设置里改。[网页版](docs/systems/web.md)使用 WebGL 2，支持横屏触控。
+玩法和网页版一致：骑扫帚飞、攀爬、游泳，八种元素的魔法和它们之间的组合，看得见起手的斗法，六处残页试炼，牵星线和溯光，原野上的地标、迷星和机关，路边旅人的委托，魔法使之国的城市生活，换装和原创配乐，还有九个新去处、会带人往上走的风和路边的火堆。完整介绍见[首页](../README.md)和[旅行手册](../docs/guide/README.md)。键位可以在设置里改。[网页版](docs/systems/web.md)使用 WebGL 2，支持横屏触控。
 
 ![跟拍镜头：伊蕾娜骑扫帚贴着花海低飞，朝林子飞去。](docs/images/broom-flowers.webp)
 

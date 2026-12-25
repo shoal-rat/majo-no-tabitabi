@@ -1,147 +1,132 @@
 <h1 align="center">魔女之旅 · 骑帚旅行</h1>
 
-<p align="center">免费同人冒险游戏 · <a href="docs/guide/README.md">旅行手册</a> · <a href="README.en.md">English</a></p>
+<p align="center">免费的同人冒险游戏 · <a href="docs/guide/README.md">旅行手册</a> · <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <strong><a href="https://weikezhang.cn/majo-no-tabitabi/play/">网页试玩</a> · <a href="https://weikezhang.cn/majo-no-tabitabi/#download">站内加速下载</a></strong> · Windows / macOS / Android
+  <strong><a href="https://weikezhang.cn/majo-no-tabitabi/play/">打开网页就能玩</a> · <a href="https://weikezhang.cn/majo-no-tabitabi/#download">下载</a></strong> · Windows / macOS / Android
 </p>
 
 <p align="center">
-  <a href="https://weikezhang.cn/majo-no-tabitabi/play/"><img src="docs/images/journey/broom-spray.webp" width="100%" alt="伊蕾娜侧坐在扫帚上，贴着水面飞向远处的石峰，身后溅起一串水花。点击进入网页版。" /></a>
+  <a href="https://weikezhang.cn/majo-no-tabitabi/play/"><img src="docs/images/readme/above-clouds.webp" width="100%" alt="伊蕾娜侧坐在扫帚上，飞过一片被夕阳染成粉色的云海，云的缺口里露出山谷和湖。点击进入网页版。" /></a>
 </p>
 
-**明明能骑扫帚过湖，为什么还要扎木筏？**
+早上，窗台上落了一片花瓣。附近没有开这种花的树，风是从西边来的。
 
-因为星痕湖边恰好有几根木头、一面帆，而你会风魔法。
+那就往西走吧。你是伊蕾娜，一个想当魔女、想去旅行的女孩。书桌上摊着一本旅行记，门外是一整座可以骑扫帚飞过去的岛。故事改编自《魔女之旅》开篇的三段旅程，从故乡的书桌一直讲到密林尽头的花海。主线不催人，路上看见什么有意思的，拐过去就是了。
 
-扮演伊蕾娜，从故乡的书桌前出发，到森林里跟芙兰学魔法。她教你用一缕金线搬柴。到了湖边，试着把木头一根根系起来，竖起帆，再朝帆吹一阵风。记得先上船。
+## 九个新去处
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/readme/painted-downs.webp" alt="红、橙、青绿相间的条纹山坡，谷底晾着白布，伊蕾娜骑扫帚飞进山谷。" /><br /><strong>染丘</strong>　把山里的彩土倒进染缸，整座染坊的布都会上色</td>
+    <td width="33%"><img src="docs/images/readme/organ-shore.webp" alt="碧蓝的海上立着一簇六角石柱，伊蕾娜贴着海面飞过去。" /><br /><strong>低音岸</strong>　海浪吹响了石柱，你用一阵风接下一句</td>
+    <td width="33%"><img src="docs/images/readme/white-combs.webp" alt="白色的沙丘和礁石之间是浅绿色的水，远处有一座雪山。" /><br /><strong>白梳滩</strong>　坐沙橇滑下沙丘，再去七片白石之间给风编辫子</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/readme/glass-flats.webp" alt="退潮后的海滩像一面镜子，映着蓝天、白云和一棵枯树。" /><br /><strong>镜滩</strong>　退潮以后天在脚底下，夜里可以连星座</td>
+    <td><img src="docs/images/readme/hollow-cedars.webp" alt="高大的红杉林里有一条小路，伊蕾娜骑扫帚穿过树影。" /><br /><strong>空杉谷</strong>　青苔里藏着光，趁它没灭，一块石头一块石头送到老树那里</td>
+    <td><img src="docs/images/readme/sky-stair.webp" alt="一层层放满水的梯田映着天空，山顶有一棵开花的树。" /><br /><strong>天水阶</strong>　五道水闸，放满以后整座山就是一面镜子</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/readme/cinder-crown.webp" alt="红色的火山口里有一口碧绿的热水井，冒着白汽，背后是海。" /><br /><strong>烬冠</strong>　三口热水井，用魔法给它们冒出的云调颜色</td>
+    <td><img src="docs/images/readme/mirror-lake.webp" alt="平静的湖映着天空，湖心小岛上有一座圆亭。" /><br /><strong>镜湖</strong>　站在岸边打水漂，敲响湖上的钟</td>
+    <td><img src="docs/images/readme/lampwick-fen.webp" alt="月光下的沼泽，塔一样高的灯芯草顶上亮着冷冷的火苗。" /><br /><strong>灯芯泽</strong>　有五朵火苗跑丢了，天黑以后去把它们领回来</td>
+  </tr>
+</table>
+
+它们就在三话旅程的路边，什么时候去都可以。在当地帮了忙，那里会留下一点变化。
+
+## 风会带路
+
+<p align="center">
+  <img src="docs/images/readme/wild-geese.webp" width="49%" alt="伊蕾娜骑扫帚飞在草原上空，一队大雁从她身边飞过，远处是海和城。" />
+  <img src="docs/images/readme/rooftops.webp" width="49%" alt="傍晚，伊蕾娜和别的魔女一起从魔法使之国的红瓦屋顶之间飞过。" />
+</p>
+
+贴着草地飞，身后会压出一道慢慢立起来的草痕；掠过湖面，会带起一串水花。看见鸟在打圈，或者一片草都朝一边倒，那里多半有往上走的风。飞进去，侧过身，扫帚自己就会绕着圈升高。
+
+赶上一队大雁的话，可以跟在后面飞，魔力回得更快。飞累了，桥顶、钟楼、谁家的阳台上都能歇脚。
 
 ## 把火球扔进龙卷里
 
 <p align="center">
-  <img src="docs/images/journey/fire-whirl.gif" width="49%" alt="伊蕾娜在钟楼旁卷起一道龙卷。一发火球打进去，风柱变成了炎旋。" />
-  <img src="docs/images/journey/rewind-tree.gif" width="49%" alt="草丛里的断木沿着光轨飞回原处，一棵倒下的树重新立了起来。" />
+  <img src="docs/images/readme/storm-fight.webp" width="100%" alt="雨夜的黑沙滩上，伊蕾娜用一道金色的光击中石像。" />
 </p>
 
-**斗法时**，蓄力卷起龙卷，往里面送一发火球，看看火焰能爬多高。换成雨云，试试往里面打一道雷。六种元素有 29 种组合，每发现一种，手记的「元素笔记」就多一条。
+风魔法蓄满以后，会卷起一道龙卷。这时往里面送一发火球，看看火能爬多高。换成雨云，就试着打一道雷进去。八种元素碰在一起有 29 种结果，每发现一种，手记里就多一条。
 
-**要是打倒了路边的树呢？** 学会「溯光」后，按 <kbd>G</kbd>，对准倒树点左键。散落的木头会一截截飞回去，树干重新立起。地上还有焦痕的话，再对它用一次。
+打坏了东西也不要紧。学会「溯光」以后，对准倒下的树点一下，散落的木头会一截一截飞回去，树重新立起来。学会「牵星线」以后，可以用一缕金线把木头系成木筏，竖起帆，再自己吹一阵风。骑扫帚当然也能过湖，只是没有这么好玩。
 
-## 进城以后，抬头看看
+## 天黑以后
 
 <p align="center">
-  <img src="docs/images/journey/stone-spires.webp" width="49%" alt="伊蕾娜飞到云雾上方，前方是长着彩树的石峰和悬空的岛屿。" />
-  <img src="client/docs/images/city-rooftops.webp" width="49%" alt="伊蕾娜越过魔法使之国的红瓦屋顶，其他魔女从钟楼和尖塔之间飞过。" />
+  <img src="docs/images/readme/star-trails.webp" width="100%" alt="海边的小棚子下，伊蕾娜坐在火堆旁，头顶的星星划出一圈圈光弧。" />
 </p>
 
-在魔法使之国，街上有集市，屋顶上有猫，还有一家旅馆得从天窗进去。你会在这里遇见沙耶，带她穿过飞行环，练习急停，再试着松开手，把扫帚唤回来。
+路边有八处搭着小屋顶的火堆。坐下来煮点东西，换一换扫帚上的绳结，等到天亮，或者干脆等到更晚。有些事只在夜里发生。
 
-游戏改编自《魔女之旅》开篇的三段故事。三话旅程连在同一张地图上。你可以一路飞到密林尽头的花海，也可以中途落地，帮牧羊人生火，把河面冻起来让南瓜车过河。沿途藏着 48 颗迷星，飞过桥时记得往桥洞里看一眼。
+## 路上的人
 
-起飞时，听听[《风借给我的翅膀》](client/assets/score/bgm_flight.mp3)里的竖琴。再往高处飞，圆号和弦乐就会跟上来。[查看原创曲目表](client/docs/systems/score.md)
+磨坊里有一架磨走了调，得靠耳朵找出来。雾里的邮差要人带路。有个村子背着阴，要用镜子把正午的太阳引进去。花圃的主人想借一片雨云。还有六只海豹，等着你指挥它们唱歌。这样的事一共十九件，多数有两三种收场。
+
+## 自己画的地图
+
+<p align="center">
+  <img src="docs/images/readme/map.webp" width="49%" alt="手帐里的水彩地图：去过的地方上了颜色，没去过的地方只有铅笔勾出的海岸线，海上画着帆船、鲸鱼和海蛇。" />
+  <img src="docs/images/readme/journal.webp" width="49%" alt="手帐里的手记页，左边列着托付，右边写着眼下要做的事。" />
+</p>
+
+地图、手记、魔法簿都是同一本手帐里的纸页。没去过的地方只有铅笔勾的海岸线，飞到哪里，水彩就上到哪里。放大以后，能看清城里的每一片屋顶。
 
 ## 第一次出发
 
-游戏采用第三人称视角，界面和对白为简体中文，支持键鼠和横屏触控。
+选「踏上旅途」，走到房间的书桌前，按 <kbd>E</kbd> 翻开旅行记。操作会在第一次用到的时候提醒你，下面这些先记住就够了。
 
-选择「踏上旅途」，走到房间的书桌前，按 <kbd>E</kbd> 翻开旅行记。学会骑帚后，按 <kbd>F</kbd> 唤出扫帚，空格上升，<kbd>C</kbd> 下降，按住 <kbd>Shift</kbd> 加速。忘了下一站去哪儿，按 <kbd>J</kbd> 翻手记，按 <kbd>M</kbd> 看地图。
-
-飞进封风界，风会把你轻轻送到地面。去找山脚飘着红旗的驿箱，替人送一封信到山顶，摇响归风铃，就能在这片山地自由飞行。
-
-[完整操作表和玩法提示](docs/guide/README.md) · [选择游戏版本](https://weikezhang.cn/majo-no-tabitabi/) · [版本说明与校验文件](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/client-v0.5.1-atelier.1)
-
-网页版和桌面版共用同一套剧情和玩法，**存档各自保存在本地**。上方画面录自桌面版。网页版默认低画质，部分阴影和后期效果有所不同。
-
-<details>
-<summary>网页加载、安装和旧版存档</summary>
-
-- **[下载客户端](https://weikezhang.cn/majo-no-tabitabi/#download)** 时，选择平台就会开始加速下载，校验通过后再保存。用试玩时的同一浏览器可以复用缓存。下载中断后，点「继续下载」即可。
-- **网页**需要支持 WebGL 2 的浏览器。首次加载约 493 MiB，建议使用 Wi-Fi。断线后可复用已校验的资源。继续游戏时请用同一浏览器和站点地址。触屏请横握设备。
-- **安卓预览版**（约 527 MiB）支持 ARM64、Android 7.0 及以上，需要 OpenGL ES 3。横屏游玩。更新时请手动覆盖安装，卸载或清除应用数据会丢失存档。[校验 APK 的 SHA-256](https://github.com/shoal-rat/majo-no-tabitabi/releases/download/client-v0.5.1-atelier.1/majo-android-arm64.apk.sha256)
-- **Windows** 完整解压后运行最外层的 `majo-client.exe`。程序未签名。
-- **macOS** 打开 `Majo.app`。支持 Apple 芯片和 Intel，仅本地签名，未经公证。如果系统拦截了客户端，可以先玩网页版。
-
-**桌面版自动更新**可在设置中开关。使用 0.2.0、0.3.0 或旧版 0.3.1 的玩家，照常从上面的入口进入游戏，等提示更新就绪后重启。首次迁移需要从 GitHub 下载一个签名组件，Windows 约 2.8 MiB，macOS 约 5.2 MiB。之后启动器会复用本地文件，优先从官网并行下载有变化的部分，失败时再从 GitHub 续传完整包。旧版可能还需再重启一次。0.1.0 及更早版本请手动下载并解压到新目录，使用原系统账户继续存档。
-
-</details>
-
-## 反馈与开发
-
-遇到卡关、穿模或掉帧，欢迎在[反馈帖 #7](https://github.com/shoal-rat/majo-no-tabitabi/issues/7)留言。请附上手记里的当前目标、所在地点、复现步骤、系统或浏览器和画质档位。画面问题最好附一张截图。
-
-[Godot 客户端](client/README.md) · [网页导出](client/docs/systems/web.md) · [客户端更新](tools/updater/README.md) · [实机录制工具](client/tools/trailer/)
-
-<details>
-<summary>从源码运行和发布</summary>
-
-桌面和网页共用 `client/`。先按[客户端说明](client/README.md)准备数据，烘焙时使用 `client/tools/ci/web.lock` 指定的干净源码工作树。网页构建需要 Node.js 22.12 以上、Python 3.10 以上、Godot 4.7.2 及其 Web 导出模板。准备好[网页构建环境](client/docs/systems/web.md)后，在仓库根目录运行以下命令。
-
-```sh
-npm ci
-npm run release
-npm run verify:web
-npm run serve
-```
-
-用支持 WebGL 2 的浏览器打开[本机预览](http://127.0.0.1:8751/)。如果已有校验过的 `dist/`，只需运行最后一条。macOS 双击 `启动游戏.command` 会沿用 47327 端口。旧存档需要原来的浏览器、主机名和端口。
-
-`npm run build` 和 `npm run release` 都会生成经过校验的 `dist/`。根目录供玩家选择版本，`play/` 是网页游戏。把整个目录部署到支持 HTTPS 的站点，可放在子目录下。[客户端发布流程](tools/updater/README.md)会对同一提交导出的三个压缩包生成校验值，并签名版本清单。站点部署前会验证签名和 GitHub Release 文件，还会用 Windows 实包测试更新、存档和读档。
-
-</details>
-
-<details>
-<summary>源码索引与验收脚本</summary>
-
-游戏逻辑在 [client/](client/)，网页加载和触控在 [client/tools/web/](client/tools/web/)，版本选择页在 [site/](site/)。[tools/client-web.mjs](tools/client-web.mjs) 负责组装站点。以下索引指向旧版 JavaScript 数据源和烘焙工具，运行 `npm run serve:source` 可以查看这些输入。旧版 Electron 打包使用独立的 `release/electron-web/`。
-
-| 想修改的内容 | 从这里开始 |
+| 想做什么 | 键鼠 |
 | --- | --- |
-| 主线步骤和完成条件 | [src/story/questdefs.js](src/story/questdefs.js) |
-| 对白和任务说明 | [src/locales/zh-CN/story.dlg.main.js](src/locales/zh-CN/story.dlg.main.js) · [story.quests.js](src/locales/zh-CN/story.quests.js) |
-| 芙兰的试炼和战斗教学 | [src/story/fran-spar.js](src/story/fran-spar.js) · [spar-lessons.js](src/story/spar-lessons.js) |
-| 第一次用得上时的手记提醒 | [src/gameplay/onboarding.js](src/gameplay/onboarding.js) |
-| 路线、主路和剧情锚点 | [src/data/journey-map.js](src/data/journey-map.js) |
-| 分话登记（章节、国家、印章） | [src/data/episodes.js](src/data/episodes.js) · [新增一话的步骤](docs/api/ui.md#adding-an-episode) |
-| 魔法使之国与城市生活 | [src/data/bellcrown.js](src/data/bellcrown.js)（`CITY_LIFE`）· [src/world/builders/mage-city.js](src/world/builders/mage-city.js) · [src/world/life/](src/world/life/) |
-| 地标、迷星、机关、飞行环线 | [src/data/landmarks.js](src/data/landmarks.js) · [src/data/wilds.js](src/data/wilds.js) · [src/gameplay/wilds.js](src/gameplay/wilds.js) |
-| 残页试炼 | [src/gameplay/wilds-pages.js](src/gameplay/wilds-pages.js) · `src/data/wilds.js` 的 `PAGE_SITES` |
-| 元素、组合与法术融合 | [src/elements/](src/elements/) · [src/spells/fusions.js](src/spells/fusions.js) |
-| 魔物与战斗节奏 | [src/combat/](src/combat/) · [src/combat/pacing.js](src/combat/pacing.js) |
-| 攀爬、游泳与气力 | [src/player/climb.js](src/player/climb.js) · [src/player/stamina.js](src/player/stamina.js) |
-| 牵星线、结星、溯光 | [src/craft/](src/craft/) · [src/data/craft.js](src/data/craft.js)（能牵的部件、修复地点、数值）· [src/locales/zh-CN/craft.js](src/locales/zh-CN/craft.js) |
-| 地形破坏与恢复 | [src/world/destruction.js](src/world/destruction.js) |
-| 配乐 | [tools/music/](tools/music/README.md) · 乐谱在 `cues/`，`node tools/music/render.mjs <曲名>` 渲染 |
-| 雕出来的模型 | [tools/sculpt/](tools/sculpt/README.md) · 用形状代码生成带 LOD 的 GLB。游戏地址加 `?sculpt=0` 看替换前的旧物件，`?sculpt=all` 打开全部，`?sculpt=类型,类型` 只开这几种 |
-| 色调、太阳、天空、天气 | [src/render/post.js](src/render/post.js)（`GRADES`、`LOOKS`）· [src/world/sky.js](src/world/sky.js) · [src/world/journey-weather.js](src/world/journey-weather.js) |
-| 衣装 | [src/data/outfits.js](src/data/outfits.js) · [src/ui/wardrobe.js](src/ui/wardrobe.js) |
-| 触屏操作 | [src/ui/touch.js](src/ui/touch.js) |
+| 走路、转头 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>、鼠标 |
+| 唤出或收起扫帚 | <kbd>F</kbd> |
+| 骑帚时上升、下降、加速 | 空格、<kbd>C</kbd>、<kbd>Shift</kbd> |
+| 魔力弹、施法 | 左键、右键（按住蓄力） |
+| 换魔法 | 数字键，或按住 <kbd>Tab</kbd> |
+| 闪身、结界 | <kbd>Q</kbd>、<kbd>R</kbd> |
+| 手记、地图、魔法簿 | <kbd>J</kbd>、<kbd>M</kbd>、<kbd>B</kbd> |
 
-新网站使用 `npm run verify:web` 和[浏览器端到端测试](client/docs/systems/web.md)验收。以下脚本用一次性浏览器档案检查数据准备阶段的 JavaScript 源码。
+触屏请横过来拿：左边摇杆走路，空白处拖动转头，按住魔法键滑动换魔法。界面和对白是简体中文。[全部操作和玩法提示](docs/guide/README.md)
 
-```sh
-node tools/acceptance/journey-story.mjs          # 标题页入口、三话主线到片尾名单、真实读档、芙兰试炼的两种结局、重温对练、第二话通关的旧档接上第三话
-node tools/acceptance/journey-flight.mjs         # 横穿地图，检查天气、太阳、风车和读档后的弹坑
-node tools/acceptance/journey-cloud-weather.mjs  # 沿天气锋面的云量变化，按存档时间重现
-node tools/acceptance/journey-cloud-flight.mjs   # 骑扫帚钻进一朵白天的云，回头往下看，再降进云里
-node tools/acceptance/journey-city-clouds.mjs    # 城墙被云遮住又重新出现，云隙光
-node tools/acceptance/journey-eclipse.mjs        # 渡湖日食和水面倒影
-node tools/acceptance/journey-activities.mjs     # 每类机关都用真实法术解开，拾迷星，飞一条环线，六处残页试炼，存档往返
-node tools/acceptance/journey-errands.mjs        # 五个路边委托走完对话、飞行与施法，途中存档往返
-node tools/acceptance/broom-wake.mjs             # 不开浏览器，检查扫帚的飞行受力和尾流
-node tools/acceptance/meadow-wake.mjs            # 不开浏览器，检查花田里压出的草痕和卷起的花瓣
-node tools/acceptance/pressure-waves.mjs         # 不开浏览器，检查水面的尾流和波纹
-node tools/check-i18n.mjs src                    # 代码里没有写死玩家可见的文字
-node tools/dead-code.mjs                         # 列出没被打包进游戏的源文件
-```
+## 下载、更新和存档
 
-`node tools/play.mjs --name x --script f.js [--mobile --size 844x390]` 可以无头运行旧版游戏、执行脚本、截图和模拟触屏。
+| | 怎么开始 | 说明 |
+| --- | --- | --- |
+| **网页** | [点开就玩](https://weikezhang.cn/majo-no-tabitabi/play/) | 要支持 WebGL 2 的浏览器。第一次要下载约 @WEB@，建议连 Wi-Fi，断线后会接着下 |
+| **Windows** | [下载](https://weikezhang.cn/majo-no-tabitabi/#download)，完整解压，运行最外层的 `majo-client.exe` | 程序没有签名，系统可能会多问一句 |
+| **macOS** | [下载](https://weikezhang.cn/majo-no-tabitabi/#download)，打开 `Majo.app` | Apple 芯片和 Intel 都能用。没有经过公证，被系统拦下的话可以先玩网页版 |
+| **安卓** | [下载](https://weikezhang.cn/majo-no-tabitabi/#download)，横屏游玩 | 预览版，约 @APK@，要 ARM64、Android 7.0 以上和 OpenGL ES 3 |
+
+各个版本的剧情和玩法一样，存档留在各自的设备上，旧存档可以接着用。上面的画面录自桌面版，网页版和手机上的光影会简单一些。
+
+<details>
+<summary>更新和存档要注意什么</summary>
+
+- **桌面版**会自己更新，也可以在设置里关掉。0.2.0、0.3.0 和旧版 0.3.1 照常从原来的入口打开，等提示更新就绪后重启，有时要多重启一次。0.1.0 及更早的版本请重新下载，解压到新的文件夹，用原来的系统账户就能继续存档。
+- **安卓版**更新时直接覆盖安装。卸载或清除应用数据，存档就没有了。
+- **网页版**请一直用同一个浏览器打开同一个网址，存档在浏览器里。
+- 下载的文件会先校验再保存，中断以后点「继续下载」。想自己核对的话，[发布页](https://github.com/shoal-rat/majo-no-tabitabi/releases/tag/@TAG@)里有每个文件的 SHA-256。
 
 </details>
 
-贡献代码请先读 [CONTRIBUTING.md](CONTRIBUTING.md)。用 Proposal 模板开议题，说明改动和对玩家的影响，在议题下评论 `/claim` 认领，再从自己的分支提交 PR。第一行写 `Closes #议题号`。使用 AI 代理时，请让它先读 [AGENTS.md](AGENTS.md)。
+## 遇到问题
+
+卡关、穿模、掉帧，都欢迎在[反馈帖 #7](https://github.com/shoal-rat/majo-no-tabitabi/issues/7)里说一声。请写上手记里的当前目标、所在地点、怎么重现、用的系统或浏览器，还有画质档位，画面问题最好附一张截图。
+
+## 一起做
+
+想改点什么，先看 [CONTRIBUTING.md](CONTRIBUTING.md)：用 Proposal 模板开议题，评论 `/claim` 认领，再提交 PR，第一行写 `Closes #议题号`。用 AI 代理写代码的话，让它先读 [AGENTS.md](AGENTS.md)。
+
+[运行、修改和发布](docs/DEVELOPING.zh-CN.md) · [Godot 客户端](client/README.md) · [网页导出](client/docs/systems/web.md) · [桌面更新](tools/updater/README.md) · [原创曲目](client/docs/systems/score.md)
 
 ## 许可与致谢
 
-这是爱好者制作的非官方、非营利同人游戏，与原作权利方无关。《魔女之旅》的作品名、角色和原作设定归各自权利人所有。[MIT 许可](LICENSE)适用于本项目的原创程序代码。
+这是爱好者做的非官方、非营利同人游戏，与原作权利方无关。《魔女之旅》的作品名、角色和原作设定归各自权利人所有。[MIT 许可](LICENSE)只适用于本项目的原创程序代码。
 
-背景音乐为项目原创。第三方素材采用 CC0 或 CC BY，字体采用 OFL。本项目生成或雕刻的美术与 CC0 素材无需另行署名。扫帚在草地和水面留下的尾迹、扬起的花瓣与水花改编自 [Petalwake](https://github.com/jjcm/petalwake)（MIT）。再分发时请保留[署名与许可](CREDITS.md)及[逐项素材清单](assets/manifest.json)。
+音乐是为这个游戏写的。第三方素材采用 CC0 或 CC BY，字体采用 OFL，扫帚在草地和水面留下的尾迹改编自 [Petalwake](https://github.com/jjcm/petalwake)（MIT）。再分发时请保留[署名与许可](CREDITS.md)和[逐项素材清单](assets/manifest.json)。
