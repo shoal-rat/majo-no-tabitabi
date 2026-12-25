@@ -17,6 +17,7 @@ const Lesson = preload("res://systems/story/client/ep2_lesson.gd")
 const Search = preload("res://systems/story/client/ep2_search.gd")
 const Hearth = preload("res://systems/fx/hearth.gd")
 const Keepsakes = preload("res://systems/story/kit/keepsakes.gd")
+const Counter = preload("res://systems/story/kit/counter.gd")
 
 ## the gorge's road: A (east mouth) → B (west end); u along it, n across it (+n = north-west side)
 const GA := Vector2(-1060.0, -225.0)
@@ -685,34 +686,22 @@ func _build_gate(n: Node3D) -> void:
 	bd.position = b
 	bd.rotation.y = 1.57
 	n.add_child(bd)
-	for sx in [-0.5, 0.5]:
-		X.box(Vector3(0.08, 1.5, 0.08), "darkwood", Vector3(sx, 0.75, 0), bd)
-	X.box(Vector3(1.2, 0.9, 0.05), "soot", Vector3(0, 1.15, 0.03), bd)
-	for i in 6:
-		X.box(Vector3(0.5 + 0.08 * (i % 3), 0.035, 0.01), "paper", Vector3(-0.22 + 0.05 * (i % 2), 0.88 + i * 0.1, 0.065), bd)
-		X.box(Vector3(0.14, 0.035, 0.01), "paper", Vector3(0.4, 0.88 + i * 0.1, 0.065), bd)
+	Counter.stand(bd, Counter.price_board(), "prices")
 	X.solid_box(Vector3(1.2, 1.6, 0.2), b + Vector3(0, 0.8, 0), n, 1.57)
 	# the jeweller's counter scale (ep2-06)
 	var sc := place("c_e2_scale")
 	var sn := Node3D.new()
 	sn.position = sc
 	n.add_child(sn)
-	X.box(Vector3(0.9, 0.95, 0.6), "darkwood", Vector3(0, 0.475, 0), sn)
-	X.cyl(0.09, 0.12, 0.05, 10, "brass", Vector3(0, 0.98, 0), sn)
-	X.cyl(0.018, 0.018, 0.5, 6, "brass", Vector3(0, 1.25, 0), sn)
-	var beam := Node3D.new()      # ep2_hands.gd swings it
+	Counter.stand(sn, Counter.cabinet(), "cabinet")
+	Counter.stand(sn, Counter.foot(), "foot")
+	var beam := Counter.stand(sn, Counter.arm(), "beam")      # ep2_hands.gd swings it
 	beam.position = Vector3(0, 1.5, 0)
-	sn.add_child(beam)
-	X.box(Vector3(0.62, 0.025, 0.025), "brass", Vector3.ZERO, beam)
-	X.box(Vector3(0.012, 0.16, 0.012), "brass", Vector3(0, -0.09, 0.016), beam)      # the pointer
 	scale_parts = {"beam": beam, "pans": [], "weights": [], "stone": null}
 	for sx in [-0.3, 0.3]:
-		var pan := Node3D.new()
+		var pan := Counter.stand(beam, Counter.pan(), "pan")
 		pan.position = Vector3(sx, 0, 0)
-		beam.add_child(pan)
 		scale_parts.pans.append(pan)
-		X.cyl(0.002, 0.002, 0.3, 3, "brass", Vector3(0, -0.15, 0), pan)
-		X.cyl(0.13, 0.11, 0.025, 12, "brass", Vector3(0, -0.3, 0), pan)
 	scale_parts.stone = X.sphere(0.045, "glow", Vector3(0, -0.25, 0), scale_parts.pans[0])
 	scale_parts.stone.visible = false
 	for k in 3:
