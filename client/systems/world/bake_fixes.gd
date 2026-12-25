@@ -106,9 +106,10 @@ static func taken(surface: Array, to: Transform3D, boxes: Array) -> Array:
 
 
 ## The quick way: triangles known by number fall into one point where they lie, in the video memory. To read a mesh back from
-## there stops the frame for 13 ms and more.
+## there stops the frame for 13 ms and more. Not in a browser: WebGL never lets an index buffer be written to by this call,
+## so the mesh is read back there, once per chunk while it loads.
 static func _blank(mesh: ArrayMesh, known: Dictionary) -> bool:
-	if known.is_empty() or mesh.surface_get_array_index_len(0) != int(known.of) or mesh.shadow_mesh == null:
+	if OS.has_feature("web") or known.is_empty() or mesh.surface_get_array_index_len(0) != int(known.of) or mesh.shadow_mesh == null:
 		return false
 	for one: Array in [[mesh, known.runs], [mesh.shadow_mesh, known.shade]]:
 		var wide := 2 if one[0].surface_get_array_len(0) <= 65536 else 4
