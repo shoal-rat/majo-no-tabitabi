@@ -99,13 +99,16 @@ for (const e of byModels) out.push('| `' + e.id + '` | ' + e.author + ' | ' + li
 out.push('', '## 中文字体', '',
   '游戏随附' + (['零', '一', '两', '三', '四', '五', '六', '七', '八', '九'][buckets.fonts.length] || buckets.fonts.length) + '份字体及各自的版权声明、SIL Open Font License 1.1 全文。重新分发字体时请一同保留这些文件。', '',
   '| 字体 | 作者 | 来源与随附许可 |', '| --- | --- | --- |');
+const CLIENT_FONTS = {   // faces the game client carries in its own cut (client/tools/font_subset.py)
+  NotoSerifSC: '[NotoSerifSC-Client](client/assets/fonts/NotoSerifSC-Client.woff2) · [OFL 与版权声明](client/assets/fonts/OFL-NotoSerifSC.txt)',
+};
 for (const e of buckets.fonts) {
   const base = path.basename(e.file).replace(/\.(ttf|otf|woff2?)$/, '').replace(/-Regular$/, '');
   const family = base.replace(/-UI$/, '');   // a shipped subset (-UI) is credited under its font's name
   const dir = path.posix.dirname(e.file);
   const licName = [base, family].map((n) => 'OFL-' + n + '.txt').find((n) => fs.existsSync(path.join(root, 'assets', dir, n))) || 'OFL-' + family + '.txt';
   const license = 'assets/' + dir + '/' + licName;
-  out.push('| ' + family + ' | ' + e.author + ' | ' + link('字体项目', sourceUrls(e.source)[0]) + ' · ' + link('OFL 与版权声明', license) + ' |');
+  out.push('| ' + family + ' | ' + e.author + ' | ' + link('字体项目', sourceUrls(e.source)[0]) + ' · ' + link('OFL 与版权声明', license) + (CLIENT_FONTS[family] ? '；客户端另裁一份 ' + CLIENT_FONTS[family] : '') + ' |');
 }
 
 out.push('', '## CC0 素材来源', '',
@@ -129,6 +132,9 @@ for (const entries of projectGroups.values()) {
     ? ' ' + link('制作工具', source) : '';
   out.push('- ' + assetIds(entries) + reference);
 }
+out.push('',   // written by hand: the client's own art and what contributors made (not in the asset list)
+  '- 睡衣和衣装菜单改编自 [Mortis77 的提案与实现](https://github.com/shoal-rat/majo-no-tabitabi/pull/95)。[新裙装](tools/costume/voile-dress.mjs)使用项目已有的旅人骨架、头发和表情，重新缝制棉裙、腰带、星扣和软鞋。衣装卡与对话头像以本项目的日常服立绘为参考，由 OpenAI Image Gen 生成。',
+  '- 客户端的手帐界面与地图：纸上的小画（行囊、墨水瓶、压花、胶带、屋顶、风车和石拱，海上的船、鲸与海蛇，骑扫帚的剪影，封面的夜空）由 OpenAI Image Gen 绘制，再由[裁切脚本](client/tools/ui/cut.py)去底、分张。纸纹、水彩底和笔触的底图由[绘制脚本](client/tools/ui/paint.py)算出，地图的山川、道路和城镇按游戏里的地形现画。');
 const remaining = [...buckets.other, ...buckets.by.filter(e => !byModels.includes(e) && !music.includes(e) && !sounds.includes(e))];
 if (remaining.length) {
   out.push('', '## 其他逐项授权', '');
