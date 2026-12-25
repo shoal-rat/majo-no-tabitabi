@@ -97,6 +97,10 @@ func _watch_clock() -> void:
 		if id != _clock.step:
 			_clock.step = id
 			_clock.t = 0.0
+			_clock.age = 0.0
+		_clock.age += g.get_process_delta_time()
+		if _clock.age > 0.3 and not _tiles.has(id) and S.scenes._whole:
+			_tiles[id] = S.scenes._whole.visible
 		if id == "search":
 			# the night of the search: the sky is dark and the moon is up
 			var w = g.sys("weather")
@@ -106,8 +110,6 @@ func _watch_clock() -> void:
 		if g.mode != "play" or S.busy:
 			continue
 		_clock.t += g.get_process_delta_time()
-		if _clock.t > 0.3 and not _tiles.has(id) and S.scenes._whole:
-			_tiles[id] = S.scenes._whole.visible
 		if not (st is Dictionary) or str(st.get("hour", "")) == "" or _clock.t < 1.5 or Q.tracked_id() != "mages":
 			continue
 		var h: Dictionary = S.beats.hours.get(str(st.hour), {})
