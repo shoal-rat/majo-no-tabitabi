@@ -36,6 +36,7 @@ static var _lock := Mutex.new()
 static var _atlas: ImageTexture
 static var _bark: Texture2DArray
 static var _file: FileAccess
+static var _wide := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 static var _drift: FastNoiseLite
 
 
@@ -87,7 +88,18 @@ static func _body(tier: String) -> String:
 
 
 static func _format() -> int:
-	return (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	return ((Mesh.ARRAY_CUSTOM_RGBA_FLOAT if _wide else Mesh.ARRAY_CUSTOM_RGBA8_UNORM) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
+		| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+
+
+## The four bytes of CUSTOM0 as four floats: of bytes the Compatibility renderer hands the shader only the first, and a crown
+## without its cards' ranks and numbers neither thins with distance nor blossoms.
+static func _widen(bytes: PackedByteArray) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(bytes.size())
+	for i in bytes.size():
+		out[i] = bytes[i] / 255.0
+	return out
 
 
 static func _arrays(species: String, tier: String, cut := true) -> Array:
@@ -113,6 +125,8 @@ static func _arrays(species: String, tier: String, cut := true) -> Array:
 		_cut_cards(a, FIGURE[tier])
 	if tier != "wood" and tier != "trunk":
 		_outside_in(a, species)
+	if _wide:
+		a[Mesh.ARRAY_CUSTOM0] = _widen(a[Mesh.ARRAY_CUSTOM0])
 	return a
 
 
@@ -147,6 +161,12 @@ static func mesh(species: String, tier: String) -> ArrayMesh:
 			m.custom_aabb = m.get_aabb().grow(1.4 if float(row(species).get("height", 5.0)) > 2.0 else 0.35)
 		_meshes[key] = m
 	return _meshes[key]
+
+
+## A ball round all of a body, its cards grown to the full: middle and radius (render/botanical_lod.gdshaderinc).
+static func ball(m: ArrayMesh) -> Vector4:
+	var c := m.custom_aabb.get_center()
+	return Vector4(c.x, c.y, c.z, m.custom_aabb.size.length() * 0.575 + 0.6)
 
 
 ## The triangles of a crown from the outside in, the upper ones a little earlier: the outer cards hide the inner ones from
@@ -390,7 +410,10 @@ static func wood(species: String, look: Script, close: bool) -> ShaderMaterial:
 	m.set_shader_parameter("moss", float(skin[1]))
 	m.set_shader_parameter("climbs", 2.3 * stature(species) ** 1.5)
 	m.set_shader_parameter("size", stature(species))
+	m.set_shader_parameter("evergreen", bool(row(species).get("evergreen", false)))
 	m.set_shader_parameter("bark_col", _lin(str(row(species).get("bark", "#7a5f4b"))))
 	m.set_shader_parameter("close", close)
+	if row(species).get("conifer", false) and not close:
+		m.set_shader_parameter("crown_in", Vector2((float(row(species).C[1]) - float(row(species).R[1])) * 0.5, 0.45))
 	m.resource_name = "wood " + species
 	return m

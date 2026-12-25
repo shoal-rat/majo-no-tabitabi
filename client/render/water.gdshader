@@ -26,6 +26,7 @@ uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray wave_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool refraction = true;
 uniform int contact_taps = 8;       // depth taps of the foam rings round what stands in the water (0 = none)
+uniform int walk = 15;              // steps of the reflected ray through the screen's picture (w_walk; 0 = none)
 uniform float scene_gain = 1.0;
 uniform float calm = 0.0;           // 1 = sheltered pool
 // the flooded trial basin, sheltered as the calm rounds are (x, z, rx or 0 when dry, rz)
@@ -278,8 +279,8 @@ float w_contact(vec4 c0, vec4 cx, vec4 cz, vec3 ip, float r, float turn) {
 // What stands round water the mirror does not serve (pools above the sea, the GL renderers): the reflected ray walked
 // through what the screen already holds. rgb its light, a how surely it was met.
 vec4 w_walk(vec3 o, vec3 d, mat4 pm, vec3 ip, float blur) {
-	float s0 = 0.0, s = 0.3;
-	for (int i = 0; i < 15; i++) {
+	float s0 = 0.0, s = walk < 15 ? 0.7 : 0.3, wider = walk < 15 ? 1.75 : 1.5;       // few steps are wide ones: they too reach a bank 100 m off
+	for (int i = 0; i < walk; i++) {
 		vec4 c = pm * vec4(o + d * s, 1.0);
 		if (c.w < 0.02) return vec4(0.0);
 		float b = w_before(c, ip);
@@ -296,7 +297,7 @@ vec4 w_walk(vec3 o, vec3 d, mat4 pm, vec3 ip, float blur) {
 			return vec4(w_view_light(l), smoothstep(0.0, 0.07, min(e.x, e.y)));
 		}
 		s0 = s;
-		s *= 1.5;
+		s *= wider;
 	}
 	return vec4(0.0);
 }
@@ -612,7 +613,7 @@ void fragment() {
 		seen = vec4(m, there * (1.0 - mk) * mix(0.55, 1.0, fresh));
 	}
 #endif
-	if (!mirrored && contact_taps > 0 && fresh > 0.3 && dist < 140.0) {
+	if (!mirrored && walk > 0 && fresh > 0.3 && dist < 140.0) {
 		vec3 up = reflect(view, normalize(vec3(-tilt.x * 0.45, 1.0, -tilt.y * 0.45)));
 		vec3 ip = vec3(INV_PROJECTION_MATRIX[3][2], INV_PROJECTION_MATRIX[2][3], INV_PROJECTION_MATRIX[3][3]);
 		seen = w_walk(VERTEX, (VIEW_MATRIX * vec4(up.x, max(up.y, 0.03), up.z, 0.0)).xyz, PROJECTION_MATRIX, ip, 0.0015 + rough * 0.05);

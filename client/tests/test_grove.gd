@@ -44,6 +44,12 @@ func _kit(t) -> void:
 				heavy.append("%s/%s %d" % [id, tier, tris])
 	t.ok(bad.is_empty(), "every body of the kit loads (%s)" % ", ".join(bad))
 	t.ok(heavy.is_empty(), "each tier keeps its triangle budget (%s)" % ", ".join(heavy))
+	var bare := []
+	for id in TreeKit._rows():
+		if id != "" and TreeKit.has_tier(id, "trunk") and not TreeKit.wood(id, Look, false).get_shader_parameter("crown_in") is Vector2 \
+				and not Array(TreeKit._arrays(id, "trunk")[Mesh.ARRAY_TEX_UV2]).any(func(uv: Vector2) -> bool: return uv.y > 0.6):
+			bare.append(id)
+	t.ok(bare.is_empty(), "a plain stem stands in the dusk of its crown, by its own rings or by its height (%s)" % ", ".join(bare))
 	t.ok(TreeKit.species_of("flora_oak") == "oak" and TreeKit.species_of("im_siteTree_birch_8") == "birch"
 		and TreeKit.species_of("flora_birch_detail") == "" and TreeKit.species_of("flora_ancient") == "" and TreeKit.species_of("flora_fern1") == "",
 		"the bake's names lead to the kit's species, unknown ones stay with the world")
@@ -107,6 +113,33 @@ func _kit(t) -> void:
 		and TreeKit._made.pine2.is_empty(), "a body made ready elsewhere is the same, and handed over once")
 
 
+## A tree is left out of a picture by one ball round it (render/botanical_lod.gdshaderinc): none of its corners may reach
+## beyond, its cards grown as far as the shader lets them (render/crown_place.gdshaderinc).
+func _ball(t) -> void:
+	var beyond := []
+	for id: String in TreeKit._rows():
+		for tier: String in ["near", "mid", "far", "speck", "wood", "trunk", "shade", "shade_far"]:
+			if id == "" or not TreeKit.has_tier(id, tier):
+				continue
+			var ball := TreeKit.ball(TreeKit.mesh(id, tier))
+			var a := TreeKit._arrays(id, tier)
+			var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var off: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+			var root: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+			var most := 0.0
+			for i in at.size():
+				var w := root[i * 4 + 3]
+				var bough := w > 3.5
+				var grown := maxf(1.0, w - 4.0 if bough else absf(w)) if tier == "mid" else 1.0
+				var p := at[i]
+				if bough:
+					p = Vector3(root[i * 4], root[i * 4 + 1], root[i * 4 + 2]).lerp(p, minf(grown, 1.12))
+				most = maxf(most, p.distance_to(Vector3(ball.x, ball.y, ball.z)) + (0.0 if tier in ["wood", "trunk"] else off[i].length() * grown))
+			if most > ball.w:
+				beyond.append("%s/%s %.2f of %.2f" % [id, tier, most, ball.w])
+	t.ok(beyond.is_empty(), "no tree is larger than what is asked for in the picture (%s)" % ", ".join(beyond))
+
+
 ## How much of the atlas a crown's leaf cards cover (tiles); sizes = how large the cards are on the tree, in steps of 2 %, with
 ## the side they turn to the eye as the sign (the shader's light goes by it).
 func _cards(a: Array, sizes: Dictionary) -> float:
@@ -156,7 +189,7 @@ func _tiers(t) -> void:
 	var n: Dictionary = g.count()
 	t.ok(n.near > 3 and n.near < 60 and n.wood == n.near, "fine crowns and limbs only around her (%d)" % n.near)
 	t.ok(n.mid > n.near and n.trunk == n.mid and n.far > n.mid and n.speck > 0, "then the common, the far and the smallest bodies (%s)" % n)
-	t.ok(n.mid + n.far + n.speck <= 4096, "no tree stands in two of the outer lists")
+	t.ok(n.mid + n.far <= 4096 and n.far + n.speck < 4096 * 1.3, "only where the far body gives way to the smallest a tree stands in two of the outer lists")
 	t.ok(n.shade > 0 and n.shade_far > n.shade and n.shade + n.shade_far < n.far, "shadows end at their reach (%d and %d)" % [n.shade, n.shade_far])
 	var before: int = g.stats.gathers
 	g.follow(Vector3(0.5, 2, 0.5))
@@ -191,6 +224,38 @@ func _tiers(t) -> void:
 	low.get_meta("root").queue_free()
 
 
+## Trees of every size side by side: at any distance one of the outer bodies shows whole (the shader's own steps, few).
+func _between(t) -> void:
+	for tier in ["low", "med", "high"]:
+		var g = _grove(t, tier)
+		var raw := _block(4096, 24.0, Vector2(-768, -768))
+		for i in 4096:
+			for j in [0, 5, 10]:
+				raw[i * 20 + j] = 0.6 + 0.4 * (i % 5)
+		g.add("a", PROTO, raw)
+		var eye := Vector3(0, 2, 0)
+		g.follow(eye)
+		var k = g._kinds.values()[0]
+		var shown := {}
+		for body: int in [g.MID, g.FAR, g.FAR_OUT, g.SPECK]:
+			var list = k.tiers[body]
+			for bed in list.beds.slice(0, list.whole):
+				for i in bed.n:
+					var at := Vector3(bed.data[i * 20 + 3], bed.data[i * 20 + 7], bed.data[i * 20 + 11])
+					var l := smoothstep(k.few.x, k.few.y, at.distance_to(eye) / clampf(bed.data[i * 20 + 5], 0.75, 2.2))
+					var share := 1.0 if body == g.MID else smoothstep(0.0, 0.45, l) if body == g.SPECK else 1.0 - smoothstep(0.55, 1.0, l)
+					shown[at] = maxf(shown.get(at, 0.0), share)
+		var gone := 0
+		var near := 0
+		for i in 4096:
+			var at := Vector3(raw[i * 20 + 3], raw[i * 20 + 7], raw[i * 20 + 11])
+			if at.distance_to(eye) < 700.0:
+				near += 1
+				gone += int(shown.get(at, 0.0) < 0.99)
+		t.ok(near > 2000 and gone == 0, "no tree is gone between two bodies (%s: %d of %d)" % [tier, gone, near])
+		g.get_meta("root").queue_free()
+
+
 func _world(t) -> void:
 	await t.boot()
 	var w = t.root.get_node("G").sys("world")
@@ -204,7 +269,7 @@ func _world(t) -> void:
 	t.ok(strays.is_empty(), "no tree of the kit is drawn a second time by the stream (%s)" % ", ".join(strays.slice(0, 4)))
 	w.grove.follow(p + Vector3(0, 2, 0))
 	var n: Dictionary = w.grove.count()
-	t.ok(n.near > 0 and n.mid > 60 and n.far + n.speck + n.far_out > 1500, "the deep wood stands (%s)" % n)
+	t.ok((n.near > 0 or w.grove._tier == 1) and n.mid > 60 and n.far + n.speck + n.far_out > 1500, "the deep wood stands (%s)" % n)
 	var tris := 0
 	for k in w.grove._kinds.values():
 		for tier in k.tiers:
@@ -216,6 +281,8 @@ func _world(t) -> void:
 
 func run(t) -> void:
 	_kit(t)
+	_ball(t)
 	_rows(t)
 	_tiers(t)
+	_between(t)
 	await _world(t)

@@ -212,8 +212,8 @@ Data → load → draw, nothing written into `assets/world`:
   trimesh body for the rock. Trees on caps and shelves (tops crowded with pines, a few autumn), the pedestal's
   forest belt, the tepui's top wood, the waytree and the boulders go into the world's instance layout.
 - **Water.** `render/falls.gdshader`: ribbons that fray and break into strands past `breakup`, spray puffs, a foam
-  disc where the water lands, brooks on the ground, surf lines along the cliff foot. Pools (the tarn, the isles'
-  springs) are water bodies.
+  disc where the water lands, brooks on the ground, on low a strip of surf round every cliff in the sea. Pools (the
+  tarn, the isles' springs) are water bodies.
 - **Mist** `render/mist.gdshader`: 2 / 3 / 4 layers (low / med / high) of noise banks, densest at the tower feet (a
   density map from the tower list), open in between so the water shows; thinned near the camera, soft against the
   ground; alpha ≤ 0.38 so it never whitens the frame.
