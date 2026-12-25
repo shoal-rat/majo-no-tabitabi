@@ -12,6 +12,7 @@ const REACH := Vector3(0.068, 0.118, 0.055)             # … and how far it rea
 const FACING := Color("8e7399")
 const CORD := Color("a98b92")
 const EDGE := 0.0020                                    # m, half the cord's thickness
+const SMOOTH := 4                                       # times the edge of a hole is drawn towards its neighbours
 const AIR := 0.004                                      # m, the waistcoat's strap over the shirt
 
 
@@ -88,6 +89,12 @@ static func cut(a: Array, shirt: Array = [], binds: PackedInt32Array = []) -> Ar
 			if edge[i] == 0.0 and s.p[i].x * side > 0.0:
 				ring.append(i)
 		ring.sort_custom(func(i, j): return _round(s.p[i]) < _round(s.p[j]))
+		for k in SMOOTH:                         # cut along the threads the edge has square corners
+			var was := PackedVector3Array()
+			for i: int in ring:
+				was.append(s.p[i])
+			for i in ring.size():
+				s.p[ring[i]] = was[i].lerp((was[i - 1] + was[(i + 1) % ring.size()]) * 0.5, 0.5)
 		var line := Grid.Sheet.plain(ring.size() + 1, 1, 0)
 		for r in line.rows:
 			var i: int = ring[r % ring.size()]

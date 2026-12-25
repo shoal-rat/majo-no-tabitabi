@@ -5,8 +5,12 @@ extends RefCounted
 ## retargeted clips. The cuffs, boot laces and the standing skin stay as
 ## authored. No vertex uploads during play.
 const CLOTH := [&"fran_coat", &"fran_edge", &"fran_skirt", &"fran_lining", &"fran_metal",
-	&"mother_skirt", &"mother_sash", SHORT]
+	&"mother_skirt", &"mother_sash", SHORT, &"saya_coat", &"saya_edge", &"saya_sash"]
 const SHORT := &"saya_skirt"
+## On the grass the tails of her jacket, their piping and the ends of her belt lie out on that skirt: how thick each lies on it (m), from
+## the belt down (bind heights), and the share of the bell their length takes up. On a chair they hang beside her as they do in the clip.
+const OVER := {&"saya_coat": 0.009, &"saya_edge": 0.013, &"saya_sash": 0.017}
+const TAILS := [0.985, 0.930, 0.50, 0.47]
 const CLIPS := ["sit", "sit_ground"]
 const CACHE := &"cottage_seats"
 const SOLE := 0.034
@@ -33,20 +37,21 @@ const GROUND := [
 	[0.088, 0.35, 0.689, 0.146, 0.106, 0.049],
 ]
 ## Saya's short skirt, and the flower girl's, who wears the same cut, hung down through the seat and left the thighs bare. Sitting down
-## it is drawn over the lap and the knees and tucked in round the shins, on the grass down to the ground: from no side can one look
-## under it. On the figure itself, unscaled: height of the cloth in the bind pose, half width, front and back Z, how far it has fallen
-## from the lap to the seat, how square it lies round the legs (1 round).
-const SHORT_BENCH := [[1.016, 0.115, 0.080, -0.100, 0.0, 1.0], [0.974, 0.150, 0.100, -0.125, 0.0, 0.80], [0.932, 0.172, 0.150, -0.145, 0.0, 0.65],
-	[0.890, 0.192, 0.265, -0.160, 0.0, 0.55], [0.849, 0.208, 0.396, -0.172, 0.06, 0.50], [0.807, 0.214, 0.424, -0.186, 0.62, 0.50],
-	[0.765, 0.218, 0.428, -0.205, 1.0, 0.50]]
-const SHORT_GROUND := [[1.016, 0.115, 0.037, -0.141, 0.0, 1.0], [0.974, 0.152, 0.065, -0.155, 0.0, 0.80], [0.932, 0.163, 0.145, -0.165, 0.0, 0.62],
-	[0.890, 0.169, 0.240, -0.175, 0.0, 0.55], [0.849, 0.175, 0.345, -0.185, 0.04, 0.50], [0.807, 0.183, 0.385, -0.205, 0.50, 0.50],
-	[0.765, 0.192, 0.395, -0.235, 1.0, 0.50]]
+## it is drawn over the lap and the knees and tucked in round the shins: from no side can one look under it. On the figure itself,
+## unscaled: height of the cloth in the bind pose, half width, front and back Z, how far it has fallen from the lap to the seat, how
+## square it lies round the legs (1 round).
+const SHORT_BENCH := [[1.016, 0.115, 0.080, -0.100, 0.0, 1.0], [0.974, 0.150, 0.100, -0.125, 0.0, 0.80], [0.932, 0.168, 0.150, -0.145, 0.0, 0.70],
+	[0.890, 0.174, 0.265, -0.160, 0.0, 0.65], [0.849, 0.170, 0.386, -0.172, 0.06, 0.62], [0.807, 0.172, 0.418, -0.186, 0.62, 0.62],
+	[0.765, 0.182, 0.428, -0.205, 1.0, 0.62]]
 ## the lap under it from the knees back: Z, height over the right leg, over the left
 const LAP_BENCH := [[0.42, 0.519, 0.519], [0.30, 0.547, 0.547], [0.22, 0.558, 0.558], [0.12, 0.564, 0.564], [0.06, 0.562, 0.562], [-0.02, 0.549, 0.549],
 	[-0.14, 0.470, 0.470], [-0.21, 0.418, 0.418]]
-const LAP_GROUND := [[0.40, 0.310, 0.295], [0.33, 0.368, 0.326], [0.26, 0.420, 0.336], [0.20, 0.446, 0.320], [0.14, 0.448, 0.284], [0.08, 0.432, 0.243],
-	[0.04, 0.392, 0.219], [0.0, 0.332, 0.196], [-0.04, 0.258, 0.165], [-0.12, 0.135, 0.110], [-0.24, 0.030, 0.030]]
+## On the grass she sits on her heels (clip_lib.gd SEATS) and it is spread round her like a bell: height of the cloth in the bind
+## pose, then how far out and how high it lies before her, at her sides, behind her, and how deep its folds go.
+const SPREAD := [[1.016, 0.055, 0.355, 0.115, 0.355, -0.120, 0.355, 0.0], [0.974, 0.128, 0.226, 0.158, 0.290, -0.162, 0.292, 0.001],
+	[0.932, 0.218, 0.182, 0.188, 0.218, -0.196, 0.230, 0.004], [0.890, 0.302, 0.142, 0.216, 0.148, -0.232, 0.176, 0.008],
+	[0.849, 0.362, 0.092, 0.246, 0.084, -0.274, 0.128, 0.012], [0.807, 0.394, 0.042, 0.276, 0.036, -0.318, 0.074, 0.016],
+	[0.765, 0.420, 0.008, 0.300, 0.008, -0.346, 0.012, 0.020]]
 var _pieces: Array[MeshInstance3D] = []
 var _sole := SOLE                    # m, how much higher the figure sits so that her boots stand on the boards …
 var _turf := 1.0                     # … and whether her heels are lifted out of the grass
@@ -178,9 +183,10 @@ static func _fit(a: Array, item: StringName, frames: Array[Transform3D], lower: 
 	var inverses: Array[Basis] = []
 	inverses.resize(v.size())
 	var stride := b.size() / v.size()
+	var over: float = OVER.get(item, 0.0)
 	for i in v.size():
 		var p := v[i] * unit
-		if p.y > 1.128:
+		if p.y > 1.128 or over > 0.0 and (not grass or v[i].y > TAILS[0] or v[i].y < TAILS[2]):
 			continue
 		var x := Vector3.ZERO
 		var y := Vector3.ZERO
@@ -201,9 +207,15 @@ static func _fit(a: Array, item: StringName, frames: Array[Transform3D], lower: 
 		var matrix := Basis(x, y, z)
 		if absf(matrix.determinant()) < 0.06:
 			continue
-		var to := _wrap(p, item, grass) if item != SHORT else _short(v[i], grass) * unit
+		var to := Vector3.ZERO
+		var k := 1.0 - smoothstep(0.99, 1.128, p.y)
+		if over > 0.0:
+			k = 1.0 - smoothstep(TAILS[1], TAILS[0], v[i].y)
+			to = _short(Vector3(v[i].x, TAILS[0] - (TAILS[0] - v[i].y) * TAILS[3], v[i].z), true, over) * unit
+		else:
+			to = _wrap(p, item, grass) if item != SHORT else _short(v[i], grass) * unit
 		inverses[i] = matrix.inverse()
-		v[i] = v[i].lerp(inverses[i] * (to - offset), 1.0 - smoothstep(0.99, 1.128, p.y))
+		v[i] = v[i].lerp(inverses[i] * (to - offset), k)
 		posed[i] = matrix * v[i] + offset
 	var key := []
 	key.resize(Mesh.ARRAY_MAX)
@@ -291,22 +303,28 @@ static func _wrap(p: Vector3, item: StringName, ground: bool) -> Vector3:
 	return Vector3(d.x * (width + out), h, z)
 
 
-static func _short(p: Vector3, ground: bool) -> Vector3:
-	var cut := _row(SHORT_GROUND if ground else SHORT_BENCH, p.y)
+static func _short(p: Vector3, ground: bool, over := 0.0) -> Vector3:
 	var turn := atan2(p.x, p.z + 0.013)
 	var side := sin(turn)
 	var ahead := cos(turn)
+	if ground:
+		var at := _row(SPREAD, p.y)
+		var wave := 0.55 * sin(7.0 * turn + 0.9) + 0.45 * sin(4.0 * turn + 2.3)
+		var far := at[0] if ahead > 0.0 else at[4]
+		var out := 1.0 + at[6] * wave / 0.30
+		var lie := lerpf(at[3], at[1] if ahead > 0.0 else at[5], ahead * ahead) + at[6] * 0.45 * (1.0 - wave) * smoothstep(0.02, 0.10, at[3])
+		var q := Vector3(at[2] * signf(side) * pow(absf(side), 0.80) * out, lie, far * pow(absf(ahead), 0.80) * out)
+		q.y -= 0.014 * exp(-pow(q.x / 0.036, 2.0)) * smoothstep(0.07, 0.16, q.z) * smoothstep(0.40, 0.34, q.z)      # between her knees
+		return q + Vector3(side, 1.0, ahead) * (0.72 * over)
+	var cut := _row(SHORT_BENCH, p.y)
 	var fold := (0.0045 * sin(13.0 * turn) + 0.0035 * cos(8.0 * turn)) * smoothstep(0.93, 0.80, p.y)
 	var x := cut[0] * signf(side) * pow(absf(side), cut[4]) + side * fold
 	var z := (cut[1] if ahead > 0.0 else cut[2]) * pow(absf(ahead), cut[4]) + ahead * fold
-	var lap := _row(LAP_GROUND if ground else LAP_BENCH, z)
-	if ground:                           # round over each knee
-		lap[0] -= 0.045 * smoothstep(0.015, 0.095, absf(x + 0.10))
-		lap[1] -= 0.036 * smoothstep(0.015, 0.095, absf(x - 0.09))
+	var lap := _row(LAP_BENCH, z)
 	var h := lerpf(lap[0], lap[1], smoothstep(-0.045, 0.055, x)) - 0.012 * exp(-pow((x - 0.01) / 0.035, 2.0)) * smoothstep(0.05, 0.15, z)
 	h -= smoothstep(0.105, 0.165, absf(x)) * 0.021 * smoothstep(0.96, 0.88, p.y)      # it falls over the side of the thigh
-	h = lerpf(h, 0.010 if ground else lerpf(0.416, 0.360, smoothstep(0.20, 0.27, z)), cut[3])
-	return Vector3(x, lerpf(0.24 - 0.05 * z if ground else 0.653, h, smoothstep(1.0, 0.945, p.y)), z)
+	h = lerpf(h, lerpf(0.416, 0.360, smoothstep(0.20, 0.27, z)), cut[3])
+	return Vector3(x, lerpf(0.653, h, smoothstep(1.0, 0.945, p.y)), z)
 
 
 ## A row between two of a table whose first column falls.

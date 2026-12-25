@@ -85,6 +85,7 @@ static func _panel(src: ArrayMesh, part: MeshInstance3D, layers: Dictionary, fin
 			return src
 		mat.resource_name = "cloth_shawl_wool"
 		mat.set_meta(&"extras", {"finish": "wool"})      # the row of beads it stands for was brass
+		mat.set_meta(&"outline", {"deep": 0.012})        # one line round it; slivers of it stood like a row of dots along the hem
 		mat.vertex_color_use_as_albedo = true
 		return _mesh(src, a, mat)
 	var original: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
@@ -313,6 +314,9 @@ static func _fit(piece: StringName, p: Vector3, uv: Vector2) -> Vector3:
 			var shoulder := smoothstep(0.079, 0.126, x) * (1.0 - smoothstep(0.126, 0.217, x))
 			p.y -= shoulder * smoothstep(1.238, 1.311, p.y) * 0.022
 			p.z *= 1.0 - 0.049 * shoulder
+			var tuck := smoothstep(1.0, 0.965, p.y) * smoothstep(0.30, 0.22, x)      # its hem goes in under the skirt's band
+			p.x *= 1.0 - 0.18 * tuck
+			p.z *= 1.0 - 0.18 * tuck
 		&"mother_sash":
 			# The bib and the short belt have independent UV charts.
 			if p.z > 0.02 and p.y > 0.848:

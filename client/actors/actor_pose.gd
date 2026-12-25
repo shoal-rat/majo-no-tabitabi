@@ -444,6 +444,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		# Raise the brim when addressing a seated companion.
 		_rot(sk,_b.neck,-14.0,5.0,0)
 		_rot(sk,_b.head,-19.0,5.0,5.0)
+	_gesture_hands(sk, dt)
 	if hands:
 		_rw = clampf(maxf(_clasp_on, clasped), 0.0, 1.0) if body_rest.size() == body_env.size() else 0.0
 		# Relax the swing allowance at a standstill. Do not lose the
@@ -1141,6 +1142,47 @@ func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: flo
 	wrist.basis = wrist.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), k)
 	sk.set_bone_global_pose(hand, wrist)
 	relax_hand(sk, right, k, 1.14 + 0.04 * breath - 0.68 * speak, 1.0)
+
+
+# ---- the hands in a gesture ---------------------------------------------------------------------------------------------
+
+## The library spreads the fingers flat in its gestures, and laughing or thinking it laid that flat hand over nose and eyes. Here the
+## fingers close: [how much of it, how far], fists on the hips, a soft hand before the mouth, a bent finger at the chin.
+const CLOSED := {"laugh": Vector2(1.0, 1.15), "think": Vector2(1.0, 2.1), "huff": Vector2(1.0, 2.3), "surprised": Vector2(0.55, 0.75),
+	"offer": Vector2(0.5, 0.5)}
+## Where the raised right hand goes, from the head: the wrist, where the fingers point, where the back of the hand looks.
+const AT_MOUTH := {"laugh": [Vector3(-0.060, -0.118, 0.128), Vector3(0.55, 0.82, -0.05), Vector3(-0.15, 0.10, 1.0)],
+	"think": [Vector3(-0.072, -0.132, 0.112), Vector3(0.62, 0.72, 0.10), Vector3(-0.40, 0.25, 0.85)]}
+var gesture := ""            # the state of the upper body, from the Actor
+var _made := ""
+var _made_k := 0.0
+
+
+func _gesture_hands(sk: Skeleton3D, dt: float) -> void:
+	if _made_k <= 0.0 and CLOSED.has(gesture):
+		_made = gesture
+	_made_k = move_toward(_made_k, 1.0 if gesture == _made and _made != "" else 0.0, dt * 6.0)
+	if _made_k <= 0.0 or not _near(sk):
+		return
+	var k := smoothstep(0.0, 1.0, _made_k)
+	var f: Vector2 = CLOSED[_made]
+	var near := 1.0
+	if reach.R == null and not _holding(0) and mini(_b.head, mini(_b.armR, mini(_b.foreR, _b.handR))) >= 0:
+		if AT_MOUTH.has(_made):
+			var head := sk.get_bone_global_pose(_b.head)
+			var to: Array = AT_MOUTH[_made]
+			near = smoothstep(-0.22, -0.08, _gpos(sk, _b.handR).y - head.origin.y)      # on its way up it is the clip's own open hand: closed it hooked into a shirt front
+			var up := k * near
+			arm_toward(sk, _b.armR, _b.foreR, _b.handR, head * (to[0] as Vector3), Vector3(-0.62, -0.80, 0.10), up)
+			var turn := head.basis.orthonormalized()
+			var x := -(turn * (to[1] as Vector3)).normalized()
+			var y := (turn * (to[2] as Vector3)).slide(x).normalized()
+			var p := sk.get_bone_global_pose(_b.handR)
+			p.basis = p.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), up)
+			sk.set_bone_global_pose(_b.handR, p)
+		relax_hand(sk, true, k * near * f.x, f.y, 0.7)
+	if reach.L == null and not _holding(1) and _b.handL >= 0:
+		relax_hand(sk, false, k * f.x * (0.5 if AT_MOUTH.has(_made) else 1.0), f.y, 0.7)      # the one that lies under the elbow, only half
 
 
 # ---- hands off the body --------------------------------------------------------------------------------------------
