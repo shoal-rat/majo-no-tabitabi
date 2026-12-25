@@ -1,6 +1,6 @@
 extends RefCounted
-## systems/world/ground_skin.gd: the ground's near and far material. The far one is the same shader body without what has
-## faded before it begins, so the two must agree in their parameters and in where the fades end.
+## systems/world/ground_skin.gd: the ground's near and far material, and the one past the sun's shadow maps. The others are the
+## same shader body without what has faded before they begin, so they must agree in their parameters and in where the fades end.
 
 const Ground := preload("res://systems/world/ground_skin.gd")
 const Look := preload("res://systems/look/look.gd")
@@ -19,7 +19,7 @@ func run(t) -> void:
 
 	# one body, the same uniforms
 	var names := []
-	for kind in ["terrain", "terrain_far", "terrain_gi", "terrain_far_gi"]:
+	for kind in ["terrain", "terrain_far", "terrain_gi", "terrain_far_gi", "terrain_out"]:
 		var row := []
 		for u in Look.shader(kind).get_shader_uniform_list():
 			row.append(u.name)
@@ -36,6 +36,11 @@ func run(t) -> void:
 	var plain := [Look.shader("terrain"), Look.shader("terrain_far")]
 	var gi := [Look.shader("terrain_gi"), Look.shader("terrain_far_gi")]
 	t.eq(tiers, [plain, gi, gi], "the painted normals go to the depth pass only for indirect light")
+	g.quality = {"ssao": true, "sdfgi": true}
+	var none := Look.ground_beyond()
+	g.quality = {"ssao": true}
+	t.ok(none == null and Look.ground_beyond() == Look.shader("terrain_out"), "and only without it the ground past the shadow maps may light itself")
+	g.quality = was
 
 	# a piece goes over once it is far enough off, and comes back only when it is clearly nearer
 	var m := ShaderMaterial.new()
@@ -62,6 +67,16 @@ func run(t) -> void:
 	var gone: bool = piece.material_override == skin.far
 	skin.follow(Vector3(50.0 + line + 100.0, 0, 0), 25.0, 1080.0)
 	t.ok(gone and piece.material_override == skin.near, "a zoom brings the detail back without a step")
+	# and a third one past the end of the sun's shadow maps
+	var three := Ground.new(m, Look.shader("terrain_far"), Look.shader("terrain_out"), 260.0)
+	three.put("sea_level", 0.5)
+	t.eq(three.all().map(func(q): return q.get_shader_parameter("sea_level")), [0.5, 0.5, 0.5], "what is put reaches all three")
+	three.wear(piece)
+	worn = []
+	for d: float in [10.0, 255.0, 268.0, 290.0, 268.0, 255.0, 10.0]:
+		three.follow(Vector3(50.0 + d, 0, 0), 55.0, 1080.0)
+		worn.append(three.all().find(piece.material_override))
+	t.eq(worn, [0, 1, 1, 2, 2, 1, 0], "no shadow map reaches a piece that lights itself")
 	piece.queue_free()
 
 	# the world: what lies about the camera wears the near one, the far hills the far one, and every piece one of them
@@ -73,25 +88,27 @@ func run(t) -> void:
 	await t.frames(3)
 	var off := []
 	for u: String in names[0]:
-		if w.skin.near.get_shader_parameter(u) != w.skin.far.get_shader_parameter(u):
+		if not w.skin.all().all(func(q): return q.get_shader_parameter(u) == w.skin.near.get_shader_parameter(u)):
 			off.append(u)
-	t.ok(off.is_empty(), "the game keeps the two alike (%s)" % ", ".join(off))
+	t.ok(off.is_empty(), "the game keeps them alike (%s)" % ", ".join(off))
 	var quality: Dictionary = t.root.get_node("G").quality
 	t.eq(float(w.skin.near.get_shader_parameter("facet_ao")) > 0.0, bool(quality.get("ssao", false)), "painted planes darken by themselves only where the screen's occlusion is on")
 	var c: Camera3D = w._camera()
-	var count := {"near": 0, "far": 0, "wrong": 0}
+	var count := {"near": 0, "far": 0, "past": 0, "wrong": 0}
 	var makes := {}
 	var met := {}
 	for n: MeshInstance3D in w.skin._pieces:
 		makes[(n.mesh as ArrayMesh).surface_get_format(0)] = true
 		for twin in n.get_children():
-			if twin is MeshInstance3D and twin.material_override in [w.skin.near, w.skin.far] and not twin.visible:
+			if twin is MeshInstance3D and twin.material_override in w.skin.all() and not twin.visible:
 				met[[(twin.mesh as ArrayMesh).surface_get_format(0), twin.material_override]] = true
 		var box: AABB = n.global_transform * n.mesh.get_aabb()
 		var d := c.global_position.distance_to(c.global_position.clamp(box.position, box.end))
-		var is_far: bool = n.material_override == w.skin.far
-		count["far" if is_far else "near"] += 1
-		if (n.material_override != w.skin.near and not is_far) or (is_far and d < w.skin.out - Ground.SLACK) or (not is_far and d > w.skin.out + Ground.HOLD + Ground.STEP):
+		var is_past: bool = n.material_override == w.skin.past
+		var is_far: bool = is_past or n.material_override == w.skin.far
+		count["past" if is_past else "far" if is_far else "near"] += 1
+		if (n.material_override != w.skin.near and not is_far) or (is_far and d < w.skin.out - Ground.SLACK) or (not is_far and d > w.skin.out + Ground.HOLD + Ground.STEP) \
+				or (is_past and w.skin.past != w.skin.far and d < w.skin.maps - Ground.STEP):
 			count.wrong += 1
-	t.ok(count.near > 3 and count.far > 300 and count.wrong == 0, "tiles and rocks wear the one for their distance (%s)" % count)
-	t.ok(makes.size() > 1 and met.size() == 2 * makes.size(), "both are ready for each of the %d kinds of mesh, unseen" % makes.size())
+	t.ok(count.near > 3 and count.far + count.past > 300 and count.wrong == 0, "tiles and rocks wear the one for their distance (%s)" % count)
+	t.ok(makes.size() > 1 and met.size() == w.skin.all().size() * makes.size(), "all are ready for each of the %d kinds of mesh, unseen" % makes.size())
