@@ -300,6 +300,12 @@ func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 	_layout_banner()
 
 
+## A page opens over the picture: the name that still stands there fades out now.
+func leave_banner() -> void:
+	if ban_t >= 0.0:
+		ban_t = maxf(ban_t, BANNER_T * 0.8)
+
+
 func _update_banner(rdt: float) -> void:
 	if ban_t < 0.0:
 		return

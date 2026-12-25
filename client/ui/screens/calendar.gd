@@ -47,6 +47,8 @@ func show_card(o: Dictionary) -> void:
 		await closed
 		return
 	is_open = true
+	if ui.screens.has("stage"):
+		ui.screens.stage.leave_banner()
 	shown += 1
 	_o = o
 	_age = 0.0

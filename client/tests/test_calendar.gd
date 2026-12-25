@@ -22,7 +22,11 @@ func run(t) -> void:
 	card.setup(ui)
 	g.mode = "play"
 	card.size = Vector2(844, 390)
+	ui.screens.stage.banner("A meadow", "where the day changes")
+	await t.frames(60)
+	t.ok(ui.screens.stage.ban_t > 0.0, "calendar: a place's name stands on the screen")
 	card.show_card({"day": 364, "of": 365, "season": "spring", "text": "story.ep1.night.card"})
+	t.ok(ui.screens.stage.ban_t >= ui.screens.stage.BANNER_T * 0.8, "calendar: and leaves when the page opens")
 	var tap := InputEventScreenTouch.new()
 	tap.pressed = true
 	await t.frames(2)
