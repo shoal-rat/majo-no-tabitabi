@@ -4,11 +4,11 @@ extends Control
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 
 const GAP := 52.0
 const ROW_H := 31.0
 const PAD := Vector2(6, 4)
-const LINE_C := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.22)
 
 const TOUCH_GROUPS := [
 	{"head": "move", "rows": [["stick"], ["look"], ["jump"], ["sprint"], ["dodge"], ["broom"], ["descend"]]},
@@ -19,7 +19,7 @@ const TOUCH_GROUPS := [
 const PAD_GROUPS := [
 	{"head": "move", "rows": [["move", "LS"], ["look", "RS"], ["jump", "jump"], ["descend", "descend"], ["sprint", "sprint"], ["dodge", "dodge"], ["broom", "broom"]]},
 	{"head": "fight", "rows": [["attack", "attack"], ["guard", "guard"], ["lock", "lock"], ["heal", "heal"]]},
-	{"head": "spell", "rows": [["cast", "cast"], ["wheel", "wheel"], ["client.ui.padSelect", "RS"]]},
+	{"head": "spell", "rows": [["cast", "cast"], ["wheel", "wheel"], ["client.ui.padSelect", "RS"], ["summon", "summon"], ["ultimate", "ultimate"]]},
 	{"head": "misc", "rows": [["interact", "interact"], ["map", "map"], ["pause", "pause"],
 		["client.ui.page", "LB / RB"], ["client.ui.padConfirm", "A / B"]]},
 ]
@@ -82,7 +82,7 @@ func render() -> void:
 	_blocks.clear()
 	var rule := U.drawer(content, Rect2(), func(ci):
 		if _rule_x >= 0.0:
-			ci.draw_rect(Rect2(_rule_x, 0, 1, ci.size.y), LINE_C))
+			D_.pen(ci, Vector2(_rule_x, 4), Vector2(_rule_x, ci.size.y - 4), 1.0, T.a(T.INK2, 0.4), 50.0))
 	rule.name = "colrule"
 	var groups := PAD_GROUPS if ui.input.using_pad else GROUPS
 	for g in (TOUCH_GROUPS if ui.touch != null else groups):
@@ -92,7 +92,7 @@ func render() -> void:
 		var hl := U.tlabel(b.head, ("ui.touch.guide." if ui.touch != null else "ui.controls.groups.") + g.head, {}, "display", 14, T.BRASS3, 600, 0.24, false, 1.0)
 		hl.name = "l"
 		var line := U.drawer(b.head, Rect2(), func(ci):
-			U.hgrad(ci, Rect2(0, 0, ci.size.x, 1), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.5), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.0)))
+			D_.hline(ci, 0, ci.size.x, 0, 1.0, T.a(T.INK2, 0.55), 0.03, 0.6))
 		line.name = "line"
 		for row in g.rows:
 			var r := Control.new()
@@ -118,13 +118,13 @@ func render() -> void:
 			if str(row[0]).begins_with("client."):
 				key = row[0]
 			var ds := U.tlabel(r, key, {}, "body", 14.5, T.INK, 400, 0.04, false, 1.16 if ui.touch != null else 1.4)
-			b.rows.append({"node": r, "ks": ks, "ds": ds})
+			b.rows.append({"node": r, "ks": ks, "ds": ds, "h": _height()})
 		_blocks.append(b)
 	_layout()
 
 
 func _or(box: Node, s: String) -> void:
-	var l := U.label(box, s, "body", 12, T.INK3, 400, 0.0, false, 1.0)
+	var l := U.label(box, s, "body", 12, T.INK2, 400, 0.0, false, 1.0)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
@@ -138,7 +138,7 @@ func _height() -> float:
 
 
 func _block_h(b: Dictionary) -> float:
-	return 6.0 + 14.0 + 8.0 + b.rows.size() * _height() + 16.0
+	return b.rows.reduce(func(h, r): return h + float(r.h), 6.0 + 14.0 + 8.0 + 16.0)
 
 
 func _layout() -> void:
@@ -148,6 +148,12 @@ func _layout() -> void:
 	var cw := (W - PAD.x * 2.0 - GAP) * 0.5
 	var total := 0.0
 	for b in _blocks:
+		for r in b.rows:
+			r.h = _height()
+			if ui.touch != null:          # whole sentences: two lines take the room of two
+				U.wrap(r.ds, TextServer.AUTOWRAP_WORD_SMART)
+				r.ds.size = Vector2(cw - 12, 0)
+				r.h = maxf(r.h, r.ds.get_minimum_size().y + 18.0)
 		total += _block_h(b)
 	# balance: the first column takes groups until it holds about half
 	var split := _blocks.size()
@@ -179,16 +185,15 @@ func _layout() -> void:
 		for r in b.rows:
 			var n: Control = r.node
 			n.position = Vector2(x, y)
-			n.size = Vector2(cw, _height())
+			n.size = Vector2(cw, r.h)
 			var ks: HBoxContainer = r.ks
 			ks.position = Vector2(6, 0)
 			ks.size = Vector2(132, ROW_H)
 			var ds: Label = r.ds
 			if ui.touch != null:
-				U.wrap(ds, TextServer.AUTOWRAP_ARBITRARY)
 				ds.position = Vector2(6, 3)
-				ds.size = Vector2(cw - 12, _height() - 6)
-				y += _height()
+				ds.size = Vector2(cw - 12, r.h - 6)
+				y += r.h
 				continue
 			var dh := ds.get_minimum_size().y
 			ds.position = Vector2(6 + 132 + 14, (ROW_H - dh) * 0.5)

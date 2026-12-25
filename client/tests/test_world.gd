@@ -23,6 +23,8 @@ func run(t) -> void:
 	# (round 20's height patch is the client's own, docs/systems/map-design.md: compared without it; tests/test_map.gd)
 	var errs: Array[float] = []
 	for p in s.points:
+		if w._mp and w._mp.deck_at(float(p[0]), float(p[1])) > -1000.0:
+			continue   # a hill cut into paddies: height_at gives their floor (tests/test_regions.gd)
 		var mp_d: float = w._mp.delta_at(float(p[0]), float(p[1])) if w._mp else 0.0
 		errs.append(absf(w.height_at(float(p[0]), float(p[1])) - mp_d - float(p[2])))
 	errs.sort()
@@ -187,9 +189,9 @@ func run(t) -> void:
 	lm.update(Vector3(5000, 33, 5000), 1.0, 0.016, w)
 	t.ok(lm.night_k > 0.99 and lm.used >= 1 and lm.bakes >= 1, "night: the map is baked (used %d, bakes %d)" % [lm.used, lm.bakes])
 	var lbox: Vector4 = RenderingServer.global_shader_parameter_get("mv_lamp_box") if RenderingServer.global_shader_parameter_get("mv_lamp_box") != null else lm._box
-	var lu := Vector2((5000.0 - lbox.x) * lbox.z, (5000.0 - lbox.y) * lbox.z)
-	var lpx: Color = lm._img.get_pixel(int(lu.x * 128.0), int(lu.y * 128.0))
-	t.ok(lpx.r > 1.0 and absf(lpx.a / (lpx.r * 0.2126 + lpx.g * 0.7152 + lpx.b * 0.0722) - 33.0) < 0.5, "pool under the lantern, lamp height in alpha (%s)" % lpx)
+	var lpx: Color = lm._img.get_pixel(int(5000.0 - lbox.x), int(5000.0 - lbox.y))
+	var over := lpx.b / (lpx.r + lpx.g)
+	t.ok(lpx.r > 1.0 and lpx.g == 0.0 and absf(over + lbox.z - 33.0) < 0.5 and absf(lpx.a / (lpx.r + lpx.g) - over * over) < 0.1, "a pool of flame under the lantern, its height and spread beside it (%s)" % lpx)
 	lm.update(Vector3(5000, 33, 5000), 0.0, 0.016, w)
 	t.ok(lm.night_k == 0.0, "day: no pools")
 	lmi.queue_free()
@@ -202,7 +204,10 @@ func run(t) -> void:
 	t.ok(w.ground_ready(ft.x, ft.z), "settle pins the trial ground's physics while the camera is at the gate")
 	t.ok(not w.ground_ready(0.0, 0.0), "ground_ready: nothing streamed in at the island's middle")
 	t.ok(w.ground_ready(9000.0, 9000.0), "ground_ready: off the baked square there is nothing to wait for")
+	w.settle(w._scan_at)   # the chunks round the camera come from worker threads: have them all up
 	_casters(t, w)
+	_plots(t, w)
+	await _outfits(t, w)
 	await _source_material(t, g, w)
 	w.set_flooded(prior)
 
@@ -243,26 +248,34 @@ func _casters(t, w) -> void:
 	t.ok(w._cast_box_out(bx, Vector4(-1, 0, 0, 90)) and not w._cast_box_out(bx, Vector4(1, 0, 0, -110)),
 		"cast box: wholly outside a plane / straddling it")
 	var plant: MultiMeshInstance3D = null
-	var tree: MultiMeshInstance3D = null
+	var rock: MultiMeshInstance3D = null
 	for key in w._instances:
 		for m in w._instances[key].get_children():
 			if m is MultiMeshInstance3D:
 				if plant == null and w._cast_kind(String(m.name)) == -1:
 					plant = m
-				if tree == null and w._cast_kind(String(m.name)) == 1:
-					tree = m
+				if rock == null and w._cast_kind(w._block_id(m)) == 2:
+					rock = m
 	t.ok(plant != null and plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "plant blocks cast no shadow")
-	var tm = tree.material_override if tree else null
-	t.ok(tree != null and int((tree.get_meta("wm", []) as Array + [0, 0, 0, 0, 0, 0])[5]) == 1 and (not (tm is ShaderMaterial) or float(tm.get_shader_parameter("mv_cast_kind")) == 1.0),
-		"tree blocks carry the gate's kind (in their material)")
-	if plant == null or tree == null:
+	var tm = rock.material_override if rock else null
+	t.ok(rock != null and int((rock.get_meta("wm", []) as Array + [0, 0, 0, 0, 0, 0])[5]) == 2 and (not (tm is ShaderMaterial) or float(tm.get_shader_parameter("mv_cast_kind")) == 2.0),
+		"rock blocks carry the gate's kind (in their material)")
+	# the trees' shadows come from the grove's own list (tests/test_grove.gd)
+	var shade := 0
+	for k in w.grove._kinds.values():
+		for i in k.tiers.size():
+			var v = k.tiers[i].view
+			if v and (v.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) != (i >= w.grove.SHADE):
+				shade += 1
+	t.eq(shade, 0, "of a tree's bodies only the two shades cast")
+	if plant == null or rock == null:
 		return
-	var h: Node = tree.get_parent()
+	var h: Node = rock.get_parent()
 	h.set_meta("cast", false)
-	w._cast_block(tree)
-	t.ok(tree.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a tree block whose chunk is out of view casts nothing")
+	w._cast_block(rock)
+	t.ok(rock.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a rock block whose chunk is out of view casts nothing")
 	w.cast_gate = false
-	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and tree.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and rock.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
 		"cast_gate off: every block casts again")
 	w.cast_gate = true
 	t.ok(plant.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "cast_gate back on: plants off again")
@@ -377,5 +390,75 @@ func _facades(t, w) -> void:
 		verts += item.mesh.surface_get_array_len(0)
 	t.ok(bound and surfaces.size() == row.mats.size(), "all facade pieces retain their materials")
 	t.ok(pieces > surfaces.size() and pieces < 3 * surfaces.size(), "bounded draw count for dense skyline")
-	t.eq(tris, int(row.tris), "whole city tile triangle count preserved")
+	# eight triangles for each little roof that data/world_fixes.json takes out of a balcony
+	var cut: Array = t.root.get_node("G").data("world_fixes", {}).cuts["1_7"]
+	t.eq(tris + 8 * cut.size(), int(row.tris), "whole city tile triangle count preserved")
 	t.ok(verts == int(row.verts) and verts < 2 * tris, "duplicate corners compacted")
+
+
+## Chunks are read by workers (systems/world/plots.gd): what comes back is what a direct read gives, every tree is in the
+## square it stands in, and a chunk asked for twice is read once.
+func _plots(t, w) -> void:
+	var P = w.plots
+	var key := "18_11"
+	var plain = P.read(P.NEAR, key, false)
+	P.ask(P.NEAR, key, false)
+	P.ask(P.NEAR, key, false)
+	t.ok(P.busy(P.NEAR, key), "a chunk that is asked for is on its way")
+	var got = null
+	while got == null:
+		got = P.take()
+		if got and (got.key != key or got.kind != P.NEAR):   # one the world itself had asked for
+			w._open_plot(got)
+			got = null
+		OS.delay_msec(2)
+	t.ok(not P.busy(P.NEAR, key), "one that is taken is not on its way any more")
+	var same: bool = got.blocks.size() == plain.blocks.size() and got.blocks.size() > 0
+	for i in mini(got.blocks.size(), plain.blocks.size()):
+		same = same and got.blocks[i][1] == plain.blocks[i][1] and got.blocks[i][2] == plain.blocks[i][2]
+	t.ok(same, "a worker reads the same %d blocks as the main thread" % got.blocks.size())
+	var held := 0
+	var astray := 0
+	for at: Vector2i in got.stand.squares:
+		for slot: int in got.stand.squares[at]:
+			var row: Array = got.stand.rows[slot / int(P.ROW)]
+			var o: int = (slot % int(P.ROW)) * (int(row[2].size()) / int(row[3].size()))
+			held += 1
+			if floori(row[2][o + 3] / P.SQUARE) != at.x or floori(row[2][o + 11] / P.SQUARE) != at.y:
+				astray += 1
+	var trees := 0
+	for row: Array in got.stand.rows:
+		trees += row[3].size()
+	t.ok(held == trees and trees > 0 and astray == 0, "every one of its %d trees is in its own square (%d astray)" % [trees, astray])
+	var alone = P.stand(key, false)
+	t.eq(alone.rows.size(), got.stand.rows.size(), "the trees read on their own are the same")
+
+
+## A house chunk goes up bare and is finished over the next frames; its landmark relief and country site are filled by
+## workers, and what they make is what the main thread would have made.
+func _outfits(t, w) -> void:
+	var key := "18_8"                                          # the three mills
+	# stand by them: from anywhere else the next scan drops the chunk again while it is still being finished
+	await _view(t, t.root.get_node("G"), Vector3(2176, w.height_at(2176, -384), -384))
+	var n = w._static.get(key)
+	if n is Node3D:
+		w._drop_static(key)
+	w.details._cache.erase("mills" + key)
+	for row in w.country.sites.get(key, []):
+		w.country.cache.erase(str(row.id))
+	var sync: bool = w._sync_loads
+	w._sync_loads = false
+	w._request("static", key, w.DIR + str(w._chunks[key].file))
+	var since := Time.get_ticks_msec()              # by the clock: the file is read on another thread, however fast the frames run
+	while (w._outfits.size() > 0 or not (w._static.get(key) is Node3D)) and Time.get_ticks_msec() - since < 25000:
+		await t.process_frame
+	w._sync_loads = sync
+	n = w._static.get(key)
+	t.ok(n is Node3D, "the mills' chunk comes back (%d ms)" % (Time.get_ticks_msec() - since))
+	if not (n is Node3D):
+		return
+	var made: MeshInstance3D = (n as Node3D).find_child("Relief_mills", true, false)
+	t.ok(made != null, "with the mills' relief on it")
+	var kit = w.details._kit(w.details.LAYOUT[key][0], w.height_at).build()
+	t.ok(made != null and made.mesh.get_faces().size() == kit.get_faces().size(), "the same as built at once")
+	t.eq(w._kit_jobs.size(), 0, "no filled kit is left lying about")

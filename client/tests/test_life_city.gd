@@ -40,7 +40,7 @@ func _city(t, g, L, C) -> void:
 		return
 	# the exported plan
 	var plan: Plan = C.plan
-	t.eq(plan.perches.size(), 1065, "plan: 1065 perches (balcony / roof / bridge / wall)")
+	t.eq(plan.perches.size(), 593, "plan: 593 perches (balcony / roof / bridge / wall): the web's 1065 but for the 472 balconies whose washing, tea table, herbs or cauldron take the floor")
 	t.eq(plan.lanes.size(), 15, "plan: 15 sky lanes")
 	t.eq(plan.streets.size(), 15, "plan: 15 street lines")
 	t.eq(plan.shops.size(), 147, "plan: 147 shop fronts")
@@ -131,6 +131,7 @@ func _city(t, g, L, C) -> void:
 	print("  [city] stats %s · max tris %d · update ms avg (first 120) %.3f · steady mean %.3f worst %.3f" % [JSON.stringify(C.stats()), trmax, msum / 120.0, rs / 240.0, rmax])
 	# the heroine: give way (never through her) and wave
 	await _give_way(t, fl)
+	_go_round(t, C.crowds)
 	await _wave(t, fl)
 	t.ok(C.err == "", "no city errors")
 
@@ -245,6 +246,72 @@ func _give_way(t, fl: Flyers) -> void:
 		dmin = minf(dmin, Vector3(a.x, a.y, a.z).distance_to(p))
 	fl.life = keep_life
 	t.ok(dmin > 1.5 and dmin < 1e8, "give way: the flyer passes no closer than 1.5 m (min %.2f m)" % dmin)
+
+
+## Two walk towards each other along one street, and between them somebody stands on the very line: all three keep room.
+func _go_round(t, K: Crowds) -> void:
+	var on_foot: Array = K.folk.filter(func(f): return f.street.size() > 1)
+	var browsers: Array = K.folk.filter(func(f): return f.mode == Crowds.M_SHOP)
+	t.ok(on_foot.size() > 1 and browsers.size() > 0, "walkers and browsers are about")
+	if on_foot.size() < 2 or browsers.is_empty():
+		return
+	var line := PackedVector2Array()
+	for s: PackedVector2Array in K.plan.streets:
+		for i in s.size() - 1:
+			var free := s[i].distance_to(s[i + 1]) > 18.0
+			var d := (s[i + 1] - s[i]).normalized()
+			for k in range(1, 17):
+				for lat: float in [-1.8, 0.0, 1.8]:
+					var q := s[i] + d * k + Vector2(-d.y, d.x) * lat
+					free = free and not K.plan.blocked(q.x, q.y)
+			if free and line.is_empty():
+				line = PackedVector2Array([s[i], s[i + 1]])
+	t.ok(line.size() == 2, "a stretch of street 16 m long and 3.6 m wide")
+	if line.is_empty():
+		return
+	var all := K.folk
+	var residents := K.residents
+	var st: Flyers = K.st
+	var her := [st.hx, st.hbroom]
+	st.hx = 1e5
+	K.residents = []
+	K.folk = [on_foot[0], on_foot[1], browsers[0]]
+	var length := line[0].distance_to(line[1])
+	var mid := line[0].lerp(line[1], 8.0 / length)
+	for i in 2:
+		var a: Crowds.Folk = on_foot[i]
+		a.street = line
+		a.si = 0
+		a.ui = [1.0, 15.0][i] / length
+		a.dir = [1, -1][i]
+		a.mode = Crowds.M_WALK
+		a.v = 1.1
+		a.cd = 1e6
+		a.lat = 0.0
+		a.lat_t = 0.0
+		a.x = lerpf(line[0].x, line[1].x, a.ui)
+		a.z = lerpf(line[0].y, line[1].y, a.ui)
+		a.y = K._gy(a.x, a.z)
+	browsers[0].x = mid.x
+	browsers[0].z = mid.y
+	browsers[0].y = K._gy(mid.x, mid.y)
+	K._see_who_stands()
+	var near := 1e9
+	for i in 330:
+		for a: Crowds.Folk in [on_foot[0], on_foot[1]]:
+			var from := Vector2(a.x, a.z)
+			K._step_walker(a, 1.0 / 30.0)
+			a.vx = (a.x - from.x) * 30.0
+			a.vz = (a.z - from.y) * 30.0
+		for pair: Array in [[0, 1], [0, 2], [1, 2]]:
+			near = minf(near, Vector2(K.folk[pair[0]].x - K.folk[pair[1]].x, K.folk[pair[0]].z - K.folk[pair[1]].z).length())
+	t.ok(near > 0.6, "they pass each other and the one who stands with room between them (%.2f m)" % near)
+	t.ok(on_foot[0].ui * length > 10.0 and on_foot[1].ui * length < 6.0, "and get on: %.1f m, %.1f m along" % [on_foot[0].ui * length, on_foot[1].ui * length])
+	K.folk = all
+	K.residents = residents
+	st.hx = her[0]
+	st.hbroom = her[1]
+	K._see_who_stands()
 
 
 ## On her broom within 18 m: a flyer waves (rwave); a perched witch waves on foot.

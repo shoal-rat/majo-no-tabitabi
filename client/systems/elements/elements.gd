@@ -1180,7 +1180,7 @@ func _tree_ignite(t: Dictionary, power: float) -> void:
 	var k := _tree_key(tp)
 	var r = _tree_r.get(k)
 	if r == null:
-		if _tree_r.size() >= TREE_CAP:
+		if _tree_r.size() >= TREE_CAP and not _forget_tree():
 			return
 		var h := float(t.get("height", 8.0))
 		r = register({"kind": "tree", "material": "wood", "pos": tp, "radius": maxf(0.6, float(t.get("trunk_r", 0.4)) * 3.0),
@@ -1188,6 +1188,24 @@ func _tree_ignite(t: Dictionary, power: float) -> void:
 		r.data = {"tree": t}
 		_tree_r[k] = r
 	ignite(r, power)
+
+
+## Room for one more: the oldest that was put out, or was too wet to catch, is only a tree again. False when all of them burn.
+func _forget_tree() -> bool:
+	for k in _tree_r:
+		var r = _tree_r[k]
+		if st(r, "burning") <= 0.0:
+			_tree_r.erase(k)
+			unregister.call_deferred(r)
+			return true
+	return false
+
+
+## Every burning tree within r of pos goes out.
+func quench_trees(pos: Vector3, r: float) -> void:
+	for t in _tree_r.values():
+		if Vector2(t.pos.x - pos.x, t.pos.z - pos.z).length() < r:
+			extinguish(t)
 
 
 func _tree_burnt(r) -> void:
@@ -1462,7 +1480,7 @@ func _update_reactors(dt: float) -> void:
 	if _foe_spread_t <= 0.0:
 		_foe_spread_t = C.SPREAD_EVERY
 		for r in _foe_r.values():
-			if not r.dead and r.foe != null and is_instance_valid(r.foe) and st(r, "burning") > 0.0:
+			if not r.dead and r.foe != null and is_instance_valid(r.foe) and not r.foe.get("dead") and st(r, "burning") > 0.0:
 				r.refresh()
 				_spread_from(r)
 	_foe_gc_t -= dt

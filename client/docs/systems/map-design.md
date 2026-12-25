@@ -1,18 +1,12 @@
 # Map design
 
-See [measured relief](wonders.md#measured-relief) for the current heights,
-widths and field references. The round 20–21 surveys below describe earlier
-iterations. Rebuild the shared world with `node tools/map/gen-map.mjs`,
-then repaint the three chart levels with `tools/map/bake.sh` from the client
-directory. Commit all three files in `data/map` together. The chart tiles
-are generated locally and excluded from Git.
+The ground of the whole island (lands, nine regions, rivers, the coast) is described in [regions.md](regions.md), its
+woods in [woods.md](woods.md). This page is about the landforms that stand on it: the Frostwatch, the Pillar Bay, the
+table on the Moor. See [measured relief](wonders.md#measured-relief) for their heights, widths and field references; the
+round 20–21 surveys below describe the island before.
 
-The map patch stores signed little-endian centimetres. Each region declares
-a byte stride, 4 for the crown, table and overlapping pillar bay, 2 elsewhere.
-Old patches default to 2. The loader checks region bounds before decoding.
-The same grid drives physics, ground queries, textures and instancing.
-The Moor summit star keeps its x and z and follows the table with 1.6 m
-of clearance. All fixed sites still use the protected-ground mask.
+Rebuild with the commands in regions.md, in that order, and commit everything they write into `data/map` and
+`data/flora` together. The chart tiles are generated locally and excluded from Git.
 
 The owner asked for a map designer to make the island more beautiful, more spectacular and more fun to explore, on
 the broom and on foot. This page is the survey of the island as baked from the web edition, the principles we design
@@ -193,19 +187,22 @@ Perf is the extra cost on the high tier when the thing is in view.
 
 Data → load → draw, nothing written into `assets/world`:
 
-- **Generator** `tools/map/gen-map.mjs` (Node, ~50 s; `--preview=<dir>` also writes the patched heights). It reads the
-  baked heights and every gameplay point, and writes `data/map/patch.bin` (signed centimetre height deltas, zlib) and
-  `data/map/landforms.json` (regions, towers, arch, bridge, isles, falls, pools, streams, surf, boulders, flora zones,
-  rock tints, snow, mist, cloud holes, the summit) and `data/map/snow.bin` (the snow mask). Seeded and deterministic: edit the generator, run it, commit both.
-- **Protected ground.** Every edit goes through one weight map that is zero, with a 14 m fade, round every story
-  anchor and client place (r 10), wilds star (6), cairn (8), puzzle (14), placement (chests, ring gates, page trials,
-  errands 8; camps and foes 22), story walk point (8), camp (22), every non-flora collider of the bake (r + 6), 10 m
-  either side of every road, 32 m round rivers and pools. `tests/test_landforms.gd` checks every fixed site and the height of the table star.
-- **Height patch** `systems/world/map_patch.gd`: at load, before any tile, heightfield or grass reads them, the deltas
-  go on the height grid (and the flooded lake's grid) and the data texture's height channel; terrain tiles under a
-  landform stay at LOD 2 (8 m) or finer at any distance (the crown and the walls keep their shape). Flora instances
-  and trunk colliders in a touched chunk move with the ground, or go where it is now rock face (normal y < 0.8),
-  water, or above the tree line (178 m).
+- **Generator** `tools/map/gen-map.mjs` (Node, ~30 s; `--preview=<dir>` also writes the finished heights). It reads the
+  baked heights and every gameplay point, and writes `data/map/patch.bin` (what the ground differs from the bake by) and
+  `data/map/landforms.json` (towers, arch, bridge, isles, falls, pools, streams, surf, boulders, flora zones, rock tints,
+  snow, mist, cloud holes, the summit) and `data/map/snow.bin` (the snow mask). Seeded and deterministic: edit the
+  generator, run it, commit all of it. The broad relief of the whole island came later and is laid over what is described
+  here: regions.md.
+- **Protected ground.** Every story anchor and client place (r 10), cairn (8), puzzle (14), placement (chests, page
+  trials, errands 8; camps and foes 22), story walk point (8), camp (22), every non-flora collider of the bake (r + 6)
+  and 10 m either side of every road keep their ground; round them the ground changes no faster than a bank stands
+  (regions.md, "What stays where it is"). `tests/test_landforms.gd` checks every fixed site and the height of the table
+  star.
+- **Height patch** `systems/world/map_patch.gd`: at load, before any tile, heightfield or grass reads them, the
+  difference goes on the height grid (and the flooded lake's grid) and the data texture's height channel, tile by tile
+  on the worker threads; terrain tiles under a landform stay at LOD 2 (8 m) or finer at any distance (the crown and the
+  walls keep their shape). Flora instances and trunk colliders in a touched chunk move with the ground, or go where it
+  is now rock face (normal y < 0.8), water, or above the tree line (178 m).
 - **Landform layer** `systems/world/landforms.gd`, built on a worker thread (~1.3 s, during the load): towers and
   stacks lofted as one surface (a jointed plan of 4–9 faces kept the whole height, wandering vertical joints, flutes,
   beds of varied thickness with the soft ones weathered back, shelves where a slab fell from one side, undercuts under
@@ -215,8 +212,8 @@ Data → load → draw, nothing written into `assets/world`:
   trimesh body for the rock. Trees on caps and shelves (tops crowded with pines, a few autumn), the pedestal's
   forest belt, the tepui's top wood, the waytree and the boulders go into the world's instance layout.
 - **Water.** `render/falls.gdshader`: ribbons that fray and break into strands past `breakup`, spray puffs, a foam
-  disc where the water lands, brooks on the ground, surf lines along the cliff foot. Pools (the tarn, the isles'
-  springs) are water bodies.
+  disc where the water lands, brooks on the ground, on low a strip of surf round every cliff in the sea. Pools (the
+  tarn, the isles' springs) are water bodies.
 - **Mist** `render/mist.gdshader`: 2 / 3 / 4 layers (low / med / high) of noise banks, densest at the tower feet (a
   density map from the tower list), open in between so the water shows; thinned near the camera, soft against the
   ground; alpha ≤ 0.38 so it never whitens the frame.
@@ -225,9 +222,10 @@ Data → load → draw, nothing written into `assets/world`:
   lies longest), and keeps off the pedestal and the meadow; ledges of the landform rock above the line take it too.
   The landforms' rock tints (pale grey dolomite, warm sandstone tepui, chalky cliffs), the
   wave notch and weed line at the sea, beds of varied thickness.
-- **Cloud holes.** The fair-weather deck sits at 112–178 m and the new rock rises through it; no thermals rise off
-  snow or cool water, so the deck opens over the Frostwatch and the bay (`mv_map_dry_a/b`, `render/look.gdshaderinc`);
+- **Cloud holes.** The fair-weather clouds hang from 320 m up ([sky.md](sky.md)), where the highest rock stands; no thermals
+  rise off snow or cool water, so they leave the Frostwatch and the bay open (`mv_map_dry_a/b`, `render/look.gdshaderinc`);
   a wet front closes them with the city's pocket.
+- **Solid as drawn.** Every hewn face is in the collider too; only the roots under the isles can be brushed aside.
 - **Pause map.** `tools/map/bake.sh` paints the patch and the landforms (rock, trees, falls, brooks, high pools, snow;
   no mist): re-run it after `gen-map.mjs`. `tests/test_map.gd` fails on a bake that does not match `patch.bin`.
 
@@ -265,10 +263,10 @@ from the farewell hill, dark cones under the floating isles. Each fix borrows fr
 
 | | real place | what we took | where |
 |---|---|---|---|
-| Rock faces | Zhangjiajie quartz sandstone; the Dolomites' walls | beds of uneven thickness that dip and pinch out (no brick courses); master joints every ~14 m with shorter cracks between, staggered; a hard bed ends in a chipped, lit lip over a recessed soft bed in shade; dark drip stains under the lips, green seeps, paler weathered tops, moss and grass on the ledges; facets a touch apart in tone; flat soft two-tone shapes, no photo noise | `render/terrain.gdshader` (patterns on the face's own plane, not the map's: walls lost their stripes; `tr_joints`), per landform `map_tint_style` (drip / algae, flint, joints, green) from `tools/map/gen-map.mjs` |
-| Tower shapes | Zhangjiajie (Wulingyuan) pillars; Ha Long's towers | flat jointed faces (4–9 sided prisms, not round), column / cone / bottle / needle profiles, flutes, crowns split by a cleft, flared or undercut feet, buttresses up one side, fused pairs and triples | `systems/world/landforms.gd` `_tower`, `_prof`, `_rad` |
+| Rock faces | Zhangjiajie quartz sandstone; the Dolomites' walls | big planes with straight edges, bevels knocked off the proud ones, a few open joints that end; planes that run through all the beds (no brick courses), beds of 3–8 m that dip and pinch out, every 30 m or so, at uneven heights and only on its own stretch of the wall, one that stands out as a ledge over a shaded undercut; broad dark stains where water seeps out under a hard bed, paler weathered tops, moss and grass on the ledges; warm light planes against cool shade planes, no photo noise | `render/rock.gdshaderinc` and the rock block of `render/terrain_body.gdshaderinc` ([look.md](look.md) §Rock), per landform `map_tint_style` (seep stains, flint bed, joints, green) from `tools/map/gen-map.mjs` |
+| Tower shapes | Zhangjiajie (Wulingyuan) pillars; Ha Long's towers | a plan of 4–8 straight sides, a break on the long ones, deep V joints up the whole wall; beds of varied thickness, each a block with its own setback and its own turn of every corner, so no two faces lie in one plane; real ledges where a slab has fallen, several on a tall wall; column / cone / bottle / needle profiles, crowns split by a cleft, buttresses up one side, fused pairs and triples | `systems/world/landforms.gd` `_tower`, `_turns`, `_levels`, `_ring`, cut into flat faces with split normals by `_hewn` |
 | Bay water | Ha Long's sheltered shallows | clear turquoise over the shelves round the feet, deep teal in the channels, a lower mirror so the water keeps its colour against the pale towers; a ring of surf at every foot; mist in distinct banks, cool grey-blue, ~0.3 where all layers stack | `render/water.gdshader` `clear_bay` (landforms.json `clear`), `render/mist.gdshader` |
-| Chalk | Étretat | whiter chalk, thin broken flint bands along the beds, few joints, grass to the edge | the cliffs' tint and style |
+| Chalk | Étretat | whiter chalk, a ragged bed of dark flint at the head of a tier, few joints, grass to the edge | the cliffs' tint and style |
 | Frostwatch foot | Sassolungo and the Sella over the Alpe di Siusi | gullies cut the plinth into buttresses; each runs out on a concave talus fan (pale scree high up, grassed lower, blocks at the toe); a low grassed skirt of old talus the meadow climbs; pines and larches up the gully floors; a moraine-dammed tarn | `gen-map.mjs` (gullies, `coneR` fans, flora zone per gully, boulders); terrain talus per landform (`map_tint.w`) |
 | Tepui | Roraima and Kukenán | the darker red-brown sandstone with black algae streaks; the fall in two strands from lips 3 m apart, a sheet most of the way, the cloud of spray a big plunge throws up, dark wet rock behind it; a faint primary rainbow in the spray (40.6–42.4° round the antisolar point, red outside: only with the sun behind the camera) | falls `strands`, `render/falls.gdshader`, terrain `map_wet` |
 | Floating isles | the magic: a piece of a tower's cap torn loose | a rounded bowl of stepped beds under the rim (a ledge every ~4.5 m), short spurs below, roots and vines hanging from the rim and the ledges, the spring in a hollow of the grass and its trickle to the lip | `landforms.gd` `_isle`, `_root`, `_trickle` |
@@ -299,12 +297,46 @@ Measured 2026-12-10 (round 20 = the same build at `bc74164`):
   and two joint patterns on every rock pixel; the first place to look if high needs it back). Low: own GPU time
   8.9/11.6/9.9 → 10.1/10.6/10.0 ms, primitives +0.4 M (bay), +0.6 M (frost).
 
-## 7. Renders (scratch, not committed)
+## 7. The great walls
 
-Phase 1: `.tmp/map/overview.png` (the island with anchors, places, roads), `.tmp/map/design_map.png` (the designed
-heights), the paint-overs `.tmp/map/sketch_*.jpg`. Round 1 as built: `.tmp/map/compare_1.jpg` … `compare_4.jpg` (the
-12 vistas, the 4 sketch cameras and the journey start, before | after, same cameras, 10:30) and
-`.tmp/map/compare_map.jpg` (one pause-map crop per wonder, `tools/map/bake.sh --crop=…`).
-Round 21: `.tmp/rock/compare_1.jpg` … `compare_6.jpg` (15 of round 1's cameras plus three close ones: a tower face at
-40 m, the cliff arch at 60 m, the Frostwatch foot at 150 m; round 20 | round 21) and `.tmp/rock/compare_map.jpg`
-(one pause-map crop per landmark, before | after).
+A wall of the height grid is one plane from its foot to its crest: two metres a cell draw nothing smaller, so 200 to 670 m
+of rock read as an unfinished block. When the world loads, `systems/world/crags.gd` lays a second and a third size of form
+against thirteen of them (`WALLS`: the Frostwatch and the rim of its tarn, the chalk coast, the table, the cedar gorge, the
+spring's head, the long edge, the mirror lake, the west scarp, the lighthouse bluffs, two heads and the west shore; the
+painted downs have none, they are clay and rain rounds clay off), and `systems/world/skerries.gd` puts hewn stacks where the grid had cones in the sea, and the black needles of the Ink Cove. Neither writes any data:
+heights in, triangles out, one worker thread a wall. (What stands in the sea and the fire mountain's rim are changed in the
+grid itself, before anything reads it: `skerries.gd` `sink()`, `dykes.gd` `wear_rim()`, called by `map_patch.gd`.) A wall lower than 18 m is dressed in a smaller measure.
+
+| | real place | what we took |
+|---|---|---|
+| Pillars | El Capitan and the Cathedral Rocks (Yosemite), the aiguilles of Chamonix | on the two mountains they end as needles, elsewhere broad and chiselled off; buttresses shoulder to shoulder with gullies between them, each climbing the fall line from break to break; at a break a slab has come off one side and leaves a ledge; the breaks lie in the beds of the mountain, which all dip one way |
+| Flakes and ribs | the exfoliating walls of the same valley | sheets that come out of the face higher up; small ribs a third as wide at the foot, so three sizes stand side by side |
+| Ledges | Huangshan's pines, the Verdon's terraces | stone along the brink, turf with a torn rim behind it, a few trees together that lean out to the light |
+| Scree | the Wastwater Screes (Lake District) | half cones in the gullies, 28 to 34 degrees, flatter towards the toe, painted by the ground they run out on, the largest blocks furthest out: wall and meadow join in a slope |
+| Far blocks | the boulder field of the Cinque Torri (Dolomites) | round the two mountains a few great blocks have rolled 26 to 95 m out among the trees, small ones beside them |
+| Dykes | the walls that run out from Shiprock (New Mexico) | fifteen fins of dark basalt that run out from the middle of the fire mountain (`systems/world/dykes.gd`), 3 to 7 m thick and up to 21 m high, broken into blocks, breached where a way or a place lies |
+| The fire mountain's flanks | the rain gullies of the Koko Crater (Oahu), the lava tongues of the Teide (Tenerife) | fifteen gullies run straight down between ribs, on some ribs a long dark tongue of the last lava; trees hold in the gullies and on the gentle ground below, not on the ribs |
+| The fire mountain's rim | the broken rim of the Rano Kau (Rapa Nui) | the eastern horn has fallen in to a long low shoulder with a few teeth, a notch stands open beside the summit: no two horns alike |
+| Blocks | any foot of any cliff | heaps of two to five along the feet with gaps between them; along the paths under the Frostwatch stones from a fist to a table on both sides; round its tarn heaps of scree, the large stones in the middle |
+| Sea stacks | the Duncansby Stacks and the Old Man of Hoy (Caithness, Orkney) | square-shouldered towers in level beds, a wave-cut foot, turf on the broad heads |
+
+- **They leave free what the island is played on** (`Crags.kept`): 3.5 m either side of every trail's line, the regions' own
+  ways, boards, open lines and the slot, every landmark, placement, small place and region spot, footings of old walls, the
+  way through under the arch, what one sees a fall over, the stray stars, cairns and
+  puzzles, a page's whole arena, and the line a ring course is flown along; nor does rock hang over
+  any of it. No pillar stands on a road, a stream or a stair,
+  before a fall, in a gully that would swallow it, or past a corner of the wall where nothing is behind it: there a
+  narrower one is tried.
+- **Nothing grows inside them**: the ground they cover is marked (`map_patch.gd` `under_rock`, 4 m cells), and grass, trees
+  and trunks keep off it.
+- **Their ledges are no lids**: a brink stands at most 2.6 m and a twentieth of its face's height before the wall, and has
+  slumped, here more, there less, so no wall shows a box against the sky.
+- **They are solid as drawn**, scree, stacks and every block over half a metre included (`landform_solid`, shapes `crag_*`), so she can stand on a ledge.
+- **They wear the ground's own material** ([look.md](look.md) §Rock). The vertex colour says how: r 1, g 1 less what is
+  weathered, b 0.5 for hewn rock, 0 for a broken piece that is stone on its upper side too (a ledge's brink), 1 for ground
+  (the scree); between two of them the paint tears its own rim; a is the shade in corners and cracks.
+- **Two meshes a group of 256 m**, near and far; the far one leaves out cracks, worn edges, ribs and every stone under two
+  metres. It takes over at 560 m; round the tarn, where the scree is thousands of small stones, at 300 m, with the stones from
+  0.9 m up. In all 1250 pillars, 3600 blocks and 190 k triangles near, cut in a second on the worker threads.
+
+`tests/test_landforms.gd` (`_walls`) sends a ray down on every trail and every kept place, and looks for trunks under rock.

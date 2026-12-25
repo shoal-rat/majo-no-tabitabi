@@ -2,6 +2,7 @@ shader_type spatial;
 // Three strips share the hand and pickup point. A pair of travelling
 // filaments winds around the main line and draws in on a live contact.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+#include "res://render/additive.gdshaderinc"
 
 uniform float len = 5.0;
 uniform float phase = 0.0;
@@ -37,5 +38,5 @@ void fragment() {
 	float run = exp(-240.0 * v * v);
 	vec3 gold = mix(vec3(1.0, 0.48, 0.09), vec3(0.09, 0.79, 0.84), latch);
 	vec3 colour = gold * (0.69 * glow + 1.1 * run * glow) + vec3(1.0, 0.88, 0.58) * hot;
-	ALBEDO = colour * light * (0.84 + 0.26 * latch);
+	MV_ADD(colour * light * (0.84 + 0.26 * latch))
 }

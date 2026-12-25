@@ -5,6 +5,7 @@ extends Node
 ##   ep3-10 c_e3_crunch · c_e3_try (the grey sea; see the second half of this file)
 ## Picks, tries and the wreath's knot are the player's own inputs; every one fails forward (hint at 3 misses, easier at 5).
 
+const Posy := preload("res://systems/story/kit/posy.gd")
 const DAY1 := ["meadow", "c_e3_crown", "c_e3_meet", "c_e3_fav", "c_e3_lands", "c_e3_wreath", "girl", "crown"]
 const NEAR_GIRL := ["c_e3_meet", "c_e3_fav", "c_e3_lands", "c_e3_wreath", "girl"]
 const TALKS := ["c_e3_meet", "c_e3_lands"]
@@ -116,7 +117,7 @@ func _dress() -> void:
 	if grey:
 		_wreath_rig = _put(wreath, _wreath_rig, "brother", "head", Vector3(0, 0.14, 0.0), true, "wreath")
 	else:
-		_wreath_rig = _put(wreath, _wreath_rig, "flowerGirl", "hips", Vector3(0, 0.02, 0.2), wreath_on, "wreath")
+		_wreath_rig = _put(wreath, _wreath_rig, "flowerGirl", "hips", Vector3(0.0, 0.035, 0.175), wreath_on, "wreath")      # in both hands over her lap
 
 
 ## Attach a ring to an npc's bone (again when the npc was respawned); hide it when `on` is false.
@@ -136,11 +137,10 @@ func _put(node, rig_had, who: String, bone: String, pos: Vector3, on: bool, kind
 	if node and is_instance_valid(node):
 		node.queue_free()
 	if kind == "crown":
-		crown = X.props.ring([BAND_HEX[0], BAND_HEX[1], BAND_HEX[2]], 0.095, 9)
+		crown = Posy.stand(null, Posy.ring("PCBMCPMCB", 0.095, 0.034), "crown")
 		node = crown
 	else:
-		var heads := [0x9c9a92, 0xa9a69c, 0x8f8c84] if _wreath_grey else [0xf2ead8, 0xc8352e, 0x9a6ec8, 0xf0c43a]
-		wreath = X.props.ring(heads, 0.11 if _wreath_grey else 0.13, 12, 0x7d7f74 if _wreath_grey else 0x4f7a3a, 0.03)
+		wreath = Posy.stand(null, Posy.ring("PDCMPDCMPDCM", 0.11 if _wreath_grey else 0.13, 0.03, _wreath_grey), "wreath")
 		node = wreath
 	var bn: String = X.FB.BONE.get(bone, bone)
 	if rig.skeleton.find_bone(bn) < 0:
@@ -233,6 +233,9 @@ func _crown(P, dt: float) -> void:
 	_glow(want)
 	if X.S.busy:
 		return
+	if want.is_empty():        # all three in her hand: the journey was left in the middle of the last words
+		_crown_done()
+		return
 	var b := _pick(P, dt, want)
 	if b < 0:
 		return
@@ -273,7 +276,7 @@ func _fav(P, dt: float) -> void:
 	var v: Dictionary = X.vars()
 	var holding := int(v.get("e3_holding", -1))
 	var g: Vector3 = X.npc_pos("flowerGirl")
-	if holding >= 0 and X.flat(P.pos, g) < 3.2:
+	if holding >= 0 and X.flat(P.pos, g) < 3.2 and P.pos.y - g.y < 4.0:
 		_try(holding)
 		return
 	# holding one already: another only when she stops for it (walking back through the bands keeps the one in hand)
@@ -289,15 +292,18 @@ func _fav(P, dt: float) -> void:
 
 func _try(band: int) -> void:
 	_trying = true
+	var v: Dictionary = X.vars()
 	X.set_led("favTry", BAND_NAME[band])
-	X.set_led("favTries", int(X.led("favTries", 0)) + 1)
+	if not v.get("e3_asked", false):         # one flower, one guess, though the journey was left in the middle of her answer
+		v["e3_asked"] = true
+		X.set_led("favTries", int(X.led("favTries", 0)) + 1)
 	var P = X.P()
 	if P and P.on_broom:
 		P.dismount_broom("ground")
-	await X.say("c_e3_favTry", {"npc": "flowerGirl", "still": true})
+	if not await X.say("c_e3_favTry", {"npc": "flowerGirl", "still": true}):
+		return
 	_trying = false
-	var v: Dictionary = X.vars()
-	v["e3_holding"] = -1
+	hook_favAgain(null, null)
 	if str(X.led("fav", "")) != "":
 		X.finish("e3_fav")
 
@@ -312,6 +318,7 @@ func hook_favTold(_a, _ctx) -> void:
 
 func hook_favAgain(_a, _ctx) -> void:
 	X.vars()["e3_holding"] = -1
+	X.vars().erase("e3_asked")
 
 
 ## The wreath: an interact hotspot at the girl (above every other: priority 20); press and hold while she ties, let go
@@ -346,8 +353,7 @@ func _wreath(P, dt: float) -> void:
 		if X.S.busy:
 			return
 		w_state = "asking"
-		await X.say("c_e3_wreathAsk", {"npc": "flowerGirl"})
-		if X.key == "c_e3_wreath":
+		if await X.say("c_e3_wreathAsk", {"npc": "flowerGirl"}) and X.key == "c_e3_wreath":
 			w_state = "wait"
 			X.toast("story.ui.e3_wreathHold", "", 4.0)
 		return
@@ -576,8 +582,8 @@ func tick2(P, dt: float) -> void:
 func _leave() -> void:
 	_leaving = true
 	_try_hots(false)
-	await X.say("c_e3_leave", {"still": true})
-	X.finish("e3_try")
+	if await X.say("c_e3_leave", {"still": true}):
+		X.finish("e3_try")
 
 
 func on_element2(el: String, pos: Vector3) -> void:
@@ -636,8 +642,7 @@ func _lay() -> void:
 	var P = X.P()
 	if P:
 		P.play_action("interact", {"face": X.anchor("flowerGirl")})
-	await X.say("c_e3_lay")
-	if X.led("laid", false):
+	if await X.say("c_e3_lay") and X.led("laid", false):
 		_lay_bunch()
 		X.FB._hold(null)
 		X.S.save()
@@ -645,11 +650,10 @@ func _lay() -> void:
 
 func _lay_bunch() -> void:
 	if _bunch == null:
-		_bunch = X.props.ring([BAND_HEX[0], BAND_HEX[3], BAND_HEX[4], BAND_HEX[2]], 0.07, 7)
-		X.props.ensure().add_child(_bunch)
-	var p := _lay_spot()
-	_bunch.global_position = p + Vector3(0, 0.05, 0)
-	_bunch.rotation = Vector3(PI * 0.5, X.face("flowerGirl"), 0)
+		_bunch = Posy.stand(X.props.ensure(), Posy.bouquet(), "laid_bouquet")
+	# on its side, stems and hem on the ground, the open side of the shawl up
+	_bunch.global_transform = Transform3D(Basis(Vector3.UP, X.face("flowerGirl")) * Basis(Vector3.RIGHT, PI * 0.5 - 0.45) * Basis(Vector3.UP, PI),
+			_lay_spot() + Vector3(0, 0.11, 0))
 	_bunch.visible = true
 
 

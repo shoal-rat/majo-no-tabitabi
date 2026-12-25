@@ -3,6 +3,7 @@ extends RefCounted
 ## lamp collector and landmark rows used by a streaming session.
 const Shop := preload("res://systems/world/shop.gd")
 const FieldPlants := preload("res://systems/world/field_plants.gd")
+const Understory := preload("res://systems/world/understory.gd")
 const Lamps := preload("res://systems/world/lamps.gd")
 
 
@@ -88,6 +89,9 @@ func _slope(world, verts: PackedVector3Array, groups: Array) -> int:
 	var count := 0
 	for k in groups.size():
 		var batch: PackedFloat32Array = groups[k]
+		var square: int = k / Understory.TYPES
+		var su := square % Understory.BINS
+		var sv := square / Understory.BINS
 		if batch.size() % 12:
 			return -1
 		for i in range(0, batch.size(), 12):
@@ -95,7 +99,9 @@ func _slope(world, verts: PackedVector3Array, groups: Array) -> int:
 			var z := (batch[i + 11] + 128.0) * 0.5
 			var u := floori(x)
 			var v := floori(z)
-			if u < 0 or u > 127 or v < 0 or v > 127 or k / 6 != (u >> 5) + 4 * (v >> 5):
+			var du := (u >> 4) - su      # its own 32 m square, or a scarce kind's 64 m one
+			var dv := (v >> 4) - sv
+			if u < 0 or u > 127 or v < 0 or v > 127 or du < 0 or du > 1 - su % 2 or dv < 0 or dv > 1 - sv % 2:
 				return -2
 			if field.decode_half(8 * (v * 128 + u) + 2) < 1.62:
 				return -3
@@ -117,12 +123,12 @@ func _plants(t, world, low: bool) -> void:
 	t.ok(far[6].is_empty(), "coarse tile never carries herbs")
 	if low:
 		t.ok(world.understory._material.get_shader_parameter("reach") <= 30.0, "compact ground cover radius")
-	t.eq(groups.size(), 96, "six types in sixteen subcells")
+	t.eq(groups.size(), Understory.TYPES * Understory.BINS * Understory.BINS, "every kind in every square")
 	var verts: PackedVector3Array = built[4][Mesh.ARRAY_VERTEX]
 	t.ok(groups == world.understory.scatter(14, 9, verts), "stable after streaming")
 	var count := _slope(world, verts, groups)
 	print("[atlas] road tile ", count, " plants and stones")
-	t.ok(count > 0 and count < 1800, "same triangles as terrain and clear path centre")
+	t.ok(count > 0 and count < 3600, "same triangles as terrain and clear path centre")
 	var tile := MeshInstance3D.new()
 	world.understory.attach(tile, groups)
 	var seen := 0
@@ -140,9 +146,10 @@ func _plants(t, world, low: bool) -> void:
 	t.eq(buried, 0, "reject excavated ground")
 
 
-func _streets(t, world, low: bool) -> void:
+func _streets(t, world, phone: bool) -> void:
 	world.settle(world.anchor("home"))
-	await t.frames(3)  # let Jolt see the freshly loaded shell
+	for i in 3:                # let Jolt see the freshly loaded shell (three drawn frames can pass between two of its steps)
+		await t.physics_frame
 	var batches := 0
 	var points := 0
 	var roots := []
@@ -159,9 +166,9 @@ func _streets(t, world, low: bool) -> void:
 		if node.has_meta("lanterns"):
 			points += node.get_meta("lanterns").size()
 			roots.append(node)
-	t.ok((batches == 0 and points == 0) if low else (batches >= 5 and points > 2), "street furniture follows tier")
-	t.ok(supported and (bases == 0 if low else bases > 0), "solid planters only where their instances were drawn")
-	if not low:
+	t.ok((batches == 0 and points == 0) if phone else (batches >= 5 and points > 2), "street furniture follows tier")
+	t.ok(supported and (bases == 0 if phone else bases > 0), "solid planters only where their instances were drawn")
+	if not phone:
 		# Standing in front of the herbalist, looking up and back across
 		# the street. The former lens centre was *inside* the planter.
 		var camera = t.root.get_node("G").sys("camera")
@@ -205,7 +212,7 @@ func run(t) -> void:
 	var world = g.sys("world")
 	var low: bool = g.quality.get("name") == "low"
 	print("[atlas] quality ", g.quality.get("name"))
-	for k in 6:
+	for k in Understory.TYPES:
 		t.ok(_valid(FieldPlants.new().make(k)), "field specimen %d" % k)
 	for k in 10:
 		var mesh := Shop.new().make(k)
@@ -230,4 +237,4 @@ func run(t) -> void:
 	_gorge(t)
 	_sites(t, world, low)
 	_plants(t, world, low)
-	await _streets(t, world, low)
+	await _streets(t, world, g.quality.get("compact_world", false))

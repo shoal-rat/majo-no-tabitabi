@@ -35,6 +35,31 @@ class Handle:
 
 func setup() -> void:
 	process_physics_priority = 50   # after the player moved (input presses are per physics tick)
+	G.mode_changed.connect(_mode)
+
+
+## The journey is over: the calls of a prompt hold whoever asked for it, who in turn holds the prompt.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for it in list:
+			it.clear()
+
+
+## Nothing is on offer out of play. Under a page this node stands still, so the prompt goes here, and is offered afresh
+## when play goes on.
+func _mode(m: String) -> void:
+	if m != "play":
+		current = null
+		_show("")
+
+
+func _show(text: String) -> void:
+	if text == _shown:
+		return
+	_shown = text
+	var ui = G.sys("ui")
+	if ui and ui.has_method("prompt"):
+		ui.prompt(text)
 
 
 func add(o: Dictionary) -> Handle:
@@ -96,11 +121,7 @@ func _physics_process(_dt: float) -> void:
 		if str(verb) == "":
 			verb = G.t("core.interact.default") if G.has_text("core.interact.default") else ""
 		text = "%s  %s" % [_key_label(), str(verb)]
-	if text != _shown:
-		_shown = text
-		var ui = G.sys("ui")
-		if ui and ui.has_method("prompt"):
-			ui.prompt(text)
+	_show(text)
 	if best and _pressed():
 		var f = best.get("on_interact")
 		if f is Callable and f.is_valid():

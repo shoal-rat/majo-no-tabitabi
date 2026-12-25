@@ -96,8 +96,8 @@ static func _yard(S, ok: Callable) -> void:
 		var n := 0
 		for i in crates.size():
 			var cp = crates[i]
-			if cp == null or not is_instance_valid(cp) or X.flat(cp.global_position, home[i]) > 1.4:
-				n += 1
+			if cp == null or not is_instance_valid(cp) or X.flat(cp.global_position, home[i]) > 1.4 or X.flat(cp.global_position, c0) > 1.6:
+				n += 1      # well away from its place, or out of the corner
 		return n
 	var released := func(_e):
 		st.check = st.t + 1.2
@@ -130,7 +130,7 @@ static func _yard(S, ok: Callable) -> void:
 					X.coach("coach.crates")
 				if st.miss == 5:
 					shove.call()
-		await G.get_tree().process_frame
+		await G.frame
 		st.t += G.get_process_delta_time()
 	X.off("craft:release", on_rel)
 	for h in hots:
@@ -160,7 +160,7 @@ static func _yard(S, ok: Callable) -> void:
 			var fl := Vector3(b.x - a.x, 0, b.z - a.z)
 			if fl.length() > 0.2:
 				cat.rotation.y = atan2(fl.x, fl.z)
-			await G.get_tree().process_frame
+			await G.frame
 	X.bark(ok, "c_e2_yard_chase")
 	var cap_at := CAT_TOP + Vector3(0.0, 0.02, 0.35)   # along the eave (the roof climbs eastward)
 	var cap := X.cyl(0.03, 0.03, 0.012, 10, "brass", cap_at, root)

@@ -9,8 +9,12 @@ extends RefCounted
 ##   X.root() · X.mat(id) · X.box(size, mat, at, parent) · X.cyl(r_top, r_bottom, h, sides, mat, at, parent)
 ##   X.cast_hits(e, element, p, r) → bool (her cast e from spell:cast passes within r m of p)
 ##   await X.bark(ok, id) (a script's lines as overheard subtitles; she keeps control) · await X.cut(at, face) (fade,
-##   place her, fade back) · X.marker(at, parent) (a glowing ring to fly through)
+##   place her, fade back) · await X.draw_up(ok, who, seat, turn) (on her broom: before them, eye to eye) ·
+##   await X.seated(ok, seat, play) (she sits on a stool of the stage while play runs) ·
+##   X.marker(at, parent) (a glowing ring to fly through)
 ## Nothing here runs per frame on its own.
+
+const Lens = preload("res://systems/camera/conversation.gd")
 
 const ROOT_NAME := "ep2_props"
 
@@ -53,7 +57,7 @@ static func until(ok: Callable, cond: Callable, max_s := 1.0e9) -> bool:
 	while not cond.call():
 		if not ok.call() or t > max_s:
 			return false
-		await G.get_tree().process_frame
+		await G.frame
 		t += G.get_process_delta_time()
 	return ok.call()
 
@@ -64,7 +68,7 @@ static func wait(ok: Callable, sec: float) -> bool:
 	while t < sec:
 		if not ok.call():
 			return false
-		await G.get_tree().process_frame
+		await G.frame
 		t += G.get_process_delta_time()
 	return ok.call()
 
@@ -485,7 +489,7 @@ static func bark(ok: Callable, id: String) -> void:
 		return
 	var ctx := {"vars": vars()}
 	for ln in L:
-		if not ok.call():
+		if not is_instance_valid(S) or not ok.call():
 			return
 		if not (ln is Dictionary) or not S.dialogue._eval_if(ln.get("if"), ctx):
 			continue
@@ -494,11 +498,12 @@ static func bark(ok: Callable, id: String) -> void:
 		ui.coach({"who": "" if who == "narrator" else who, "line": t, "dur": 0.0})
 		if not await wait(ok, 2.4 + 0.12 * t.length()):
 			return
-	ui.coach({})
+	if is_instance_valid(ui):
+		ui.coach({})
 
 
 ## A story cut: the picture fades out, she is put at `at` (facing `face`), it fades back. Off the broom first.
-static func cut(at: Vector3, face := 0.0, hold := 0.6) -> void:
+static func cut(at: Vector3, face := 0.0, hold := 0.6, dark := Callable()) -> void:
 	var ui = G.sys("ui")
 	var P = player()
 	if ui:
@@ -506,14 +511,105 @@ static func cut(at: Vector3, face := 0.0, hold := 0.6) -> void:
 	if P:
 		if P.on_broom:
 			P.dismount_broom("ground")
-		P.teleport(at, at.y == 0.0)
+		P.put(at, at.y == 0.0)
 		P.yaw = face
+	if dark.is_valid():
+		dark.call()
 	var cam = G.sys("camera")
 	if cam and cam.has_method("snap"):
 		cam.snap()
-	await G.get_tree().create_timer(hold).timeout
+	await G.get_tree().create_timer(hold, false).timeout
 	if ui:
 		await ui.fade(0.0, 0.6)
+
+
+## The canteen's small table from the side, both stools in the picture: for the narrator's words at dinner and breakfast.
+const TABLE_VIEW := {"eye": Vector3(-2111.95, 31.35, -508.5), "aim": Vector3(-2113.2, 31.2, -506.3), "fov": 44.0,
+	"shoulder": true}
+
+
+## She sits on a stool of the stage (`seat`: its foot, and where whoever sits there looks) while `play` runs, and gets up beside
+## it behind a blink of the picture. The words begin with a cut, which covers the sitting down; from farther off than a step
+## the picture blinks for it too. Where she cannot sit the words are said standing.
+static func seated(ok: Callable, seat: String, play: Callable) -> void:
+	var P = player()
+	var ui = G.sys("ui")
+	var at: Vector3 = story().anchor(seat)
+	var face: float = story().layer.face(seat)
+	var blink: bool = P != null and ui != null and flat(P.pos, at) > 1.9
+	if blink:
+		P.set_control(false)
+		await ui.fade(1.0, 0.35)
+		if ok.call():
+			P.put(at - Vector3(sin(face), 0, cos(face)) * 0.55, at.y == 0.0)
+	if P and P.on_broom:
+		P.dismount_broom("ground")
+	var sits: bool = P != null and ok.call() and P.stage_seat(at + Vector3(0, 0.064, 0), face)
+	if blink:
+		ui.fade(0.0, 0.35)
+	if ok.call():
+		await play.call()
+	if sits:
+		if ui and ok.call():
+			P.set_control(false)
+			await ui.fade(1.0, 0.25)
+		P.stage_seat()
+		if ui:
+			ui.fade(0.0, 0.35)
+	if P and G.mode == "play":
+		P.set_control(true)
+
+
+## On her broom she draws up before somebody on a balcony or a roof, two metres off (`turn` radians to the side of where
+## their seat looks) and eye to eye, wherever they took the tray from her: over their heads, under the slab. She takes the
+## first free way there, over a parapet if it must be; with none, or on foot, she stays where she is.
+static func draw_up(ok: Callable, who: String, seat: String, turn := 0.0) -> void:
+	var P = player()
+	var S = story()
+	var C = G.sys("cast")
+	var W = G.sys("world")
+	if P == null or not P.on_broom or C == null or W == null or not C.is_present(who):
+		return
+	var from: Vector3 = P.pos
+	var level: float = Lens.eyes(C.actor(who), C.pos_of(who)).y - (Lens.eyes(P.actor, from).y - from.y)
+	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+		var yaw: float = S.layer.face(seat) + turn + a
+		var to: Vector3 = S.anchor(seat) + Vector3(sin(yaw), 0, cos(yaw)) * 2.0
+		to.y = level
+		for hump: float in [0.0, 0.7, 1.4]:
+			var free := true
+			for i in range(1, 9):
+				free = free and W.fit(_arc(from, to, hump, i / 8.0), 0.45, 1.5)
+			if free:
+				await _draw_up(ok, P, from, to, hump, yaw + PI)
+				return
+
+
+## Out first, then up or down (round a slab and its railing); `hump` m higher on the way.
+static func _arc(from: Vector3, to: Vector3, hump: float, k: float) -> Vector3:
+	var at := from.lerp(to, k)
+	at.y = lerpf(from.y, to.y, k * k) + hump * 4.0 * k * (1.0 - k)
+	return at
+
+
+static func _draw_up(ok: Callable, P, from: Vector3, to: Vector3, hump: float, yaw: float) -> void:
+	var was: float = P.yaw
+	var sec := clampf((from.distance_to(to) + hump) / 4.0, 0.35, 0.9)
+	var t := 0.0
+	P.set_control(false)
+	while t < sec and P.on_broom and ok.call():
+		await G.frame
+		t += G.get_process_delta_time()
+		var k := smoothstep(0.0, 1.0, t / sec)
+		P.move_to(_arc(from, to, hump, k))
+		P.vel = Vector3.ZERO
+		P.broom.speed = 0.0
+		P.broom.strafe = 0.0
+		P.broom.vy = 0.0
+		P.broom.heading = lerp_angle(was, yaw, k)
+		P.yaw = P.broom.heading
+	if not ok.call():
+		P.set_control(true)
 
 
 ## A glowing ring to fly through (faces along `dir`), under the chapter's props.

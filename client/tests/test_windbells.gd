@@ -51,6 +51,8 @@ func run(tt) -> void:
 	await _bank()
 	for i in [3, 0, 4, 2, 1]:
 		await _walk(i)
+		if i == 3:
+			await _first_bell()
 	t.ok(B.complete() and B.journal().size() == 6, "five accounts and the letter home")
 	t.eq(seen.count("wind_home"), 1, "the last bell closes the story once, in any order")
 	t.ok(sv.flag("unrelated_old_flag") and sv.flag("majo_brooch"), "unrelated progress preserved")
@@ -341,6 +343,60 @@ func _walk(i: int) -> void:
 	P.dismount_broom()
 	if "--walk_bells" in OS.get_cmdline_user_args() and (i == B.SEA or i == B.PASS):
 		await _downhill(r)
+
+
+## The first bell to wake, whichever it is, hands her the wings of light in a short scene. The ward over the bells that
+## still sleep treats them like the broom.
+func _first_bell() -> void:
+	var A = g.sys("spells").sources
+	t.ok(A.due.size() == 1 and A.due[0].id == "wings" and A.due[0].at == "south", "the first bell owes her its wind")
+	t.ok(not P.ability("wings"), "… and waits for a quiet moment")
+	for n in 180:
+		if story.dialogue.active:
+			break
+		await _ticks(1)
+	t.ok(story.dialogue.active and A.busy, "she stands still and the wind comes")
+	var ceremony = g.sys("ui").screens.ceremony
+	for n in 60:
+		if ceremony.L != null:
+			break
+		story.dialogue.skip()
+		g.sys("ui").cancel_dialogue()
+		await t.frames(3)
+	t.ok(ceremony.L != null and P.ability("wings"), "the wings are hers when the card opens, however fast she reads")
+	ceremony._finish_reveal(ceremony.L)
+	await t.frames(6)
+	t.ok(not A.busy and A.due.is_empty() and g.mode == "play", "and she is free again")
+	await _ticks(70)          # she says her thanks, then has her hands back
+	# over open country
+	P.teleport(Vector3(1250, 95, -120), false)
+	await _ticks(3)
+	P.air_jumps = 0
+	inp.sim_down("jump")
+	await _ticks(3)
+	await t.frames(3)
+	t.ok(P.gliding and not P.wind_landing and P._wings.visible, "her own wings open over open country")
+	# … and across the edge of a pass whose bell is still asleep
+	P.body.global_position = B.routes[0].points[0] + Vector3.UP * 41.0
+	await _ticks(3)
+	t.ok(P.wind_landing and P.gliding, "the ward takes a glide down like a flight")
+	inp.sim_up("jump")
+	await _ticks(30)
+	t.ok(not P._wings.visible, "on the bells' wind, not on her own")
+	for n in 420:
+		if P.grounded:
+			break
+		await _ticks(1)
+	t.ok(P.grounded and not P.wind_landing, "set down on the road")
+	P.teleport(B.routes[0].points[0] + Vector3.UP * 41.0, false)
+	await _ticks(2)
+	P.air_jumps = 0
+	inp.sim_down("jump")
+	await _ticks(20)
+	t.ok(not P.gliding and P.state == "air", "inside, the wind lends her nothing")
+	inp.sim_up("jump")
+	P.teleport(B.routes[0].points[0])
+	await _ticks(20)
 
 
 func _downhill(r: Dictionary) -> void:

@@ -7,7 +7,7 @@ extends Node
 ##     「漏星魔女的手记」.
 ##   * landmark discovery: the first visit → a toast (a banner for the large ones), a map pin, a journal line.
 ##   * lookouts: cairns (add a stone) and high perches mark the stars in reach on the map.
-##   * the 17 landmark puzzles (puzzles.gd) at the landmarks, answered by the element system's own rules.
+##   * the landmark puzzles (puzzles.gd) at the landmarks, answered by the element system's own rules.
 ## Positions: data/wilds_sites.json — the placement records resolved in the running web build (tools/wilds/).
 ## State: save.state.wilds {lm, stars, sighted, puzzles, rings, cairns, perches, seen, pages, steps}.
 ##
@@ -143,6 +143,17 @@ static func landmark_dist(l: Dictionary, x: float, z: float) -> float:
 	return Vector2(x - lx - dx * t, z - lz - dz * t).length()
 
 
+## The web's puzzles and the chains of this client (data/wilds_extra.json, by hand).
+func puzzle_defs() -> Array:
+	var more = G.data("wilds_extra")
+	return D.get("PUZZLES", []) + (more.get("PUZZLES", []) if more is Dictionary else [])
+
+
+## How the plan of a landmark is turned.
+func lm_yaw(lm: String) -> float:
+	return float(SITES.get("sites", {}).get(lm, LM.get(lm, {}).get("angle", 0.0)))
+
+
 ## web resolveAt for a placement record {x, z, y: [mode, dy]} local to landmark lm (site rotation from the export).
 ## 'top' / 'clear' use the physics ray (colliders stream near the camera); 'pool' / 'lip' fall back to the terrain.
 func resolve_at(lm: String, rec: Dictionary) -> Vector3:
@@ -150,7 +161,7 @@ func resolve_at(lm: String, rec: Dictionary) -> Vector3:
 	var W = G.sys("world")
 	if l.is_empty() or W == null:
 		return Vector3(0, -999, 0)
-	var rot := float(SITES.get("sites", {}).get(lm, l.get("angle", 0.0)))
+	var rot := lm_yaw(lm)
 	var c := cos(rot)
 	var s := sin(rot)
 	var lx := float(rec.get("x", 0.0))
@@ -196,9 +207,10 @@ func _build_stars() -> void:
 		var r = by_id.get(d.id)
 		if r is Dictionary and r.get("p") is Array:
 			pos = Vector3(float(r.p[0]), float(r.p[1]), float(r.p[2]))
-			# This peak moved with the table. Preserve its horizontal fix and clearance.
-			if d.id == "pk_northmoor" and W:
-				pos.y = W.height_at(pos.x, pos.z) + float(d.rec.get("dy", 1.6))
+			# The hilltops moved with the height patch: a star keeps its place on the map and its clearance, over the
+			# water where its hill has gone into the sea.
+			if d.lm == "" and W:
+				pos.y = maxf(W.height_at(pos.x, pos.z), 0.0) + float(d.rec.get("dy", 1.6))
 		elif d.lm != "":
 			if not LM.has(d.lm):
 				continue
@@ -411,9 +423,13 @@ func sight_from(pos: Vector3, reach: float, o := {}) -> int:
 		w.sighted[s.id] = 1
 		n += 1
 	if not o.get("silent", false):
-		_toast(tt("toast.sighted", {"n": n}) if n > 0 else tt("toast.sightedNone"), {"icon": "eye", "dur": 3.6})
+		_tell_sighted(n)
 	markers_dirty = true
 	return n
+
+
+func _tell_sighted(n: int) -> void:
+	_toast(tt("toast.sighted", {"n": n}) if n > 0 else tt("toast.sightedNone"), {"icon": "eye", "dur": 3.6})
 
 
 func _cairn_top(id: String) -> Vector3:
@@ -455,12 +471,10 @@ func cairn_stone(id: String, o := {}) -> bool:
 		_award("stardust", Vector3(float(l.x), W.height_at(float(l.x), float(l.z)) + 2.6, float(l.z)), cd, quiet)
 	if not quiet:
 		_toast(tt("toast.cairn"), {"icon": "eye", "dur": 2.6})
-	var at := Vector3(float(l.x), 0, float(l.z))
-	var reach := float(D.get("CAIRN_REACH", 700))
-	if quiet:
-		sight_from(at, reach, o)
-	else:
-		_later(1.4, func(): sight_from(at, reach, o))
+	# noted with the stone, for the cairn can be read only once: she may leave the game before the word comes
+	var n := sight_from(Vector3(float(l.x), 0, float(l.z)), float(D.get("CAIRN_REACH", 700)), {"silent": true})
+	if not quiet:
+		_later(1.4, func(): _tell_sighted(n))
 	return true
 
 
@@ -539,7 +553,7 @@ func journal() -> Dictionary:
 		r.starsOf += 1
 		if w.stars.has(s.id):
 			r.stars += 1
-	for p in D.get("PUZZLES", []):
+	for p in puzzle_defs():
 		var l: Dictionary = LM.get(str(p.lm), {})
 		if l.is_empty():
 			continue

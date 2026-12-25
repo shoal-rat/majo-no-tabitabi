@@ -1,9 +1,11 @@
 // Regenerate the lawn detail tiles the terrain paints open grass with: the web edition's terrain/detail.js layers
-// GRASS (0) and CLOVER (1), which the web bakes on the GPU at boot, ported line for line to run here once.
+// GRASS (0) and CLOVER (1), which the web bakes on the GPU at boot, ported line for line to run here once, and the client's
+// own TURF (2): a short sward seen from above, tufts of broad leaves lying over one another, for the lands whose grass is
+// too low to hide its ground (docs/systems/lands.md).
 //   node tools/look/gen-ground.mjs
-// render/tex/ground_grass.png   / ground_clover.png    512x512 RGBA: rgb = colour ratio x 0.5 (0.5 = x1), a = height
-// render/tex/ground_grass_n.png / ground_clover_n.png  512x512 RGBA: rg = normal xy x 0.5 + 0.5 (x along u, y along v),
-//                                                     b = cavity (1 open, 0 crevice), a = accent (flower heads)
+// render/tex/ground_{grass,clover,turf}.png    512x512 RGBA: rgb = colour ratio x 0.5 (0.5 = x1), a = height
+// render/tex/ground_{grass,clover,turf}_n.png  512x512 RGBA: rg = normal xy x 0.5 + 0.5 (x along u, y along v),
+//                                              b = cavity (1 open, 0 crevice), a = accent (flower heads)
 // Tiles wrap seamlessly (everything is periodic in uv). Row r of the image is v = (r + 0.5) / 512, as in the web's
 // render target, so a terrain shader reading uv = world xz / tile sees the web's orientation.
 import { writeFileSync } from 'node:fs';
@@ -14,7 +16,7 @@ import zlib from 'node:zlib';
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../render/tex');
 const SIZE = 512;
-const NSTR = [2.2, 2.6];   // web detail.js normal strength per layer (height -> slope)
+const NSTR = [2.2, 2.6, 1.6];   // web detail.js normal strength per layer (height -> slope)
 
 const fract = (x) => x - Math.floor(x);
 const mod = (x, y) => x - y * Math.floor(x / y);
@@ -88,6 +90,38 @@ function dots(u, v, P, r, keep, seed) {
   return best;
 }
 
+// TURF: tufts on a jittered grid of 15 cm, five to a cell, each a narrow fan of leaves 8-15 cm long, combed by the wind;
+// the leaves over a point are laid from the lowest to the highest, dark at the root, light at the tip, their two halves a
+// shade apart.
+const TUFTS = 16;
+function turf(u, v) {
+  const px = u * TUFTS, py = v * TUFTS, ix = Math.floor(px), iy = Math.floor(py), aa = TUFTS / SIZE, over = [];
+  for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) for (let k = 0; k < 5; k++) {
+    const cx = mod(ix + x, TUFTS), cy = mod(iy + y, TUFTS);
+    const at = h22(cx * 3.1 + 17 + k * 41.3, cy * 2.7 + 5 + k * 23.9), h = h21(cx * 5.3 + 3 + k * 7.7, cy * 4.1 + 31 + k * 9.1);
+    const dx = px - (ix + x + at[0]), dy = py - (iy + y + at[1]);
+    if (dx * dx + dy * dy > 1) continue;
+    const s = fract(h * 13.7) * 2 - 1, lie = 0.59 + s * (0.7 + 1.5 * s * s), leaves = 4 + Math.floor(3 * fract(h * 31.1));
+    for (let j = 0; j < leaves; j++) {
+      const q = fract(h * 91.7 + j * 0.618), a = lie + (j - leaves / 2) * 0.24 + (q - 0.5) * 0.34, L = 0.52 + 0.46 * fract(q * 7.3);
+      const t = (dx * Math.cos(a) + dy * Math.sin(a)) / L;
+      if (t < 0 || t > 1) continue;
+      const side = -dx * Math.sin(a) + dy * Math.cos(a) - (q - 0.5) * 0.4 * t * t;
+      const w = 0.085 * (0.7 + 0.6 * fract(q * 3.9)) * Math.sqrt(t + 0.05) * Math.pow(1 - t, 0.75);
+      const cov = Math.min(1, Math.max(0, (w - Math.abs(side)) / aa + 0.5));
+      if (cov > 0) over.push([0.6 * h + 0.3 * Math.sin(t * 2.6) + 0.1 * q, cov, t, q, side > 0 ? 1 : 0]);
+    }
+  }
+  over.sort((a, b) => a[0] - b[0]);
+  let c = [0.62, 0.74, 0.8], h = 0.15;
+  for (const [z, cov, t, q, half] of over) {
+    const tip = mix3([1.42, 1.34, 0.98], [1.2, 1.28, 1.06], fract(q * 5.7));
+    c = mix3(c, scale3(mix3([0.72, 0.84, 0.88], tip, smoothstep(0.1, 0.95, t)), (0.9 + 0.2 * q) * (half ? 1.04 : 0.96)), cov);
+    h = mix(h, 0.25 + 0.6 * z, cov);
+  }
+  return [c, h];
+}
+
 function layer(id, u, v) {
   const big = fbm(u, v, 3, 4);
   let c, h, a;
@@ -100,6 +134,10 @@ function layer(id, u, v) {
     c = mix3(c, scale3(mix3(light, [1.1, 1.18, 0.95], s1[3]), 0.85 + 0.25 * s1[2]), s1[0] * 0.9);
     c = scale3(c, 0.93 + 0.14 * vn(u, v, 96));
     h = Math.min(1, Math.max(0, 0.35 + 0.45 * s1[0] * (0.4 + 0.6 * s1[2]) + 0.2 * s2[0] - 0.15 * (1 - big)));
+    a = dots(u, v, 18, 0.18, 0.16, 4)[0];
+  } else if (id === 2) {
+    [c, h] = turf(u, v);
+    c = scale3(mul3(c, [1.04, 1.03, 1.02]), 0.94 + 0.12 * big);
     a = dots(u, v, 18, 0.18, 0.16, 4)[0];
   } else { // clover: trefoil leaf clusters with pale chevrons, white clover heads
     c = scale3([0.8, 0.98, 0.86], 0.9 + 0.15 * big);
@@ -165,7 +203,7 @@ function png(w, h, data) {
     chunk('IDAT', zlib.deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
-for (const [id, name] of [[0, 'grass'], [1, 'clover']]) {
+for (const [id, name] of [[0, 'grass'], [1, 'clover'], [2, 'turf']]) {
   const { alb, nrm } = bake(id);
   writeFileSync(resolve(out, `ground_${name}.png`), png(SIZE, SIZE, alb));
   writeFileSync(resolve(out, `ground_${name}_n.png`), png(SIZE, SIZE, nrm));

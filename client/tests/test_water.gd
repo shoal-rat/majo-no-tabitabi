@@ -118,10 +118,19 @@ func run(t) -> void:
 	# which surfaces sample the mirror
 	var pool = water.add_body(50.0, 50.0, 12.0, 8.0, 8.0, 1.0, true)
 	var pool_mat: ShaderMaterial = pool.material_override
-	t.ok(not bool(pool_mat.get_meta("mirror", true)), "a pool above the sea keeps the analytic sky")
+	t.eq(float(pool_mat.get_meta("water_y", 0.0)), 12.0, "a body knows its level")
+	var far := Vector3(9000.0, 14.0, 9000.0)
+	var tarn = water.add_body(far.x, far.z, 12.0, 60.0, 60.0, 1.0, true)
+	var puddle = water.add_body(far.x + 400.0, far.z, 12.0, 8.0, 8.0, 1.0, true)
+	t.eq(water.plane_near(far, Vector3.FORWARD, water.sea_level), 12.0, "at a lake above the sea the mirror takes the lake's plane")
+	t.eq(water.plane_near(far + Vector3(0, 0, 90), Vector3.BACK, water.sea_level), water.sea_level, "turned away from it, the sea's")
+	t.eq(water.plane_near(far + Vector3(0, 0, 400), Vector3.FORWARD, water.sea_level), water.sea_level, "far from it, the sea's")
+	t.eq(water.plane_near(far + Vector3(400, 0, 0), Vector3.FORWARD, water.sea_level), water.sea_level, "a pool of a few metres never takes it")
+	water.remove_body(tarn)
+	water.remove_body(puddle)
 	t.eq(pool.layers, M.WATER_LAYER, "bodies are on the water layer")
 	var lagoon = water.add_body(80.0, 80.0, water.sea_level, 20.0, 20.0, 1.0)
-	t.ok(bool(lagoon.material_override.get_meta("mirror", false)), "a body on the sea plane samples the mirror")
+	t.eq(float(lagoon.material_override.get_meta("water_y", -1.0)), water.sea_level, "a body on the sea plane samples the sea's mirror")
 	t.ok(lagoon.material_override.get_shader_parameter("mirror_tex") != null, "it has the mirror's texture")
 	t.ok(pool_mat.get_shader_parameter("rider_tex") != null, "raised pools share the live rider texture")
 	_check_rider(t, water, g.sys("player"), pool_mat)
@@ -168,13 +177,56 @@ func run(t) -> void:
 
 	# the rivers' current (web maps.js flowTexture): downstream along the eastbrook, nothing far off or in the lake
 	t.ok(water.flow_img != null and water.flow_img.get_width() == water.FLOW_N, "the flow map is built")
-	var cur: Vector3 = water.flow_at(814.0, 367.5)
-	var down := Vector2(684.0 - 944.0, 319.0 - 416.0).normalized()
+	var lines: Dictionary = water.waters()
+	var line: Array = lines.rivers[0].pts
+	var up := Vector2(line[line.size() / 4][0], line[line.size() / 4][1])
+	var below := Vector2(line[line.size() / 4 + 1][0], line[line.size() / 4 + 1][1])
+	var cur: Vector3 = water.flow_at((up.x + below.x) * 0.5, (up.y + below.y) * 0.5)
+	var down := (below - up).normalized()
 	t.ok(cur.z > 0.9, "on the eastbrook's line the river weight is full")
 	t.ok(Vector2(cur.x, cur.y).normalized().dot(down) > 0.95, "the current runs downstream")
 	t.ok(Vector2(cur.x, cur.y).length() > 0.6 and Vector2(cur.x, cur.y).length() < 2.9, "the current's speed is in the web's range")
 	t.eq(water.flow_at(-1500.0, 1500.0), Vector3.ZERO, "no current far from the rivers")
-	t.ok(water.flow_at(120.0, 401.0).z < 0.05, "no current in the middle of the lake")
+	t.ok(water.flow_at(float(lines.lake.x), float(lines.lake.z)).z < 0.05, "no current in the middle of the lake")
+	t.ok(water.calm_at(float(lines.lake.x) + float(lines.lake.r) * 0.6, float(lines.lake.z)) > 0.99, "and the lake lies calm")
+	# waters closed in by land are fresh to the shader (no surf, no sea colour) and no river to anyone else
+	var closed := Vector2(1464.0, -552.0)
+	var cell := 2.0 * float(water.FLOW_HALF) / float(water.FLOW_N)
+	t.ok(water.flow_img.get_pixel(int((closed.x + water.FLOW_HALF) / cell), int((closed.y + water.FLOW_HALF) / cell)).b > 0.9, "the plunge pool under the tepui's fall counts as fresh water")
+	t.eq(water.flow_at(closed.x, closed.y), Vector3.ZERO, "and carries no river")
+	t.ok(water.flow_img.get_pixel(int((2445.0 + water.FLOW_HALF) / cell), int((-277.0 + water.FLOW_HALF) / cell)).b < 0.01, "the open sea is not fresh")
+	# the baked coast is the coast of today's ground
+	var ground = g.sys("world")
+	var seen := 0
+	var wrong := 0
+	for j in range(4, water.FLOW_N, 9):
+		for i in range(4, water.FLOW_N, 9):
+			var h := float(ground.height_at((i + 0.5) * cell - water.FLOW_HALF, (j + 0.5) * cell - water.FLOW_HALF))
+			if absf(h) >= 1.5:
+				seen += 1
+				wrong += int((h < 0.0) != (water.flow_img.get_pixel(i, j).a > 0.0))
+	t.ok(seen > 4000 and wrong <= 12, "systems/water/shelf.png fits the ground (%d of %d texels off); else run tools/water/shelf.py" % [wrong, seen])
+
+	# the ground beside the water lays the same foam, and its flooded rice beds hold the same sky
+	var terrain = ground.get("_terrain_mat")
+	t.ok(terrain is ShaderMaterial and terrain.get_shader_parameter("foam_tex") == water.mat.get_shader_parameter("wave_tex"), "the beach has the water's foam")
+	t.ok(terrain.get_shader_parameter("sky_tex") == water.mat.get_shader_parameter("sky_tex"), "and the probe's sky")
+	t.ok(absf(float(terrain.get_shader_parameter("shore").x) - float(water.mat.get_shader_parameter("w_time"))) < 1e-4, "both keep one clock, so no wave breaks at the waterline")
+
+	# scenery that only looks like water: it takes the clock with the rest, nobody swims in it, and it leaves no trace
+	var plate := MeshInstance3D.new()
+	plate.mesh = PlaneMesh.new()
+	t.root.add_child(plate)
+	plate.global_position = Vector3(5200.0, 700.0, 5200.0)
+	var n_mats: int = water._mats.size()
+	var n_bodies: int = water.bodies.size()
+	water.dress(plate, 700.0)
+	await t.frames(2)
+	t.ok(water._mats.size() == n_mats + 1 and water.bodies.size() == n_bodies, "a dressed mesh is drawn as water without being a body")
+	t.eq(plate.material_override.get_shader_parameter("w_time"), water.mat.get_shader_parameter("w_time"), "it keeps the water's clock")
+	plate.queue_free()
+	await t.frames(2)
+	t.eq(water._mats.size(), n_mats, "its material goes with it")
 
 	# the surface's own clock (web wTime: += dt from the water's creation; --water-clock=S holds it for matched stills)
 	var w0 := float(water.mat.get_shader_parameter("w_time"))
@@ -282,6 +334,11 @@ func run(t) -> void:
 	water.plume.spray(1.0 / 30.0, Vector3(2446.0, 0.5, -277.0), 0.0, 0.0, 1.0, 0.0, 24.0, 0.8, 0.0)
 	water.plume.step(1.0 / 60.0, 0.0, null, Vector3(2440.0, 2.0, -285.0))
 	t.ok(water.plume.live > 20 and water.plume.mmi.visible, "the plume throws its four kinds (%d sprites)" % water.plume.live)
+	var told := true
+	for i in water.plume.live:
+		var age: float = water.plume._buf[i * 16 + 1]
+		told = told and age > 0.0 and age < 1.0 and absf(water.plume._buf[i * 16 + 2]) < 1e-3
+	t.ok(told, "every sprite carries its age and the height of the water it rises from")
 	for i in 180:
 		water.plume.step(1.0 / 60.0, 0.0, null, Vector3(2440.0, 2.0, -285.0))
 	t.eq(water.plume.live, 0, "and it all falls back within 3 s")

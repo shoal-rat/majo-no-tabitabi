@@ -4,7 +4,7 @@ const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const GOLD := Color("#ebd29c")
 const LIGHT := Color("#94efdb")
-const INK := Color("#224f56")
+const INK := T.INK
 
 var _stage := ""
 var _status: Label

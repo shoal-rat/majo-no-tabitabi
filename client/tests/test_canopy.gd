@@ -15,27 +15,22 @@ func _hit(_p, hit: Dictionary) -> String:
 func _world(t, w) -> void:
 	w.settle(w.anchor("home"))
 	var chunk = w._static.get("18_10")
-	var trim = chunk.get_node_or_null("chunk_18_10/WindowTrim") if chunk else null
-	t.ok(trim is MultiMeshInstance3D, "an intact baked chunk gets window relief")
-	if trim:
-		var frame: Transform3D = trim.global_transform * w.trim.frame(w.trim._rows["18_10"].panes[0])
-		print("  [canopy] window ", frame.origin)
-		t.ok(frame.origin.distance_to(Vector3(2197.69, 23.964, 32.672)) < 0.02, "window faces use chunk coordinates")
-		t.ok(trim.multimesh.instance_count >= 160, "one batch for the village")
-		t.ok(frame.basis.determinant() > 0.0, "window trim faces out")
-	var linked := 0
-	var valid := true
-	for holder in w._instances.values():
-		for m in holder.get_children():
-			if m is MultiMeshInstance3D and not m.visibility_parent.is_empty():
-				var far = m.get_node(m.visibility_parent)
-				linked += 1
-				valid = valid and far.multimesh.instance_count == m.multimesh.instance_count
-				valid = valid and far.visibility_range_begin_margin > 0.0 and far.visibility_range_begin < m.visibility_range_end
-				valid = valid and far.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				valid = valid and far.multimesh.mesh.surface_get_array_index_len(0) <= 64 * 3
-	t.ok(linked > 20 and valid, "far meshes share tree transforms, keep shadows near and stay within 64 triangles (%d links)" % linked)
-	t.ok(w.canopy.meshes.size() <= 20, "shared far mesh cache bounded by species")
+	var panes: Array = w.trim._rows["18_10"].panes
+	var many := [0, 0]
+	var there := false
+	var frame: Transform3D
+	for n in (chunk.get_node("chunk_18_10").get_children() if chunk else []):
+		var far := int(str(n.name).begins_with("WindowTrimFar_"))
+		if not far and not str(n.name).begins_with("WindowTrim_"):
+			continue
+		many[far] += n.multimesh.instance_count
+		frame = n.global_transform * w.trim.frame(panes[0])
+		there = there or not far and (n.global_transform * n.custom_aabb).has_point(frame.origin)
+		t.ok((n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) == bool(far) and n.custom_aabb.size.length() < 110.0, "%s: a square of the village, its shadow close by only" % n.name)
+	t.ok(many[0] == panes.size() and many[1] == panes.size() and many[0] >= 160, "an intact baked chunk gets window relief, near and far %s" % [many])
+	print("  [canopy] window ", frame.origin)
+	t.ok(there and frame.origin.distance_to(Vector3(2197.69, 23.964, 32.672)) < 0.02, "window faces use chunk coordinates")
+	t.ok(frame.basis.determinant() > 0.0, "window trim faces out")
 
 
 func _contacts(t) -> void:

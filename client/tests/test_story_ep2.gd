@@ -25,6 +25,7 @@ var _old_dir := ""
 var _was_flooded := false
 var _home := Vector3.ZERO
 var _hours: Dictionary = {}
+var _tiles := {}                # step -> the accident roof has its tiles on
 var _clock := {"on": true, "ok": true, "log": [], "step": "", "t": 0.0, "seen": {}, "night": 0.0, "moon": false}
 
 
@@ -96,6 +97,10 @@ func _watch_clock() -> void:
 		if id != _clock.step:
 			_clock.step = id
 			_clock.t = 0.0
+			_clock.age = 0.0
+		_clock.age += g.get_process_delta_time()
+		if _clock.age > 0.3 and not _tiles.has(id) and S.scenes._whole:
+			_tiles[id] = S.scenes._whole.visible
 		if id == "search":
 			# the night of the search: the sky is dark and the moon is up
 			var w = g.sys("weather")
@@ -145,6 +150,7 @@ func _journey() -> void:
 		if Q.passed("mages", id) or Q.is_done("mages"):
 			passed.append(id)
 	t.eq(passed.size(), STEPS.size(), "every step of episode two passed (%s)" % [route.seen])
+	t.eq([_tiles.get("roofs"), _tiles.get("repair"), _tiles.get("heal")], [true, false, true], "the roof they go through has its tiles before, not while it waits to be mended, and again after")
 	t.ok(route.seen.size() >= STEPS.size(), "the route played each step (%d of %d: %s)" % [route.seen.size(), STEPS.size(), route.seen])
 	t.ok(Q.is_done("mages"), "quest mages is done")
 	t.ok(sv.flag("majo_finished"), "majo_finished: her wardrobe is hers again")

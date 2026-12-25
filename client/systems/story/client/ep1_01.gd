@@ -167,7 +167,7 @@ static func _tea(S, B, ok: Callable) -> void:
 	if sv:
 		sv.set_flag("c_e1_corsage_" + str(B.lget("ep1_boast")))
 	B.props.light_in_forest(true)
-	await B.look_at(B.props.forest_light.global_position, 3.0)
+	await B.look_at(B.props.forest_light.global_position, 3.0, B.place("c_e1_teaView"))   # over the roofs between
 	B.props.light_in_forest(false)
 	if not ok.call():
 		return

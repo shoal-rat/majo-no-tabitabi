@@ -16,6 +16,8 @@ const X = preload("res://systems/story/client/ep2_lib.gd")
 const Lesson = preload("res://systems/story/client/ep2_lesson.gd")
 const Search = preload("res://systems/story/client/ep2_search.gd")
 const Hearth = preload("res://systems/fx/hearth.gd")
+const Keepsakes = preload("res://systems/story/kit/keepsakes.gd")
+const Counter = preload("res://systems/story/kit/counter.gd")
 
 ## the gorge's road: A (east mouth) → B (west end); u along it, n across it (+n = north-west side)
 const GA := Vector2(-1060.0, -225.0)
@@ -24,6 +26,9 @@ const GN := Vector2(0.3443, -0.9389)
 const GLEN := 290.0
 ## the inn's front room (the web's sayaInn: centre, floor y)
 const INN := Vector3(-2119.0, 30.0, -515.0)
+## from the hatch's place to the inn's west wall, and from the copyist's seat back to hers
+const HATCH := 1.6
+const WALL := 2.04
 
 const AREAS := {
 	"camp": {"x": 1341.7, "z": -87.5, "r": 170.0},
@@ -44,6 +49,8 @@ const CUTS := {"c_e2_dawnRoof": ["innRoom", "c_e2_innLadder"], "c_e2_bill": ["in
 const OPENS := {"c_e2_think": ["c_e2_think_a", ""], "c_e2_lastSlot": ["c_e2_brooch_a", "oldWitch"],
 	"c_e2_kidsChase": ["c_e2_kidsChase_a", "e2KidA"]}
 
+var scale_parts := {}          # the jeweller's scale: {beam, pans, stone, weights} (ep2_hands.gd)
+var pane_dust: Node3D = null   # the dust on the grand inn's skylight
 var S
 var step := ""
 ## ids the running scene moves itself (the stage leaves them alone)
@@ -73,6 +80,8 @@ var _tgt_on := false
 var _resume_lesson := false
 var _lesson_line := ""
 var _top_said := false          # the children's chase: the bark at the keep's top (ep2-14), once a step
+var _low := 0.0                 # the merchant on the borrowed broom has come down to talk (0 … 1)
+var _line := 0.0                # the roof children hang side by side for a talk (0 … 1)
 var _race_said := 0             # the race's shouted tips given so far (c_e2_race_r1..r3)
 var _home_said := false         # ep2-08's flight home: her lines once (c_e2_home_a)
 var opened := ""                # the step whose opening lines (OPENS) have played (tests wait on it)
@@ -80,8 +89,9 @@ var opened := ""                # the step whose opening lines (OPENS) have play
 const RACE_TIPS := [2, 5, 7]
 ## ep2-04's roof window on the flat roof behind the children's perch: as she flies up to them it rattles, bangs open and
 ## a neighbour shoots out across her way (aimed where she is going: keep straight and he clips her broom)
-## ep2-13's laundry lines: from the balcony rail across the west quarter's narrow street, to just short of its far wall
-const LAUNDRY_LINE := 6.3
+## ep2-13's three laundry lines, wall to wall over the west quarter's narrow street: from the seat back to its house, and
+## out to the house across (m)
+const LAUNDRY_LINES := [[0.45, 7.24], [0.55, 7.14], [0.65, 6.62]]
 const HATCH_MAN := "e2Hatchman"
 const HATCH_NEAR := 22.0     # m from the window: it goes off
 const HATCH_SPEED := 14.0    # m/s, his dash
@@ -134,11 +144,11 @@ func reset(step_id: String, restore: bool) -> void:
 func _countdown(id: String) -> void:
 	for n in [3, 2, 1]:
 		X.coach("race.count", {"n": n}, 0.9)
-		await get_tree().create_timer(0.9).timeout
+		await get_tree().create_timer(0.9, false).timeout
 		if not is_inside_tree() or step != id:
 			return
 	X.coach("race.go", {}, 3.0)
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(3.0, false).timeout
 	if is_inside_tree() and step == id:
 		X.coach("race.hint", {}, 6.0)
 
@@ -163,12 +173,12 @@ func _opening(id: String, restore: bool) -> void:
 ## Wait (at most 25 s) for the scene before, its lines and the step's calendar card (K7, asked for as the step begins);
 ## false when the journey moved on.
 func _settled(id: String, ses) -> bool:
-	await get_tree().process_frame
+	await G.frame
 	var kit = S.layer.kit if S.layer else null
 	var T = kit.get("time") if kit else null
 	var w := 25.0
 	while w > 0.0 and (S.busy or G.mode != "play" or S.dialogue.active or (T and T.showing)) and is_inside_tree():
-		await get_tree().process_frame
+		await G.frame
 		w -= get_process_delta_time()
 	return is_inside_tree() and ses == S.session and step == id
 
@@ -282,6 +292,8 @@ func _drop(k: String) -> void:
 		_bedroll = null
 	if k == "gate":
 		_pennant = null
+		scale_parts = {}
+		pane_dust = null
 	if k == "inn":
 		_lamp = null
 	if k == "gorge":
@@ -345,14 +357,11 @@ func _build_camp(n: Node3D) -> void:
 	_bedroll.position = b
 	_bedroll.rotation.y = 0.55
 	n.add_child(_bedroll)
-	X.box(Vector3(0.82, 0.09, 1.85), "cloth", Vector3(0, 0.045, 0), _bedroll)
-	X.cyl(0.17, 0.17, 0.82, 8, "cloth_b", Vector3(0, 0.17, -0.82), _bedroll).rotation.z = PI / 2
-	var hat := Node3D.new()
-	hat.position = Vector3(0.05, 0.1, 0.45)
-	_bedroll.add_child(hat)
-	X.cyl(0.36, 0.36, 0.02, 14, "soot", Vector3(0, 0.01, 0), hat)
-	X.cyl(0.0, 0.17, 0.42, 10, "soot", Vector3(0, 0.22, 0), hat).rotation.x = -0.25
-	X.box(Vector3(0.42, 0.34, 0.26), "darkwood", Vector3(-0.75, 0.17, -0.5), _bedroll)
+	Keepsakes.stand(_bedroll, Keepsakes.bedroll(), "roll")
+	Keepsakes.stand(_bedroll, Keepsakes.hat(), "hat").position = Vector3(0.05, 0.115, 0.42)
+	var bag := Keepsakes.stand(_bedroll, Keepsakes.bag(), "bag")
+	bag.position = Vector3(-0.72, 0, -0.5)
+	bag.rotation.y = 0.35
 	_bedroll.visible = false
 
 
@@ -437,6 +446,9 @@ func _build_gorge(n: Node3D) -> void:
 		wy = maxf(wy, terrain(pc.x + cos(ang) * 4.2, pc.z + sin(ang) * 4.2))
 	wy = maxf(wy, terrain(pc.x, pc.z)) + 0.1
 	_pool_water = X.cyl(4.6, 4.6, 0.06, 28, "water", Vector3(pc.x, wy, pc.z), n)
+	var water = G.sys("water") if G.has_sys("water") else null
+	if water:
+		water.dress(_pool_water, wy + 0.03)
 	var to_road := gcoord(pc.x, pc.z)
 	var open_ang := atan2(GN.y * -signf(to_road.y), GN.x * -signf(to_road.y))
 	for a in 11:
@@ -464,11 +476,13 @@ func _build_gorge(n: Node3D) -> void:
 	lbody.add_child(lcs)
 	lbody.position = Vector3(lo.x, lb, lo.z)
 	bodies.add_child(lbody)
-	# steps cut up the spur's road side
+	# steps cut up the spur's road side: ledges that stick out of its flank, left and right in turn
+	var out := Vector3(-GU.x, 0, -GU.y)
 	for i in 4:
-		var sp2 := Vector3(lo.x, lb, lo.z) + Vector3(GU.x, 0, GU.y) * -1.0 * (6.6 + i * 0.9) + Vector3(0, 2.0 + 1.7 * (3 - i) + 0.85, 0)
-		sp2.y = minf(sp2.y, lo.y - 0.2)
-		X.box(Vector3(1.6, 0.5, 0.9), "rock_c", sp2, n)
+		var up := minf(7.95 - 1.7 * i, lo.y - lb - 0.2)
+		var at := Vector3(lo.x, lb + up, lo.z) + out * (lerpf(6.2, 4.3, up / (lo.y - lb)) - 0.4) + out.cross(Vector3.UP) * (0.45 if i % 2 else -0.45)
+		X.box(Vector3(1.6, 0.5, 2.0), "rock_c", at, n).rotation.y = atan2(out.x, out.z)
+		X.solid_box(Vector3(1.6, 0.5, 2.0), at, bodies, atan2(out.x, out.z))
 	for k in 4:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (sts[k] as SurfaceTool).commit()
@@ -677,31 +691,36 @@ func _build_gate(n: Node3D) -> void:
 	bd.position = b
 	bd.rotation.y = 1.57
 	n.add_child(bd)
-	for sx in [-0.5, 0.5]:
-		X.box(Vector3(0.08, 1.5, 0.08), "darkwood", Vector3(sx, 0.75, 0), bd)
-	X.box(Vector3(1.2, 0.9, 0.05), "soot", Vector3(0, 1.15, 0.03), bd)
-	for i in 6:
-		X.box(Vector3(0.5 + 0.08 * (i % 3), 0.035, 0.01), "paper", Vector3(-0.22 + 0.05 * (i % 2), 0.88 + i * 0.1, 0.065), bd)
-		X.box(Vector3(0.14, 0.035, 0.01), "paper", Vector3(0.4, 0.88 + i * 0.1, 0.065), bd)
+	Counter.stand(bd, Counter.price_board(), "prices")
 	X.solid_box(Vector3(1.2, 1.6, 0.2), b + Vector3(0, 0.8, 0), n, 1.57)
 	# the jeweller's counter scale (ep2-06)
 	var sc := place("c_e2_scale")
 	var sn := Node3D.new()
 	sn.position = sc
 	n.add_child(sn)
-	X.box(Vector3(0.9, 0.95, 0.6), "darkwood", Vector3(0, 0.475, 0), sn)
-	X.cyl(0.09, 0.12, 0.05, 10, "brass", Vector3(0, 0.98, 0), sn)
-	X.cyl(0.018, 0.018, 0.5, 6, "brass", Vector3(0, 1.25, 0), sn)
-	X.box(Vector3(0.62, 0.025, 0.025), "brass", Vector3(0, 1.5, 0), sn)
+	Counter.stand(sn, Counter.cabinet(), "cabinet")
+	Counter.stand(sn, Counter.foot(), "foot")
+	var beam := Counter.stand(sn, Counter.arm(), "beam")      # ep2_hands.gd swings it
+	beam.position = Vector3(0, 1.5, 0)
+	scale_parts = {"beam": beam, "pans": [], "weights": [], "stone": null}
 	for sx in [-0.3, 0.3]:
-		X.cyl(0.002, 0.002, 0.3, 3, "brass", Vector3(sx, 1.35, 0), sn)
-		X.cyl(0.13, 0.11, 0.025, 12, "brass", Vector3(sx, 1.2, 0), sn)
+		var pan := Counter.stand(beam, Counter.pan(), "pan")
+		pan.position = Vector3(sx, 0, 0)
+		scale_parts.pans.append(pan)
+	scale_parts.stone = X.sphere(0.045, "glow", Vector3(0, -0.25, 0), scale_parts.pans[0])
+	scale_parts.stone.visible = false
+	for k in 3:
+		var w := X.cyl(0.026 - 0.004 * k, 0.03 - 0.004 * k, 0.06 - 0.012 * k, 10, "iron", Vector3(-0.055 + 0.055 * k, -0.257 - 0.006 * k, 0.02 * (k % 2)), scale_parts.pans[1])
+		w.visible = false
+		scale_parts.weights.append(w)
 	X.solid_box(Vector3(0.9, 1.0, 0.6), sc + Vector3(0, 0.5, 0), n)
 	# the grand inn's roof hatch (ep2-06)
 	var h := place("c_e2_grandHatch")
 	X.box(Vector3(1.5, 0.22, 1.2), "darkwood", h + Vector3(0, 0.11, 0), n)
 	X.box(Vector3(1.3, 0.06, 1.0), "wood", h + Vector3(0, 0.25, 0), n)
 	X.box(Vector3(0.28, 0.05, 0.06), "brass", h + Vector3(0.45, 0.3, 0), n)
+	X.box(Vector3(0.66, 0.012, 0.74), "water", h + Vector3(-0.12, 0.285, 0), n)
+	pane_dust = X.box(Vector3(0.67, 0.012, 0.75), "ash", h + Vector3(-0.12, 0.29, 0), n)      # until she blows it off
 	X.solid_box(Vector3(1.5, 0.3, 1.2), h + Vector3(0, 0.15, 0), n)
 	# the yard's apple crates (ep2-08 moves them with the thread; the scene spawns the movable ones); the drainpipe from
 	# the crash roof's eave down the wall into the yard's corner, a puddle and wet leaves at its mouth
@@ -736,6 +755,7 @@ func _build_inn(n: Node3D) -> void:
 	for id in DINERS.values():
 		_stool(n, place(id))
 	_stool(n, place("c_e2_table"))
+	_stool(n, place("c_e2_sayaSeat"))
 	# bowls and cups
 	for t in [["c_e2_tableRivals", 0.45], ["c_e2_tableRivals", -0.45], ["c_e2_tableParent", 0.0], ["c_e2_tableOld", 0.0]]:
 		var c := place(t[0])
@@ -796,18 +816,34 @@ func _people() -> void:
 			var npc = C.get_npc(id)
 			if npc == null or npc.anchor == null:
 				continue
-			var at := place(DINERS[id])
-			npc.pose = "sit"
-			C.walk_pose(id, at + Vector3(0, 0.06, 0), S.layer.face(DINERS[id]))
+			_sit_down(C, npc, DINERS[id])
+	if step == "c_e2_breakfast" and not hold.has("saya"):
+		var saya = C.get_npc("saya")
+		if saya and saya.anchor != null:
+			_sit_down(C, saya, "c_e2_sayaSeat")
+
+
+func _sit_down(C, npc, seat: String) -> void:
+	npc.pose = "sit"
+	C.walk_pose(npc.id, place(seat) + Vector3(0, 0.06, 0), S.layer.face(seat))
 
 
 func _wobble(id: String, anchor_id: String, amount: float) -> void:
 	var C = G.sys("cast")
 	if C == null:
 		return
+	# He practises over the stone; with somebody before him he comes down until they can look at each other.
+	var P = X.player()
 	var a := place(anchor_id)
-	var p := a + Vector3(sin(_t * 1.3) * 0.6 * amount, 1.6 + 0.35 * sin(_t * 2.7) * amount, cos(_t * 0.9) * 0.4 * amount)
-	C.air_pose(id, p, S.layer.face(anchor_id) + 0.5 * sin(_t * 1.9) * amount, true)
+	var met: bool = P != null and Vector2(P.pos.x - a.x, P.pos.z - a.z).length() < 7.0
+	_low = move_toward(_low, 1.0 if met or S.dialogue.active else 0.0, get_process_delta_time() / 1.4)
+	var low := smoothstep(0.0, 1.0, _low)
+	var k := amount * lerpf(1.0, 0.24, low)
+	var p := a + Vector3(sin(_t * 1.3) * 0.6 * k, lerpf(1.6, 0.42, low) + 0.35 * sin(_t * 2.7) * k, cos(_t * 0.9) * 0.4 * k)
+	var yaw: float = S.layer.face(anchor_id)
+	if P and met:
+		yaw = lerp_angle(yaw, atan2(P.pos.x - p.x, P.pos.z - p.z), low)
+	C.air_pose(id, p, yaw + 0.5 * sin(_t * 1.9) * k, true)
 
 
 ## ep2-04's hatch launch, every frame of c_e2_race (see HATCH_MAN). He waits inside, out of sight; when she comes near
@@ -817,9 +853,12 @@ func _hatch_tick(dt: float) -> void:
 	var C = G.sys("cast")
 	var P = X.player()
 	var ph := str(_hatch.get("phase", "gone"))
-	if C == null or P == null or ph == "gone" or _hatch_top == Vector3.ZERO:
+	if C == null or P == null or _hatch_top == Vector3.ZERO:
 		return
 	var npc = C.get_npc(HATCH_MAN)
+	if ph == "gone":
+		_hatch_hide(npc, true)     # also when his model has been built again (she had been far away meanwhile)
+		return
 	var lid := _hatch_lid if is_instance_valid(_hatch_lid) else null
 	if ph == "":
 		C.air_pose(HATCH_MAN, _hatch_top + Vector3(0, -2.4, 0), 0.0, false)
@@ -933,14 +972,34 @@ func _hover(id: String, i: int, at: String) -> void:
 	var C = G.sys("cast")
 	if C == null:
 		return
+	var P = X.player()
 	var a := place(at)
+	var to: Vector3 = (P.pos - a).slide(Vector3.UP) if P else Vector3.ZERO
+	var near := to.length() < 16.0 and to.length() > 0.1
+	if i == 0:
+		# (as she comes up to them already: the first picture of the talk must not have one of them flying through its lens)
+		var comes: bool = near and to.length() < 14.0 and absf(P.pos.y - a.y) < 5.0
+		_line = move_toward(_line, 1.0 if comes or near and S.dialogue.active else 0.0, get_process_delta_time() / 0.9)
+	var w := smoothstep(0.0, 1.0, _line)
+	if w > 0.0:
+		# they come up or down to her level to talk: nobody talks to the soles of somebody's boots
+		var level := clampf(a.y, P.pos.y - 0.4, P.pos.y + 0.3)
+		a.y = lerpf(a.y, maxf(level, S.ground(a.x, a.z, a.y + 1.0) + 0.5), w)
+	var yaw: float = atan2(to.x, to.z) if near else S.layer.face(at)
 	# the leader waits in place (she talks to him from her broom); the other two circle him
 	if i == 0:
-		C.air_pose(id, a + Vector3(0, 0.3 * sin(_t * 1.6), 0), S.layer.face(at), true)
+		C.air_pose(id, a + Vector3(0, lerpf(0.3, 0.05, w) * sin(_t * 1.6), 0), yaw, true)
 		return
 	var ph := _t * 0.8 + i * PI
 	var p := a + Vector3(cos(ph) * 3.6, 0.8 + 0.4 * sin(_t * 1.6 + i), sin(ph) * 3.6)
-	C.air_pose(id, p, ph + PI, true)
+	var turn := ph + PI
+	if w > 0.0:
+		# while they talk the two hang beside him, a little behind, and look at her: whoever speaks is there to be seen
+		var side := to.normalized().cross(Vector3.UP) * (1.75 if i == 1 else -1.75)
+		var post := a + side - to.normalized() * 0.55 + Vector3(0, (0.18 if i == 1 else -0.12) + 0.05 * sin(_t * 1.6 + i), 0)
+		p = p.lerp(post, w)
+		turn = lerp_angle(turn, atan2(P.pos.x - post.x, P.pos.z - post.z), w)
+	C.air_pose(id, p, turn, true)
 
 # ---- the town's days (ep2-10 … ep2-18) -----------------------------------------------------------------------------------
 
@@ -951,7 +1010,9 @@ func _build_town(n: Node3D) -> void:
 	for id in ["c_e2_awning1", "c_e2_awning2"]:
 		var a := place(id)
 		var foot := Vector3(a.x, 30.0, a.z)
-		X.cyl(0.08, 0.1, a.y - 30.0 + 0.2, 6, "darkwood", foot + Vector3(0, (a.y - 30.0 + 0.2) * 0.5, 0), n)
+		var pole: float = a.y - 30.0 + 0.2
+		X.cyl(0.08, 0.1, pole, 6, "darkwood", foot + Vector3(0, pole * 0.5, 0), n)
+		X.solid_cyl(0.1, pole, foot + Vector3(0, pole * 0.5, 0), n)
 		var hinge := Node3D.new()
 		hinge.position = Vector3(a.x, a.y + 0.2, a.z)
 		n.add_child(hinge)
@@ -959,46 +1020,70 @@ func _build_town(n: Node3D) -> void:
 			var stripe := X.box(Vector3(0.52, 0.05, 1.8), "red" if k % 2 == 0 else "paper", Vector3(-1.04 + k * 0.52, 0, 0.6), hinge)
 			stripe.rotation.x = 0.28
 		_awnings.append({"node": hinge, "at": a, "give": 0.0})
-	# the kitchen hatch in the inn's west wall: a frame, a sill, a shelf of cups
-	var kh := place("c_e2_kitchen")
-	X.box(Vector3(0.12, 1.1, 1.3), "darkwood", Vector3(kh.x + 0.5, 31.6, kh.z), n)
-	X.box(Vector3(0.5, 0.08, 1.4), "wood", Vector3(kh.x + 0.25, 31.05, kh.z), n)
-	for k in 3:
-		X.cyl(0.04, 0.035, 0.08, 8, "plaster", Vector3(kh.x + 0.3, 31.13, kh.z - 0.4 + k * 0.4), n)
-	# the copyist's window balcony on a street wall: a slab, a rail, a desk with paper (built facing +x, turned to the
-	# place's face)
+	# the kitchen hatch in the inn's west wall, in the bay between two of its posts
+	var kh := place("c_e2_kitchen") + Vector3(HATCH, 0, 0)
+	var hatch := Counter.stand(n, Counter.hatch(), "hatch")
+	hatch.position = kh
+	hatch.rotation.y = -PI * 0.5
+	X.solid_box(Vector3(0.5, 0.08, 1.4), kh + Vector3(-0.25, 1.05, 0), n)
+	# the copyist's balcony on a street wall: a slab on two struts, a railing, a desk with paper against the wall (built
+	# facing +x, turned to the place's face; the wall is WALL behind the seat)
 	var sb := place("c_e2_scribeSeat")
 	var sg := _turned(n, sb, float(S.layer.face("c_e2_scribe")) - PI / 2.0)
-	X.solid_box(Vector3(1.9, 0.16, 2.4), sg.to_global(Vector3(-0.1, -0.08, 0)), n, sg.rotation.y)
-	X.box(Vector3(1.9, 0.16, 2.4), "stone", Vector3(-0.1, -0.08, 0), sg)
-	X.box(Vector3(0.06, 0.9, 2.4), "iron", Vector3(0.82, 0.45, 0), sg)
-	X.box(Vector3(0.6, 0.06, 1.0), "wood", Vector3(-0.5, 0.75, 0), sg)
-	X.box(Vector3(0.36, 0.01, 0.5), "paper", Vector3(-0.5, 0.785, 0.1), sg)
+	var deep := WALL + 0.85
+	X.solid_box(Vector3(deep, 0.16, 2.4), sg.to_global(Vector3(0.85 - deep * 0.5, -0.08, 0)), n, sg.rotation.y)
+	X.box(Vector3(deep, 0.16, 2.4), "stone", Vector3(0.85 - deep * 0.5, -0.08, 0), sg)
+	for s in [-0.9, 0.9]:
+		X.box(Vector3(1.75, 0.1, 0.12), "darkwood", Vector3(0.62 - WALL, -0.7, s), sg).rotation.z = 0.66
+		X.box(Vector3(0.5, 0.72, 0.06), "wood", Vector3(0.34 - WALL, 0.36, s * 0.45), sg)
+	_railing(2.4, 0.9, Vector3(0.8, 0, 0), PI / 2.0, sg)
+	X.box(Vector3(0.6, 0.06, 1.0), "wood", Vector3(0.34 - WALL, 0.75, 0), sg)
+	X.solid_box(Vector3(0.6, 0.78, 1.0), sg.to_global(Vector3(0.34 - WALL, 0.39, 0)), n, sg.rotation.y)
+	X.box(Vector3(0.36, 0.01, 0.5), "paper", Vector3(0.34 - WALL, 0.785, 0.1), sg)
 	# the laundry balcony and its lines across the street (shirts and a sheet on each; built facing -z, turned to the
 	# place's face)
 	var lb := place("c_e2_laundrySeat")
 	var lg := _turned(n, lb, float(S.layer.face("c_e2_laundry")) - PI)
 	X.solid_box(Vector3(2.6, 0.16, 1.6), lg.to_global(Vector3(0, -0.08, 0.1)), n, lg.rotation.y)
 	X.box(Vector3(2.6, 0.16, 1.6), "stone", Vector3(0, -0.08, 0.1), lg)
-	X.box(Vector3(2.6, 0.8, 0.05), "iron", Vector3(0, 0.4, -0.68), lg)
+	_railing(2.6, 0.8, Vector3(0, 0, -0.66), 0.0, lg)
 	for k in 3:
-		var x0 := -3.0 + k * 3.0
-		var y0 := 1.4 + 0.3 * k
-		var a0 := Vector3(x0, y0, -0.6)
-		var b0 := Vector3(x0, y0 + 0.4, -0.6 - LAUNDRY_LINE)
+		var y0 := 1.75 + 0.3 * k                       # (over the head of her who stands there)
+		var a0 := Vector3(-3.0 + k * 3.0, y0, LAUNDRY_LINES[k][0])
+		var b0 := Vector3(a0.x, y0 + 0.4, -LAUNDRY_LINES[k][1])
 		var line := X.box(Vector3(0.02, 0.02, a0.distance_to(b0)), "paper", (a0 + b0) * 0.5, lg)
 		line.look_at_from_position(lg.to_global((a0 + b0) * 0.5), lg.to_global(b0), Vector3.UP)
-		for j in 4:
-			var t := 0.18 + j * 0.2
-			var c := a0.lerp(b0, t) + Vector3(0, -0.45, 0)
-			X.box(Vector3(0.7 if j % 2 else 1.1, 0.8 if j % 2 else 1.0, 0.04), ["cloth_b", "red", "plaster", "cloth"][(j + k) % 4], c, lg)
+		for j in 4:                                    # the wash hangs along its line
+			var c := a0.lerp(b0, 0.27 + j * 0.18) + Vector3(0, -0.45, 0)
+			X.box(Vector3(0.04, 0.8 if j % 2 else 1.0, 0.7 if j % 2 else 1.1), ["cloth_b", "red", "plaster", "cloth"][(j + k) % 4], c, lg)
 	# the grand inn's terrace: a table under a white cloth, two chairs
 	var gt := place("c_e2_terrace")
 	X.box(Vector3(1.2, 0.06, 1.2), "paper", Vector3(gt.x, gt.y + 0.76, gt.z), n)
+	X.solid_box(Vector3(1.2, 0.79, 1.2), gt + Vector3(0, 0.395, 0), n)
 	X.cyl(0.06, 0.08, 0.74, 6, "darkwood", Vector3(gt.x, gt.y + 0.37, gt.z), n)
 	for c in [Vector3(-0.9, 0, 0.3), Vector3(0.9, 0, -0.3)]:
 		X.box(Vector3(0.45, 0.06, 0.45), "wood", gt + c + Vector3(0, 0.46, 0), n)
 		X.box(Vector3(0.45, 0.5, 0.05), "wood", gt + c + Vector3(0, 0.75, 0.22 * signf(c.x)), n)
+		X.solid_box(Vector3(0.45, 1.0, 0.49), gt + c + Vector3(0, 0.5, 0), n)
+
+
+## An iron railing `w` long and `h` high along x: its bars a hand apart, a rail at the foot and one on top (one draw).
+func _railing(w: float, h: float, at: Vector3, yaw: float, parent: Node3D) -> void:
+	var gaps := int(round(w / 0.15))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = gaps + 3
+	for k in gaps + 1:
+		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(0.025, h, 0.025)), Vector3((float(k) / gaps - 0.5) * w, h * 0.5, 0)))
+	for k in 2:
+		mm.set_instance_transform(gaps + 1 + k, Transform3D(Basis.from_scale(Vector3(w + 0.05, 0.05, 0.05)), Vector3(0, h if k else 0.1, 0)))
+	var o := MultiMeshInstance3D.new()
+	o.multimesh = mm
+	o.material_override = X.mat("iron")
+	o.position = at
+	o.rotation.y = yaw
+	parent.add_child(o)
 
 
 ## A holder at `at` turned by `yaw` (props built in its frame).

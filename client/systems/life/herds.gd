@@ -1,18 +1,22 @@
 extends RefCounted
 ## herds — ground animals of the countryside (port of web src/world/life/herds.js, map round 2026-11-22): roe deer with
 ## a stag, foxes, wild rabbits and sheep flocks. Purely visual (no colliders, no gameplay, no save). Each species is ONE
-## instanced skinned draw (systems/life/vat.gd Pool; the rabbit is the hand-built body of herds_rabbit.gd). Herds live
+## instanced skinned draw (systems/life/vat.gd Pool; rabbit and sheep are hand-built: herds_rabbit.gd, herds_sheep.gd). Herds live
 ## on fixed sites (data/life_herds.json, exported from the web by tools/life/export-herds.mjs: copse and wood edges,
 ## meadows, the moor and the heath, hay fields), streamed in 55–260 m round her and recycled past 330 m, fading in and
 ## out by scale. They graze, look up, wander a few metres, and bolt: from her on foot (sooner when she runs), from a low
 ## broom pass, from her landing and from every life threat near them. The whole herd takes the alarm; rabbits
 ## zig-zag; sheep bunch and trot. Shadows only while one of a species is within 75 m.
 ##
+## A flock somebody leads (the byways' fold): lead(kind, pts) -> group: these animals take no alarm and wander nowhere
+## by themselves; the leader sets each one's aim and pace every frame. let_go(group) fades them out.
+##
 ## API (G.sys("life").modules.herds): spawn_at(kind, x, z) -> group (deer | fox | rabbit | sheep), clear(), stats(),
 ## kinds {name: Kind}, groups [Group], sites {kind: [Site]}, cap_for(kind, tier), want_for(kind, tier).
 
 const Vat := preload("res://systems/life/vat.gd")
 const HerdsRabbit := preload("res://systems/life/herds_rabbit.gd")
+const HerdsSheep := preload("res://systems/life/herds_sheep.gd")
 
 const MODEL_DIR := "res://assets/web/models/refined/"
 const SPAWN_MIN := 55.0          # sites closer than this are not started (no pop-in at her feet)
@@ -41,8 +45,7 @@ const SPECIES := {
 		"scale": [1.1, 1.25], "tints": [[1.0, 1.0, 1.0], [1.08, 0.96, 0.9]]},
 	"rabbit": {"proc": true, "walk": 0.9, "walk_clip": 1.3, "run": 6.2, "run_clip": 4.5, "shy": 11.0, "broom": 18.0, "group": [3, 7],
 		"max": 6, "cap": 40, "scale": [0.9, 1.15], "tints": [[1.0, 1.0, 1.0], [0.9, 0.88, 0.85], [1.08, 1.04, 0.98]]},
-	"sheep": {"asset": "ani_sheep", "clips": {"idle": ["Idle", 8], "walk": ["Walk", 20], "run": ["Run", 24], "eat": ["Idle_Eating", 10]},
-		"walk": 0.7, "walk_clip": 0.8, "run": 3.8, "run_clip": 4.0, "shy": 8.0, "broom": 14.0, "group": [6, 11], "max": 3, "cap": 34,
+	"sheep": {"proc": true, "walk": 0.7, "walk_clip": 0.62, "run": 3.8, "run_clip": 3.4, "shy": 8.0, "broom": 14.0, "group": [6, 11], "max": 3, "cap": 34,
 		"scale": [0.9, 1.05], "tints": [[1.0, 1.0, 1.0], [0.96, 0.95, 0.92], [1.02, 1.0, 0.97]]},
 }
 
@@ -80,6 +83,7 @@ class Site:
 	var z := 0.0
 	var k := ""
 	var active := false
+	var fit := -1                  # 1: dry, gentle ground; 0: under water or on a cliff; -1: not looked at yet
 
 
 class Agent:
@@ -107,6 +111,9 @@ class Agent:
 	var zig := 0.0
 	var zo := 0.0
 	var gt := 0.0                  # s until the ground under a resting animal is sampled again
+	var want := 0.0                # led: the pace its leader asks for (m/s, 0 = it grazes)
+	var away := false              # led: not here at the moment (it fades out, and in again)
+	var lift := 0.0                # led: m off the ground (over a hurdle)
 
 
 class Group:
@@ -116,9 +123,11 @@ class Group:
 	var z := 0.0
 	var agents: Array = []
 	var leaving := false
+	var led := false               # led by somebody: no alarm, no wandering, no recycling
 	var alarm := 0.0
 	var sx := 0.0
 	var sz := 0.0
+	var by_water := false          # a pool lies within its run
 
 
 var L                              # the life system
@@ -154,7 +163,7 @@ func setup(life) -> void:
 	_load_sites()
 	for k in BODY_KINDS:
 		var def: Dictionary = SPECIES[k]
-		var baked := HerdsRabbit.bake() if def.has("proc") else _bake_glb(MODEL_DIR + str(def.asset) + ".glb", def.clips)
+		var baked: Dictionary = (HerdsRabbit if k == "rabbit" else HerdsSheep).bake() if def.has("proc") else _bake_glb(MODEL_DIR + str(def.asset) + ".glb", def.clips)
 		if baked.is_empty() or not baked.has("clips"):
 			push_warning("[life] herds: no body for " + k)
 			continue
@@ -171,7 +180,7 @@ func setup(life) -> void:
 		K.broom = float(def.broom)
 		K.spread = 7.0 if k == "sheep" else 5.0
 		K.wander = 9.0 if k == "sheep" else 7.0
-		K.rabbit = def.has("proc")
+		K.rabbit = k == "rabbit"
 		var C: Dictionary = baked.clips
 		var idle: Dictionary = C.get("idle", C.values()[0])
 		for name in CLIP_NAMES:
@@ -256,13 +265,14 @@ func update(dt: float) -> void:
 	var threats: Array = L.threats
 	for gi in range(groups.size() - 1, -1, -1):
 		var g: Group = groups[gi]
-		_alarm(g, px, pz, threats, dt)
+		if not g.led:
+			_alarm(g, px, pz, threats, dt)
 		var cx := 0.0
 		var cz := 0.0
 		var alive := 0
-		var target := 0.0 if g.leaving else 1.0   # fade in / out by scale
 		for a: Agent in g.agents:
 			_think(a, g, dt)
+			var target := 0.0 if g.leaving or a.away else 1.0   # fade in / out by scale
 			a.s += signf(target - a.s) * minf(absf(target - a.s), dt * FADE)
 			if a.s > 0.001:
 				alive += 1
@@ -309,6 +319,29 @@ func _alarm(g: Group, px: float, pz: float, threats: Array, dt: float) -> void:
 	g.alarm -= dt
 
 
+## The least height of ground that is dry at a place: over the sea, and over whatever still water stands there.
+func _dry(x: float, z: float) -> float:
+	var ws = G.sys("water")
+	return maxf(0.6, ws.level_at(x, z) + 0.05) if ws else 0.6
+
+
+## Whether a herd can stand at a site: the list is older than the lakes and the cliffs of today's ground.
+func fits(s: Site) -> bool:
+	if s.fit < 0:
+		var steep := maxf(absf(W.height_at(s.x + 4.0, s.z) - W.height_at(s.x - 4.0, s.z)), absf(W.height_at(s.x, s.z + 4.0) - W.height_at(s.x, s.z - 4.0))) / 8.0
+		s.fit = 1 if steep < 0.6 and W.height_at(s.x, s.z) >= _dry(s.x, s.z) else 0
+	return s.fit == 1
+
+
+func _pool_near(x: float, z: float) -> bool:
+	var ws = G.sys("water")
+	if ws:
+		for b: Dictionary in ws.bodies:
+			if absf(x - float(b.x)) < float(b.w) * 0.5 + 90.0 and absf(z - float(b.z)) < float(b.d) * 0.5 + 90.0:
+				return true
+	return false
+
+
 ## On a bank the escape heading can point straight up the slope. Search
 ## both sides for the nearest dry contour, then hold it briefly so the
 ## next steering update does not point the animal back into the obstacle.
@@ -325,7 +358,7 @@ func _veer(a: Agent, g: Group, step: float) -> bool:
 			var z := a.z + sz * step
 			var ground: float = W.height_at(x, z)
 			var ahead: float = W.height_at(x + sx * 1.5, z + sz * 1.5)
-			if absf(x) > 2400.0 or minf(ground, ahead) < 0.6 or absf(h - ground) > 1.1 or absf(ground - ahead) > 1.1:
+			if absf(x) > 2400.0 or minf(ground, ahead) < (_dry(x, z) if g.by_water else 0.6) or absf(h - ground) > 1.1 or absf(ground - ahead) > 1.1:
 				continue
 			a.yaw = yaw
 			a.detour = 0.32
@@ -335,10 +368,25 @@ func _veer(a: Agent, g: Group, step: float) -> bool:
 	return false
 
 
+## One of a led flock: towards its aim at the pace asked for, else head down in the grass.
+func _heed(a: Agent, dt: float) -> void:
+	if a.want > 0.05:
+		a.mode = FLEE if a.want > 1.7 else WALK
+		if a.detour <= 0.0:
+			a.yaw += angle_difference(a.yaw, atan2(a.gx - a.x, a.gz - a.z)) * minf(1.0, dt * 5.0)
+	elif a.mode == FLEE or a.mode == WALK or a.t <= 0.0:
+		a.mode = EAT if rng.randf() < 0.65 else IDLE
+		a.t = rng.randf_range(3.0, 9.0)
+	a.detour -= dt
+	a.speed += (a.want - a.speed) * minf(1.0, dt * 3.5)
+
+
 func _think(a: Agent, g: Group, dt: float) -> void:
 	var K := a.kind
 	a.t -= dt
-	if g.alarm > 0.0:
+	if g.led:
+		_heed(a, dt)
+	elif g.alarm > 0.0:
 		if a.mode != FLEE:
 			a.mode = FLEE
 			a.zig = 0.0
@@ -398,7 +446,7 @@ func _think(a: Agent, g: Group, dt: float) -> void:
 		var nz := a.z + sz * a.speed * dt
 		var hn: float = W.height_at(nx + sx * 1.5, nz + sz * 1.5)
 		var hc: float = W.height_at(nx, nz)
-		if hn < 0.6 or absf(hn - hc) > 1.1 or absf(nx) > 2400.0:
+		if hn < (_dry(nx + sx * 1.5, nz + sz * 1.5) if g.by_water else 0.6) or absf(hn - hc) > 1.1 or absf(nx) > 2400.0:
 			if a.mode != FLEE or not _veer(a, g, a.speed * dt):
 				a.yaw += dt * 3.0
 		else:
@@ -465,7 +513,7 @@ func _write(px: float, pz: float) -> void:
 				anim = Vector3(p.x, q.x, a.fade)
 			else:
 				anim = Vat.frame(cur, a.clip_t)
-			K.pool.put(Transform3D(b, Vector3(a.x, a.y - 0.02, a.z)), anim, a.tint)
+			K.pool.put(Transform3D(b, Vector3(a.x, a.y - 0.02 + a.lift, a.z)), anim, a.tint)
 	for K: Kind in _kind_list:
 		var n: int = K.pool.n
 		if n > 0 or K.last > 0:
@@ -487,7 +535,7 @@ func _manage(px: float, pz: float) -> void:
 	for g: Group in groups:
 		var dx := g.x - px
 		var dz := g.z - pz
-		if dx * dx + dz * dz > RECYCLE * RECYCLE:
+		if not g.led and dx * dx + dz * dz > RECYCLE * RECYCLE:
 			g.leaving = true
 	for k in SITE_KINDS:
 		var K: Kind = kinds.get(k)
@@ -505,7 +553,7 @@ func _manage(px: float, pz: float) -> void:
 			if s.active:
 				continue
 			var d := Vector2(s.x - px, s.z - pz).length()
-			if d < SPAWN_MIN or d > SPAWN_MAX:
+			if d < SPAWN_MIN or d > SPAWN_MAX or not fits(s):
 				continue
 			var score := d + rng.randf() * 80.0
 			if score < bd:
@@ -527,7 +575,9 @@ func _spawn(k: String, site: Site) -> Group:
 	g.x = site.x
 	g.z = site.z
 	g.leaving = false
+	g.led = false
 	g.alarm = 0.0
+	g.by_water = _pool_near(g.x, g.z)
 	for i in n:
 		_add(g, K)
 	if k == "deer" and kinds.has("stag") and rng.randf() < 0.7:
@@ -567,6 +617,8 @@ func _add(g: Group, K: Kind) -> void:
 	a.zig = 0.0
 	a.zo = 0.0
 	a.gt = 0.0
+	a.want = 0.0
+	a.away = false
 	g.agents.append(a)
 
 
@@ -592,6 +644,38 @@ func spawn_at(k: String, x: float, z: float) -> Group:
 	s.z = z
 	s.k = k
 	return _spawn(k, s)
+
+
+## A flock to be led, one animal at each point, drawn before the wild ones. Null for an unknown kind.
+func lead(k: String, pts: PackedVector2Array) -> Group:
+	var K: Kind = kinds.get(k)
+	if K == null or pts.is_empty():
+		return null
+	var g: Group = _free_groups.pop_back() if _free_groups.size() > 0 else Group.new()
+	g.k = k
+	g.site = Site.new()
+	g.site.x = pts[0].x
+	g.site.z = pts[0].y
+	g.x = pts[0].x
+	g.z = pts[0].y
+	g.leaving = false
+	g.led = true
+	g.alarm = 0.0
+	for p in pts:
+		_add(g, K)
+		var a: Agent = g.agents.back()
+		a.x = p.x
+		a.z = p.y
+		a.gx = p.x
+		a.gz = p.y
+		a.y = W.height_at(p.x, p.y) if W else 0.0
+	groups.push_front(g)
+	return g
+
+
+func let_go(g: Group) -> void:
+	if g and groups.has(g):
+		g.leaving = true
 
 
 ## Every herd fades out and frees its site.

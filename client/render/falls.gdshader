@@ -6,19 +6,21 @@
 // mode 1 spray: camera-facing puffs (UV corners, UV2 = size, phase) that rise, swell and fade at the foot
 // mode 2 foam: the pool where the water lands, UV = disc coordinates (-1..1): rings of foam spreading out
 // mode 3 brook: a ribbon over the ground, UV.y metres along the flow
-// mode 4 surf: a strip on the sea along a cliff foot, foam lines running in
+// mode 4 surf: a strip on the sea round a cliff's foot, UV.x metres off the rock: a torn ring of the sea's own foam
 // Lit like the world (sun + sky through light()), soft where it meets the ground or the water (depth fade).
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, diffuse_lambert;
 #include "res://render/depth.gdshaderinc"
 
 #include "res://render/look.gdshaderinc"
+#include "res://render/shore.gdshaderinc"
 
 uniform int mode = 0;
 uniform float breakup = 0.55;
 uniform float speed = 1.0;
 uniform sampler2D look_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
+uniform sampler2DArray foam_tex : filter_linear_mipmap, repeat_enable;      // the sea's (systems/water/sea_tiles.png)
 
 varying vec4 v_c;
 varying float v_age;
@@ -116,14 +118,15 @@ void fragment() {
 		a = max(a, (1.0-smoothstep(0.09,0.47,r)) * (0.51+0.48*cells));
 		col = vec3(0.95, 0.98, 1.0);
 	} else if (mode == 4) {
-		// surf: foam lines running in to the cliff foot (u 0 = the sea side, 1 = the rock), breaking up as they go
-		float u = 1.0 - UV.x;
-		float n = texture(look_noise, vec2(UV.y / 19.0, u * 0.3 + t * 0.02)).r;
-		float wave = fract(u * 1.6 - t * 0.11 + n * 0.8);
-		float line = smoothstep(0.72, 0.9, wave) * (1.0 - smoothstep(0.9, 1.0, wave));
-		float froth = smoothstep(0.55, 0.8, texture(look_noise, wp.xz / 7.0 + vec2(t * 0.03, 0.0)).g);
-		a = (line * (0.5 + 0.5 * froth) + smoothstep(0.75, 1.0, u) * froth * 0.7) * smoothstep(0.0, 0.3, u);
-		col = vec3(0.95, 0.98, 1.0);
+		// as wide, as ragged and as far as the ring the sea draws by itself where it feels for the rock (water.gdshader, w_contact)
+		float dist = length(VERTEX), px = dist * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		float down = abs((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).y) / dist;
+		vec4 n = textureLod(look_noise, wp.xz / 7.0 + vec2(t * 0.013, -t * 0.009), log2(max(px * 73.0, 1.0)));
+		float wide = clamp(dist * 0.011, 0.55, 2.4) * (0.45 + 1.1 * n.r) * (0.86 + 0.14 * sin(t * 0.9 + n.b * 9.0));
+		float cover = 0.95 * smoothstep(0.05, 0.62, 1.0 - UV.x / wide) * (1.0 - smoothstep(210.0, 300.0, dist));
+		vec2 lace = mv_lace(foam_tex, wp.xz, cover, dFdx(wp.xz), dFdy(wp.xz), px / sqrt(max(down, 0.03)));
+		a = lace.x;
+		col = mv_foam_tone(lace.y);
 	} else {
 		float u = UV.x;
 		if (!FRONT_FACING) discard;
@@ -146,6 +149,9 @@ void fragment() {
 	ALBEDO = col;
 	ALPHA = clamp(a * soft, 0.0, 1.0);
 	EMISSION = col * mv_hemi_sky * 0.22;   // r21: the open sky's fill on the white water (it reads against lit rock)
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS);
+#endif
 	ALBEDO = mv_surface_out(ALBEDO);
 	EMISSION = mv_surface_out(EMISSION);
 }

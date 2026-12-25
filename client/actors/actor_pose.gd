@@ -33,10 +33,13 @@ var style := ""                 # "" none, "girl" the heroine's demeanor
 var strength := 1.0            # the heroine's: GIRL_STRENGTH (or -- --demeanor=k while tuning)
 ## { "R": {w, target: Vector3 (world)} | null, "L": …, "FR": …, "FL": … }
 var greeting := false
+var fingers_top := INF         # m over the head's joint: how high the gesture's fingers may stand before the face (set by the Actor)
 var passenger    # A companion shares the player grip, without the input layer.
 var stage_wand   # Draw and recall on a live actor, independent of player inputs.
 var motion   # Player-only layered motion and grip, advanced by Actor.
 var climbing   # player-only wall and ledge solver, sampled on the physics tick
+var wind_step := preload("res://actors/wind_step.gd").new()   # the dodge, over whatever the other layers made of the clip
+var panels     # panel_hang.gd: skirt and coat chains pushed by a leg, never pulled along by it
 var reach := {"R": null, "L": null, "FR": null, "FL": null}
 ## A light touch on her own lapel starts from the collision-corrected
 ## idle pose. Keep both travel hands active underneath the gesture.
@@ -441,12 +444,13 @@ func _process_modification_with_delta(dt: float) -> void:
 		# Raise the brim when addressing a seated companion.
 		_rot(sk,_b.neck,-14.0,5.0,0)
 		_rot(sk,_b.head,-19.0,5.0,5.0)
+	_gesture_hands(sk, dt)
 	if hands:
 		_rw = clampf(maxf(_clasp_on, clasped), 0.0, 1.0) if body_rest.size() == body_env.size() else 0.0
 		# Relax the swing allowance at a standstill. Do not lose the
 		# underlying cloth shape or the satchel in the rest profile.
-		if motion and body_rest.size() == body_env.size():
-			_rw = maxf(_rw, 0.86 * maxf(motion.carry, motion.relaxed))
+		if body_rest.size() == body_env.size():
+			_rw = maxf(_rw, 0.86 * maxf(motion.carry, motion.relaxed) if motion else cast_idle)
 		var rr = reach.R
 		var rl = reach.L
 		_rest_blend = maxf(motion.carry, motion.relaxed) if motion else 0.0
@@ -480,6 +484,11 @@ func _process_modification_with_delta(dt: float) -> void:
 			_hand_off_brim(sk, _b.armR, _b.foreR, _b.handR)
 		if style == "girl":
 			_hand_off_brim(sk, _b.armL, _b.foreL, _b.handL)
+	if fingers_top < 1.0 and _b.head >= 0 and _near(sk):
+		if reach.R == null and not _holding(0):
+			_hand_off_eyes(sk, _b.armR, _b.foreR, _b.handR, _hbR)
+		if reach.L == null and not _holding(1):
+			_hand_off_eyes(sk, _b.armL, _b.foreL, _b.handL, _hbL)
 	if seated_grass > 0.001:
 		# One leg is drawn up, the other rests on the back of the heel.
 		_meadow_foot(sk, _b.thighR, _b.kneeR, _b.footR, 0.059)
@@ -501,6 +510,11 @@ func _process_modification_with_delta(dt: float) -> void:
 		if r != null and r.w > 0.01:
 			var hand: int = _b["hand" + side]
 			if r.has("palm"):
+				if r.has("joint"):
+					# Something carried against the ribs: hand and thing move with this frame's body.
+					var rib := sk.get_bone_global_pose(r.joint).orthonormalized()
+					r.target = sk.global_transform * (rib * (r.socket as Vector3))
+					r.palm = rib.basis * (r.hold as Basis)
 				_service(sk, side == "R", r, inv)
 				continue
 			if r.has("crossbar"):
@@ -529,6 +543,9 @@ func _process_modification_with_delta(dt: float) -> void:
 				sk.set_bone_global_pose(foot, ankle)
 			else:
 				_leg_two_bone(sk, _b["thigh" + side], _b["knee" + side], foot, T, Vector3.BACK)
+	wind_step.apply(self, sk)
+	if panels:
+		panels.apply(sk, motion.ride.brace if motion else (passenger.brace if passenger else 0.0), 1.0 - smoothstep(0.4, 1.8, motion.speed) if motion else 1.0)
 
 
 ## A light prop on a table. Roll the wrist before touching down and
@@ -749,6 +766,7 @@ var _loose: Array[Quaternion] = []
 static var _thumb_rest := [Quaternion.from_euler(Vector3(0.1, 0.46, -0.085)),
 	Quaternion.from_euler(Vector3(0.09, 0.205, -0.13)), Quaternion.from_euler(Vector3(0.03, 0.15, -0.085))]
 const RELAXED := [Vector3(13, 18, 8), Vector3(18, 22, 12), Vector3(22, 28, 14), Vector3(29, 31, 17)]
+const TOGETHER := [0.100, 0.012, -0.072, -0.150]      # rad: index to little finger turned side to side until they lie together
 var speaking := false
 var _line := false
 var _accent_age := 1.0
@@ -952,7 +970,7 @@ func relax_hand(sk: Skeleton3D, right: bool, k: float, curl: float, tuck_thumb :
 			_loose.append(Quaternion.from_euler(Vector3(0.10, 0.11, -0.18)))
 		for f in 4:
 			for j in 3:
-				var fan := (float(f) - 1.2) * 0.042 if j == 0 else 0.0
+				var fan: float = TOGETHER[f] if j == 0 else 0.0
 				_loose.append(Quaternion.from_euler(Vector3(0.0, fan, -deg_to_rad(RELAXED[f][j]))))
 	var hb := _hbR if right else _hbL
 	for i in 15:
@@ -1104,7 +1122,7 @@ func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: flo
 	var side := clampf(cuff_r * 0.8, 0.04, 0.105)
 	var rest := Vector3(s * (0.154 + side), -0.029 - 0.007 * s, 0.063 + 0.012 * s + 0.008 * breath)
 	if motion:
-		rest = motion.resting_wrist(a - hip, right, breath, true) / scale_arm
+		rest = motion.resting_wrist(a - hip, right, breath) / scale_arm
 	var folded := Vector3(0.064 * s, 0.065 - 0.019 * s, 0.205 - 0.024 * s + 0.005 * breath)
 	var accent := Vector3(s * (0.164 + 0.04 * beat), 0.084 + 0.117 * beat, 0.201 + 0.058 * beat)
 	var offset := rest + (folded - rest) * shy + (accent - rest) * speak
@@ -1124,6 +1142,47 @@ func _dialogue_arm(sk: Skeleton3D, right: bool, k: float, shy: float, speak: flo
 	wrist.basis = wrist.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), k)
 	sk.set_bone_global_pose(hand, wrist)
 	relax_hand(sk, right, k, 1.14 + 0.04 * breath - 0.68 * speak, 1.0)
+
+
+# ---- the hands in a gesture ---------------------------------------------------------------------------------------------
+
+## The library spreads the fingers flat in its gestures, and laughing or thinking it laid that flat hand over nose and eyes. Here the
+## fingers close: [how much of it, how far], fists on the hips, a soft hand before the mouth, a bent finger at the chin.
+const CLOSED := {"laugh": Vector2(1.0, 1.15), "think": Vector2(1.0, 2.1), "huff": Vector2(1.0, 2.3), "surprised": Vector2(0.55, 0.75),
+	"offer": Vector2(0.5, 0.5)}
+## Where the raised right hand goes, from the head: the wrist, where the fingers point, where the back of the hand looks.
+const AT_MOUTH := {"laugh": [Vector3(-0.060, -0.118, 0.128), Vector3(0.55, 0.82, -0.05), Vector3(-0.15, 0.10, 1.0)],
+	"think": [Vector3(-0.072, -0.132, 0.112), Vector3(0.62, 0.72, 0.10), Vector3(-0.40, 0.25, 0.85)]}
+var gesture := ""            # the state of the upper body, from the Actor
+var _made := ""
+var _made_k := 0.0
+
+
+func _gesture_hands(sk: Skeleton3D, dt: float) -> void:
+	if _made_k <= 0.0 and CLOSED.has(gesture):
+		_made = gesture
+	_made_k = move_toward(_made_k, 1.0 if gesture == _made and _made != "" else 0.0, dt * 6.0)
+	if _made_k <= 0.0 or not _near(sk):
+		return
+	var k := smoothstep(0.0, 1.0, _made_k)
+	var f: Vector2 = CLOSED[_made]
+	var near := 1.0
+	if reach.R == null and not _holding(0) and mini(_b.head, mini(_b.armR, mini(_b.foreR, _b.handR))) >= 0:
+		if AT_MOUTH.has(_made):
+			var head := sk.get_bone_global_pose(_b.head)
+			var to: Array = AT_MOUTH[_made]
+			near = smoothstep(-0.22, -0.08, _gpos(sk, _b.handR).y - head.origin.y)      # on its way up it is the clip's own open hand: closed it hooked into a shirt front
+			var up := k * near
+			arm_toward(sk, _b.armR, _b.foreR, _b.handR, head * (to[0] as Vector3), Vector3(-0.62, -0.80, 0.10), up)
+			var turn := head.basis.orthonormalized()
+			var x := -(turn * (to[1] as Vector3)).normalized()
+			var y := (turn * (to[2] as Vector3)).slide(x).normalized()
+			var p := sk.get_bone_global_pose(_b.handR)
+			p.basis = p.basis.orthonormalized().slerp(Basis(x, y, x.cross(y)), up)
+			sk.set_bone_global_pose(_b.handR, p)
+		relax_hand(sk, true, k * near * f.x, f.y, 0.7)
+	if reach.L == null and not _holding(1) and _b.handL >= 0:
+		relax_hand(sk, false, k * f.x * (0.5 if AT_MOUTH.has(_made) else 1.0), f.y, 0.7)      # the one that lies under the elbow, only half
 
 
 # ---- hands off the body --------------------------------------------------------------------------------------------
@@ -1769,6 +1828,33 @@ func _hand_off_brim(sk: Skeleton3D, arm: int, fore: int, hand: int) -> void:
 	var k := clampf(minf(ax - BRIM_BAND.x, BRIM_BAND.y - ax) / 0.08, 0.0, 1.0)
 	var out := rad / r if r > 1e-4 else head.basis.z.normalized()
 	_two_bone(sk, arm, fore, hand, hx.origin + out * need * k)
+
+
+## A hand lifted to laugh behind it, or to think, laid its palm over the whole face: the clips come from a taller body. The
+## fingers end at the lips or under the chin, the eyes stay free. Whatever of the hand stands higher before the face takes the
+## wrist down with it.
+func _hand_off_eyes(sk: Skeleton3D, arm: int, fore: int, hand: int, bones: PackedInt32Array) -> void:
+	var head := sk.get_bone_global_pose(_b.head).orthonormalized()
+	var back := head.affine_inverse()
+	var need := 0.0
+	for i in range(6, 19, 3):
+		if bones[i] < 0 or bones[i - 1] < 0:
+			continue
+		var joint := back * _gpos(sk, bones[i])
+		var tip := joint + (joint - back * _gpos(sk, bones[i - 1])) * TIP
+		var q := tip if tip.y > joint.y else joint
+		var before := smoothstep(-0.02, 0.05, q.z) * (1.0 - smoothstep(0.26, 0.36, q.z))
+		need = maxf(need, (q.y - fingers_top) * (1.0 - smoothstep(0.09, 0.15, absf(q.x))) * before)
+	if need <= 0.0:
+		return
+	# The wrist comes nearer the shoulder: the elbow goes down and out, not up before the face, and the hand keeps its turn.
+	var pose := sk.get_bone_global_pose(hand)
+	var to := pose.origin - head.basis.y * need
+	_two_bone(sk, arm, fore, hand, to)
+	var side := signf(_gpos(sk, arm).x - head.origin.x)
+	arm_toward(sk, arm, fore, hand, to, Vector3(0.45 * side, -1.0, 0.1), smoothstep(0.0, 0.05, need))
+	pose.origin = _gpos(sk, hand)
+	sk.set_bone_global_pose(hand, pose)
 
 
 # ---- IK (web rig.js twoBoneTo / legTwoBone), skeleton space --------------------------------------------------------

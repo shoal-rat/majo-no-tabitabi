@@ -13,16 +13,13 @@ float cel_vn(vec3 x) {
 }
 
 // painterly grain (web celGrain): soft vertical brush strokes + fine tooth fixed to the surface, fading with distance;
-// garments: long soft strokes + a fine weave that fades by its own screen frequency (leather: a pebbled grain)
+// garments: long soft strokes alone (leather: with a pebbled grain)
 float cel_grain(vec3 p, float dist, bool garment, bool leather) {
 	float near_k = 1.0 - smoothstep(3.0, 11.0, dist);
 	if (garment) {
 		float br = cel_vn(vec3(p.x * 22.0, p.y * 5.0, p.z * 22.0)) - 0.5;
-		float wa = (p.x + p.z) * 1250.0, wb = p.y * 1250.0;
-		float fw = max(fwidth(wa), fwidth(wb));
-		float wv = sin(wa) * sin(wb) * (1.0 - smoothstep(0.3, 0.9, fw));
-		if (leather) wv = (cel_vn(p * 180.0) - 0.5) * (1.0 - smoothstep(0.3, 0.9, fw));
-		return br * near_k + wv * 0.45;
+		if (leather) br += (cel_vn(p * 180.0) - 0.5) * (1.0 - smoothstep(0.03, 0.09, fwidth(p.y) * 180.0)) * 0.45;
+		return br * near_k;
 	}
 	float g = cel_vn(vec3(p.x * 34.0, p.y * 9.0, p.z * 34.0)) * 0.6 + cel_vn(p * 120.0) * 0.4;
 	return (g - 0.5) * near_k;
@@ -79,7 +76,7 @@ vec3 lock_colour(vec2 uv, vec3 p, float nv, float key, float crown) {
 	float crease = max(edge * (0.34 + 0.66 * deep), 1.0 - smoothstep(0.08, 0.30, nv));
 	// One cool, narrow side and a warm, reflected edge towards the sun.
 	float mark = (1.0 - crown) * (1.0 - 0.52 * light) * (0.48 + 0.52 * tip) * crease;
-	vec3 ink = mix(vec3(1.0), vec3(0.44, 0.46, 0.69), mark);
+	vec3 ink = mix(vec3(1.0), vec3(0.58, 0.47, 0.68), mark);
 	float phase = p.y * 19.0 + p.x * 12.0 + p.z * 9.0;
 	float bend = sin(phase);
 	float fine = abs(uv.x - 0.314 - 0.035 * bend);
@@ -107,12 +104,12 @@ vec3 silver_hair_lift(vec2 fibre, vec3 p, float n_dot_key, float day_k, vec3 bas
 	// at the whorl the brushstrokes converge into a single root shadow
 	float whorl = smoothstep(0.092, 0.120, p.y);
 	plane = mix(plane, 0.31 + 0.07 * (1.0 - facing), whorl);
-	float aa = min(0.025, max(0.006, fwidth(plane) * 1.1));
+	float aa = clamp(fwidth(plane) * 1.1, 0.045, 0.08);        // painted planes run into each other, no cut-out edge
 	float shade = smoothstep(0.27 - aa, 0.27 + aa, plane);
 	float deep = smoothstep(0.49 - aa, 0.49 + aa, plane);
-	vec3 ink = mix(vec3(0.95, 0.947, 1.01), vec3(0.633, 0.676, 0.888), shade);
-	ink = mix(ink, vec3(0.448, 0.451, 0.725), deep * 0.83);
-	ink *= mix(vec3(1.0), vec3(0.87, 0.89, 0.99), root);
+	vec3 ink = mix(vec3(1.18, 0.955, 1.075), vec3(0.82, 0.65, 0.92), shade);
+	ink = mix(ink, vec3(0.58, 0.475, 0.80), deep * 0.66);
+	ink *= mix(vec3(1.0), vec3(0.95, 0.89, 0.98), root);
 	float center = 0.066 + 0.013 * cos(theta + 0.33) + 0.006 * sin(2.0 * theta - 0.42);
 	center += 0.028 * (fibre.x - 0.46) + 0.0025 * cos(3.0 * theta + 1.0);
 	float brush = 1.0 - smoothstep(0.17, 0.34, abs(fibre.x - 0.47));
@@ -140,4 +137,36 @@ vec3 silver_hair_lift(vec2 fibre, vec3 p, float n_dot_key, float day_k, vec3 bas
 	lift = mix(lift, vec3(1.65, 1.64, 1.78), shine * (0.29 + facing * 0.42) * (0.44 + 0.56 * day_k));
 	whorl_out = whorl;
 	return lift;
+}
+
+// Combed hair (actors/groom.gd): one lock's paint. sheet: r a strand's tone, g the thin lines, b how it takes the gloss;
+// lock: r its tone, g 0 under others .. 1 on top, b its number, a looseness; run 0 at the root .. 1 at the tip; dark 1
+// for black hair, silver 1 for hers; outer: the side that faces away from the head; hat: the brim's height, 0 without one.
+// Returns the light's multiplier.
+vec3 combed_colour(vec4 sheet, vec4 lock, vec3 p, float run, float facing_eye, float facing_key, float dark, float silver, bool outer, float hat, out float gloss_out) {
+	vec3 lit = mix(mix(vec3(1.27, 1.18, 1.14), vec3(1.42, 1.30, 1.26), dark), vec3(1.46, 1.17, 1.26), silver);
+	vec3 mid = mix(mix(vec3(0.82, 0.69, 0.73), vec3(1.06, 0.95, 1.02), dark), vec3(1.16, 0.85, 1.12), silver);
+	vec3 deep = mix(mix(vec3(0.58, 0.44, 0.53), vec3(0.64, 0.55, 0.69), dark), vec3(0.70, 0.48, 0.78), silver);
+	if (!outer) deep *= mix(vec3(1.0), vec3(0.76, 0.86, 0.95), silver);   // the inside of her curtain is the bluest
+	vec3 line = mix(mix(vec3(0.44, 0.30, 0.36), vec3(0.38, 0.33, 0.47), dark), vec3(0.45, 0.32, 0.60), silver);
+	// the lock's own plane: a lit side and a shaded one, a soft turn between them; then what lies under others and the
+	// inside of the curtain; the ends thin into lilac
+	float shade = clamp(0.80 * smoothstep(mix(0.70, 0.95, silver), mix(-0.10, 0.22, silver), facing_key) + (0.55 - lock.r) * mix(0.50, 0.80, silver) + (0.45 - min(sheet.r, 0.85)) * 0.45 + 0.30 * smoothstep(0.55, 1.0, run), 0.0, 1.0);
+	float under = outer ? 0.75 * (1.0 - lock.g) : max(0.8, 1.0 - lock.g);
+	vec3 ink = mix(mix(lit, mid, shade), deep, under);
+	// every lock has a value of its own, near its neighbour's (further apart they are stripes), the strands in it closer still
+	ink *= 1.0 + (lock.r - 0.55) * mix(mix(0.46, 0.60, dark), 0.50, silver) + (min(sheet.r, 0.85) - 0.45) * mix(mix(0.26, 0.36, dark), 0.26, silver);
+	// one light hair among them, most of all in black hair
+	ink *= 1.0 + smoothstep(0.86, 1.0, sheet.r) * mix(mix(0.18, 0.42, dark), 0.08, silver) * (0.35 + 0.65 * lock.g);
+	ink *= mix(vec3(1.0), line, sheet.g * 0.85);
+	ink *= mix(vec3(1.0), mix(vec3(0.74, 0.62, 0.70), vec3(0.76, 0.64, 0.86), silver), 0.8 * smoothstep(0.66, 0.96, 1.0 - facing_eye));
+	// the gloss: one band round the crown, broken between the locks and ragged along the strands; some locks miss it. A hat
+	// covers that place: there the band lies below its brim
+	float turn = atan(p.x, p.z + 0.035);
+	float at = (hat > 0.0 ? min(0.062, hat - 0.034) : 0.062) + 0.004 * sin(turn * 3.0) + 0.010 * (sheet.b - 0.7) + 0.012 * (lock.b - 0.5);
+	float half_w = mix(0.002, 0.004, silver) + 0.010 * sheet.b;
+	float aa = max(fwidth(p.y), 0.0006);
+	gloss_out = (1.0 - smoothstep(half_w * 0.55 - aa, half_w + aa, abs(p.y - at))) * smoothstep(0.30, 0.62, sheet.b) * smoothstep(0.10, 0.30, fract(lock.b * 7.3))
+		* (1.0 - 0.9 * sheet.g) * lock.g * (outer ? 1.0 : 0.0) * smoothstep(0.1, 0.5, facing_eye) * smoothstep(-0.35, 0.4, facing_key);
+	return mix(ink, vec3(2.05, 1.84, 1.82), gloss_out * silver * mix(0.35, 0.85, lock.b));
 }

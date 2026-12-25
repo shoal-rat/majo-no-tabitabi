@@ -12,6 +12,7 @@ var drawn := 0          # frames drawn (normal + forced), for tests
 
 
 func setup() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # draws and captures the pages of a paused game too
 	_offscreen = G.params.has("offscreen")
 	RenderingServer.frame_post_draw.connect(func(): drawn += 1)
 	print("[debug] client %s, quality %s, systems ready%s" % [G.version, G.quality.get("name", "?"), " (off-screen)" if _offscreen else ""])

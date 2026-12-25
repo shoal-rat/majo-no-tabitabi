@@ -1,45 +1,16 @@
 # Forest, street, traversal and spell review
 
-This pass builds on the [outfit and motion work](atelier.md) on the same isolated branch.
-The art direction borrows the separation of near foliage from distant tree groups in the
-[Mondstadt scenery footage](https://www.youtube.com/watch?v=_XwlRU2lrPM) and the use of distinct colours around
-a shared impact in [elemental reaction gameplay](https://gurugamer.com/mobile-games/genshin-impact-elemental-reactions-tier-list-18393).
-The meshes, materials and timing here come from the client bake, the existing spell book and new procedural geometry.
+This pass builds on the [outfit and motion work](atelier.md). It covers the street relief, the controller's
+contacts and the spells. The meshes, materials and timing come from the client bake, the existing spell book and new
+procedural geometry.
 
-## Forest draw distance
-
-Large tree groups (120 or more in one 256 m tile) are partitioned into at
-most sixteen small spatial batches in `tree_blocks.gd`. The two levels of every
-tree share the same ordered placement indices. The simulation, collision and
-saved record keep the original ID. Craft maps it to the correct visible slot,
-including the distant crown when a tree falls, chars or rewinds. Only the
-original mesh parts attach to the falling pivot. The cast gate and source
-lookups use retained prototype IDs even when Godot renames sibling nodes.
-`test_tree_blocks.gd` covers the mapping, vertex data and real streamed forest.
-
-For eligible trees the daylight shadow uses the original detailed source
-up close and an opaque depth-only version of the distant mesh out to the
-existing shadow limit. Both shaders choose the same switch distance per
-tree (28–46 m in plan view). Only one writes depth. Block bounds cut
-unnecessary shadow passes for groups wholly outside either range. A
-guard band covers camera motion between block updates. Winter thins the
-deciduous lobe footprint. The proxy shares the transform buffer, so it
-disappears on the same slot as a cut tree. The moving trunk and crown
-then use independent full-detail materials. Disabling the shadow gate
-restores the original source everywhere.
+The trees have since been rebuilt: see [Trees and shrubs](grove.md) for their bodies, levels of detail, shadows and the
+way they are drawn.
 
 ## World
 
 See [Close foliage and meadow contact](botany.md) for the near plants, branch geometry and foot response.
 
-- In `systems/world/canopy.gd` every eligible tree batch shares its original transform, colour and custom data with a
-  distant MultiMesh. Each crown is built once per species from its centre, radii and trunk width. The new meshes
-  use a triangular trunk and four tapered tiers or four species-shaped overlapping leaf masses. The silhouette stays
-  three-dimensional when flying. Wind, the seasonal map, sky lighting and aerial perspective also reach this tier.
-- The far batch becomes a visibility parent at the horizontal batch radius plus the larger of 186 m and the tree
-  shadow gate plus 42 m. It fades its children over a 26 m margin. Far trees cast no shadows. The outer cutoff
-  stays at the quality tier's existing distance. Source trees that support felling and the ancient landmark keep
-  their original paths. No new colliders or per-frame tree walk are needed.
 - `python3 tools/look/window_trim.py` extracts 1,534 **pane faces** across seven chunks in this bake. The count
   includes reverse faces. Run this again after rebaking the world, then inspect the diff in `data/window_trim.json`.
   Unmatched chunk hashes skip the relief. The builder mounts a shared mesh inside the imported chunk node,
@@ -72,7 +43,7 @@ See [Close foliage and meadow contact](botany.md) for the near plants, branch ge
   colours on the rest of the mesh in Compatibility.
 
 The 10,000 s sweep also exposed horizon stripes from long-running cloud motion. The sky and the depth
-composite now use the same [bounded drift and radial sampling](sky.md#clouds-on-long-saves).
+composite share [one picture of the clouds](sky.md#the-picture), whose rays walk to the surface without fixed steps.
 A/B checks used `hill_vista` with the veil off, fog off and the ordinary rendering path.
 
 ## Controller and physics
@@ -124,23 +95,7 @@ tools/godot.sh --path . --resolution 1x1 --position -30000,-30000 -s res://tools
   --perf-frames=45 --perf-bursts=3 --perf-own=0 --perf-out=res://.tmp/atelier3/recheck.jsonl --perf-shots
 ```
 
-## Measurements
+## Limits
 
-Godot 4.7.2, Forward+ on Apple M5, 1920 × 1080 high. The previous branch tip was `ec9d7b5`.
-Each result is the median of 30 samples from three bursts of the same view. The probe estimates render time
-on Metal from back-to-back draws. These figures cannot predict interactive frame rate. The videos use a
-fixed 60 Hz simulation and an offline encoder.
-
-| View | GPU ms before | GPU ms after | Change | Primitives | Reported VRAM MB |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| meadow | 60.322 | 30.398 | -49.6% | 16203737 → 9894471 | 858.6 → 884.4 |
-| wood | 63.357 | 57.359 | -9.5% | 24590133 → 21459523 | 1020.9 → 1043.7 |
-| city | 31.036 | 27.306 | -12.0% | 15774575 → 14896198 | 1013.3 → 1036.4 |
-| water | 53.641 | 35.564 | -33.7% | 25887441 → 17327008 | 904.7 → 898.9 |
-| close | 44.655 | 37.131 | -16.8% | 16126798 → 13900185 | 885.1 → 893.6 |
-| bay | 40.014 | 35.698 | -10.8% | 12629898 → 9762642 | 885.1 → 898.3 |
-
-The wooded view is still costly. The six shots show a memory cost of up to about 26 MB. Both runs reported
-18 resources still in use at shutdown. Recheck on other renderers, with streaming during long flights and in a
-full playthrough. The new terrain contacts are sampled approximations. A single boot can still bridge small gaps,
-and decorative trim is too shallow to act as a ledge. The arena uses plain geometry to isolate movement.
+The terrain contacts are sampled approximations. A single boot can still bridge small gaps, and decorative trim is too
+shallow to act as a ledge. The arena uses plain geometry to isolate movement.

@@ -49,6 +49,7 @@ var near := false
 var mist_on := false
 var light := 1.0
 var windows_k := 0.0
+var own_panes := false       ## the city's house fronts light their own rooms (systems/world/facades.gd): no cards on them
 var counts: Dictionary = {}
 var mist_n := 0
 var tris: Dictionary = {}
@@ -428,6 +429,8 @@ func update(dt: float) -> void:
 	for m in _mats:
 		m.set_shader_parameter(U_TIME, time)
 	var cam := Vector3(life.player_info.x, life.player_info.y, life.player_info.z)
+	var land = G.sys("world")
+	own_panes = land != null and land.trim.fronts.material != null
 	# The visitor is in the street even if the lens is across it.
 	if _book_mat and _group.visible:
 		_book_mat.set_shader_parameter(&"visitor", cam)
@@ -464,7 +467,7 @@ func apply_view(cam: Vector3, sunlight: float, night: float, rain: float) -> voi
 			_smoke_mat.set_shader_parameter(U_LIGHT, light)
 		if _win:
 			windows_k = clampf((0.72 - light) / 0.4, 0.0, 1.0)
-			var on := windows_k > 0.01
+			var on := windows_k > 0.01 and not own_panes
 			if _win.visible != on:
 				_win.visible = on
 			_win_mat.set_shader_parameter(U_OPACITY, 0.85 * windows_k)

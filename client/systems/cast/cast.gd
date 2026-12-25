@@ -48,12 +48,14 @@ const SEP_R := 0.58
 const SEP_HERO := 0.8      # m: from the heroine, whose long coat flares out to ~0.4 m round her
 const SEP_H := 1.2         # m: only people standing at about the same height
 const BenchCloth := preload("res://actors/bench_cloth.gd")
+const Faces := preload("res://actors/faces.gd")
 const BROOM_IN := 0.2      # s: a flyer's broom shows this long after the seated pose starts fading in (0.25 s)
 const ENROLLED := ["invitation", "storm", "honest", "practice", "duel", "invest"]
 
 var street := preload("res://systems/cast/inn_street.gd").new()
 var list: Array = []
 var by_id: Dictionary = {}
+var hosts: Array = []      # systems with people of their own: npc(id) -> {actor, pos_of()} | null, name_of(id) -> String | null
 var _last_tag := ""
 var _faces: Dictionary = {}
 var _pending := {}
@@ -94,6 +96,7 @@ class Npc:
 	var broom_in := 0.0
 	var paired := false        # finite shoulder marks during an authored embrace
 	var sep := Vector3.ZERO    # drawn offset that keeps her out of the heroine and the others (eased; pos untouched)
+	var bare := Vector3.INF    # set down here while the houses were out: once more when they are in, if she has not moved
 
 
 func setup() -> void:
@@ -140,6 +143,14 @@ func setup() -> void:
 				if str(k).contains(".") and r.homes[k] != null:
 					h[str(k)] = r.homes[k]
 			step_homes[id] = h
+	# our own colours after each person's portrait (data/cast_colours.json: id -> [[material, "#rrggbb"], …]), over the web's
+	var ours = G.data("cast_colours", {})
+	if ours is Dictionary:
+		for id in ours:
+			var rows: Array = paint_set.get(id, []).duplicate()
+			for r: Array in ours[id]:
+				rows.append([r[0], Color.html(r[1]).to_rgba32() >> 8])
+			paint_set[id] = rows
 	G.on("dialogue:end", func(_e): end_talk())
 	var raw = _json("res://assets/world/anchors.json")
 	if raw is Dictionary and raw.get("anchors") is Dictionary:
@@ -275,7 +286,17 @@ func _locate(n: Npc, anchor_name) -> void:
 	n.walking = false
 	if anchor_name == null:
 		return
-	n.pos = stand_point(n.id, str(anchor_name))
+	_set_down(n)
+
+
+func _set_down(n: Npc) -> void:
+	n.pos = stand_point(n.id, str(n.anchor))
+	n.bare = Vector3.INF if _solid_there(n.pos) else n.pos
+
+
+func _solid_there(at: Vector3) -> bool:
+	var W = G.sys("world")
+	return W == null or not W.has_method("ground_ready") or W.ground_ready(at.x, at.z)
 
 
 func stage(force := false) -> void:
@@ -299,10 +320,12 @@ func stage(force := false) -> void:
 			# The cast updates before the path. On the handover frame the
 			# new home must not interrupt a mounted loop, restart the fade
 			# or put the instructor on the ground until the path runs.
-			var carry: bool = lesson and st.get("npc") == n.id and n.air and n.mounted
+			# The pupil who flew behind her stays on her broom for the words of the last lesson (scenes.gd brings her up).
+			var pupil: bool = n.id == "saya" and step == "letGo"
+			var carry: bool = n.air and n.mounted and (pupil or lesson and st.get("npc") == n.id)
 			var hover: Vector3 = n.pos
 			_locate(n, spots.get(n.id))
-			if carry and n.anchor != null and hover.distance_squared_to(n.pos) < 6.25:
+			if carry and n.anchor != null and (pupil or hover.distance_squared_to(n.pos) < 6.25):
 				n.air = true
 				n.pos = hover
 
@@ -401,9 +424,10 @@ func _spawn(n: Npc) -> void:
 			push_warning("[cast] could not load " + n.path)
 			return
 		_hold[n.path] = ResourceLoader.load_threaded_get(n.path)
-	var a := Actor.create(n.asset, n.path)
+	var a := Actor.create(n.asset, n.path, preload("res://actors/groom.gd").OWN.get(n.id, ""))
 	if a == null:
 		return
+	Faces.wear(a, n.id)
 	a.use_pose_palette()
 	n.actor = a
 	n.holder = Node3D.new()
@@ -469,6 +493,8 @@ func tick(dt: float) -> void:
 		if n.anchor == null or distance > ERASE_R:
 			_erase(n)
 			continue
+		if n.pos == n.bare and _solid_there(n.pos):
+			_set_down(n)
 		if distance < SPAWN_R and n.actor == null:
 			_spawn(n)
 		var a: Actor = n.actor
@@ -527,7 +553,7 @@ func tick(dt: float) -> void:
 		else:
 			n.sep = Vector3.ZERO
 		var resting: bool = not airborne and (a.current == "sit" or a.current == "sit_ground")
-		if resting and (n.wand or yard_seat) and not n.folds:
+		if resting and (n.wand or yard_seat or n.asset == "char_saya") and not n.folds:
 			n.folds = BenchCloth.new()
 			n.folds.install(a)
 		if n.folds:
@@ -624,11 +650,18 @@ func actor(id: String):
 	var n: Npc = by_id.get(id)
 	if n:
 		return n.actor
+	var x = _guest(id)
+	return x.get("actor") if x else null
+
+
+## Someone another system brought along (the pedlar, the errands' travellers): {actor, pos_of()} or null.
+func _guest(id: String):
+	for h in hosts:
+		var x = h.npc(id)
+		if x:
+			return x
 	var e = G.sys("errands")
-	if e and e.has_method("npc"):
-		var x = e.npc(id)
-		return x.get("actor") if x else null
-	return null
+	return e.npc(id) if e and e.has_method("npc") else null
 
 
 func is_present(id: String) -> bool:
@@ -639,18 +672,18 @@ func pos_of(id: String):
 	var n: Npc = by_id.get(id)
 	if n:
 		return n.pos if n.anchor != null else null
-	var e = G.sys("errands")
-	if e and e.has_method("npc"):
-		var x = e.npc(id)
-		if x and x.has_method("pos_of"):
-			return x.pos_of()
-	return null
+	var x = _guest(id)
+	return x.pos_of() if x and x.has_method("pos_of") else null
 
 
 ## Roadside travellers (errands) name themselves; the story cast's names come from story.name.*.
 func name_of(id: String):
 	if by_id.has(id):
 		return null
+	for h in hosts:
+		var nm = h.name_of(id)
+		if nm:
+			return nm
 	var e = G.sys("errands")
 	return e.name_of(id) if e and e.has_method("name_of") else null
 

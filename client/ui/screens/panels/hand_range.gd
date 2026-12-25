@@ -4,6 +4,7 @@ const Stage = preload("res://ui/screens/panels/hand_stage.gd")
 const Guide = preload("res://ui/widgets/hand_guide.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const T = preload("res://ui/theme/mv_tok.gd")
+const MvBox = preload("res://ui/widgets/mv_box.gd")
 const STEP := Stage.STEP
 const LIMIT := STEP * 4.7
 var ui
@@ -41,6 +42,7 @@ var _was_enabled := false
 var _shots: Array[Dictionary] = []
 var _aim := Vector2.ZERO
 var _reticle: Control
+var _slips := {}                     # the paper the words stand on: title, score, back, guide
 var _closed := false
 
 
@@ -93,14 +95,19 @@ func open(owner) -> void:
 	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_reticle = U.drawer(self, Rect2(), _overlay)
 	_reticle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var title := U.tlabel(self, "client.range.name", {}, "display", 25, T.BRASS2, 700, 0.14)
-	title.position = Vector2(36, 20)
-	score = U.label(self, "", "body", 18, T.STAR, 600, 0.05)
+	for k in ["title", "score", "back", "guide"]:
+		_slips[k] = MvBox.make(self, "slip" if k == "guide" else "strip")
+	var title := U.tlabel(self, "client.range.name", {}, "display", 25, T.INK, 700, 0.14)
+	title.position = Vector2(40, 20)
+	_slips.title.position = Vector2(16, 14)
+	_slips.title.size = title.get_minimum_size() + Vector2(48, 12)
+	score = U.label(self, "", "body", 18, T.INK, 600, 0.05)
+	U.drawer(_slips.score, Rect2(), _pips).name = "pips"
 	message = U.label(self, "", "display", 24, T.STAR, 700, 0.06, true)
-	guide = U.label(self, "", "body", 17, T.STAR, 500)
-	hint = U.label(self, "", "body", 14, T.BRASS2, 500)
-	reset = U.button(self, G.t("client.range.reset"), "", true)
-	back = U.button(self, G.t("client.range.back"), "", true)
+	guide = U.label(self, "", "body", 17, T.INK, 500)
+	hint = U.label(self, "", "body", 14, T.INK2, 500)
+	reset = U.button(self, G.t("client.range.reset"))
+	back = U.button(self, G.t("client.range.back"))
 	reset.picked.connect(restart)
 	back.picked.connect(close)
 	for b in [reset, back]:
@@ -134,6 +141,8 @@ func _layout() -> void:
 	stage.camera.fov = maxf(55, rad_to_deg(2.0 * atan(0.82 * size.y/size.x)))
 	back.position = Vector2(size.x - back.size.x - (77 if OS.has_feature("web") else 26), 16)
 	reset.position = Vector2(back.position.x - reset.size.x - 15, 16)
+	_slips.back.position = reset.position - Vector2(12, 2)
+	_slips.back.size = Vector2(back.position.x + back.size.x + 10, 16 + back.size.y + 4) - _slips.back.position
 	for lb in [score, message]:
 		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lb.size.x = size.x
@@ -141,21 +150,29 @@ func _layout() -> void:
 	message.position.y = 97
 	guide.position = Vector2(32, size.y-73)
 	hint.position = Vector2(32, size.y-42)
+	_lay_slips()
+
+
+# the score and the help change their words: their paper is cut to them
+func _lay_slips() -> void:
+	var w: float = score.get_minimum_size().x + 64.0
+	_slips.score.position = Vector2((size.x - w) * 0.5, 14)
+	_slips.score.size = Vector2(w, 62)
+	var pips: Control = _slips.score.get_node("pips")
+	pips.size = _slips.score.size
+	pips.queue_redraw()
+	_slips.guide.position = Vector2(14, size.y - 84)
+	_slips.guide.size = Vector2(maxf(guide.get_minimum_size().x, hint.get_minimum_size().x) + 40.0, 68)
+
+
+# five stars of a chain, inked in one by one
+func _pips(ci: Control) -> void:
+	for i in 5:
+		var lit: bool = chain%5 > i or (chain > 0 and chain%5 == 0)
+		U.star(ci, Vector2(ci.size.x*.5 + (i-2)*17, 48), 13 if lit else 9, T.WINE if lit else T.a(T.INK2, 0.45))
 
 
 func _overlay(ci: Control) -> void:
-	var w := ci.size.x
-	var h := ci.size.y
-	ci.draw_rect(Rect2(0,0,w,70), Color("#060e25bc"))
-	ci.draw_line(Vector2(22,70), Vector2(w-22,70), Color("#e3c48493"), 1)
-	ci.draw_line(Vector2(w*.5-86,70), Vector2(w*.5+86,70), T.BRASS2, 1.6)
-	for i in 5:
-		var x := w*.5+(i-2)*17
-		ci.draw_circle(Vector2(x,70),5,Color("#101b39"))
-		U.star(ci, Vector2(x,70), 11 if i==2 else 7, T.STAR if chain%5>i or (chain>0 and chain%5==0) else T.BRASS)
-	ci.draw_rect(Rect2(0,h-89,428,89), Color("#091630c9"))
-	ci.draw_line(Vector2(0,h-89),Vector2(428,h-89),T.BRASS,1)
-	U.star(ci,Vector2(428,h-89),11,T.BRASS2)
 	if wheel.open or hand.pointer.mode == "point":
 		return
 	var c := _aim
@@ -181,6 +198,7 @@ func _overlay(ci: Control) -> void:
 
 func _update_score() -> void:
 	score.text = G.t("client.range.score", {"hit":hits, "total":total, "chain":chain, "points":points})
+	_lay_slips()
 
 
 func restart() -> void:
@@ -285,6 +303,7 @@ func _help() -> void:
 		hint.text = G.t("client.range.finger")
 	else:
 		hint.text = G.t("client.range.noCam" if _was_enabled else "client.range.safe")
+	_lay_slips()
 
 
 func _end_draw() -> void:

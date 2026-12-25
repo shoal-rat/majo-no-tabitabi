@@ -56,7 +56,7 @@ func run(runner) -> void:
 	var w = g.sys("world")
 	t.ok(g.quality.compact_world and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
 		and sun.directional_shadow_max_distance == 46.0, "one close shadow pass on the phone preset")
-	t.ok(w.R.lod[0] >= w.R.collider and w.R.tree == 450 and w.canopy.compact and w._distance_mesh.compact,
+	t.ok(w.R.lod[0] >= w.R.collider and w.R.tree == 450 and w.grove.count().near == 0 and w._distance_mesh.compact,
 		"compact foliage with the same collision surface and tree horizon")
 	var patch = w._grass.get_node("Flowers0_0").multimesh.mesh
 	var full := preload("res://systems/look/look.gd").flower_patch(false)
@@ -81,6 +81,8 @@ func run(runner) -> void:
 	ui.settings.set_value("android60", false)
 	t.eq(adaptive._cap, 30, "the scene responds when the switch is reset")
 	await _lesson_card()
+	await _help_rows()
+	await _prompt()
 	_flight_cue()
 	var sky = g.sys("sky")
 	var layout: Vector2 = _at(pad.buttons.attack)
@@ -339,6 +341,42 @@ func _flight_cue() -> void:
 		"the next quest recovers its own pin style and distance")
 	pins.set_markers([], "flight_test")
 	cam.free()
+
+
+## The help sheet: every sentence has the height its lines take, and the next one begins below it.
+func _help_rows() -> void:
+	var view = preload("res://ui/screens/panels/controls_view.gd").new(ui)
+	ui.layers.host.add_child(view)
+	for w in [760.0, 620.0]:
+		view.size = Vector2(w, 480)
+		await t.frames(3)
+		for b in view._blocks:
+			for r in b.rows:
+				var need: float = r.ds.get_minimum_size().y
+				t.ok(need <= r.ds.size.y and r.ds.position.y + r.ds.size.y <= r.node.size.y,
+					"%s fits its row (%.1f in %.1f, row %.1f)" % [r.ds.text.left(12), need, r.ds.size.y, r.node.size.y])
+	view.free()
+
+
+## The interact prompt sits in the middle, but a long one gives way to the thumb buttons beside it.
+func _prompt() -> void:
+	var hud = ui.screens.hud
+	var before: Dictionary = pad.buttons.duplicate()
+	pad.buttons["rewind"] = Vector2(pad.size.x - 559.0, pad.size.y - 180.0)     # the button nearest to the middle
+	pad.prompt_band = pad._band(192.0, 142.0)
+	for text in ["读一读", "坐下来等到傍晚再说", "把帽子挂回稻草人头上去吧"]:
+		hud.prompt("E  " + text)
+		hud._layout_prompt()
+		var box := Rect2(hud.prompt_n.position, hud.prompt_n.size)
+		var free: bool = box.position.x >= 156.0 + pad.STICK * pad._scale
+		for id in pad.buttons:
+			var r: float = pad._radius(id)
+			free = free and not box.intersects(Rect2(pad.buttons[id] - Vector2.ONE * r, Vector2.ONE * r * 2.0))
+		t.ok(free, "a prompt of %d characters lies clear of the thumb buttons" % text.length())
+	hud.prompt("")
+	pad.buttons = before
+	pad.prompt_band = pad._band(192.0, 142.0)
+	await t.frames(2)
 
 
 ## At the end of the overheard talk there is a long two-line caption.

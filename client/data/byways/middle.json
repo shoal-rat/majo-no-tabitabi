@@ -1,0 +1,502 @@
+[
+	{
+		"id": "more_sheep",
+		"giver": "bw_bruno",
+		"offer": { "when": { "passed": "apprentice.c_e1_vane" }, "start": "herd" },
+		"nodes": {
+			"herd": {
+				"all": [
+					{
+						"k": "herd",
+						"mark": "fold_flock",
+						"pen": { "way": "eastFold" },
+						"n": 9,
+						"before": 360,
+						"least": 270,
+						"r": 78,
+						"cloud": "with",
+						"cloud_at": { "way": "eastFold", "x": 4, "z": 60, "y": 1.2 },
+						"soon": "byways.more_sheep.soon",
+						"cloud_in": "byways.more_sheep.cloud",
+						"var": "sheep",
+						"out": "lost"
+					}
+				],
+				"next": [{ "if": "sheep>=7", "to": "ask" }, { "to": "lost" }]
+			},
+			"ask": { "all": [{ "k": "talk", "npc": "bw_bruno", "dlg": "more_sheep_ask" }], "next": [{ "to": "tally" }] },
+			"tally": {
+				"all": [
+					{
+						"k": "tally",
+						"mark": "fold_flock",
+						"log": { "way": "eastFold", "x": 0, "z": 0.4 },
+						"at": { "p": [1258.3, -93.4] },
+						"r": 9,
+						"steps": [1, 1, 2, 1, -1, 1, 1, 1, 1, "c", 1],
+						"nod": "byways.more_sheep.nod"
+					}
+				],
+				"next": [{ "to": "count" }]
+			},
+			"count": { "all": [{ "k": "talk", "npc": "bw_bruno", "dlg": "more_sheep_count" }], "next": [{ "if": "cloud==free", "to": "end:free" }, { "to": "end:keep" }] },
+			"lost": {
+				"enter": [{ "rain": { "way": "eastFold", "x": 0, "z": 30, "r": 120, "s": 200 } }],
+				"all": [
+					{
+						"k": "search",
+						"area": { "p": [1262, -66], "r": 44 },
+						"n": "lost",
+						"prop": "lamb",
+						"lift": 0,
+						"prompt": "carry",
+						"sfx": "cloth_rustle",
+						"found": "byways.more_sheep.found",
+						"reach": 2.6,
+						"call": { "sfx": "bell_small", "every": 7, "vol": 0.8, "pitch": 0.8 },
+						"spots": [{ "p": [1240, -66] }, { "p": [1262, -60] }, { "p": [1280, -74] }, { "p": [1292, -52] }]
+					}
+				],
+				"next": [{ "to": "wet" }]
+			},
+			"wet": { "all": [{ "k": "talk", "npc": "bw_bruno", "dlg": "more_sheep_wet" }], "next": [{ "to": "end:wet" }] }
+		},
+		"ends": {
+			"keep": {
+				"reward": { "dust": 55, "items": { "roasted_apple": 1 } },
+				"effects": [{ "world": { "id": "fold_cloud", "v": "keep" }, "seen": "forecast" }],
+				"unlock": ["two_bakers"]
+			},
+			"free": {
+				"reward": { "dust": 55, "items": { "roasted_apple": 1 } },
+				"effects": [{ "world": { "id": "fold_cloud", "v": "free" }, "seen": "forecast" }],
+				"unlock": ["two_bakers"]
+			},
+			"wet": { "reward": { "dust": 45, "items": { "sun_tea": 1 } }, "effects": [{ "world": { "id": "fold_cloud", "v": "wet" }, "seen": "forecast" }], "unlock": ["two_bakers"] }
+		}
+	},
+	{
+		"id": "two_bakers",
+		"giver": "bw_mona",
+		"offer": { "when": { "done": "apprentice" }, "start": "hear" },
+		"vars": { "firm": 0 },
+		"keeps": [
+			{
+				"nodes": ["sample", "over", "tasted", "back", "first", "brace", "cross"],
+				"timber": {
+					"a": { "p": [546.98, 346.32], "y": 3.2, "abs": true },
+					"b": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
+					"pile": { "p": [545.2, 339.6], "y": 3.2, "abs": true, "face": 0.214 },
+					"broad": "firm"
+				}
+			}
+		],
+		"nodes": {
+			"hear": { "all": [{ "k": "talk", "npc": "bw_bart", "dlg": "two_bakers_hear" }], "next": [{ "to": "span" }] },
+			"span": {
+				"all": [
+					{
+						"k": "build",
+						"a": { "p": [546.98, 346.32], "y": 3.2, "abs": true },
+						"b": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
+						"pile": { "p": [545.2, 339.6], "y": 3.2, "abs": true, "face": 0.214 },
+						"var": "firm"
+					}
+				],
+				"next": [{ "to": "sample" }]
+			},
+			"sample": { "all": [{ "k": "talk", "npc": "bw_mona", "dlg": "two_bakers_sample" }], "next": [{ "to": "over" }] },
+			"over": {
+				"all": [
+					{
+						"k": "cross",
+						"a": { "p": [546.98, 346.32], "y": 3.2, "abs": true },
+						"b": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
+						"prop": "sour_loaf",
+						"var": "wet",
+						"air": "byways.two_bakers.flew",
+						"wet": "byways.two_bakers.wet.mona"
+					}
+				],
+				"next": [{ "to": "tasted" }]
+			},
+			"tasted": { "all": [{ "k": "talk", "npc": "bw_bart", "dlg": "two_bakers_tasted", "auto": 5 }], "next": [{ "to": "back" }] },
+			"back": {
+				"all": [
+					{
+						"k": "cross",
+						"a": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
+						"b": { "p": [546.98, 346.32], "y": 3.2, "abs": true },
+						"prop": "sweet_roll",
+						"air": "byways.two_bakers.flew",
+						"wet": "byways.two_bakers.wet.bart"
+					}
+				],
+				"next": [{ "to": "first" }]
+			},
+			"first": { "all": [{ "k": "talk", "npc": "bw_mona", "dlg": "two_bakers_first", "var": "said" }], "next": [{ "if": "said==brace", "to": "brace" }, { "to": "cross" }] },
+			"brace": {
+				"all": [
+					{
+						"k": "build",
+						"a": { "p": [546.98, 346.32], "y": 3.2, "abs": true },
+						"b": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
+						"pile": { "p": [545.2, 339.6], "y": 3.2, "abs": true, "face": 0.214 },
+						"var": "firm",
+						"firm": true
+					}
+				],
+				"done": [{ "var": { "braced": 1 } }],
+				"next": [{ "to": "first" }]
+			},
+			"cross": {
+				"music": "town",
+				"all": [
+					{
+						"k": "load",
+						"a": { "p": [546.98, 346.32], "y": 3.2, "abs": true },
+						"b": { "p": [548.89, 355.12], "y": 3.3, "abs": true },
+						"by": "first",
+						"back": "bart",
+						"npc": { "mona": "bw_mona", "bart": "bw_bart", "both": "bw_mona" },
+						"mass": { "mona": 70, "bart": 45, "both": 110 },
+						"prop": "bread_barrow",
+						"v": 1.05,
+						"on": 2.4,
+						"firm": "firm",
+						"prompt": "push"
+					}
+				],
+				"fail": { "to": "fish", "do": [{ "say": { "dlg": "two_bakers_fell" } }] },
+				"next": [{ "if": "first==bart", "to": "end:bart" }, { "if": "first==both", "to": "end:both" }, { "to": "end:mona" }]
+			},
+			"fish": {
+				"all": [
+					{
+						"k": "search",
+						"area": { "p": [578, 343], "r": 30 },
+						"n": 4,
+						"prop": "wet_loaf",
+						"lift": 0.05,
+						"float": true,
+						"reach": 3.4,
+						"sfx": "splash",
+						"found": "byways.two_bakers.found",
+						"spots": [
+							{ "p": [566, 348], "water": true },
+							{ "p": [573, 344], "water": true },
+							{ "p": [582, 341], "water": true },
+							{ "p": [591, 339], "water": true },
+							{ "p": [600, 336], "water": true },
+							{ "p": [561, 352], "water": true }
+						]
+					}
+				],
+				"next": [{ "to": "pudding" }]
+			},
+			"pudding": { "all": [{ "k": "talk", "npc": "bw_mona", "dlg": "two_bakers_pudding" }], "next": [{ "to": "end:pudding" }] }
+		},
+		"ends": {
+			"mona": {
+				"rest": 3,
+				"reward": { "dust": 60, "items": { "sour_loaf": 1 } },
+				"effects": [{ "world": { "id": "brook_footbridge", "v": "mona" } }],
+				"unlock": ["walking_stones", "fog_post"]
+			},
+			"bart": {
+				"rest": 3,
+				"reward": { "dust": 60, "items": { "sweet_roll": 1 } },
+				"effects": [{ "world": { "id": "brook_footbridge", "v": "bart" } }],
+				"unlock": ["walking_stones", "fog_post"]
+			},
+			"both": {
+				"rest": 3,
+				"reward": { "dust": 65, "items": { "bread_basket": 1 } },
+				"effects": [{ "world": { "id": "brook_footbridge", "v": "both" } }],
+				"unlock": ["walking_stones", "fog_post"]
+			},
+			"pudding": {
+				"rest": 5,
+				"reward": { "dust": 50, "items": { "bridge_pudding": 1 } },
+				"effects": [{ "world": { "id": "brook_footbridge", "v": "pudding" } }],
+				"unlock": ["walking_stones", "fog_post"]
+			}
+		}
+	},
+	{
+		"id": "walking_stones",
+		"giver": "bw_vera",
+		"offer": { "when": { "done": "apprentice" }, "start": "draw" },
+		"nodes": {
+			"draw": {
+				"when": { "hour": [5.3, 19.3] },
+				"holds": true,
+				"all": [
+					{
+						"k": "sketch",
+						"as": "east",
+						"target": { "p": [186.2, -223.2], "y": 0.9 },
+						"dist": [8, 34],
+						"from": { "p": [199.5, -224], "r": 5 },
+						"when": { "hour": [5.3, 19.3] },
+						"hold": 1.8,
+						"caption": "byways.walking_stones.cap.east"
+					},
+					{
+						"k": "sketch",
+						"as": "south",
+						"target": { "p": [186.2, -223.2], "y": 0.9 },
+						"dist": [8, 34],
+						"from": { "p": [184, -204], "r": 5 },
+						"when": { "hour": [5.3, 19.3] },
+						"hold": 1.8,
+						"caption": "byways.walking_stones.cap.south"
+					},
+					{
+						"k": "sketch",
+						"as": "west",
+						"target": { "p": [186.2, -223.2], "y": 0.9 },
+						"dist": [8, 34],
+						"from": { "p": [172, -229], "r": 5 },
+						"when": { "hour": [5.3, 19.3] },
+						"hold": 1.8,
+						"caption": "byways.walking_stones.cap.west"
+					}
+				],
+				"next": [{ "to": "show" }]
+			},
+			"show": { "all": [{ "k": "talk", "npc": "bw_vera", "dlg": "walking_stones_show" }], "next": [{ "to": "night" }] },
+			"night": {
+				"music": "pages",
+				"all": [
+					{
+						"k": "meet",
+						"at": { "p": [177.6, -227] },
+						"r": 6,
+						"when": { "hour": [22, 3] },
+						"wait": 22.1,
+						"still": true,
+						"hold": 9,
+						"stir": ["standing_walkers", "stones"],
+						"got": "byways.walking_stones.got.night"
+					}
+				],
+				"next": [{ "to": "follow" }]
+			},
+			"follow": {
+				"music": "night",
+				"all": [
+					{
+						"k": "trail",
+						"path": [{ "p": [186.5, -233] }, { "p": [187.2, -243.5] }, { "p": [187.4, -252.5] }, { "p": [185, -262] }, { "p": [184.4, -273] }, { "p": [184.2, -281.5] }],
+						"marks": "steps",
+						"r": 4,
+						"go": ["standing_walkers", "stones"],
+						"got": "byways.walking_stones.got.follow"
+					}
+				],
+				"next": [{ "to": "think" }]
+			},
+			"think": {
+				"all": [
+					{
+						"k": "deduce",
+						"board": "bw_stones",
+						"at": { "p": [195.4, -227.2] },
+						"r": 3.2,
+						"cards": ["bw_mud", "bw_warm", "bw_grass", "bw_brood", "bw_stars", "bw_bored"],
+						"slots": [{ "id": "feet", "card": "bw_mud" }, { "id": "why", "card": "bw_warm" }, { "id": "goal", "any": ["bw_brood", "bw_stars", "bw_bored"] }],
+						"var": "why"
+					}
+				],
+				"next": [{ "if": "why==bw_brood", "to": "tell" }, { "to": "tell_wrong" }]
+			},
+			"tell": { "all": [{ "k": "talk", "npc": "bw_vera", "dlg": "walking_stones_tell" }], "next": [{ "if": "way==pegs", "to": "pegs" }, { "to": "warm" }] },
+			"tell_wrong": { "all": [{ "k": "talk", "npc": "bw_vera", "dlg": "walking_stones_wrong" }], "next": [{ "to": "end:myth" }] },
+			"warm": {
+				"any": [
+					{
+						"k": "cast",
+						"as": "fire",
+						"only": { "flag": "majo_named" },
+						"spell": ["fire"],
+						"at": { "p": [184, -287] },
+						"r": 2.4,
+						"n": 3,
+						"burst": "embers",
+						"sfx": "ignite",
+						"warm": "standing_walkers"
+					},
+					{
+						"k": "put",
+						"as": "coals",
+						"spots": [{ "p": [182.9, -286.1] }, { "p": [185.1, -286.2] }, { "p": [184, -288.5] }],
+						"prop": "coals",
+						"prompt": "lay",
+						"sfx": "ignite",
+						"tune": [0.8, 0.9, 1.0],
+						"warm": "standing_walkers"
+					}
+				],
+				"next": [{ "to": "warmed" }]
+			},
+			"warmed": { "all": [{ "k": "talk", "npc": "bw_vera", "dlg": "walking_stones_warmed" }], "next": [{ "to": "end:hearth" }] },
+			"pegs": {
+				"all": [
+					{
+						"k": "put",
+						"spots": [{ "p": [188, -237] }, { "p": [188.6, -248.5] }, { "p": [187.4, -258.5] }, { "p": [185.9, -274] }, { "p": [187.4, -283.6] }],
+						"prop": "peg",
+						"prompt": "peg",
+						"sfx": "wood_break",
+						"tune": [1.3, 1.36, 1.42, 1.5, 1.6],
+						"order": true
+					}
+				],
+				"next": [{ "to": "pegged" }]
+			},
+			"pegged": { "all": [{ "k": "talk", "npc": "bw_vera", "dlg": "walking_stones_pegged" }], "next": [{ "to": "end:pegs" }] }
+		},
+		"ends": {
+			"hearth": { "reward": { "dust": 65, "items": { "sun_tea": 1 } }, "effects": [{ "world": { "id": "standing_walkers", "v": "hearth" } }], "unlock": ["borrowed_rain"] },
+			"pegs": {
+				"reward": { "dust": 65, "items": { "sun_tea": 1 } },
+				"effects": [{ "world": { "id": "standing_walkers", "v": "pegs" } }, { "world": "stone_pegs" }],
+				"unlock": ["borrowed_rain"]
+			},
+			"myth": { "reward": { "dust": 45, "items": { "roasted_apple": 1 } }, "effects": [{ "world": { "id": "standing_walkers", "v": "myth" } }], "unlock": ["borrowed_rain"] }
+		}
+	},
+	{
+		"id": "three_sketches",
+		"giver": "otto",
+		"rumour_r": 70,
+		"offer": { "when": { "errand": "er_hat", "passed": "mages.wilds" }, "start": "draw" },
+		"nodes": {
+			"draw": {
+				"all": [
+					{
+						"as": "birds",
+						"k": "moment",
+						"act": "birds",
+						"from": { "lm": "ancient_tree", "x": -12, "z": 52, "r": 9 },
+						"target": { "lm": "ancient_tree", "y": 27 },
+						"when": { "hour": [4.8, 7.4] },
+						"every": 11,
+						"open": 1.8,
+						"var": "hits",
+						"caption": "byways.three_sketches.cap.birds"
+					},
+					{
+						"as": "arc",
+						"k": "moment",
+						"act": "arc",
+						"from": { "p": [-287, -734], "r": 8 },
+						"target": { "p": [-299.4, -751.5], "y": 0.3 },
+						"up": 7,
+						"when": { "rain": true },
+						"call": "water",
+						"every": 12,
+						"open": 1.8,
+						"var": "hits",
+						"caption": "byways.three_sketches.cap.arc"
+					},
+					{
+						"as": "leap",
+						"k": "moment",
+						"act": "leap",
+						"from": { "shore": [186, 270], "to": [188, 345], "back": 2.0, "r": 8 },
+						"target": { "p": [187, 315], "water": true },
+						"up": 2,
+						"when": { "hour": [20.5, 4.0] },
+						"every": 12,
+						"open": 1.7,
+						"var": "hits",
+						"caption": "byways.three_sketches.cap.leap"
+					}
+				],
+				"next": [{ "to": "home" }]
+			},
+			"home": {
+				"all": [{ "k": "talk", "npc": "otto", "dlg": "three_sketches_home", "var": "corner" }],
+				"next": [{ "if": "corner==figure", "to": "end:figure" }, { "to": "end:plain" }]
+			}
+		},
+		"ends": {
+			"figure": { "reward": { "dust": 55, "items": { "paint_nuts": 2 } }, "effects": [{ "world": { "id": "oak_gallery", "v": "figure" } }] },
+			"plain": { "reward": { "dust": 55, "items": { "paint_nuts": 2 } }, "effects": [{ "world": { "id": "oak_gallery", "v": "plain" } }] }
+		}
+	},
+	{
+		"id": "crossroad_soup",
+		"giver": "bw_tobias",
+		"rumour_r": 90,
+		"offer": { "when": { "done": "apprentice", "hour": [6, 20] }, "start": "forage" },
+		"nodes": {
+			"forage": {
+				"music": "flowers",
+				"all": [
+					{
+						"k": "forage",
+						"beds": [
+							{ "at": { "p": [944.4, 660.4] }, "fn": "bed_cap", "by": "water", "got": "byways.crossroad_soup.got.cap", "r": 22 },
+							{ "at": { "p": [942.6, 640.4] }, "fn": "bed_onion", "by": "wind", "got": "byways.crossroad_soup.got.onion", "r": 22 },
+							{ "at": { "p": [905.2, 629.4] }, "fn": "bed_root", "by": "fire", "got": "byways.crossroad_soup.got.root", "r": 22 }
+						]
+					}
+				],
+				"next": [{ "to": "gift" }]
+			},
+			"gift": {
+				"music": "home",
+				"all": [
+					{
+						"k": "trade",
+						"at": { "p": [921.0, 665.0] },
+						"lift": 0.9,
+						"r": 3.2,
+						"prompt": "soup",
+						"dlg": "crossroad_soup_gift",
+						"kinds": ["food"],
+						"var": "gift",
+						"put": "byways.crossroad_soup.put",
+						"pocket": "byways.crossroad_soup.putPocket"
+					}
+				],
+				"next": [{ "to": "cook" }]
+			},
+			"cook": {
+				"all": [
+					{
+						"k": "cook",
+						"mark": "old_pot",
+						"stand": { "p": [921.35, 666.72] },
+						"eye": { "p": [923.55, 667.75], "y": 2.05 },
+						"look": { "p": [920.75, 664.9], "y": 1.0 },
+						"over": "byways.crossroad_soup.over",
+						"steps": [
+							{ "fn": "food_cap", "say": "byways.crossroad_soup.step.cap", "lo": 0.22, "hi": 0.48, "secs": 5.0 },
+							{ "fn": "food_onion", "say": "byways.crossroad_soup.step.onion", "lo": 0.6, "hi": 0.84, "secs": 5.5 },
+							{ "fn": "food_root", "say": "byways.crossroad_soup.step.root", "lo": 0.0, "hi": 0.2, "secs": 4.0 }
+						]
+					}
+				],
+				"next": [{ "to": "fork" }]
+			},
+			"fork": {
+				"music": "home",
+				"all": [{ "k": "talk", "npc": "bw_tobias", "dlg": "crossroad_soup_fork", "var": "way" }],
+				"next": [{ "if": "way==leave", "to": "end:leave" }, { "to": "end:stay" }]
+			}
+		},
+		"ends": {
+			"leave": {
+				"reward": { "dust": 50, "items": { "crossroad_bowl": 2 } },
+				"effects": [{ "world": { "id": "crossroad_fire", "v": "leave" } }, { "say": { "dlg": "crossroad_soup_next", "npc": "bw_hanne" } }],
+				"unlock": [],
+				"rest": 0.5
+			},
+			"stay": { "reward": { "dust": 50, "items": { "crossroad_bowl": 2 } }, "effects": [{ "world": { "id": "crossroad_fire", "v": "stay" } }], "unlock": [] }
+		}
+	}
+]

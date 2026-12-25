@@ -35,12 +35,13 @@ const TT := TILE * TILE
 const STRIDE := 10                # lean x, lean z, laid, laid time, laid dur, strip, strip time, strip dur, foam, foam time
 const FOAM_TAU := 9.0             # s (web FOAM_TAU)
 const FOAM_END := 45.0            # 5 tau: foam gone (web foamLeft)
+const PRINT_S := [2.6, 2.4]       # s the air's print stays on the water: a light pass, and what a hard one adds
 const LIFE := 125.0               # s a tile keeps its history (web WAKE_LIFE)
 const TQ := 0.5                   # s per step of a time code
 const TMOD := 128.0               # time codes wrap every 128 s (256 steps); every fade is over by 120 s
 const DQ := 0.25                  # s per step of the laid fade code
 const UPLOAD := 0.05              # s between uploads while she stamps the meadow (web: 1/30)
-const FOAM_EVERY := [0.12, 0.25]  # s between uploads of water stamps only: brush pressing / not (web water.js foamT)
+const FOAM_EVERY := [0.06, 0.25]  # s between uploads of water stamps only: brush pressing / not
 const EXPIRE := 0.25              # s between checks for faded slots (web DECAY_STEP)
 
 var cell := 1.0
@@ -139,9 +140,6 @@ func setup() -> void:
 	shown = str(G.params.get("wake", "on")) != "off"   # --wake=off: nothing is read (A/B captures)
 	_send_rect()
 	G.on("broom:wake", _on_broom_wake)
-	var w = G.sys("water")
-	if w and "trail_by_wake" in w:
-		w.trail_by_wake = true   # the broom's trail foam comes from here (web: the wake map's alpha), not her points
 
 
 func _exit_tree() -> void:
@@ -331,6 +329,7 @@ func sweep(fx: float, fz: float, s: Dictionary) -> void:
 	var i1 := floori((maxf(fx, sx) + reach) / cell)
 	var j0 := floori((minf(fz, sz) - reach) / cell)
 	var j1 := floori((maxf(fz, sz) + reach) / cell)
+	var skims := 1.0 - smoothstep(1.25, 2.4, float(s.clearance))   # foam wants her low; the air's print shows from higher
 	var lo := -0.4 * cell
 	var hi := run + 0.4 * cell
 	for iz in range(j0, j1 + 1):
@@ -363,15 +362,22 @@ func sweep(fx: float, fz: float, s: Dictionary) -> void:
 				var r := (0.9 + 1.7 * f) * (0.72 + 0.2 * sin(x * 1.31 + z * 0.73) + 0.16 * sin(x * 0.47 - z * 1.93))
 				var core := (1.0 - smoothstep(0.2 * r, r, absf(lat0))) * minf(1.0, f * 1.35)
 				var ring := (absf(lat) - 0.85 * W) / (0.45 + 0.35 * f)
-				var torn := exp(-ring * ring) * 0.55 * f * bank
-				var fresh := minf(1.0, maxf(core, torn))
-				if fresh < 0.02:
-					continue
+				var torn := exp(-ring * ring) * 0.30 * f * bank
+				var fresh := minf(1.0, maxf(core, torn)) * skims
 				var ow := _texel(ix, iz, time)
-				_d[ow + 8] = maxf(_d[ow + 8] * foam_left(time - _d[ow + 9]), fresh)
-				_d[ow + 9] = time
+				if fresh >= 0.02:
+					_d[ow + 8] = maxf(_d[ow + 8] * foam_left(time - _d[ow + 9]), fresh)
+					_d[ow + 9] = time
+					_foam_until = maxf(_foam_until, time + FOAM_END)
+				# the air she drags along lies on the water as a print of fine ripples, running out to both sides
+				var out := clampf(lat / (0.5 * W), -1.0, 1.0)
+				_d[ow] = clampf(pressure * (dx * 0.5 - dz * out), -1.0, 1.0)
+				_d[ow + 1] = clampf(pressure * (dz * 0.5 + dx * out), -1.0, 1.0)
+				_d[ow + 2] = pressure
+				_d[ow + 3] = time
+				_d[ow + 4] = PRINT_S[0] + PRINT_S[1] * f1
+				_foam_until = maxf(_foam_until, time + _d[ow + 4])
 				stamped += 1
-				_foam_until = maxf(_foam_until, time + FOAM_END)
 				_write(ix, iz, ow, true)
 				continue
 			if not _is_meadow(x, z):

@@ -3,6 +3,7 @@ extends RefCounted
 ## settings form captures a key, the title resolves a pick, and every API call copes with absent systems.
 
 const MvInput = preload("res://systems/ui/mv_input.gd")
+const Stills = preload("res://ui/theme/mv_stills.gd")
 
 var t
 var ui
@@ -18,6 +19,8 @@ func run(tt) -> void:
 	if ui == null:
 		return
 	_basics()
+	_letters()
+	_coverage()
 	var updates := preload("res://ui/desktop_update.gd")
 	if updates.home() != "" and updates.home().contains("/.tmp/"):
 		var enabled := updates.enabled()
@@ -28,6 +31,7 @@ func run(tt) -> void:
 		t.ok(ui.settings.get_value("desktopUpdates"), "resume automatic updates")
 		ui.settings.set_value("desktopUpdates", enabled)
 	_codes()
+	await _keycaps()
 	_combat_readability()
 	await _api_smoke()
 	await _dialogue()
@@ -49,6 +53,53 @@ func _press(code: String) -> void:
 	await t.frames(2)
 
 
+## The letters of a heading are equally heavy. Headings are in her hand now, pressed harder (the interface is a
+## sketchbook); the printed serif, which lacks the last three, is kept for what is printed in the story.
+func _letters() -> void:
+	var F := preload("res://ui/theme/mv_fonts.gd")
+	var lent := 0
+	for ch in "落雁结蓝尾巴的贼燚喆堃":
+		lent += int(not F.base("print").has_char(ch.unicode_at(0)))
+		var k := _ink(F.display(700), ch) / _ink(F.body(), ch)
+		t.ok(k > 1.25 and k < 1.8, "%s in a heading: %.2f times the ink of the text face" % [ch, k])
+	t.eq(lent, 3, "letters the printed serif has to borrow")
+
+
+## No word of the game is written in two hands: the serif and the kai face have every character of its text.
+## Red after new text: cut the serif again (tools/fonts/serif.py).
+func _coverage() -> void:
+	var F := preload("res://ui/theme/mv_fonts.gd")
+	var used := {}
+	for key in g._text:
+		for ch in str(g._text[key]):
+			if ch.unicode_at(0) >= 0x80 and not used.has(ch):
+				used[ch] = key
+	t.ok(used.size() > 2000, "the text of the game was read: %d characters" % used.size())
+	for role in ["print", "body"]:
+		var lack := PackedStringArray()
+		for ch in used:
+			if not F.base(role).has_char(ch.unicode_at(0)):
+				lack.append("%s (%s)" % [ch, used[ch]])
+		t.eq(", ".join(lack.slice(0, 20)), "", "characters the %s face lacks" % role)
+
+
+## How much of a letter's square is black.
+static func _ink(f: Font, ch: String) -> float:
+	var line := TextLine.new()
+	line.add_string(ch, f, 48)
+	var TS := TextServerManager.get_primary_interface()
+	var sz := Vector2i(48, 0)
+	var sum := 0.0
+	for q in TS.shaped_text_get_glyphs(line.get_rid()):
+		TS.font_render_glyph(q.font_rid, sz, q.index)
+		var page: Image = TS.font_get_texture_image(q.font_rid, sz, TS.font_get_glyph_texture_idx(q.font_rid, sz, q.index))
+		var r := Rect2i(TS.font_get_glyph_uv_rect(q.font_rid, sz, q.index))
+		for y in r.size.y:
+			for x in r.size.x:
+				sum += page.get_pixel(r.position.x + x, r.position.y + y).a
+	return sum / (48.0 * 48.0)
+
+
 func _basics() -> void:
 	var w: Window = t.root
 	t.eq(w.content_scale_size, Vector2i(1280, 720), "canvas stretched from the 1280×720 reference")
@@ -58,11 +109,36 @@ func _basics() -> void:
 	t.ok(InputMap.has_action("interact") and InputMap.has_action("wheel"), "web actions in the InputMap")
 	t.eq(ui.speaker_name("fran"), g.t("story.name.fran"), "speaker name from story.name.*")
 	t.ok(ui.portrait_of("fran").ends_with("ui_portrait_fran.webp"), "painted portrait path")
+	# a name is written in one hand, whatever its characters are
+	var U = load("res://ui/widgets/mv_ui.gd")
+	var F = load("res://ui/theme/mv_fonts.gd")
+	var l: Label = U.label(null, "", "display", 20, Color.WHITE, 600, 0.1)
+	for text: String in ["魔法使", "魔法使\u9f98", "Elaina 12"]:
+		U.write(l, text)
+		t.eq([l.get_theme_font("font").base_font, l.text], [F.base("body"), text], "a name in her hand: %s" % text)
+	t.ok(is_equal_approx(l.get_theme_font("font").variation_embolden, 200.0 / 700.0), "and pressed harder than the text")
+	# measured before it is shown, a label has the size it is drawn with (names and boxes are laid out from it)
+	var before := l.get_minimum_size()
+	t.root.add_child(l)
+	t.eq(l.get_minimum_size(), before, "a label's size before it is shown")
+	t.root.remove_child(l)
+	l.free()
 
 
 func _codes() -> void:
 	for c in ["KeyW", "Digit1", "Space", "ShiftLeft", "ArrowUp", "Mouse0", "Mouse2", "Escape"]:
 		t.eq(MvInput.event_code(MvInput.code_to_event(c)), c, "web code round trip " + c)
+
+
+## A word stands in the middle of its key and inside it, long or short.
+func _keycaps() -> void:
+	const U = preload("res://ui/widgets/mv_ui.gd")
+	for word in ["E", "Shift", "滚轮选法术"]:
+		var cap = U.keycap(ui.layers.host, word, true)
+		await t.frames(2)
+		t.eq(cap.lab.get_rect(), Rect2(Vector2.ZERO, cap.size), "%s: its box is the key" % word)
+		t.ok(cap.lab.get_minimum_size().x <= cap.size.x, "%s: the key is wide enough" % word)
+		cap.queue_free()
 
 
 func _combat_readability() -> void:
@@ -297,12 +373,17 @@ func _menu() -> void:
 
 
 func _title() -> void:
+	t.eq([{}, {"hour": 7.0}, {"hour": 12.0}, {"hour": 18.0}, {"hour": 23.0}, {"hour": 2.0}].map(Stills.pick),
+		["dawn", "dawn", "day", "dusk", "night", "night"], "the title's picture goes by the hour of the stored journey")
+	for row in Stills.DAY:
+		t.ok(Stills.texture(row[1]) != null, "there is a picture for the %s" % row[1])
 	g.mode = "boot"
 	var res := {"v": ""}
 	var f := func(): res.v = await ui.show_title({"has_save": false})
 	f.call()
 	await t.frames(3)
 	t.ok(ui.scr("title").open and ui.is_open, "title screen up")
+	t.eq(ui.scr("title").pic.texture, Stills.texture("dawn"), "with no journey stored: the valley at sunrise")
 	t.eq(g.mode, "title", "mode title")
 	await _press("Enter")       # first item without a save: new journey
 	t.ok(ui.scr("title").busy, "the pick starts the fade out")

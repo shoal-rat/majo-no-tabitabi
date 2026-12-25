@@ -1,7 +1,8 @@
 extends Node
 ## ep3 road — day two after the grey sea (ep3-11 「雨前的路」): the walker with a bouquet on the plain under lead cloud.
 ## As she nears, the camera keeps only the bouquet sharp (a focus pull: near and far blur round the walker's arms,
-## medium tier and up); she may land beside the walker, who does not look up; the step ends only when she flies on.
+## medium tier and up; not while somebody speaks); she may land beside the walker, who does not look up; the step ends
+## only when she flies on.
 ## ep3-12 has no step of its own (its talks are locale overrides). Script docs/story/scripts/ep3-11.md. Part of the
 ## chapter stage (ep3_stage.gd).
 
@@ -54,7 +55,8 @@ func tick(dt: float) -> void:
 	var d: float = X.flat(P.pos, n.pos)
 	var cam = G.sys("camera")
 	var c3: Camera3D = cam.get("cam") if cam else null
-	if c3 and d < FOCUS_R and X.sea._q() >= 0.7:
+	# words have the lens to themselves: whoever speaks must not stand in the walker's blur
+	if c3 and d < FOCUS_R and X.sea._q() >= 0.7 and G.mode != "talk":
 		_focus(true, c3.global_position.distance_to(arms), 1.0 - d / FOCUS_R)
 	else:
 		_focus(false, 0.0, 0.0)
@@ -83,13 +85,12 @@ func _walk_on(C, n, dt: float) -> void:
 
 
 func _fly_on() -> void:
-	await X.say("c_e3_flyon")
-	X.finish("e3_flyon")
+	if await X.say("c_e3_flyon"):
+		X.finish("e3_flyon")
 
 
 func _land_beside(P) -> void:
-	await X.say("c_e3_walkerLand", {"still": true})
-	if X.key == "c_e3_flyon" and P and not P.on_broom:
+	if await X.say("c_e3_walkerLand", {"still": true}) and X.key == "c_e3_flyon" and P and not P.on_broom:
 		P.mount_broom()
 
 

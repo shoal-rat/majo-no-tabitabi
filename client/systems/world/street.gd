@@ -8,6 +8,7 @@ const EAST := [
 	[23, 15, 8.1, 7.9, -1.57], [24, -2, 8.3, 9.1, -1.57],
 	[15, -20, 7.5, 8.1, 0], [-2, -26, 9.0, 7.4, 0]
 ]
+const REACH := {"low": 46.0, "med": 76.0}        # m; low casts no shadow of it either
 var _kits := {}
 var _groups := {}
 
@@ -86,7 +87,7 @@ func _streets(panes: Array, floor_y: float) -> void:
 
 
 func attach(parent: Node3D, key: String, panes: Array, material: Material) -> void:
-	if G.quality.get("name") == "low":
+	if G.quality.get("compact_world", false):
 		return
 	if key == "18_10":
 		_east()
@@ -96,7 +97,14 @@ func attach(parent: Node3D, key: String, panes: Array, material: Material) -> vo
 
 
 func shell(parent: Node3D, id: String, material: Material) -> void:
-	if G.quality.get("name") == "low" or not id in ["shell_4", "shell_9"]:
+	if G.quality.get("compact_world", false):
+		return
+	if id in ["shell_14", "shell_19"]:           # the street fronts of the two inns
+		var front := parent.transform.affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(-2119, 30, -504.26) if id == "shell_14" else Vector3(-1266, 50, 469.74))
+		for side in [-1.0, 1.0]:
+			_add(Shop.PORCH, front, 2.66 * side, 3.66, 0.08)
+		_flush(parent, material)
+	if not id in ["shell_4", "shell_9"]:
 		return
 	var cabin := id == "shell_9"
 	var centre := Vector3(2055, 24, -26.58) if cabin else Vector3(2220, 19, 56.42)
@@ -104,13 +112,11 @@ func shell(parent: Node3D, id: String, material: Material) -> void:
 	for sign_x in [-1.0, 1.0]:
 		_add(Shop.LATTICE, wall, 6.83 * sign_x, 0)
 		_add(Shop.WISTERIA, wall, 4.58 * sign_x, 5.16 if cabin else 4.93)
-		_add(Shop.PORCH, wall, 2.02 * sign_x, 3.22)
+		_add(Shop.PORCH, wall, 2.46 * sign_x, 3.10)
 		if cabin:
 			_add(Shop.BASKET, wall, 3.1 * sign_x, 4.47)
 		else:
 			_add(Shop.BOWER, wall, 4.61 * sign_x, 0)
-	if cabin:
-		_add(Shop.ROOF, wall, 0, 3.27)
 	_flush(parent, material)
 
 
@@ -167,11 +173,15 @@ func _flush(parent: Node3D, material: Material) -> void:
 		batch.name = "Street_%d" % k
 		batch.multimesh = mm
 		batch.material_override = material
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k in [Shop.ROOF, Shop.SHUTTER, Shop.GARLAND] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k in [Shop.ROOF, Shop.SHUTTER, Shop.GARLAND] and G.quality.get("name") != "low" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not lights.is_empty():
+			var sizes := PackedFloat32Array()
+			sizes.resize(lights.size())
+			sizes.fill(1.36 if k == Shop.PORCH else 1.12)
 			batch.set_meta("lanterns", lights)
+			batch.set_meta("lamp_sizes", sizes)
 		batch.extra_cull_margin = 0.38
-		batch.visibility_range_end = (112.0 if G.quality.get("name") == "high" else 76.0) + mm.get_aabb().size.length() * 0.5
+		batch.visibility_range_end = float(REACH.get(G.quality.get("name"), 112.0)) + mm.get_aabb().size.length() * 0.5
 		batch.visibility_range_end_margin = 16.0
 		batch.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		_bases(batch, k, _groups[k])

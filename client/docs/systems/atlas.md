@@ -25,15 +25,9 @@ settlements, including their streets, residents and map layer.
 - [Bryce Canyon](../story/scripts/ep2-02.md) is the existing reference for
   the pass. Inset softer layers below the hard ledges and carry several
   buff bands across the sunlit orange face.
-- In-game views of [paths](https://www.hoyolab.com/article/7836808),
-  [woodland](https://www.hoyolab.com/article/110306),
-  [streets](https://wiki.hoyolab.com/pc/genshin/entry/2539?lang=ru-ru),
-  [night](https://www.hoyolab.com/article/273193),
-  [waterfalls](https://www.hoyolab.com/article/19168546) and
-  [shores](https://www.hoyolab.com/article/153327) in Genshin Impact informed
-  the clear middle of the path, warm light on upper floors, cool shadow planes,
-  sparse foreground accents and the value steps between ridges. All geometry,
-  placement and shading here come from this project. No reference image ships.
+- The reference look (docs/systems/look.md) gave the clear middle of the path, warm light on upper floors, cool shadow
+  planes, sparse foreground accents and the value steps between ridges. All geometry, placement and shading here come
+  from this project. No reference image ships.
 
 ## Terrain and planting
 
@@ -45,14 +39,19 @@ triangles (including a dig or flood). The lower-left triangle uses the
 two edge gradients. On the other triangle add the fourth corner residual
 times `max(0, u+v-1)`. Roots extend 52 mm into the ground. Reject a height
 delta over 0.91 m from the field, steep cells, the road centre, rooms,
-the city, floodwater and authored beds. A little submerged shingle is allowed.
+the city, floodwater and authored beds, and the plots of the pedlar's wagon, the
+stone-lidded wells and the hour plates. A little submerged shingle is allowed.
 One RNG draw per cell keeps a hole from rearranging the rest of the hillside.
 
-`field_plants.gd` builds six shared meshes for umbels, bracken, rushes, sea
-pinks, shingle and flower spikes. A 4 × 4 grid per tile keeps submission local.
-The main thread installs only nonempty MultiMeshes after the existing tile
-version check. The shader applies wind, seasonal changes and a smooth distance
-falloff. Coarser LODs release the layer. Close plants do not cast shadows.
+What grows on open ground is the land's ([lands.md](lands.md)): its set of
+kinds, how much of it they cover, colonies by the noise, flowers in the drifts.
+`field_plants.gd` builds thirteen shared meshes: umbels, bracken, rushes, sea
+pinks, shingle, flower spikes, heather, gorse, feather grass, cotton grass,
+cushions, irises and toadstools, each with a plainer level from about 20 m on.
+A 4 × 4 grid per tile keeps submission local. The main thread installs only
+nonempty MultiMeshes after the existing tile version check. The shader gives
+petals the land's flower colours, applies wind, seasonal changes and a smooth
+distance falloff. Coarser LODs release the layer. Close plants do not cast shadows.
 
 | Detail | High | Medium | Low |
 | --- | --- | --- | --- |
@@ -62,8 +61,8 @@ falloff. Coarser LODs release the layer. Close plants do not cast shadows.
 | Country meshes | 45 | 45 | 7 major silhouettes |
 | Gorge sides per pillar | 11 | 9 | 7 |
 
-The terrain and grass shaders share colour changes on knolls and in hollows.
-Trail wear, broken stone margins, shallow sand, staggered paving, short turf
+The terrain and grass shaders share the land's colours and their change from
+crown to hollow. Trail wear, broken stone margins, shallow sand, staggered paving, short turf
 along the 26 × 17 m field grid and furrow shading are evaluated in world space.
 The original layout of rice, bare soil and vegetables is preserved. The water
 shader breaks the continuous white line along quiet riverbanks. Sky and cloud

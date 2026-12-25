@@ -1,6 +1,7 @@
 shader_type spatial;
 // Stand-in ground flames (tests and captures while magic is not merged): a flickering tongue facing the camera.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://render/additive.gdshaderinc"
 
 varying vec4 tint;
 varying float seed;
@@ -21,5 +22,5 @@ void fragment() {
 	float body = smoothstep(w, w * 0.35, abs(p.x - sway)) * smoothstep(0.98, 0.7, p.y);
 	float core = smoothstep(w * 0.55, 0.0, abs(p.x - sway)) * smoothstep(0.75, 0.1, p.y);
 	vec3 col = mix(vec3(0.95, 0.22, 0.03), vec3(1.0, 0.62, 0.16), core);
-	ALBEDO = col * (body * 0.85 + core * 0.75) * tint.rgb * tint.a;
+	MV_ADD(col * (body * 0.85 + core * 0.75) * tint.rgb * tint.a)
 }

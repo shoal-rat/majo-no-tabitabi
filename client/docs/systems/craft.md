@@ -71,7 +71,7 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
   colours come back; a burn drains in 6 steps, a crater in 3; a broken part re-forms from 12 shards where it broke.
 - **Lessons** (`lessons.gd`): LEARN by `quests.passed(quest, step)` (banner + toast, or a quiet toast for a save past
   the beat); BEATS through `onboarding.add`; SITES: Fran's woodpile spawns its parts within 70 m once the thread is
-  hers; a mend site within 120 m is remembered as a broken `lantern_post` with rubble, and mending it stands a fixed
+  hers, and beyond 160 m they go again, except what she holds, has tied or has with her; a mend site within 120 m is remembered as a broken `lantern_post` with rubble, and mending it stands a fixed
   post, marks `state.craft.sites[id]` and pays its reward.
 
 ## API — `G.sys("craft")`
@@ -83,6 +83,9 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
   `parts_near(pos, r)`, `assembly_of(p)`, `caps()`. A part: `damage(n, info)`, `ignite()`, `break_apart(info)`.
 - Thread and knots (tests, scripted scenes): `set_aim(point, body?)` (pins the aim), `clear_aim()`, `grab(p)`,
   `release(tie)`, `tie(a, b, point?)`, `snip(p)`, `knot_point(tie)`, `hand()`, `drop()`.
+- `thread_mesh()`: the golden thread's own mesh for other systems. On a light foe {thread} asks [her knots](knots.md)
+  (`stitch()`) before it takes aim; `add_reel(point, pull)` gives it something to pull that is no part (point: Callable → Vector3
+  or null, pull: Callable → bool).
 - Wind: `wind_at(pos)`, `breeze()`, `gust(origin, dir, big) -> sails hit`, `build_raft(centre, n, yaw, sail)`.
 - Magic's hooks: `tree_hit(pos, element, power, {team, dir, blast, split, heavy, from})`, `fell_tree(pos, dir)`,
   `char_tree(pos)`, `trees_near(pos, r) -> [{id, pos, height, trunk_r}]`.
@@ -93,12 +96,30 @@ sinks; a 6-log raft with a sail rides upright (up·UP 0.999) and one gust of her
   any rewind), the light plays, nothing in the world changes; `craft:rewind` / `craft:restored` carry `kind`, and
   `craft:restored` the rec.
 - Trees: `trees.find(pos, maxd)`, `trees.near(pos, r)`, `trees.wrecks`, `trees.records()`, `trees.guards`
-  (Callables `(x, z) -> bool`: story places that are never felled).
+  (Callables `(x, z) -> bool`: story places that are never felled). `ancient(t)`: a stem thicker than 1.05 m takes the blow,
+  drops some leaves and stands.
 
 Events: `craft:mode {mode}`, `craft:grab`, `craft:release`, `craft:tie`, `craft:snip`, `craft:sail`,
 `craft:learned {id}`, `craft:rewind {kind, sub, pos}`, `craft:restored {kind, sub, rec, pos}`, `craft:site {id,
 unpaid}`, `flora:chop {id, k}`, `flora:fell {id, pos, dir}`, `prop:broken {type, pos, quat, by}`. Listens:
 `spell:cast` (her wind on sails), `prop:broken` (remembered for the rewind).
+
+### Shared keys
+
+The thread shares its key with the paper birds, the rewind with the gathered light ([arts](arts.md)). `systems/input/split.gd`
+decides which one a press means:
+
+| {summon} / {ultimate} | on foot | on the broom |
+|---|---|---|
+| only the craft art known, or the other cannot be used now (birds already out, light not gathered) | the thread / the rewind, on the press | nothing |
+| both possible | tap = thread / rewind on release, held 0.35 s = birds / pillar | birds / pillar, on the press |
+| only the spell art known | birds / pillar, on the press | the same |
+
+`spells.key_arts(tap)` answers each tick what the key could mean; `craft.hands_free` is its part of the question. Any release
+before 0.35 s is a tap, so no press is lost. The ring at the reticle fills while the finger decides. Pad: left stick click
+and the right arm of the cross (straight-ahead flight in the saddle). Touch: the same two buttons, held; a medal on the rim
+shows the second art. Tests and touch name the art they mean (`sim_tap("thread")`, `sim_tap("summon")`) and are not split.
+Rebinding {summon} or {ultimate} moves its partner along.
 
 ### Threading a light object
 

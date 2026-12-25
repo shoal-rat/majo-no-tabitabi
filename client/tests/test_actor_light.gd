@@ -13,11 +13,11 @@ func _one(t, id: String, path: String, full: bool) -> int:
 	Actor.fit_rest_mesh(root, id)
 	var meshes := root.find_children("*", "MeshInstance3D", true, false)
 	var low := Sheet.find(id, meshes, false)
-	t.ok(not low.is_empty() and low.atlas == null, id + " Low uses measurements without creating textures")
-	var alternate := not full and id == "char_elaina_apprentice"
+	t.ok(not low.is_empty() and low.atlas == null, id + " measures alone create no texture")
+	var alternate: bool = not full and Sheet._index.get(id, {}).has("low")      # another cut of the clothes, which has no creases baked
 	var sheet := Sheet.find(id, meshes, not alternate)
 	if alternate:
-		t.ok(Sheet.find(id, meshes, true).is_empty(), "simpler Low sleeves cannot use the high atlas")
+		t.ok(Sheet.find(id, meshes, true).is_empty(), id + " simpler Low clothes cannot use the high atlas")
 	t.ok(not sheet.is_empty() and (alternate or sheet.atlas is ImageTexture), id + " rest model found")
 	if sheet.is_empty():
 		root.free()
@@ -69,7 +69,7 @@ func _one(t, id: String, path: String, full: bool) -> int:
 			var index := int(mat.get_shader_parameter("ao_first"))
 			right = right and entries.has(k) and index == entries[k][1] and index >= 0
 			right = right and mat.get_shader_parameter("ao_tex") == sheet.atlas
-	t.ok(right and linked == (found if full else 0), id + " shared sampler with the correct offsets")
+	t.ok(right and linked == (0 if alternate else found), id + " shared sampler with the correct offsets, on every tier")
 	root.free()
 	return found
 
@@ -82,6 +82,10 @@ func run(t) -> void:
 	for id in ["elaina", "elaina_apprentice", "elaina_swim_a", "elaina_swim_b", "elaina_voile", "fran", "innkeeper"]:
 		n += _one(t, "char_" + id, "journey/" + id + ".glb", high)
 	n += _one(t, "char_villager_c", "chars/char_villager_c.glb", high)
-	t.eq(n, 167, "representative surfaces across outfits, companions and opponents")
+	t.eq(n, 110 if high else 148, "representative surfaces across outfits, companions and opponents")
 	t.eq(Sheet._index.size(), 20, "production creases")
-	t.ok(Sheet._data.size() < 220 * 1024, "one byte per shaded vertex")
+	var shaded := 0
+	for id in Sheet._index:
+		shaded += int(Sheet._index[id].length)
+	t.eq(Sheet._data.size(), shaded, "one byte per shaded vertex")
+	t.ok(shaded < 256 * 1024, "shaded vertices of all figures together")

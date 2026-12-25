@@ -112,6 +112,8 @@ A one-shot file used as a loop (`sfx_broom_whoosh_loop`, `sfx_steam_sizzle`) get
 rumble, sparkle, chime and thud. They are rendered once on a worker thread into 16-bit `AudioStreamWAV`s; hum and wind
 loop. They voice the names that have no file (snow and sand steps, the dialogue tick, the beam hum, quake) and stand in
 when a file fails to load.
+`kite_cry`, `goose_low` and `goose_high` are made there too: birds that circle in a column of air, and the geese's line
+([winds](winds.md)).
 
 **Music decks.** Each mood uses an AudioStreamPlayer on Music. Ten scores use AudioStreamSynchronized
 with two streams sharing a start time and repeat point. A mismatch of 20 ms or more disables the extra part.
@@ -176,6 +178,18 @@ centred for mono playback. Short staggered returns widen the higher modes. The s
 `canopy` pass remains mono so its world position can move across the listener. Each has a short cooldown. The local sound joins the
 positional sound at the target. Run `test_audio` on the real audio clock and `test_feedback`
 for the rendered samples.
+
+Places of the client bring their own voices, rendered the same way: `stone_song_1` to `stone_song_4` (`stone_song.gd`, a line of
+a tune each, blown like an ocarina; rendered whole because the voices' cooldown counts from the call, so notes cannot be queued one
+by one), `logan_knock` (granite set down on granite, given back twice by the hills) and the frogs of the fen (`frog_song.gd`:
+`frog_low`, `frog_mid`, `frog_high` one call each, `frog_burp`, and `frog_choir`, the stones' whole tune in three voices, 9 s),
+and `jar_song_1` to `jar_song_4` (`jar_song.gd`: drops ringing in a jar under the ground, the stones' four lines two octaves up),
+the pipes of the Organ Shore (`sea_organ.gd`: `sea_organ_1` to `sea_organ_5`, one note of a row each, and `sea_organ_song_1` to
+`sea_organ_song_4`, a line of the tune an octave under the stones; two pipes to a note a hair apart, so that it beats),
+`slab_ring` (a hanging splinter of basalt; its caller sets the note by `pitch`) and `bone_whistle`.
+They have a table of their own,
+`Synth.PLACES`: they last as long as they need to and begin and end in silence (`test_audio`), while `Synth.ACCENTS` holds the
+short cues of play whose transients and stereo field `test_feedback` checks.
 
 ## The book lane
 

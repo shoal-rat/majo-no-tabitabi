@@ -109,10 +109,21 @@ static func find_ledge(P, p: Vector3, nx: float, nz: float, dist: float, hands_y
 		var stand := t.origin + floor_hit.get_travel()
 		if floor_hit.get_normal().y < cos(WALK) or stand.y > hands_y + 0.45:
 			continue
+		if _behind(P, p, stand, hands_y + 0.5):
+			continue
 		ledge = stand
 		lip = Vector3(p.x - nx * dist, g, p.z - nz * dist)
 		return true
 	return false
+
+
+## The face goes on up between her and that floor. A rock or a slope of stones that runs on inside a hill has a top there
+## too, and she climbed into the hill onto it. (Over a railing the way is free as high as she reaches.)
+static func _behind(P, p: Vector3, stand: Vector3, top: float) -> bool:
+	for y: float in [stand.y + 0.6, top]:
+		if P.ray(Vector3(p.x, y, p.z), Vector3(stand.x, y, stand.z), true).is_empty():
+			return false
+	return true
 
 
 static func start_climb(P, w: Dictionary, how: String) -> bool:
@@ -124,7 +135,6 @@ static func start_climb(P, w: Dictionary, how: String) -> bool:
 	P.vel = Vector3.ZERO
 	P.yaw = atan2(-w.nx, -w.nz)
 	P.set_state("climb")
-	P.air_jumps = 1; P.air_dodge = true; P.fall_max_vy = 0.0
 	P.sfx("land", 0.35, 1.4)
 	G.emit("player:climb", {"on": true, "kind": w.kind, "how": how})
 	return true

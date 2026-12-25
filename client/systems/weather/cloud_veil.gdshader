@@ -1,27 +1,23 @@
-// The cloud deck over the world (web render/post.js depth composite + render/cloud-shafts.js beams): one full-screen
-// pass in the sky's view that
-//  1. marches the deck along each pixel's ray up to the scene depth, so a rider above the clouds sees the City of
-//     Magic's gate, towers and walls sink into a dense bank and come back in the openings (the sky dome only draws
-//     clouds over the sky);
+// The clouds in front of the land, and sunbeams through their gaps: one full-screen pass in the 3D view that
+//  1. lays the clouds' picture (cloud_view.gdshader, the one the dome shows) over whatever stands behind it, so a rider
+//     above them sees towers and walls sink into a bank and peaks come out of it, and one inside goes white;
 //  2. adds the light of sunbeams through the cloud gaps in the humid air under the deck (web BEAM_FRAG): each step
 //     looks up the sun-column survey (cloud_column.gdshader, drawn by systems/weather/weather.gd) at its sun foot;
 //     the air is lit where the column is clear, and glows where its column passes the rim of an opening or is
-//     brighter than the shade around it, so uniformly clear weather adds no veil.
-// The deck's density is cloud_density.gdshaderinc (render/sky.gdshader's); systems/weather/weather.gd copies its uniforms.
+//     brighter than the shade around it, so uniformly clear weather adds no veil;
+//  3. in the rain draws two sheets of falling streaks past the drops round the camera (rain.gdshader), and after it the
+//     rainbow in front of the far land.
+// Under the clouds, with neither beams nor rain, only a summit can lie in one: instead of the screen's quad weather.gd then
+// shows boxes round those, and each draws what stands in it.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://render/depth.gdshaderinc"
 
 #include "res://render/look.gdshaderinc"
-#include "res://systems/weather/cloud_density.gdshaderinc"
+#include "res://systems/weather/cloud_look.gdshaderinc"
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-uniform vec3 cloud_lit = vec3(1.25);
-uniform vec3 cloud_sh = vec3(0.27, 0.42, 0.64);
-uniform vec3 hor_col = vec3(0.25, 0.6, 0.8);
 uniform float sun_vis = 1.0;
-uniform int cloud_steps = 7;
-uniform bool deck = true;                 // march the deck over the geometry (off far below it)
 uniform float shaft_k = 0.0;              // web sky.js shaftK (0 = no beams)
 uniform vec3 shaft_col = vec3(1.0, 0.85, 0.6);
 uniform int beam_steps = 8;
@@ -33,73 +29,42 @@ uniform float sea_level = 0.0;
 uniform sampler2D column_map : filter_linear, repeat_disable;
 uniform sampler2D column_blur : filter_linear, repeat_disable;   // r, g = the broad transmittance blurred (mips 3, 4.8)
 uniform vec4 column_box = vec4(0.0, 0.0, 0.0002, 0.0);          // corner x, z (m), 1 / span, ready
+uniform float shower = 0.0;                                      // how hard it rains here 0..1
+uniform vec2 breeze = vec2(0.0);                                 // the wind that slants it (m/s)
+uniform sampler2D noise4 : filter_linear_mipmap, repeat_enable;
 
-const vec3 MOON_GLOW = vec3(0.74, 0.82, 1.0);   // render/sky.gdshader's (the Moon's silver lining)
+// two sheets of rain, 18 and 50 m off: how much of it stands before a thing st metres away along the ray. Every lane round
+// the eye has drops of its own pace and length, so none fall in rows.
+float rain_sheets(vec3 dir, vec3 cam, float st) {
+	float run = max(length(dir.xz), 0.05), climb = dir.y / run, round_k = atan(dir.z, dir.x) / TAU, a = 0.0;
+	float slant = 0.06 * dot(breeze, vec2(-dir.z, dir.x) / run);   // as rain.gdshader
+	for (int i = 0; i < 2; i++) {
+		float r = i == 0 ? 18.0 : 50.0, y = r * climb, apart = i == 0 ? 4.5 : 7.0;   // m from one drop to the next
+		float lanes = i == 0 ? 1400.0 : 2600.0, lane = lanes * (round_k + y * slant / (TAU * r)), id = floor(lane);
+		vec4 h = fract((id + 331.0 * float(i) + 2000.0) * vec4(0.1031, 0.1030, 0.0973, 0.1099));
+		h += dot(h, h.wzxy + 33.33);
+		h = fract((h.xxyz + h.yzzw) * h.zywx);
+		float fall = (cam.y + y + mv_wind.w * (12.8 + 4.5 * h.x)) / apart + 37.0 * h.y, n = floor(fall), g = fall - n, tail = 0.24 + 0.34 * h.w;
+		float gust = textureLod(noise4, vec2(round_k * 2.0 + 0.3 * float(i), (cam.y + y) / 280.0 + mv_wind.w * 0.056), 0.0).r;
+		float streak = step(fract(h.z * 17.0 + n * 0.7548), 0.35 + 0.55 * smoothstep(0.35, 0.65, gust));
+		streak *= smoothstep(0.0, 0.05, g) * (1.0 - smoothstep(0.25 * tail, tail, g)) * (1.0 - smoothstep(0.10, 0.42, abs(lane - id - 0.5 + (h.w - 0.5) * 0.2)));
+		a += streak * smoothstep(r * 0.9, r * 1.8, st) * (i == 0 ? 0.34 : 0.26);
+	}
+	return a * (1.0 - smoothstep(1.2, 3.5, abs(climb)));
+}
+
+varying flat vec4 summit;   // the box's middle x, z and half its sides (m); 0 = the whole screen
 
 void vertex() {
-	POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0);   // the 1 x 1 quad covers the screen
+	bool box = VERTEX.z != 0.0;
+	summit = box ? vec4(MODEL_MATRIX[3].xz, 0.5 * MODEL_MATRIX[0].x, 0.5 * MODEL_MATRIX[2].z) : vec4(0.0);
+	POSITION = box ? PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)) : vec4(VERTEX.xy * 2.0, 0.0, 1.0);   // the 1 x 1 quad covers the screen
 	// the deck and the beams are the view's own (web post.js / cloud-shafts.js run after the scene): the water's mirror
 	// (systems/water/mirror.gd, the only camera without render layers 18-20) leaves them out, or they would cover its
 	// sky with alpha and lay their haze over the reflected banks
 	if ((CAMERA_VISIBLE_LAYERS & MV_MIRROR_LAYERS) == 0u) {
 		POSITION = vec4(0.0, 0.0, 2.0, 1.0);
 	}
-}
-
-// the deck between lo and hi along the ray (web traceCloud, the opaque composite stopping at the scene)
-vec4 trace(vec3 cam, vec3 dir, float lo, float hi) {
-	// lit from the sun's side, by night from the Moon's (render/sky.gdshader trace_cloud)
-	float mk = mv_moon_k();
-	vec3 sun = normalize(vec3(mv_sun_dir.x, max(0.18, mv_sun_dir.y), mv_sun_dir.z));
-	sun = normalize(mix(sun, normalize(vec3(mv_moon.x, max(0.18, mv_moon.y), mv_moon.z)), mk));
-	float glare = pow(max(dot(dir, sun), 0.0), 9.0) * sun_vis;
-	float mc = max(dot(dir, mv_moon.xyz), 0.0);
-	float silver = mk * (pow(mc, 900.0) * 2.2 + pow(mc, 60.0) * 0.55 + pow(mc, 8.0) * 0.07);
-	float span = hi - lo;
-	float grazing = smoothstep(220.0, 540.0, span);
-	vec2 shells = mv_cloud_shells(cloud_steps, lo);
-	float start = lo;
-	float tr = 1.0;
-	vec3 acc = vec3(0.0);
-	float dark = max(mv_sky.x, mv_sky.w * 0.92);
-	float clear = (1.0 - mv_sky.z) * (1.0 - mv_sky.x);
-	for (int i = 0; i < 64; i++) {
-		if (start >= hi) break;
-		float end = min(hi, shells.x - 88.0);
-		float step_len = max(0.0, end - start);
-		float t = 0.5 * (start + end);
-		start = end;
-		shells.x *= shells.y;
-		vec3 p = cam + dir * t;
-		// Use the mean field for unresolved billows at the far end of the ray.
-		float keep = 1.0 - smoothstep(25.0, 70.0, step_len);
-		float den = mix(keep < 1.0 ? cloud_density_mean(p) : 0.0,
-			keep > 0.0 ? cloud_density(p) : 0.0, keep);
-		if (den < 0.008) continue;
-		float h = clamp((p.y - mv_cloud.y) / CLOUD_DEPTH, 0.0, 1.0);
-		vec3 q = p + sun * mix(17.0, 28.0, grazing);
-		float ext = 1.45 + 0.95 * grazing;
-		float shadow = mix(keep < 1.0 ? exp(-ext * cloud_density_mean(q)) : 1.0,
-			keep > 0.0 ? exp(-ext * cloud_density(q)) : 1.0, keep);
-		float facing = clamp(0.05 + 0.58 * h + 0.46 * shadow, 0.0, 1.0);
-		// the dome's clear-day bellies and crowns (r19), so the deck matches the sky where they meet at the horizon
-		vec3 belly = mix(cloud_sh, CLEAR_BELLY * mv_lum(cloud_sh) / 0.4, clear * (1.0 - mv_sky.y));
-		vec3 crown = cloud_lit * (1.0 + 0.25 * mk) * mix(vec3(1.0), CLEAR_CROWN, clear * (1.0 - mv_sky.y));
-		vec3 pigment = mix(belly, crown, mix(smoothstep(0.12, 0.93, facing), 0.34 * smoothstep(0.21, 0.45, facing) + 0.66 * smoothstep(0.476, 0.71, facing), clear));
-		float lip = shadow * (1.0 - smoothstep(0.12, 0.68, den)) * smoothstep(0.22, 0.66, h);
-		pigment += vec3(1.0, 0.92, 0.75) * lip * (0.31 + glare * 0.75) * clear;
-		float grey = mv_sky.z * (1.0 - 0.72 * smoothstep(0.38, 0.92, h) * shadow);
-		pigment *= mix(vec3(1.0 + 0.07 * mv_sky.y, 1.0, 1.0 - 0.07 * mv_sky.y), vec3(0.49, 0.56, 0.66), grey);
-		pigment += cloud_lit * 0.27 * glare * shadow * (1.0 - den * 0.65) * (1.0 - mv_sky.w);
-		pigment *= mix(vec3(1.0), vec3(0.24, 0.31, 0.42), dark);
-		pigment += MOON_GLOW * silver * (1.0 - smoothstep(0.0, 0.7, den)) * (1.0 - 0.6 * mv_sky.z);
-		pigment = mix(pigment, hor_col, 0.48 * smoothstep(800.0, 3200.0, t));
-		float opacity = 1.0 - exp(-den * step_len * 0.079);
-		acc += tr * opacity * pigment;
-		tr *= 1.0 - opacity;
-		if (tr < 0.015) break;
-	}
-	return vec4(acc, 1.0 - tr);
 }
 
 // web mvSunFoot / mvSunEdge / mvSunColumn: where the sun's ray through a point of air crosses the cloud base, in the
@@ -163,17 +128,15 @@ void fragment() {
 		st = length(to);
 		dir = to / max(st, 0.0001);
 	}
-	float share = open_sky ? 1.0 - smoothstep(-0.02, 0.02, dir.y) : 1.0;
-	vec4 cloud = vec4(0.0);
-	if (deck && share > 0.0) {
-		float dy = abs(dir.y) < 0.0001 ? (dir.y < 0.0 ? -0.0001 : 0.0001) : dir.y;
-		float a = (mv_cloud.y - cam.y) / dy, b = (mv_cloud.y + CLOUD_DEPTH - cam.y) / dy;
-		float lo = max(0.0, min(a, b)), hi = min(min(3200.0, max(a, b)), st);
-		if (hi > lo + 0.05) cloud = mv_cloud_share(trace(cam, dir, lo, hi), share);
-		// open rays under eye level were the dome's before r22 (sky veil_below): its horizon haze over its clouds comes
-		// along, so the two meet at eye level without a seam; over the land the deck stays as it was
-		if (open_sky) cloud.rgb = mix(cloud.rgb, mv_fog_col * 1.04 * cloud.a, mv_horizon_haze(dir.y));
+	if (summit.z > 0.0) {   // a box shows its far sides only, so that each pixel is drawn once
+		vec2 off = abs(cam.xz + dir.xz * st - summit.xy);
+		if (FRONT_FACING || open_sky || off.x > summit.z || off.y > summit.w) discard;
 	}
+	// over the open sky the dome has drawn them already
+	float far;
+	vec4 cloud = cloud_seen(SCREEN_UV, far);
+	cloud.a *= (1.0 - exp(-max(st - far, 0.0) / FOG_M)) * (open_sky ? smoothstep(0.0, -0.01, dir.y) : 1.0);
+	cloud.rgb = cloud.a > 0.0 ? cloud_colour(cloud.rgb, mv_dome(dir)) * cloud.a : vec3(0.0);
 	vec3 beams = vec3(0.0);
 	vec3 air_r = vec3(1.0, 0.0, 0.0), air_u = vec3(0.0, 1.0, 0.0);
 	if (shaft_k > 0.001 && column_box.w > 0.5) {
@@ -242,11 +205,18 @@ void fragment() {
 				energy += windows * fog * step_len * sun_edge(uv);
 			}
 		}
-		float phase = 0.14 + 0.86 * pow(max(dot(dir, mv_sun_dir), 0.0), 2.4);
+		// toward the sun, and against the land only: over open sky a beam is a streak, but for the low sun's fans
+		float phase = (0.03 + 0.97 * pow(max(dot(dir, mv_sun_dir), 0.0), 5.0)) * (open_sky ? 0.5 * mv_sky.y : 1.0);
 		beams = shaft_col * shaft_k * min(0.85, energy * 0.014 * phase) * smoothstep(1.0, 10.0, min(st, 820.0));
 	}
-	float transmittance = 1.0 - cloud.a;
-	vec3 veil = cloud.rgb + beams * transmittance;
+	vec4 arc = rainbow(dir) * smoothstep(200.0, 1100.0, st) * (open_sky ? smoothstep(0.0, -0.01, dir.y) : 1.0);
+	float transmittance = (1.0 - cloud.a) * (1.0 - 0.45 * arc.a);
+	vec3 veil = cloud.rgb + (arc.rgb + beams) * (1.0 - cloud.a);
+	if (shower > 0.0) {
+		float wet = shower * rain_sheets(dir, cam, st);
+		veil = mix(veil, vec3(0.578, 0.687, 0.823) * clamp(mv_lum(mv_hemi_sky) * 0.9 + mv_lum(mv_sun_col) * 0.087, 0.06, 1.0), wet);
+		transmittance *= 1.0 - wet;
+	}
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// GL adds the premultiplied layer to an encoded framebuffer. Adding
 	// an encoded beam directly bleaches distant hills and water. Approximate
@@ -259,5 +229,5 @@ void fragment() {
 	veil = delta * delta;
 #endif
 	ALBEDO = mv_surface_out(veil);
-	ALPHA = cloud.a;
+	ALPHA = 1.0 - transmittance;
 }

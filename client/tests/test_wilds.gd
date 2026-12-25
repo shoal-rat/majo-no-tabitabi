@@ -62,7 +62,7 @@ func _numbers() -> void:
 	t.eq(D.CAIRNS.size(), 5, "5 cairns (web)")
 	t.eq(D.PERCHES.size(), 4, "4 high perches (web)")
 	t.eq(Wl.lms.size(), 45, "45 landmarks over 6 regions")
-	t.eq(Wl.puzzles.list.size(), 17, "17 landmark puzzles built")
+	t.eq([D.PUZZLES.size(), Wl.puzzles.list.size()], [17, 23], "the web's 17 landmark puzzles built, and six chains (data/wilds_extra.json)")
 	var regions := {}
 	for e in Wl.lms:
 		regions[e.region] = true
@@ -79,7 +79,8 @@ func _numbers() -> void:
 			bad.append(s.id)
 	t.eq(bad, [], "every star is placed between the ground and 60 m over it (web resolveAt export)")
 	var it: Dictionary = C.ITEMS
-	t.eq(it.size(), 19, "19 ITEMS (web items.js)")
+	var road: Dictionary = g.data("byways/goods", {}).get("items", {})
+	t.eq(it.size() - road.size(), 19, "19 ITEMS (web items.js) besides the %d of the byways" % road.size())
 	t.eq(int(C.UPGRADES.hp.max), 5, "growth levels max 5 (web UPGRADES)")
 
 
@@ -202,7 +203,7 @@ func _landmarks() -> void:
 	var ch := 0
 	for r in j.regions:
 		ch += int(r.chestsOf)
-	t.eq(ch, 17, "regions share the 17 puzzle chests")
+	t.eq(ch, 23, "regions share the 17 puzzle chests and those of the six chains")
 	# the journal page reads it
 	var WP = load("res://ui/screens/menu/wilds.gd")
 	var ent: Array = WP.entries(ui)
@@ -373,6 +374,11 @@ func _economy() -> void:
 		want += int(r.dust)
 	for p in D.PUZZLES:
 		want += int(p.loot.get("dust", 0))
+	var chains := 0                                          # this client's own: six cords beside the way at 90 each
+	for p in g.data("wilds_extra").PUZZLES:
+		chains += int(p.loot.dust)
+	t.eq(chains, 540, "the six chains pay 540 stardust in all")
+	total -= chains
 	t.eq(total, want, "stardust = the web income table: 48 × 3 + rewards + 45 × 5 + 5 × 10 + 17 chests (%d)" % want)
 	var miss := []
 	for id in want_items:
@@ -389,7 +395,7 @@ func _economy() -> void:
 	for k in ups:
 		free += int(ups[k])
 	t.eq(free, 6, "6 free growth levels (4 star steps + 2 beacon chests): %s" % str(ups))
-	t.eq(Wl.puzzles.counts().open, 17, "17 chests opened")
+	t.eq(Wl.puzzles.counts().open, 23, "23 chests opened")
 	t.ok(total + rings >= 2200 and total + rings <= 2600, "exploration income ≈ 2400 stardust (%d + rings %d)" % [total, rings])
 	print("  economy: stars %d, wilds total %d (+ rings %d at gold) = %d stardust; levels %s" % [stars_dust, total, rings, total + rings, str(ups)])
 

@@ -41,12 +41,13 @@ static func install(T: Dictionary) -> void:
 		"speed": 3.6, "sight": 30, "material": "flesh", "ranged": true, "fly": true, "hover": 1.2,
 		"drops": {"stardust": [6, 9], "heart": 0.4}, "poise": 130, "stagger_t": 1.3, "cfg": rc,
 		"on_spawn": func(e): raider_spawn(e), "think": func(e, dt): raider_think(e, dt),
-		"on_damaged": func(e, _n, info): raider_damaged(e, info), "on_death": func(e, _by): _on_death(e)}
+		"on_damaged": func(e, _n, info): raider_damaged(e, info), "on_crash": func(e): knock_off(e),
+		"on_death": func(e, _by): _on_death(e)}
 	T["thief"] = {"humanoid": true, "asset": "char_villager_b", "tint": "rogue_thief", "hp": 64, "radius": 0.42, "height": 1.6,
 		"speed": 4.4, "sight": 0, "material": "flesh", "fly": false, "hover": 1.2, "drops": {"stardust": [2, 3]}, "poise": 22,
 		"no_knock": false, "rally": false,
 		"on_spawn": func(e): thief_spawn(e), "think": func(e, dt): thief_think(e, dt),
-		"on_damaged": func(e, _n, info): thief_damaged(e, info), "on_death": func(e, _by): _on_death(e)}
+		"on_damaged": func(e, _n, info): thief_damaged(e, info), "on_death": func(e, _by): _thief_down(e)}
 	# the stagger of a mounted rider throws him off the broom too
 	if _stagger_fn.is_valid():
 		G.off("enemy:stagger", _stagger_fn)
@@ -81,7 +82,7 @@ static func thief_spawn(e: Foe) -> void:
 	e.data.merge({"state": "sneak", "sneak_t": 40.0, "loot": 0, "dango": 0, "flee_t": 0.0, "pellet_t": 2.0, "dy": 0.0}, true)
 	mount(e, false)
 	e.persistent = true
-	e.on_zero = func(_info): thief_caught(e)
+	e.on_zero = func(_info): C.kill(e, "caught")
 	e.own(func(): _cleanup(e))
 
 
@@ -300,7 +301,7 @@ static func mount(e: Foe, on: bool) -> void:
 ## A fresh caster context per cast (held by the pattern's timers only, so no Foe ↔ Callable cycle stays behind).
 static func _ctx(e: Foe) -> Dictionary:
 	return {"owner": e, "team": "enemy", "dmg_k": e.atk_mul * (0.75 if e.camp != null else 1.0),
-		"alive": func(): return not e.dead and not e.data.get("down", 0), "hand": func(): return hand(e)}
+		"alive": func(): return not e.dead and int(e.data.get("down", 0)) != 1, "hand": func(): return hand(e)}      # 1: the fall off the broom; on foot (2) he casts
 
 
 static func hand(e: Foe) -> Vector3:
@@ -712,6 +713,8 @@ static func knock_off(e: Foe) -> void:
 		return
 	mount(e, false)
 	D.down = 1
+	if D.has("taken"):
+		CombatNamed.restore(e)
 	e.stun(2.2)
 	opening(e, 3.5)
 	e.vel.y = 2.0
@@ -733,7 +736,9 @@ static func thief_think(e: Foe, dt: float) -> void:
 	if not C.player_alive() or G.mode != "play":
 		e.move = Vector3.ZERO
 		return
-	if C.calm:
+	if C.calm:                       # the story goes on: the purse stays behind, or it would be gone without a word
+		if _purse_back(e) > 0:
+			C.toast(G.t("combat.thief.let_go"), {"dur": 3.5})
 		C.despawn(e)
 		return
 	var d := CombatTypes.dist_p(e)
@@ -845,17 +850,29 @@ static func thief_damaged(e: Foe, info: Dictionary) -> void:
 			"color": Color("#ffe7a4"), "size": 1.0})
 
 
-## Brought down (on_zero): the purse comes back with interest.
-static func thief_caught(e: Foe) -> void:
-	var D := e.data
-	add_item("stardust", int(D.loot) + 15)
-	if D.dango > 0:
-		add_item("dango", int(D.dango) + 1)
-	D.loot = 0
+## However the thief goes down (the last blow, or deep water under the fall): the purse comes back with interest.
+static func _thief_down(e: Foe) -> void:
+	e.no_drop = true
+	add_item("stardust", 15)
+	if _purse_back(e) > 1:
+		add_item("dango", 1)
 	C.toast(G.t("combat.thief.caught"), {"dur": 3.0})
 	C.fx.burst("pickup", e.center(), {"color": Color("#ffd76a"), "scale": 1.4})
 	C.sfx("coin", {"pos": e.pos})
-	C.kill(e, "caught", {"no_drop": true})
+	_on_death(e)
+
+
+## What the thief still carries goes back to her. 0: nothing, 1: stardust, 2: a dango.
+static func _purse_back(e: Foe) -> int:
+	var D := e.data
+	var what := 2 if D.dango > 0 else (1 if D.loot > 0 else 0)
+	if D.loot > 0:
+		add_item("stardust", int(D.loot))
+	if D.dango > 0:
+		add_item("dango", int(D.dango))
+	D.loot = 0
+	D.dango = 0
+	return what
 
 
 # ---- her items (no inventory system in the client yet) -----------------------------------------------------------------

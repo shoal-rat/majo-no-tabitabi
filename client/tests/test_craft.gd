@@ -11,6 +11,7 @@ var W
 var I
 var lake := Vector3.INF      # a point of open water in the flooded trial lake (≥ 3 m deep)
 var shore := Vector3.INF     # dry ground beside it
+var runs := 0                # rewinds before this file
 
 
 func run(t_) -> void:
@@ -25,6 +26,7 @@ func run(t_) -> void:
 	t.ok(C != null, "craft system")
 	if C == null or P == null or W == null:
 		return
+	runs = int(C.rewind.stats.runs)
 	_numbers()
 	var was_flooded: bool = W.flooded
 	await _find_lake()
@@ -109,12 +111,19 @@ func _find_lake() -> void:
 
 
 func _float() -> void:
+	# the natural breeze turns and swells with the time, and drives what floats: this is about the water, in a light air
+	var E = g.sys("elements")
+	for i in (2000 if E else 0):
+		if E.weather.breeze.length() < 1.9:
+			break
+		E.time += 4.0
+		E.weather.update(0.0)
 	var lg: CraftPart = C.spawn("log", lake + Vector3(0, 1.2, 0), {"yaw": 0.4})
 	await _ticks(300)
 	var wl: float = lg.water_level()
 	t.ok(absf(wl) < 0.01, "log water level = sea level (%.2f)" % wl)
 	t.ok(lg.submerged > 0.35 and lg.submerged < 0.75, "a log floats about half under (wood 0.55): %.2f" % lg.submerged)
-	t.ok(lg.linear_velocity.length() < 0.6, "the log settles on the water (%.2f m/s)" % lg.linear_velocity.length())
+	t.ok(lg.linear_velocity.length() < 1.0, "the log settles on the water, up and down with its waves (%.2f m/s)" % lg.linear_velocity.length())
 	var crate: CraftPart = C.spawn("crate", lake + Vector3(3, 1.2, 0))
 	var ball: CraftPart = C.spawn("iron_ball", lake + Vector3(-3, 1.2, 0))
 	await _ticks(240)
@@ -166,7 +175,11 @@ func _raft_gust() -> void:
 		wx.force(null)
 
 
+var _blows: Array = []
+
+
 func _thread() -> void:
+	g.on("physics:impact", func(e): _blows.append(e))
 	var at := shore + Vector3(0, 0, 0)
 	P.teleport(at + Vector3(0, 0.1, 0))
 	await _ticks(20)
@@ -206,6 +219,7 @@ func _thread() -> void:
 	t.ok(float(P.move_mul) == 1.0, "full stride once the part is let go")
 	await _ticks(90)
 	t.ok(lg.global_position.y < W.height_at(lg.global_position.x, lg.global_position.z) + 1.5, "the log falls back to the ground")
+	t.ok(_blows.any(func(e): return e.body == lg and e.speed > 3.0 and e.pos.distance_to(lg.global_position) < 6.0), "its blow on the ground is announced, so that it sounds")
 	if P.actor and P.actor.has("hit"):
 		C.grab(lg)
 		P.play_action("hit")
@@ -297,10 +311,6 @@ func _solid_at(p: Vector3) -> bool:
 	return false
 
 
-func _inst_scale(it: Array) -> float:
-	return (it[0].multimesh as MultiMesh).get_instance_transform(int(it[1])).basis.get_scale().x
-
-
 ## A burn ({x, z, r, s}, s ≥ 0.08) or a crater ([x, z, r, depth], |depth| ≥ 0.3) within r of p: what the rewind scans.
 func _ground_near(list: Array, p: Vector3, r: float) -> bool:
 	for e in list:
@@ -322,7 +332,8 @@ func _trees_and_rewind() -> void:
 	var tr := {}
 	var bd := INF
 	for x in C.trees_near(shore, 80.0):
-		if float(x.height) > 4.0 and x.pos.distance_to(shore) < bd:
+		var free: bool = not C.trees._guarded(x.pos.x, x.pos.z) and not C.trees.ancient(C.trees.find(x.pos, 1.0))
+		if float(x.height) > 4.0 and free and x.pos.distance_to(shore) < bd:   # (not one that stands guard over a camp or a place)
 			bd = x.pos.distance_to(shore)
 			tr = x
 	t.ok(not tr.is_empty(), "a standing tree of the baked world near the lake")
@@ -340,17 +351,14 @@ func _trees_and_rewind() -> void:
 		if W.is_loaded("instances", td.key) and W.is_loaded("colliders", td.key):
 			break
 		await t.physics_frame
-	var parts: Array = C.trees._mmis(td)
-	t.ok(parts.size() >= 1, "its instance is found in the world's MultiMeshes (%d parts)" % parts.size())
+	var own: Dictionary = C.trees.drawn(td)
+	t.ok(not own.is_empty() and own.xf.is_equal_approx(td.xf), "the tree she stands at is the one the world draws")
 	t.ok(_solid_at(tp + Vector3(0, 1.2, 0)), "the trunk has its collider")
 	t.ok(C.fell_tree(tp, Vector3(0, 0, 1)), "the tree is felled")
 	var rec = C.trees.wrecks.get(td.id)
 	t.ok(rec != null, "a wreck record keeps it for the rewind")
 	t.ok(not _solid_at(tp + Vector3(0, 1.2, 0)), "the felled trunk's collider is off")
-	# the headless dummy renderer keeps no MultiMesh data: the instance checks run with a renderer (and the captures)
-	var drawn := DisplayServer.get_name() != "headless"
-	if drawn and not parts.is_empty():
-		t.ok(_inst_scale(parts[0]) < 0.01, "the standing instance is hidden")
+	t.ok(C.trees.drawn(td).xf.basis.y.length() < 0.01, "the standing tree is hidden")
 	# it falls as a Jolt body hinged at the stump (systems/physics notes): tilting under gravity mid-fall
 	var body = rec.get("body")
 	t.ok(body is RigidBody3D, "the trunk falls as a rigid body")
@@ -386,8 +394,7 @@ func _trees_and_rewind() -> void:
 	t.ok(not C.trees.wrecks.has(td.id), "the tree stands again")
 	t.ok(restored.has("flora:rise"), "craft:restored (flora, rise)")
 	t.ok(_solid_at(tp + Vector3(0, 1.2, 0)), "its trunk collider is back")
-	if drawn and not parts.is_empty():
-		t.ok(_inst_scale(parts[0]) > 0.5, "the world's instance is back")
+	t.ok(C.trees.drawn(td).get("xf", Transform3D()).is_equal_approx(own.xf), "the world's tree is back")
 	var gone := true
 	for p in logs:
 		if is_instance_valid(p) and p.alive:
@@ -396,13 +403,13 @@ func _trees_and_rewind() -> void:
 	t.ok(rec.stump == null, "the stump went with it")
 	# a burnt-out tree gets its colours back
 	t.ok(C.char_tree(tp), "fire chars a standing tree")
+	t.ok(C.trees.drawn(td).tint.g < own.tint.g * 0.6, "and it shows")
 	P.mana = P.max_mana
 	t.ok(C.rewind.restore_at(tp + Vector3(0.6, 0, 0)), "the rewind takes the charred tree")
 	await _ticks(int(float(CraftData.REWIND.DUR) * 60.0) + 30)
 	t.ok(restored.has("flora:unchar") and not C.trees.wrecks.has(td.id), "the charred tree is whole again")
-	if drawn and not parts.is_empty():
-		var mm: MultiMesh = parts[0][0].multimesh
-		t.ok(mm.get_instance_color(int(parts[0][1])).is_equal_approx(td.col), "its own colours are back")
+	var hale: Dictionary = C.trees.drawn(td)
+	t.ok(hale.tint.is_equal_approx(own.tint) and hale.land.is_equal_approx(own.land), "its own colours are back")
 	# a scorch and a crater: magic's burns / scars when magic is there, else craft's stand-in
 	var S = C.rewind._src()
 	var D = G.sys("elements").destruction if S != C.stand_in and G.sys("elements") else null
@@ -448,7 +455,7 @@ func _trees_and_rewind() -> void:
 			C.remove_part(p)
 	t.ok(back, "the crate is whole again on the spot")
 	t.ok(not C.rewind.restore_at(stand + Vector3(0, 0, -14.0)), "nothing to rewind on bare ground")
-	t.eq(int(C.rewind.stats.runs), 5, "five rewinds ran")
+	t.eq(int(C.rewind.stats.runs) - runs, 5, "five rewinds ran")
 
 
 ## A craft site (web SITES mend_lake_road): near it the broken lantern post is remembered; the back-light stands it up

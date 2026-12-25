@@ -33,14 +33,14 @@ const COAT_HEX := ["#5a4636", "#3f4a3c", "#2f3a52", "#6b5a43", "#4a3d48", "#7a6a
 const TRIM_HEX := ["#e8dfcc", "#c9a24f", "#9e3b35", "#3d5f8c", "#f0ebe0"]
 const ROBE_HEX := ["#1f2130", "#3b2a55", "#2a3d63", "#5a2534", "#2e4a3e", "#e2dccf"]
 
-## mage-folk.js residents. palette slots: [robe (skirt / coat / robe), hat, hair, trim (sash / ribbon)]
+## mage-folk.js residents. palette slots: [robe (skirt / coat / robe), hat (a townswoman's shawl), hair, trim (sash / ribbon)]
 const RES_LOOKS := {
 	"traveller": [1, "#2f3f73", "#2a385f", "#7a5232", "#d6b35f"],
 	"apprentice": [0, "#23212b", "#23212b", "#4a3326", "#a33a35"],
 	"elder": [2, "#3b2a4f", "#33264a", "#e8e4dc", "#d8b866"],
-	"marketA": [3, "#a8553f", "#a8553f", "#7a5232", "#e8dfcc"],
-	"marketB": [3, "#5b6f8f", "#5b6f8f", "#2b2320", "#c9a24f"],
-	"marketC": [3, "#6f7f5a", "#6f7f5a", "#b88a52", "#f0ebe0"],
+	"marketA": [3, "#a8553f", "#4f6b63", "#7a5232", "#e8dfcc"],
+	"marketB": [3, "#5b6f8f", "#d9c08a", "#2b2320", "#c9a24f"],
+	"marketC": [3, "#6f7f5a", "#8a5a6e", "#b88a52", "#f0ebe0"],
 	"merchant": [4, "#6b5a43", "#6b5a43", "#4a3326", "#9e3b35"],
 	"townsman": [4, "#2f3a52", "#2f3a52", "#55463c", "#e8dfcc"],
 	"carter": [4, "#3f4a3c", "#3f4a3c", "#8c3b2a", "#c9a24f"],
@@ -60,16 +60,26 @@ const RESIDENTS := [
 	[11.0, -9.3, 0.0, 0.0, "marketA", "idle", 1],
 ]
 const CITY := Vector3(-2160, 30, -520)   # web journey-map CITY
+const ROOM := 0.85          # m between two people when one walks past the other
+const ROOM_HER := 1.3       # … and past her
+const ASIDE := 2.1          # m at most off the street's line
+
+
+## Somebody on foot along a line: how far aside of it, where to, when to look again who is in the way.
+class Walker:
+	extends Bodies.Agent
+	var lat := 0.0
+	var lat_t := 0.0
+	var look_t := 0.0
+	var held := 0.0          # s without a way past somebody
 
 
 class Folk:
-	extends Bodies.Agent
+	extends Walker
 	var kind := "adult"
 	var mode := M_BALCONY
 	var t := 0.0
 	var v := 0.0
-	var lat := 0.0
-	var lat_t := 0.0
 	var street := PackedVector2Array()
 	var si := 0
 	var dir := 1
@@ -86,7 +96,7 @@ class Folk:
 
 
 class Resident:
-	extends Bodies.Agent
+	extends Walker
 	var i := 0
 	var role := "idle"
 	var range := 0.0
@@ -112,6 +122,8 @@ var folk: Array = []
 var residents: Array = []
 var _balc: Array = []
 var _reloc := 0.0
+var _stand := PackedVector3Array()    # where people stand about on foot: residents at their posts, browsers, everybody's cast
+var _sides := PackedVector2Array()    # who is in a walker's way: (how far to the side, room to leave)
 var _hair: Array
 var _dress: Array
 var _coat: Array
@@ -133,10 +145,11 @@ func setup(p_st: Flyers, dens: float, tier: float) -> void:
 		if (p as Plan.Perch).kind != "pad":
 			_balc.append(p)
 	var counts := folk_counts(dens)
+	_spawn_residents(resident_count(tier))
+	_see_who_stands()
 	_spawn_balconies(counts.balcony)
 	_spawn_walkers(counts.walk)
 	_spawn_shops(counts.shop)
-	_spawn_residents(resident_count(tier))
 
 
 static func folk_counts(dens: float) -> Dictionary:
@@ -299,7 +312,7 @@ func _street_spot(near := 0.0) -> Array:
 		var f := rng.randf()
 		var x := s[i].x + (s[i + 1].x - s[i].x) * f
 		var z := s[i].y + (s[i + 1].y - s[i].y) * f
-		if plan.blocked(x, z) or Plan.in_keep(st.keep, x, 0.0, z, 3.0) or not plan.in_city(x, z):
+		if plan.blocked(x, z) or Plan.in_keep(st.keep, x, 0.0, z, 3.0) or not plan.in_city(x, z) or _taken(x, z):
 			continue
 		if near > 0.0:
 			var d := Vector2(x - st.fx, z - st.fz).length()
@@ -353,7 +366,7 @@ func _spawn_shops(n: int) -> void:
 			x = sp[3]
 			z = sp[4]
 			face = Flyers.rnd(0.0, TAU)
-		if plan.blocked(x, z) or Plan.in_keep(st.keep, x, 0.0, z, 3.0):
+		if plan.blocked(x, z) or Plan.in_keep(st.keep, x, 0.0, z, 3.0) or _taken(x, z):
 			continue
 		var a := _agent("adult")
 		a.x = x
@@ -383,7 +396,7 @@ func _relocate_walker(cam: Vector3) -> void:
 				var o2 := Flyers.rnd(1.4, 2.4)
 				var x := sh.x + sin(sh.z) * o1
 				var z := sh.y + cos(sh.z) * o2
-				if plan.blocked(x, z) or Plan.in_keep(st.keep, x, 0.0, z, 3.0):
+				if plan.blocked(x, z) or Plan.in_keep(st.keep, x, 0.0, z, 3.0) or _taken(x, z):
 					continue
 				a.x = x
 				a.z = z
@@ -408,6 +421,105 @@ func _relocate_walker(cam: Vector3) -> void:
 		a.s = 0.0
 		a.dir = 1 if rng.randf() < 0.5 else -1
 		return
+
+
+# ---- room for one another -------------------------------------------------------------------------------------------
+func _see_who_stands() -> void:
+	_stand.clear()
+	for r: Resident in residents:
+		if r.role != "stroll":
+			_stand.append(Vector3(r.x, r.y, r.z))
+	for a: Folk in folk:
+		if a.mode == M_SHOP or a.mode == M_STAND:
+			_stand.append(Vector3(a.x, a.y, a.z))
+	var cast = G.sys("cast")
+	var byways = G.sys("byways")
+	var errands = G.sys("errands")
+	for list in [cast.list if cast else null, byways.people.npcs.list if byways and byways.people else null,
+			errands.travellers.list if errands and errands.travellers else null]:
+		if list == null:
+			continue
+		for n in list:
+			if n.actor != null and absf(n.pos.x - CITY.x) < 400.0 and absf(n.pos.z - CITY.z) < 400.0:
+				_stand.append(n.pos)
+
+
+func _taken(x: float, z: float) -> bool:
+	for p in _stand:
+		if absf(p.x - x) < 1.0 and absf(p.z - z) < 1.0:
+			return true
+	for a: Folk in folk:
+		if a.mode != M_BALCONY and absf(a.x - x) < 1.0 and absf(a.z - z) < 1.0:
+			return true
+	return false
+
+
+## a walks at v along (fx, fz); (nx, nz) is the line's side. Whoever stands or comes along within a few steps is given room, on
+## the side that is nearer (the right one when it is all the same, so that two who meet part) and not walled in. -> her
+## pace: v, or 0 while there is no way past.
+func _pass(a: Walker, fx: float, fz: float, nx: float, nz: float, v: float, dt: float) -> float:
+	a.look_t -= dt
+	if a.look_t > 0.0:
+		return v if a.held == 0.0 else 0.0
+	a.look_t = 0.2
+	var far := 1.3 + v * 1.5
+	_sides.clear()
+	for p in _stand:
+		_meet(a, p.x, p.y, p.z, fx, fz, nx, nz, far, ROOM, v)
+	for o: Folk in folk:
+		if o != a and (o.mode == M_WALK or o.mode == M_PAUSE):
+			_meet(a, o.x, o.y, o.z, fx, fz, nx, nz, far, ROOM, v - (o.vx * fx + o.vz * fz) if o.mode == M_WALK else v)
+	for o: Resident in residents:
+		if o != a and o.role == "stroll":
+			_meet(a, o.x, o.y, o.z, fx, fz, nx, nz, far, ROOM, v)
+	if not st.hbroom:
+		_meet(a, st.hx, st.hy, st.hz, fx, fz, nx, nz, far, ROOM_HER, v)
+	if _sides.is_empty():
+		a.held = 0.0
+		a.lat_t = clampf(a.lat_t, -1.3, 1.3)
+		return v
+	if _clear(a, a.lat_t, fx, fz, nx, nz):
+		a.held = 0.0
+		return v
+	var best := INF
+	var right := 1.0 if fz * nx - fx * nz < 0.0 else -1.0
+	for i in _sides.size():
+		for hand: float in [-1.0, 1.0]:
+			var to := _sides[i].x + hand * (_sides[i].y + 0.05)
+			var cost := absf(to - a.lat) - (0.1 if hand == right else 0.0)
+			if cost < best and _clear(a, to, fx, fz, nx, nz):
+				best = cost
+				a.lat_t = to
+	if best < INF:
+		a.held = 0.0
+		return v
+	a.held += 0.2
+	return 0.0
+
+
+## Is (x, y, z) in a's way? closing: how fast the two come nearer; whoever walks ahead no slower is let be.
+func _meet(a: Walker, x: float, y: float, z: float, fx: float, fz: float, nx: float, nz: float, far: float, room: float, closing: float) -> void:
+	var rx := x - a.x
+	var rz := z - a.z
+	if absf(rx) > far or absf(rz) > far or absf(y - a.y) > 1.6:
+		return
+	var ahead := rx * fx + rz * fz
+	if ahead < -0.25 or ahead > far or (closing < 0.1 and ahead > 0.5):
+		return
+	var side := rx * nx + rz * nz
+	if absf(side) < 2.0 * ROOM + ASIDE:
+		_sides.append(Vector2(a.lat + side, room))
+
+
+## Nobody of _sides within reach of the line at lat, and no wall.
+func _clear(a: Walker, lat: float, fx: float, fz: float, nx: float, nz: float) -> bool:
+	if absf(lat) > ASIDE:
+		return false
+	for s in _sides:
+		if absf(s.x - lat) < s.y:
+			return false
+	var to := lat - a.lat
+	return not plan.blocked(a.x + nx * to + fx * 0.6, a.z + nz * to + fz * 0.6)
 
 
 # ---- per frame ----------------------------------------------------------------------------------------------------
@@ -462,18 +574,17 @@ func _step_walker(a: Folk, dt: float) -> void:
 	var uz := (p1.y - p0.y) / L
 	var nx := -uz
 	var nz := ux
-	# the heroine: sidestep (and slow) when she is ahead within a few metres, stop if she is right there
-	var v := a.v
 	var ffx := ux * a.dir
 	var ffz := uz * a.dir
-	var rx := st.hx - a.x
-	var rz := st.hz - a.z
-	var ahead := rx * ffx + rz * ffz
-	var side := rx * nx + rz * nz
+	var v := _pass(a, ffx, ffz, nx, nz, a.v, dt)
+	# the heroine: slow when she is ahead within a few metres, stop if she is right there
 	if not st.hbroom or st.hy - a.y < 3.0:
-		if dh < 3.2 and ahead > -0.5:
-			a.lat_t = clampf(a.lat - (signf(side) if side != 0.0 else 1.0) * 1.6, -1.6, 1.6)
-			v *= 0.0 if dh < 1.4 else 0.5
+		if dh < 3.2 and (st.hx - a.x) * ffx + (st.hz - a.z) * ffz > -0.5:
+			v *= 0.0 if dh < 0.8 else 0.5
+	if a.held > 2.5:                     # no way past: back again
+		a.held = 0.0
+		a.dir *= -1
+		return
 	a.lat += (a.lat_t - a.lat) * minf(1.0, dt * 1.5)
 	a.ui += v * dt * a.dir / L
 	if a.ui > 1.0 or a.ui < 0.0:
@@ -575,6 +686,7 @@ func update(dt: float, cam: Vector3) -> void:
 	_reloc -= dt
 	if _reloc <= 0.0:
 		_reloc = 0.5
+		_see_who_stands()
 		_relocate(cam)
 		_relocate_walker(cam)
 	for f in folk:
@@ -651,22 +763,26 @@ func _update_residents(dt: float, cam: Vector3) -> void:
 		var a: Resident = r
 		if a.role == "stroll":
 			if a.mode == "walk":
-				a.u += a.dir * a.speed * dt / maxf(0.5, a.range)
+				a.u += a.dir * _pass(a, a.hx * a.dir, a.hz * a.dir, -a.hz, a.hx, a.speed, dt) * dt / maxf(0.5, a.range)
 				if a.u > 1.0 or a.u < -1.0:
 					a.u = clampf(a.u, -1.0, 1.0)
 					a.mode = "pause"
 					a.t = 2.5 + fmod(a.i * 1.3 + a.clip_t, 3.5)
 					a.set_clip(Bodies.LOOKUP if a.i % 3 == 1 else Bodies.IDLE)
 				else:
-					a.set_clip(Bodies.CARRY if a.flags & 2 else Bodies.WALK)
+					a.set_clip(Bodies.IDLE if a.held > 0.0 else (Bodies.CARRY if a.flags & 2 else Bodies.WALK))
 				a.yaw_t = a.heading + (PI if a.dir < 0.0 else 0.0)
+				a.lat += (a.lat_t - a.lat) * minf(1.0, dt * 1.5)
+				if a.held > 2.5:
+					a.held = 0.0
+					a.dir = -a.dir
 			else:
 				a.t -= dt
 				if a.t <= 0.0:
 					a.dir = -a.dir
 					a.mode = "walk"
-			a.x = a.cx + a.hx * a.u * a.range
-			a.z = a.cz + a.hz * a.u * a.range
+			a.x = a.cx + a.hx * a.u * a.range - a.hz * a.lat
+			a.z = a.cz + a.hz * a.u * a.range + a.hx * a.lat
 			a.y += (_gy(a.x, a.z) - a.y) * minf(1.0, dt * 8.0)
 		else:
 			# standing: small weight shifts of the heading

@@ -20,8 +20,15 @@ global uniform vec3 mv_fog_col;      // the camera's air colour (fog / haze)
 global uniform vec4 mv_fog;          // xyz direction to the key (sun / Moon), w the air's density (1/m): systems/sky env fog
 global uniform float mv_fog_clip;    // the water mirror's clip fog height (m): systems/water/mirror.gd level - CLIP_FOG_DEPTH
 global uniform vec4 mv_paint;        // r19 clear painted air: x strength 0..1, yzw the sky's horizon colour (linear): systems/sky
+global uniform vec3 mv_zen;          // the dome's colour overhead and at the skyline (linear), what the far air fades to
+global uniform vec3 mv_hor;
+global uniform vec4 mv_eve_sun;      // the low sun's dome (systems/sky/day_keys.gd), square roots, which blend as the eye does: the skyline
+global uniform vec3 mv_eve_away;     //   where it goes down (w how far this dome has taken over) and away from there,
+global uniform vec3 mv_eve_high_sun; //   the glow round the sun's place,
+global uniform vec3 mv_eve_high_away; //  the belt a hand's breadth over the other skyline
 global uniform vec4 mv_cloud;        // x cover threshold, y cloud base (m), z shadow strength, w cloud shadows on (0/1)
-global uniform vec4 mv_cloud_flow;   // lower deck xz offset, upper deck xz offset (m)
+global uniform float mv_cloud_depth; // m from the clouds' flat base to their highest crowns: 700 on a clear day, 150 on a grey one
+global uniform vec4 mv_cloud_flow;   // xy how far the wind has carried the clouds (m), z which of the clouds' two pictures is the newest (cloud_view.gd)
 global uniform vec4 mv_cloud_pocket; // the City of Magic's dry pocket: centre xz, moisture loss, width scale (web)
 global uniform vec4 mv_map_dry_a;    // round 20 (systems/world/landforms.gd): no fair-weather cumulus over the Frostwatch's snow
 global uniform vec4 mv_map_dry_b;    //   and the Pillar Bay's cool water: centre xz, radius (m), moisture loss
@@ -32,7 +39,7 @@ global uniform vec4 mv_map_dry_b;    //   and the Pillar Bay's cool water: centr
 global uniform sampler2D mv_cloud_sun_map : filter_linear, repeat_disable;
 global uniform vec4 mv_cloud_sun_box;
 #endif
-global uniform vec4 mv_weather;      // x rain rings on water (at the camera, 0..1), y wet ground 0..1 (systems/weather)
+global uniform vec4 mv_weather;      // x rain rings on water (at the camera, 0..1), y wet ground 0..1, z how deep in a wood the eye stands 0..1 (systems/weather)
 global uniform vec4 mv_wind;         // x,y wind direction (world xz, unit), z strength (0..2), w gust phase (s)
 global uniform vec4 mv_look;         // x outline px at 900 lines, y outline fade depth (m), z viewport height, w time
 global uniform vec4 mv_moon;         // xyz direction to the Moon (its night path; by the sun in the eclipse), w the eclipse's cover of the sun disc 0..1
@@ -48,19 +55,24 @@ global uniform sampler2D mv_season_map;  // r zone weight (ragged soft edge), g 
 global uniform vec4 mv_near;
 
 // True where a fragment this close to the follow camera is cut: an ordered dither (interleaved gradient noise on the
-// pixel), so it costs no blending and no extra pass. Gone under 35 % of the reach, thinning out up to the reach. Things
-// with no collider (tree crowns, foliage cards, small props, a passer-by) never fill the lens. Call from fragment()
-// with VERTEX (view space): `if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;`
-bool mv_near_cut(vec3 view_pos, vec2 frag, float reach) {
+// pixel), so it costs no blending and no extra pass. Gone under a share of the reach, thinning out up to the reach. Things
+// with no collider (tree crowns, foliage cards, small props, a passer-by) never fill the lens.
+bool mv_near_band(vec3 view_pos, vec2 frag, float reach_, float gone) {
 	if (mv_near.x < 0.5) return false;
 	float d = length(view_pos);
-	if (d >= reach) return false;
+	if (d >= reach_) return false;
 	float ign = fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715))));
-	return smoothstep(reach * 0.35, reach, d) <= ign;
+	return smoothstep(reach_ * gone, reach_, d) <= ign;
+}
+
+// Plants and things: a short band, for a post before the lens is better gone than a net of dots across the picture. Call from
+// fragment() with VERTEX (view space): `if (mv_near_cut(VERTEX, FRAGCOORD.xy, mv_near.y)) discard;` (people: sightline.gdshaderinc)
+bool mv_near_cut(vec3 view_pos, vec2 frag, float reach_) {
+	return mv_near_band(view_pos, frag, reach_, 0.68);
 }
 
 #define MV_FILL_LIT 0.045
-#define MV_FILL_SHADE 0.155
+#define MV_FILL_SHADE 0.11
 
 float mv_lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
@@ -70,107 +82,50 @@ float mv_moon_k() { return mv_sky.x * smoothstep(-0.02, 0.10, mv_moon.y) * (1.0 
 // four tileable gradient-noise octaves in one fetch (render/tex/noise4.png, the web's noise.js)
 float mv_fbm4(sampler2D n, vec2 uv) { return dot(texture(n, uv), vec4(0.5, 0.25, 0.125, 0.0625)) * 1.0666667; }
 
-// The cloud deck's coarse moisture over a world point (web cloud-field.js mvCloudMacroFiltered, with the dry pocket
-// over the City of Magic): the same field the sky's clouds are built on, so the shadows drift under the clouds.
-// Round 20's dry holes: no thermals rise off snow or cool water, so the fair-weather deck opens over them (a wet front,
-// which closes the city's pocket, closes them too)
-float mv_map_dry_cut(vec4 d, vec2 xz, float large, float small) {
-	if (d.w <= 0.001) return 0.0;
-	float e = length(xz - d.xy) / d.z + (small - 0.5) * 0.6 + (large - 0.5) * 0.4;
-	return d.w * (1.0 - smoothstep(0.55, 1.15, e));
-}
-float mv_cloud_pocket_cut(vec2 xz, float large, float small) {
-	float wet_close = clamp(mv_cloud_pocket.z * 4.5, 0.0, 1.0);
-	float map_cut = wet_close * (mv_map_dry_cut(mv_map_dry_a, xz, large, small) + mv_map_dry_cut(mv_map_dry_b, xz, large, small));
-	vec2 plateau = (xz - mv_cloud_pocket.xy) * vec2(1.0 / 146.0, 1.0 / 111.0) * mv_cloud_pocket.w;
-	if (mv_cloud_pocket.z <= 0.001 || abs(plateau.x) >= 1.6 || abs(plateau.y) >= 1.6) return map_cut;
-	float edge = length(plateau) + (small - 0.5) * 0.85 + (large - 0.5) * 0.55;
-	return map_cut + mv_cloud_pocket.z * (1.0 - smoothstep(0.20, 1.26, edge));
-}
-float mv_cloud_macro(sampler2D n, vec2 xz) {
-	float large = mv_fbm4(n, (xz + mv_cloud_flow.xy) / 1800.0);
-	float small = mv_fbm4(n, (xz + mv_cloud_flow.zw) * (3.7 / 1800.0) + 0.13);
-	return 0.72 * large + 0.38 * small - mv_cloud_pocket_cut(xz, large, small);
-}
-// the same at an explicit mip (loops, broad surroundings)
-float mv_cloud_macro_lod(sampler2D n, vec2 xz, float lod) {
-	const vec4 W = vec4(0.5, 0.25, 0.125, 0.0625) * 1.0666667;
-	float large = dot(textureLod(n, (xz + mv_cloud_flow.xy) / 1800.0, lod), W);
-	float small = dot(textureLod(n, (xz + mv_cloud_flow.zw) * (3.7 / 1800.0) + 0.13, lod), W);
-	return 0.72 * large + 0.38 * small - mv_cloud_pocket_cut(xz, large, small);
+// The dome's colour along a direction (unit, world). By day it deepens from the light skyline to the azure overhead; as the
+// sun sinks the skyline burns gold on its side and the glow climbs through coral, while the far side stays violet.
+vec3 mv_dome(vec3 d) {
+	float e = clamp(d.y, 0.0, 1.0), clr = (1.0 - mv_sky.z) * (1.0 - mv_eve_sun.w);
+	vec3 c = mix(mv_zen, mv_hor, pow(1.0 - e, mix(3.2, 4.2, clr)));
+	c *= mix(vec3(1.0), vec3(0.43, 0.88, 1.14), clr * smoothstep(0.025, 0.38, e));   // a cyan strip at the skyline, deeper blue above
+	if (mv_eve_sun.w > 0.001) {
+		// the evening spreads from where the sun goes down: gold, coral round it, violet along the rest of the skyline
+		// under a rosy belt, azure overhead
+		float away = 0.5 - 0.5 * dot(d.xz, mv_sun_dir.xz) / max(length(d.xz) * length(mv_sun_dir.xz), 1e-4);
+		float q = 2.15 * e + 0.9 * away;
+		q *= q;
+		vec3 g = mix(sqrt(mv_zen), mix(mv_eve_away, mv_eve_high_away, smoothstep(0.0, 0.14, e)), exp(-pow(e * 2.5, 1.6)));
+		g = mix(mix(g, mv_eve_high_sun, exp(-2.44 * q)), mv_eve_sun.rgb, exp(-9.8 * q));
+		c = mix(c, g * g, mv_eve_sun.w);
+	}
+	return c;
 }
 
-// The two weather maps can travel independently for hours. Interpolating
-// their full displacement across a 66 m cloud stretches a single billow by
-// kilometres on an old save. Keep the base translation and smoothly limit
-// the differential drift to one deck thickness, with no phase reset.
-vec2 mv_cloud_advect(vec2 xz, float h) {
-	vec2 delta = mv_cloud_flow.zw - mv_cloud_flow.xy;
-	float gain = inversesqrt(1.0 + dot(delta, delta) / (66.0 * 66.0));
-	return (xz + mv_cloud_flow.xy) + delta * (gain * h * (0.5 + 0.5 * h));
-}
-
-// Radial intervals for the sky and its foreground composite. Each pixel
-// clips the same set of spherical shells to the deck and visible depth.
-// A change in the exit point only changes the final segment. Moving every
-// sample with the exit point draws stripes on almost horizontal rays.
-vec2 mv_cloud_shells(int steps, float lo) {
-	float count = clamp(float(steps) * 6.5, 24.0, 64.0);
-	float k = log2(1.0 + 3200.0 / 88.0) / count;
-	float first = floor(log2(1.0 + lo / 88.0) / k);
-	return vec2(88.0 * exp2((first + 1.0) * k), exp2(k));
-}
-
-// Share optical depth across the half-resolution sky / full-resolution
-// foreground boundary. The two transmissions multiply to the original.
-vec4 mv_cloud_share(vec4 c, float weight) {
-	if (weight >= 1.0 || c.a < 1e-5) return c;
-	float opacity = 1.0 - pow(max(1.0 - c.a, 1e-5), weight);
-	return c * (opacity / c.a);
-}
-
-// The sky dome's horizon haze at a view elevation (sin): the far air thickens into the land's fog colour, a thinner band
-// on a clear day (r18). render/sky.gdshader lays it over its clouds; the deck over the world (cloud_veil) over its own.
-float mv_horizon_haze(float el) {
-	return exp(-max(el, 0.0) * 16.0) * (0.45 - 0.2 * (1.0 - mv_sky.z) * (1.0 - mv_sky.x)) * smoothstep(-0.05, 0.01, el);
-}
-
-// Direct-sun transmission through the cloud deck at a world point (1 = clear). By day the sun-column survey under the
-// deck (systems/weather cloud_column.gdshader, web cloud-shafts.js mvCloudSunAt): the same 3D billows the sky draws
-// and the beams read, so a cloud's shadow on the land lines up with its gap and its beam. Without the survey (no
-// weather system, sun under 1.4 deg) and by night along the Moon while it is out (the moonlight's only shadow: it draws
-// no shadow map, systems/sky), the coarse moisture field.
+// Direct light through the clouds at a world point (1 = clear), from the survey of their shadows under the deck
+// (systems/weather/cloud_column.gdshader): by day along the sun, by night along the Moon. It is drawn from the clouds the
+// sky shows, so a shadow lies where its cloud stands. mv_cloud_sun_box.w is 0 while neither light is up.
 float mv_cloud_shadow(sampler2D n, vec3 wp) {
-	if (mv_cloud.w < 0.5) return 1.0;
-	vec3 L = mv_sun_dir;
 #ifndef MV_NO_CLOUD_SUN
-	if (mv_cloud_sun_box.w > 0.5 && L.y >= 0.025) {
-		float top = mv_cloud.y + 66.0;
-		if (wp.y >= top) return 1.0;
-		vec2 uv = (wp.xz + L.xz * ((mv_cloud.y - wp.y) / max(0.055, L.y)) - mv_cloud_sun_box.xy) * mv_cloud_sun_box.z;
-		vec2 e = min(uv, 1.0 - uv);
-		float k = smoothstep(0.0, 0.05, min(e.x, e.y)) * (1.0 - smoothstep(mv_cloud.y, top, wp.y));
-		if (k <= 0.0) return 1.0;
-		// the camera's neighbourhood (the centre quarter) at four times the resolution (g), the rest broad (r)
-		vec2 nuv = (uv - 0.5) * 4.0 + 0.5;
-		vec2 b = min(nuv, 1.0 - nuv);
-		float near_k = smoothstep(0.015, 0.12, min(b.x, b.y));
-		float col = near_k >= 0.999 ? textureLod(mv_cloud_sun_map, nuv, 0.0).g
-			: mix(textureLod(mv_cloud_sun_map, uv, 0.0).r, near_k > 0.001 ? textureLod(mv_cloud_sun_map, nuv, 0.0).g : 0.0, near_k);
-		// a firmer edge than the raw optical depth: drifting shadows read as shapes on the land, not a dimmer day
-		return 1.0 - mv_cloud.z * k * (1.0 - smoothstep(0.12, 0.82, col));
-	}
+	if (mv_cloud.w < 0.5 || mv_cloud_sun_box.w < 0.5) return 1.0;
+	float top = mv_cloud.y + mv_cloud_depth;
+	if (wp.y >= top) return 1.0;
+	vec3 L = mv_sun_dir.y >= 0.025 ? mv_sun_dir : mv_moon.xyz;
+	vec2 uv = (wp.xz + L.xz * ((mv_cloud.y - wp.y) / max(0.055, L.y)) - mv_cloud_sun_box.xy) * mv_cloud_sun_box.z;
+	vec2 e = min(uv, 1.0 - uv);
+	float k = smoothstep(0.0, 0.05, min(e.x, e.y)) * (1.0 - smoothstep(mv_cloud.y, top, wp.y));
+	k *= smoothstep(0.05, 0.20, L.y);   // a setting sun shines in under the clouds
+	if (k <= 0.0) return 1.0;
+	// the camera's neighbourhood (the centre quarter) at four times the resolution (g), the rest broad (r)
+	vec2 nuv = (uv - 0.5) * 4.0 + 0.5;
+	vec2 b = min(nuv, 1.0 - nuv);
+	float near_k = smoothstep(0.015, 0.12, min(b.x, b.y));
+	float col = near_k >= 0.999 ? textureLod(mv_cloud_sun_map, nuv, 0.0).g
+		: mix(textureLod(mv_cloud_sun_map, uv, 0.0).r, near_k > 0.001 ? textureLod(mv_cloud_sun_map, nuv, 0.0).g : 0.0, near_k);
+	// a firm edge: drifting shadows read as shapes on the land, not as a dimmer day
+	return 1.0 - mv_cloud.z * k * (1.0 - smoothstep(0.25, 0.65, col));
+#else
+	return 1.0;
 #endif
-	if (L.y < 0.02) {
-		if (mv_moon_k() < 0.001) return 1.0;
-		L = mv_moon.xyz;
-	}
-	float h = mv_cloud.y + 26.0 - wp.y;
-	vec2 at = wp.xz + L.xz / max(L.y, 0.15) * max(h, 0.0);
-	float m = mv_cloud_macro(n, at);
-	// web: shadow strength 0.6, soft edge cover -0.12 .. +0.24 around the threshold
-	float d = smoothstep(-0.12, 0.24, m - mv_cloud.x);
-	return 1.0 - mv_cloud.z * d;
 }
 
 // Ambient irradiance of the web hook: sky / ground hemisphere + scattered sunlight in the shade + coloured shadow +
@@ -178,52 +133,21 @@ float mv_cloud_shadow(sampler2D n, vec3 wp) {
 // The scattered sunlight and the bounce are the web's mvSunLocal: the sun palette colour (0xfff5eb, linear) x the
 // land's daylight, not x the sun's intensity, and they stay by night (web 2.1's land is always the sunlit Veil column).
 const vec3 MV_SUN_TINT = vec3(1.0, 0.9131, 0.8308);
-vec3 mv_ambient(vec3 nw, float lit, float tint_k) {
+vec3 mv_ambient(vec3 nw, float lit_, float tint_k_) {
 	float w = 0.5 * nw.y + 0.5;
 	vec3 amb = mix(mv_hemi_gnd, mv_hemi_sky, w);
-	amb += MV_SUN_TINT * (MV_FILL_LIT + MV_FILL_SHADE * (1.0 - lit)) * mv_light.x;
-	amb *= mix(vec3(1.0), mv_shadow_tint, (1.0 - lit * mv_light.y) * tint_k);
+	amb += MV_SUN_TINT * (MV_FILL_LIT + MV_FILL_SHADE * (1.0 - lit_)) * mv_light.x;
+	amb *= mix(vec3(1.0), mv_shadow_tint, (1.0 - lit_ * mv_light.y) * tint_k_);
 	float down = clamp(0.55 - 0.5 * nw.y, 0.0, 1.0);
 	amb += MV_SUN_TINT * mv_bounce * down * down * (0.18 + 0.55 * mv_light.w) * mv_light.x;
 	return amb;
 }
 
-// The sunlit meadow's ground colour at a world point (web terrain/shader.js MEADOW + trGroundTint's sun row, grass.js
-// gSun): five greens in patches of 1300 / 270 / 57 / 23 m over the bake's terrain noise (the web's gNoise), the tone
-// drift of 9 m, then broad swells of lush cool and sun-dried warm green, deeper cool green in hollows, warm knolls.
-// n0..n4 = ground noise at xz / 1300 .r, / 270 + 0.31 .g, / 57 + 0.77 .b, / 9.1 .r, / 23 + 0.45 .g; curv = mean ground
-// height 8 m round the point minus its own (m). The terrain and the blades both use it.
-// Sunlit slopes share a yellow-green base with their blades. Hue moves
-// towards jade in hollows, rather than adding a blue-grey film at the roots.
-const vec3 MV_MEADOW_SUN = vec3(0.292, 0.573, 0.076);
-const vec3 MV_MEADOW_DARK = vec3(0.174, 0.403, 0.089);
-const vec3 MV_MEADOW_LIGHT = vec3(0.49, 0.676, 0.121);
-const vec3 MV_MEADOW_DEEP = vec3(0.108, 0.355, 0.139);
-const vec3 MV_MEADOW_TEAL = vec3(0.117, 0.400, 0.166);
-const vec3 MV_MEADOW_DRY = vec3(0.578, 0.548, 0.148);
-vec3 mv_meadow(float n0, float n1, float n2, float n3, float n4, float curv) {
-	vec3 c = mix(MV_MEADOW_DARK, MV_MEADOW_SUN, smoothstep(0.36, 0.64, n1));
-	c = mix(c, MV_MEADOW_LIGHT, smoothstep(0.58, 0.8, n2) * 0.55);
-	c = mix(c, MV_MEADOW_DEEP, smoothstep(0.55, 0.78, n0) * 0.45);
-	c = mix(c, MV_MEADOW_TEAL, smoothstep(0.55, 0.72, n4) * 0.35);
-	c = mix(c, MV_MEADOW_LIGHT, smoothstep(0.62, 0.75, n4 * 0.5 + n2 * 0.5) * 0.25);
-	c *= 0.9 + 0.12 * n3 + 0.08 * n4;
-	float hollow = smoothstep(0.12, 0.8, curv + (n2 - 0.5) * 0.4);
-	float knoll = smoothstep(0.15, 0.8, -curv + (n2 - 0.5) * 0.4);
-	float dry = smoothstep(0.56, 0.72, n1 * 0.55 + n0 * 0.45 + knoll * 0.22);
-	float lush = smoothstep(0.3, 0.72, n2 * 0.6 + n1 * 0.4);
-	c *= mix(vec3(1.06, 1.04, 0.92), vec3(0.83, 1.01, 1.04), lush);
-	c = mix(c, c * vec3(0.61, 0.84, 1.12), hollow * 0.84);
-	c = mix(c, c * vec3(1.28, 1.13, 0.76), knoll * 0.69);
-	vec3 meadow = mix(c, MV_MEADOW_DRY * (0.88 + 0.24 * n3), dry * 0.36);
-	return meadow * mix(vec3(0.994, 0.987, 0.92), vec3(0.84, 0.926, 1.16), mv_sky.z);
-}
-
 // Same coarse pigment beneath distant blades and close fern clumps. The
 // underlying soil shows through separately at breaks in the forest floor.
 vec3 mv_woodland(vec3 c, float wood) {
-	vec3 moss = c * vec3(0.68, 0.81, 0.95) + vec3(0.016, 0.021, 0.027);
-	return mix(c, moss, wood);
+	vec3 moss_ = c * vec3(0.68, 0.81, 0.95) + vec3(0.016, 0.021, 0.027);
+	return mix(c, moss_, wood);
 }
 
 // The baked flora's albedo (web src/world/flora/material.js FRAG_MAP). col = the part's colour (vertex colour x its
@@ -233,40 +157,19 @@ vec3 mv_woodland(vec3 c, float wood) {
 // (web canopyBrush.js canopyPigment: cool, lighter shade -> warm lit leaves). mode 2: a map whose luma lights the part
 // (the birch bark). mode 0: a colour map (source_color) times the colour.
 vec3 mv_canopy_pigment(float p) {
-	float warm = smoothstep(0.37, 0.86, p);
+	float warm_ = smoothstep(0.37, 0.86, p);
 	// A single mass of cool shade stepping up to a warm outer tier on both the
 	// solid crown and the far cards, with a narrow third plane for sunlit leaf tips.
 	float plane = smoothstep(0.34, 0.55, p);
 	float top = smoothstep(0.68, 0.84, p);
-	return mix(vec3(0.78, 0.995, 1.49), vec3(1.235, 1.095, 0.842), warm)
+	return mix(vec3(0.78, 0.995, 1.49), vec3(1.235, 1.095, 0.842), warm_)
 		* (0.59 + 0.16 * plane + 0.365 * p * p + 0.215 * top);
 }
-vec3 mv_flora_albedo(int mode, vec4 tx, vec3 col, vec3 col2, bool painted) {
-	if (mode == 1) return mix(col2, col, tx.g) * (painted ? mv_canopy_pigment(tx.r) : vec3(0.25 + tx.r));
-	if (mode == 2) return col * dot(tx.rgb, vec3(0.3, 0.59, 0.11)) * 2.4;
+vec3 mv_flora_albedo(int mode_, vec4 tx, vec3 col, vec3 col2_, bool painted_) {
+	if (mode_ == 1) return mix(col2_, col, tx.g) * (painted_ ? mv_canopy_pigment(tx.r) : vec3(0.25 + tx.r));
+	if (mode_ == 2) return col * dot(tx.rgb, vec3(0.3, 0.59, 0.11)) * 2.4;
 	return col * tx.rgb;
 }
-// web flora/meadowPattern.js: the meadow's flower ribbons and the petal colour by region (the terrain's flecks
-// in the lawn, the grass rings' flower sprays)
-float meadow_ribbon(vec2 p, float broad, float detail) {
-	float band = sin(dot(p, vec2(0.78, 0.62)) * 0.175 + 2.5 * sin(dot(p, vec2(-0.61, 0.79)) * 0.069) + 2.6 * broad);
-	return smoothstep(-0.55, 0.64, band + (broad - 0.5) * 1.4 + (detail - 0.5) * 0.8);
-}
-vec3 meadow_petal(float pc, float forest, float wet, vec2 p) {
-	vec3 open = mix(vec3(0.055, 0.28, 0.85), vec3(0.93, 0.96, 0.99), smoothstep(0.16, 0.67, pc));
-	vec3 base = mix(open, mix(vec3(0.18, 0.21, 0.76), vec3(0.48, 0.68, 0.98), pc), max(0.72 * forest, wet));
-	float patchy = 0.5 + 0.5 * sin(p.x * 0.0061 + 1.7 * sin(p.y * 0.0047)) * sin(p.y * 0.0053 - 0.8 + 1.3 * sin(p.x * 0.0029));
-	vec3 yellow = mix(vec3(0.93, 0.72, 0.10), vec3(0.95, 0.93, 0.84), smoothstep(0.3, 0.75, pc));
-	vec3 red = mix(vec3(0.83, 0.16, 0.08), vec3(0.95, 0.93, 0.86), smoothstep(0.45, 0.85, pc));
-	vec3 violet = mix(vec3(0.42, 0.26, 0.78), vec3(0.86, 0.52, 0.70), smoothstep(0.35, 0.7, pc));
-	float east = smoothstep(700.0, 1300.0, p.x), mid = smoothstep(-450.0, 100.0, p.x) * (1.0 - east);
-	float west = 1.0 - smoothstep(-1300.0, -800.0, p.x);
-	vec3 c = mix(base, yellow, east * smoothstep(0.25, 0.65, patchy));
-	c = mix(c, red, mid * smoothstep(0.45, 0.8, patchy) * 0.85);
-	c = mix(c, violet, west * smoothstep(0.3, 0.7, patchy));
-	return mix(c, base, max(0.72 * forest, wet));
-}
-
 // How much of the screen-space ambient occlusion a world surface takes (web post.js: the GTAO darkens the whole lit
 // colour, built things all of it, foliage, the saturated green leaf / grass and pink blossom colours, a third; none past
 // 60-160 m). Write it to AO_LIGHT_AFFECT: the sky sets the environment's own SSAO light affect to 0 and its channel
@@ -274,9 +177,9 @@ vec3 meadow_petal(float pc, float forest, float wet, vec2 p) {
 float mv_ao_affect(vec3 c, float dist) {
 	float cmx = max(c.r, max(c.g, c.b)), cmn = min(c.r, min(c.g, c.b));
 	float csat = (cmx - cmn) / max(cmx, 1e-4);
-	float leaf = step(c.r, c.g) * step(c.b, c.g) * smoothstep(0.2, 0.45, csat);
+	float leaf_ = step(c.r, c.g) * step(c.b, c.g) * smoothstep(0.2, 0.45, csat);
 	float bloss = step(c.g, c.r) * smoothstep(0.0, 0.08, (c.b - c.g) / max(cmx, 1e-4)) * smoothstep(0.08, 0.25, csat);
-	return (1.0 - 0.65 * max(leaf, bloss)) * (1.0 - smoothstep(60.0, 160.0, dist));
+	return (1.0 - 0.65 * max(leaf_, bloss)) * (1.0 - smoothstep(60.0, 160.0, dist));
 }
 
 // The camera's air on a world surface, written to FOG at the end of fragment() (VERTEX in view space, with
@@ -292,11 +195,13 @@ float mv_ao_affect(vec3 c, float dist) {
 // MIRROR_MARK). Materials that leave FOG alone keep the environment fog. mv_fog: xyz direction to the key, w fog_d.
 #define MV_FOG_SCATTER 0.08
 #define MV_AIR_THIN 260.0
-#define MV_PAINT_NEAR 600.0
-#define MV_PAINT_L 1000.0
+#define MV_PAINT_NEAR 700.0
+#define MV_PAINT_L 1700.0
 #define MV_PAINT_THIN 0.7
-const vec3 MV_FOG_DAY = vec3(0.239, 0.439, 0.663);
 #define MV_MIRROR_LAYERS 917504u
+// In the water's mirror (systems/water/mirror.gd) what stands under the plane is no part of the picture: a pier's piles
+// would hang before the far bank as bars of sky. For the shaders that discard anyway.
+bool mv_drowned(float y, uint layers) { return y < mv_fog_clip && (layers & MV_MIRROR_LAYERS) == 0u; }
 vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	vec3 rd = mat3(inv_view) * view_pos;   // camera -> fragment, world
 	float d = length(view_pos);
@@ -307,12 +212,26 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	float fd = mv_fog.w * air_thin;
 	float base = (1.0 - exp(-fd * d)) * smoothstep(15.0, 60.0, d);
 	float aerial = (1.0 - exp(-1.2 * (1.0 - ov) * mv_fog.w * air_thin * d)) * smoothstep(50.0, 150.0, d);
-	vec3 c = mix(mv_fog_col, MV_FOG_DAY, 0.75 * ov) + mv_sun_col * pow(max(dot(rd / max(d, 1e-3), mv_fog.xyz), 0.0), 8.0) * MV_FOG_SCATTER;
-	// r19: on a clear day (mv_paint.x) the near and mid air is 0.3 as thick and takes the horizon's blue, not a grey:
-	// the valley keeps its colour and its shade stays dark; the painted distance below carries the depth
-	c = mix(c, mv_paint.yzw, 0.7 * mv_paint.x);
+	vec3 dir = rd / max(d, 1e-3);
+	vec3 scatter = mv_sun_col * pow(max(dot(dir, mv_fog.xyz), 0.0), 8.0) * MV_FOG_SCATTER;
+	// the far air is the dome's own colour there, a little deeper: a far ridge melts into the sky behind it. In the evening
+	// it turns violet between the ridges, so they stand one behind the other against the glow, and the more so close by,
+	// where gold over green would be brown
+	vec3 violet = mix(mv_eve_away * mv_eve_away, mv_zen, 0.5);
+	vec3 far_air = mix(mv_dome(dir) * vec3(0.86, 0.90, 0.96) + scatter, violet, (0.5 - 0.22 * max(dot(dir, mv_sun_dir), 0.0)) * mv_eve_sun.w);
+	vec3 c = mv_fog_col + scatter;
+	// on a clear day (mv_paint.x) the near and mid air is 0.3 as thick and takes the far air's blue, not a grey: the
+	// valley keeps its colour and its shade stays dark; the painted distance below carries the depth
+	c = mix(c, mix(far_air, violet, 0.65 * mv_eve_sun.w), max(0.7 * mv_paint.x, mv_eve_sun.w));
 	float paint_thin = 1.0 - MV_PAINT_THIN * mv_paint.x;   // (not "thin": render/flower_head.gdshader has a uniform of that name)
 	vec4 air = vec4(c, (base + (1.0 - base) * aerial) * paint_thin);
+	// under the crowns the air is moist and holds the light that falls in: the far trunks stand as clear shapes before it
+	if (mv_weather.z > 0.0) {
+		float moist_ = 0.42 * mv_weather.z * (1.0 - exp(-max(d - 16.0, 0.0) / 85.0)) * (1.0 - 0.75 * mv_sky.x) * exp(-max(rd.y - 6.0, 0.0) / 30.0);
+		vec3 breath_ = mv_hemi_sky * vec3(0.20, 0.30, 0.24) + scatter * 1.5;
+		air.rgb = (air.rgb * air.a * (1.0 - moist_) + breath_ * moist_) / max(air.a + moist_ * (1.0 - air.a), 1e-4);
+		air.a += moist_ * (1.0 - air.a);
+	}
 	bool mirror = (layers & MV_MIRROR_LAYERS) == 0u;
 	// the mirror: the reflected camera's distance is the reflected ray's whole path (eye -> water -> surface), so the
 	// banks and trees in the water take the air of that path (the web's mirror draws its fog); under the plane the clip
@@ -320,21 +239,20 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 	// stands in for the web's light shafts, which never reach its mirror (round 14: the island in the sea, the far
 	// river banks were a teal haze)
 	if (mirror) air.a = (base + (1.0 - base) * aerial * 0.48) * paint_thin;
-	// r19 clear painted air: with distance the land melts into the horizon's own colour (a pale cyan by day, the dusk's
-	// lavender gold): none before 600 m, an eighth at 1 km, half at 1.5 km, 0.8 at 2 km, 0.9 by 2.5 km, from a hilltop
-	// as from the valley floor (no height thinning): the valley below stays clear and saturated, the far ridges go the
-	// horizon's pale blue, the horizon one with the sky. Over the fog: alpha 1 - (1 - a)(1 - p).
-	float paint = mv_paint.x * (1.0 - exp(-pow(max(d - MV_PAINT_NEAR, 0.0) / MV_PAINT_L, 2.2))) * (mirror ? 0.6 : 1.0);
-	// The foreground remains clear. Pale blue between the second and third planes
-	// separates forest silhouettes long before the distant painted horizon takes over.
-	float valley = 0.052 * smoothstep(16.0, 92.0, d) + 0.195 * smoothstep(85.0, 490.0, d);
+	// painted distance: the land melts into the far air, none before 700 m, a fifth at 1.5 km, 0.6 at 2.5 km, 0.9 by
+	// 4 km, from a hilltop as from the valley floor (no height thinning): the valley below stays clear and saturated, the
+	// horizon is one with the sky. Over the fog: alpha 1 - (1 - a)(1 - p).
+	float paint = 0.92 * mv_paint.x * (1.0 - exp(-pow(max(d - MV_PAINT_NEAR, 0.0) / MV_PAINT_L, 2.0))) * (mirror ? 0.6 : 1.0);
+	// Between the planes a breath of air parts the silhouettes: hardly any by day, a violet mist in the low sun.
+	// Toward the sun it is lit through and thick, with the sun behind one it is hardly there.
+	float valley = mix(0.06 * smoothstep(250.0, 900.0, d), (0.10 + 0.07 * dot(dir, mv_sun_dir)) * smoothstep(90.0, 620.0, d), mv_sky.y);
 	valley *= mv_paint.x * (1.0 - ov) * mix(0.55, 1.0, air_thin) * (mirror ? 0.43 : 1.0);
-	vec3 mist = mix(vec3(0.098, 0.346, 0.801), vec3(0.472, 0.294, 0.65), mv_sky.y);
+	vec3 mist = mix(far_air, violet, mv_sky.y);
 	float veiled = air.a + valley * (1.0 - air.a);
 	air.rgb = (air.rgb * air.a + mist * valley * (1.0 - air.a)) / max(veiled, 0.0001);
 	air.a = veiled;
 	float pa = 1.0 - (1.0 - air.a) * (1.0 - paint);
-	air = vec4((air.rgb * air.a * (1.0 - paint) + mv_paint.yzw * paint) / max(pa, 1e-4), pa);
+	air = vec4((air.rgb * air.a * (1.0 - paint) + far_air * paint) / max(pa, 1e-4), pa);
 	if (mirror)
 		return mix(air, vec4(8.0, 0.0, 8.0, 1.0), 1.0 - exp(min(0.0, (inv_view[3].y + rd.y - mv_fog_clip) * 400.0)));
 	return air;
@@ -348,7 +266,7 @@ vec4 mv_air(vec3 view_pos, mat4 inv_view, uint layers) {
 // bends the shading normal by its height gradient. k = (layer (< 0: drift only), albedo amp, bump, metres per tile);
 // fine = the speckle's amp (0 off). col and wn (world shading normal) in / out; returns the pattern height (0.5 flat),
 // which shifts the cel band (web mvDetH). Reads: 1 drift + up to 3 pattern + 1 speckle.
-float mv_surface(sampler2DArray surf, sampler2D nz, vec3 wp, float dist, vec4 k, float fine, inout vec3 col, inout vec3 wn) {
+float mv_surface(sampler2DArray surf_, sampler2D nz, vec3 wp, float dist, vec4 k, float fine, inout vec3 col, inout vec3 wn) {
 	if (k.y <= 0.0) return 0.5;
 	vec4 mac = texture(nz, wp.xz * (1.0 / 97.0) + wp.y * 0.003);
 	float m1 = (mac.r * 0.6 + mac.g * 0.4) - 0.5, m2 = mac.b - 0.5;
@@ -356,7 +274,7 @@ float mv_surface(sampler2DArray surf, sampler2D nz, vec3 wp, float dist, vec4 k,
 	col *= vec3(1.0 + m2 * 0.12, 1.0, 1.0 - m2 * 0.12);
 	if (k.x < 0.0) return 0.5;
 	// derivatives first, in uniform control flow
-	float mid = 1.0 - smoothstep(30.0, 85.0, dist);
+	float mid_ = 1.0 - smoothstep(30.0, 85.0, dist);
 	vec3 P = wp / k.w;
 	vec3 W = wn * wn; W *= W; W /= (W.x + W.y + W.z + 1e-5);
 	vec2 sl = wn.xz;
@@ -370,9 +288,9 @@ float mv_surface(sampler2DArray surf, sampler2D nz, vec3 wp, float dist, vec4 k,
 	if (dist >= 85.0) return 0.5;
 	if (planar) { W.x += W.z; W.z = 0.0; }
 	vec4 tX = vec4(0.5), tY = vec4(0.5), tZ = vec4(0.5);
-	if (W.x > 0.02) tX = textureGrad(surf, vec3(uvX, k.x), gxX, gyX);
-	if (W.y > 0.02) tY = textureGrad(surf, vec3(uvY, k.x), gxY, gyY);
-	if (W.z > 0.02) tZ = textureGrad(surf, vec3(uvZ, k.x), gxZ, gyZ);
+	if (W.x > 0.02) tX = textureGrad(surf_, vec3(uvX, k.x), gxX, gyX);
+	if (W.y > 0.02) tY = textureGrad(surf_, vec3(uvY, k.x), gxY, gyY);
+	if (W.z > 0.02) tZ = textureGrad(surf_, vec3(uvZ, k.x), gxZ, gyZ);
 	vec4 T = tX * W.x + tY * W.y + tZ * W.z;
 	float F = 0.0;
 	float fine_k = 1.0 - smoothstep(6.0, 22.0, dist);
@@ -380,17 +298,17 @@ float mv_surface(sampler2DArray surf, sampler2D nz, vec3 wp, float dist, vec4 k,
 		bool top = W.y > max(W.x, W.z), xs = W.x > W.z;
 		vec2 uvF = top ? uvY : (xs ? uvX : uvZ);
 		vec2 gF = top ? gxY : (xs ? gxX : gxZ), gF2 = top ? gyY : (xs ? gyX : gyZ);
-		F = (textureGrad(surf, vec3(uvF * 4.31 + 0.37, k.x), gF * 4.31, gF2 * 4.31).r - 0.5) * fine_k * fine;
+		F = (textureGrad(surf_, vec3(uvF * 4.31 + 0.37, k.x), gF * 4.31, gF2 * 4.31).r - 0.5) * fine_k * fine;
 	}
-	float A = (T.r - 0.5) * k.y * mid + F;
+	float A = (T.r - 0.5) * k.y * mid_ + F;
 	col *= max(1.0 + A * 0.95, 0.15);
 	col = max(mix(vec3(mv_lum(col)), col, 1.0 + max(-A, 0.0) * 0.5), vec3(0.0));
 	vec2 gX = tX.ba - 0.5, gY = tY.ba - 0.5, gZ = tZ.ba - 0.5;
 	vec3 dn = (planar ? -W.x * (gX.x * vec3(perp.x, 0.0, perp.y) + vec3(0.0, gX.y, 0.0)) : W.x * vec3(0.0, -gX.y, -gX.x))
 		- W.y * (gY.x * vec3(perp.x, 0.0, perp.y) + gY.y * vec3(dir.x, 0.0, dir.y))
 		+ W.z * vec3(-gZ.x, -gZ.y, 0.0);
-	wn = normalize(wn + dn * (1.3 * k.z * mid));
-	return mix(0.5, T.g, mid);
+	wn = normalize(wn + dn * (1.3 * k.z * mid_));
+	return mix(0.5, T.g, mid_);
 }
 
 #ifndef MV_NO_LAND_MAPS

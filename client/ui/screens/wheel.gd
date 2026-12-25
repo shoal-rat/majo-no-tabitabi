@@ -2,23 +2,23 @@ extends Control
 ## The 灵诀 wheel (web `src/ui/wheel.js`): hold the `wheel` action, flick the mouse toward one of the eight elements,
 ## release to select. The world runs in slow motion (time scale .12) underneath; G.mode stays "play"; while it is up
 ## it eats mouse motion (the camera holds still) and the player should ignore attack / cast (read ui.wheel_open).
-## Look: a night-glass ring (512u) with brass hairlines and the astrolabe round it; eight medallion slots (78u) at
-## 182u, each with its number key, its name below and a lock badge when unknown; a star needle points at the hovered
-## slot; the middle names the hovered (or current) magic with its forms and mana costs over a faint big glyph.
+## Look: an instrument cut out of paper: a round sheet (512u) with ticks and rays drawn with the pen; eight rounds of
+## paper (78u) at 182u, each with its element's wash, its number and its name in ink; what she has not learnt is only
+## pencilled in, with a lock. The one pointed at grows, its wash in full strength, in a crimson ring; a small crimson
+## hand on the round in the middle points at it, and the middle names it with its forms and mana costs.
 ## Keys 1–8 pick a slot directly. API: open (bool), open_wheel(hold := false), close_wheel(commit := false), update(rdt).
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
 const MvArt = preload("res://ui/theme/mv_art.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 const HK = preload("res://ui/screens/hud/hk.gd")
 
 const R_SLOT := 182.0
 const SLOT := 78.0
 const EL_ACTIONS := ["el1", "el2", "el3", "el4", "el5", "el6", "el7", "el8"]
-const LOCK_COL := Color("#6f7590")
-const DESC := Color("#a9cfff")
-const GLOW := [[1.45, 0.12], [1.2, 0.22]]
+const HUB := 101.0              # radius of the round in the middle
 
 var ui
 var open := false
@@ -34,7 +34,6 @@ var vy := 0.0
 var on_k := 0.0
 var disc_k := 0.0
 var whs := 1.0
-var prev_scale := 1.0
 var moved := false
 var _cancel_until_release := false
 var _shown := "~"
@@ -45,7 +44,8 @@ var disc: Control
 var ring: Control
 var needle: Control
 var mid: Control
-var m_gl: Label
+var m_wash: Control
+var _wash_el := ""
 var m_kick: Label
 var m_nm: Label
 var m_rows: Array = []            # [{row, lb, ic, n}]
@@ -58,18 +58,14 @@ func setup(u) -> void:
 	ui = u
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	bg = MvBox.make(self, "", Rect2(), {"fill_kind": 2, "fill0": T.rgba(6, 10, 24, 0.5), "fill1": T.rgba(6, 10, 24, 0.62),
-		"fill2": T.rgba(6, 10, 24, 0.3), "fill_mid": 0.38, "rad_center": Vector2(0.5, 0.5), "rad_size": Vector2(0.7, 0.7)})
+	bg = MvBox.make(self, "", Rect2(), {"fill_kind": 2, "fill0": T.a(T.NIGHT0, 0.18), "fill1": T.a(T.NIGHT0, 0.30),
+		"fill2": T.a(T.NIGHT0, 0.46), "fill_mid": 0.38, "rad_center": Vector2(0.5, 0.5), "rad_size": Vector2(0.7, 0.7)})
 	disc = Control.new()
 	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(disc)
-	ring = U.drawer(disc, Rect2(-282, -282, 564, 564), _draw_ring)
-	needle = U.drawer(disc, Rect2(-15, -132, 30, 132), func(ci):
-		var c := Vector2(15, 15)
-		U.star(ci, c, 30, T.rgba(236, 217, 164, 0.25))
-		U.star(ci, c, 18, T.BRASS2))
-	needle.pivot_offset = Vector2(15, 132)
-	needle.visible = false
+	MvBox.make(disc, "paper_flat", Rect2(-256, -256, 512, 512), {"radius": Vector4.ONE * 256.0, "hand": 0.7, "inner": 40.0,
+		"ring_a": Vector2(6.0, 1.5), "ring_a_c": T.a(T.INK, 0.72), "ring_b": Vector2(10.0, 0.8), "ring_b_c": T.a(T.INK, 0.5), "sh_blur": 22.0})
+	ring = U.drawer(disc, Rect2(-256, -256, 512, 512), _draw_ring)
 	_build_mid()
 	for i in 8:
 		slots.append(_build_slot(i))
@@ -86,23 +82,34 @@ func _build_mid() -> void:
 	mid = Control.new()
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	disc.add_child(mid)
-	m_gl = U.label(mid, "", "display", 140, T.STAR, 700, 0, false, 1.0)
-	m_gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	m_kick = U.label(mid, "", "display", 11.5, T.BRASS2, 600, 0.32, false, 1.4)
-	m_nm = U.label(mid, "", "display", 30, Color("#fffaf0"), 600, 0.12, false, 1.25)
-	m_nm.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	m_nm.add_theme_constant_override("shadow_offset_y", 2)
-	m_nm.add_theme_constant_override("shadow_outline_size", 8)
+	# the hand sits under the round, so that only its point shows
+	needle = U.drawer(mid, Rect2(-16, -132, 32, 132), func(ci):
+		var p := PackedVector2Array([Vector2(16, 3), Vector2(29, 38), Vector2(16, 33), Vector2(3, 38)])
+		var sh := PackedVector2Array()
+		for q in p:
+			sh.append(q + Vector2(1.0, 2.0))
+		ci.draw_colored_polygon(sh, T.a(T.INK, 0.3))
+		ci.draw_colored_polygon(p, T.WINE)
+		p.append(p[0])
+		ci.draw_polyline(p, T.a(T.INK, 0.8), 1.1, true))
+	needle.pivot_offset = Vector2(16, 132)
+	needle.visible = false
+	MvBox.make(mid, "medallion", Rect2(-HUB, -HUB, HUB * 2, HUB * 2), {"radius": Vector4.ONE * HUB, "ring_a": Vector2(4.5, 1.3), "ring_b": Vector2(8.5, 0.7), "sh_blur": 9.0})
+	m_wash = U.drawer(mid, Rect2(-88, -88, 176, 176), func(ci):
+		if _wash_el != "":
+			ci.draw_texture_rect(MvArt.painting("blot_" + _wash_el), Rect2(Vector2.ZERO, ci.size), false, Color(1, 1, 1, 0.30)))
+	m_kick = U.label(mid, "", "display", 11.5, T.WINE, 600, 0.32, false, 1.4)
+	m_nm = U.label(mid, "", "display", 30, T.INK, 700, 0.12, false, 1.25)
 	for r in 2:
 		var row := Control.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mid.add_child(row)
-		var lb := U.label(row, "", "body", 13.5, T.STAR, 400, 0.04, false, 1.5)
-		var ic := U.icon(row, "spirit", 13, DESC)
-		var n := U.label(row, "", "display", 13.5, DESC, 600, 0.04, false, 1.5)
+		var lb := U.label(row, "", "body", 13.5, T.INK2, 400, 0.04, false, 1.5)
+		var ic := U.icon(row, "spirit", 13, T.EL_WASH.water)
+		var n := U.label(row, "", "display", 13.5, T.EL_WASH.water, 600, 0.04, false, 1.5)
 		m_rows.append({"row": row, "lb": lb, "ic": ic, "n": n})
-	m_wrap = U.label(mid, "", "body", 13.5, T.STAR, 400, 0.04, false, 1.5)
-	U.wrap(m_wrap, TextServer.AUTOWRAP_ARBITRARY)
+	m_wrap = U.label(mid, "", "body", 13.5, T.INK2, 400, 0.04, false, 1.5)
+	U.wrap(m_wrap, TextServer.AUTOWRAP_WORD_SMART)
 	m_wrap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -114,35 +121,43 @@ func _build_slot(i: int) -> Dictionary:
 	n.pivot_offset = Vector2(SLOT, SLOT) * 0.5
 	n.position = Vector2(sin(a) * R_SLOT, -cos(a) * R_SLOT) - Vector2(SLOT, SLOT) * 0.5
 	disc.add_child(n)
-	var e := {"n": n, "k": 0.0, "kt": 0.0, "id": "", "col": T.STAR, "locked": true, "cur": false}
-	e.box = MvBox.make(n, "", Rect2(0, 0, SLOT, SLOT), _slot_skin(T.HAIR, 1.2, Color(0, 0, 0, 0)))
-	e.ic_draw = U.drawer(n, Rect2(0, 0, SLOT, SLOT), func(ci):
-		var c := Vector2(SLOT, SLOT) * 0.5
-		var col: Color = LOCK_COL if e.locked else e.col
-		if not e.locked:
-			for g in GLOW:
-				var s: float = 38.0 * g[0]
-				ci.draw_texture_rect(MvArt.icon(e.id, s, Color.WHITE), Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, T.a(col, g[1]))
-		ci.draw_texture_rect(MvArt.icon(e.id if e.id != "" else "lock", 38, Color.WHITE), Rect2(c - Vector2(19, 19), Vector2(38, 38)), false,
-			T.a(col, 0.55 if e.locked else 1.0)))
-	e.nm = U.label(n, "", "display", 14, T.STAR, 600, 0.12, true, 1.3)
-	var num := U.keycap(n, str(i + 1), true)
-	num.position = Vector2(-4, -4)
-	num.visible = ui.touch == null
-	e.num = num
-	var lk := MvBox.make(n, "coin", Rect2(SLOT + 4 - 26, SLOT + 2 - 26, 26, 26), {"out_a": Vector2(0, 1), "out_a_c": T.HAIR2, "sh_c": Color(0, 0, 0, 0)})
-	var li := U.icon(lk, "lock", 13, T.BRASS2)
-	li.position = Vector2(6.5, 6.5)
+	var e := {"n": n, "k": 0.0, "kt": 0.0, "id": "", "locked": true, "cur": false, "on": false}
+	e.box = MvBox.make(n, "medallion", Rect2(0, 0, SLOT, SLOT), {"ring_a": Vector2(0.4, 1.2), "ring_b": Vector2.ZERO, "sh_off": Vector2(0, 2), "sh_blur": 6.0})
+	e.ic_draw = U.drawer(n, Rect2(0, 0, SLOT, SLOT), func(ci): _draw_slot(ci, e))
+	e.nm = U.label(n, "", "display", 14, T.INK, 600, 0.12, false, 1.3)
+	e.num = U.label(n, str(i + 1), "display", 12, T.INK2, 600, 0.0, false, 1.0)
+	e.num.position = Vector2(-3, -1)
+	e.num.visible = ui.touch == null
+	var lk := MvBox.make(n, "coin", Rect2(SLOT + 1 - 26, SLOT - 26, 26, 26), {"out_a": Vector2(0, 0.9), "out_a_c": T.a(T.INK2, 0.8), "ring_a": Vector2.ZERO, "sh_blur": 2.5})
+	var li := U.icon(lk, "lock", 14, T.INK2)
+	li.position = Vector2(6, 6)
 	e.lk = lk
 	return e
 
 
-## .wh-slot surfaces: the medallion, its inset ring (hair | brass for the current | the colour when hovered) and glow
-static func _slot_skin(ring_c: Color, ring_w: float, glow: Color) -> Dictionary:
-	return {"radius": Vector4.ONE * 39.0, "fill_kind": 2, "fill0": T.rgba(50, 68, 116, 0.96), "fill1": T.rgba(12, 18, 36, 0.96),
-		"fill2": T.rgba(12, 18, 36, 0.96), "fill_mid": 0.74, "rad_center": Vector2(0.5, 0.32), "rad_size": Vector2(0.86, 0.86),
-		"ring_a": Vector2(0, ring_w), "ring_a_c": ring_c, "sh_off": Vector2(0, 4), "sh_blur": 12.0, "sh_c": T.rgba(0, 0, 0, 0.5),
-		"sh2_off": Vector2.ZERO, "sh2_blur": 22.0, "sh2_c": glow}
+## A learnt spell: its wash on the paper and its sign in the same colour, deeper. The rest: a circle in pencil.
+func _draw_slot(ci: Control, e: Dictionary) -> void:
+	var c := Vector2(SLOT, SLOT) * 0.5
+	var at := Rect2(c - Vector2(19, 19), Vector2(38, 38))
+	if e.locked:
+		for i in 18:
+			var a := TAU * i / 18.0
+			D_.arc(ci, c, SLOT * 0.5 - 3.0, a, a + TAU / 18.0 * 0.62, 1.1, T.a(T.INK3, 0.85))
+		ci.draw_texture_rect(MvArt.icon(e.id if e.id != "" else "lock", 38, Color.WHITE), at, false, T.a(T.INK3, 0.6))
+		return
+	var on: bool = e.on
+	var d := SLOT * (1.0 if on else 0.9)
+	for coat in (2 if on else 1):
+		ci.draw_texture_rect(MvArt.painting("blot_" + e.id), Rect2(c - Vector2(d, d) * 0.5, Vector2(d, d)), false, Color(1, 1, 1, 0.95 if on else 0.5))
+	var ink: Color = T.EL_WASH.get(e.id, T.INK2)
+	ink = T.PARCH if on else ink.darkened(0.30)
+	if on:
+		ci.draw_texture_rect(MvArt.icon(e.id, 38, Color.WHITE), Rect2(at.position + Vector2(0.6, 1.6), at.size), false, T.a(T.INK, 0.5))
+	ci.draw_texture_rect(MvArt.icon(e.id, 38, Color.WHITE), at, false, ink)
+	if on:
+		D_.arc(ci, c, SLOT * 0.5 + 1.0, -1.1, TAU - 1.0, 3.0, T.WINE)
+	elif e.cur:
+		D_.arc(ci, c, SLOT * 0.5 + 0.5, -0.8, TAU - 0.9, 2.2, T.INK)
 
 
 func _layout() -> void:
@@ -196,38 +211,26 @@ func _fill() -> void:
 		var s: Dictionary = sl[i]
 		var e: Dictionary = slots[i]
 		e.id = s.id
-		e.col = s.color
 		e.locked = s.level <= 0 and practice_id == ""
 		e.cur = s.id == sel and not e.locked
 		e.lk.visible = e.locked
 		e.num.visible = not finger and ui.touch == null and not ui.input.using_pad
 		e.nm.text = s.name if s.level > 0 else U.t("core.element." + s.id)
 		_style_slot(i)
-		e.ic_draw.queue_redraw()
 
 
+## `on`: the one she points at; while she points at none, the one she holds
 func _style_slot(i: int) -> void:
 	var e: Dictionary = slots[i]
 	var hov: bool = i == hover
-	var ring_c: Color = T.HAIR
-	var ring_w := 1.2
-	var glow := Color(0, 0, 0, 0)
-	if hov:
-		ring_w = 2.0
-		ring_c = Color("#8d90a8") if e.locked else e.col
-		if not e.locked:
-			glow = T.a(e.col, 0.7)
-	elif e.cur:
-		ring_w = 2.0
-		ring_c = T.BRASS2
-	e.box.set_param("ring_a", Vector2(0, ring_w))
-	e.box.set_param("ring_a_c", ring_c)
-	e.box.set_param("sh2_c", glow)
-	var col: Color = T.BRASS2 if hov else (Color("#a9adbf") if e.locked else T.STAR)
-	U.style_label(e.nm, "display", 14, col, 500 if e.locked else 600, 0.12, true, 1.3)
+	e.on = not e.locked and (hov or (hover < 0 and e.cur))
+	e.box.visible = not e.locked
+	e.ic_draw.queue_redraw()
+	var col: Color = T.WINE if hov or e.on else (T.a(T.INK2, 0.75) if e.locked else T.INK)
+	U.style_label(e.nm, "display", 14, col, 500 if e.locked else 700, 0.12, false, 1.3)
 	var w := HK.text_w(e.nm)
 	# margin-right −.12em balances the letter-spacing
-	HK.place(e.nm, roundf(SLOT * 0.5 - (w - 14 * 0.12) * 0.5), SLOT + 6, 18.2)
+	HK.place(e.nm, roundf(SLOT * 0.5 - (w - 14 * 0.12) * 0.5), SLOT + (0.0 if i == 4 else 4.0), 18.2)      # the lowest keeps clear of the rim
 	e.kt = 1.0 if hov else 0.0
 
 
@@ -247,15 +250,12 @@ func _show_mid(i: int) -> void:
 		r.row.visible = false
 	m_wrap.visible = false
 	var s: Dictionary = sl[idx] if idx >= 0 else {}
+	_wash_el = str(s.get("id", ""))
+	m_wash.queue_redraw()
 	if s.is_empty():
-		m_gl.text = ""
 		m_kick.text = ""
 		m_nm.text = U.t("ui.wheel.title")
 	else:
-		var sc: Color = s.color
-		m_gl.add_theme_color_override("font_color", T.a(sc, 0.1))
-		var gk: String = "ui.glyph." + s.id
-		m_gl.text = U.t(gk) if U.t(gk) != gk else ""
 		if practice_id != "":
 			m_kick.text = U.t("client.hand.practiceMagic")
 			m_nm.text = U.t("core.element." + s.id)
@@ -322,20 +322,15 @@ func _layout_mid() -> void:
 	if m_wrap.visible:
 		m_wrap.size = Vector2(180, wrap_lines * 20.25)
 		m_wrap.position = Vector2(-90, y + HK.line_baseline(m_wrap, 20.25) - HK.ascent(m_wrap))
-	var gw := HK.text_w(m_gl)
-	m_gl.size = Vector2(gw + 4, 140)
-	m_gl.position = Vector2(roundf(-gw * 0.5), roundf(-140 * 0.52 + HK.line_baseline(m_gl, 140) - HK.ascent(m_gl)))
 
 
 func _set_hover(i: int) -> void:
 	if i == hover:
 		return
-	var old := hover
 	hover = i
-	if old >= 0:
-		_style_slot(old)
+	for j in 8:
+		_style_slot(j)
 	if i >= 0:
-		_style_slot(i)
 		_sfx("ui_move", 0.5)
 	needle.visible = i >= 0
 	if i >= 0:
@@ -367,14 +362,8 @@ func open_wheel(keep := false, by_finger := false) -> void:
 	_sfx("ui_open", 0.6)
 	if practice_id != "":
 		return
-	# the world in slow motion underneath (web G.time.scale = min(scale, .12))
-	var tm = G.sys("time")
-	if tm and "scale" in tm:
-		prev_scale = tm.scale
-		tm.scale = minf(prev_scale, 0.12)
-	else:
-		prev_scale = Engine.time_scale
-		Engine.time_scale = minf(prev_scale, 0.12)
+	# the world in slow motion underneath (web G.time.scale = min(scale, .12)); a hit-stop or a slow beat it cuts into is over
+	Engine.time_scale = 0.12
 	G.emit("wheel:open", null)
 
 
@@ -396,12 +385,7 @@ func close_wheel(commit := false) -> void:
 			practice_id = slots[hover].id
 			_sfx("ui_select", 0.8)
 		return
-	var tm = G.sys("time")
-	if tm and "scale" in tm:
-		if tm.scale <= 0.1201:
-			tm.scale = prev_scale if prev_scale > 0.0 else 1.0
-	elif Engine.time_scale <= 0.1201:
-		Engine.time_scale = prev_scale if prev_scale > 0.0 else 1.0
+	Engine.time_scale = 1.0
 	if commit and hover >= 0:
 		var s: Dictionary = ui.model.spell_slots()[hover]
 		if s.level > 0:
@@ -470,13 +454,13 @@ func _draw_finger(ci: Control) -> void:
 	var c := ci.size * 0.5
 	if hover >= 0:
 		var at := c + Vector2.UP.rotated(hover*PI/4.0) * R_SLOT
-		ci.draw_arc(at, 52, 0, TAU, 64, Color("#ffe4aa73"), 1.5, true)
+		ci.draw_arc(at, 52, 0, TAU, 64, T.a(T.INK2, 0.5), 1.2, true)
 		if _progress > 0:
-			ci.draw_arc(at, 52, -PI/2, -PI/2 + _progress*TAU, 64, Color("#92ffe4"), 4.5, true)
+			ci.draw_arc(at, 52, -PI/2, -PI/2 + _progress*TAU, 64, T.WINE, 4.5, true)
 	var tip := c + _offset
-	ci.draw_circle(tip, 9.0, Color("#11243dd9"), true, -1, true)
-	ci.draw_arc(tip, 9, 0, TAU, 32, T.BRASS2, 1.4, true)
-	U.star(ci, tip, 12, T.STAR)
+	ci.draw_circle(tip, 10.0, T.PARCH, true, -1, true)
+	ci.draw_circle(tip, 7.5, T.WINE, true, -1, true)
+	ci.draw_arc(tip, 10, 0, TAU, 32, T.INK, 1.2, true)
 
 
 func _input(e: InputEvent) -> void:
@@ -564,30 +548,22 @@ func _apply_disc() -> void:
 	disc.rotation = deg_to_rad(lerpf(-10.0, 0.0, e))
 
 
+## What the pen drew on the round sheet: a scale at the rim, a ray between any two spells, a dotted circle.
 func _draw_ring(ci: Control) -> void:
 	var c := ci.size * 0.5
-	# .wh-ring: radial-gradient(circle …) over the 362u half diagonal — a clear middle (.3) to 143u, then the night band
-	ci.draw_circle(c, 143.0, T.rgba(10, 15, 32, 0.3), true, -1.0, true)
-	var c0 := T.rgba(14, 20, 42, 0.84)
-	var c1 := T.rgba(22, 30, 58, 0.88)
-	var n := 96
-	var r0 := 144.8
-	var r1 := 256.0
-	var cm := c0.lerp(c1, (r1 - r0) / (260.6 - r0))
-	for i in n:
-		var a0 := TAU * i / n
-		var a1 := TAU * (i + 1) / n
-		var d0 := Vector2(cos(a0), sin(a0))
-		var d1 := Vector2(cos(a1), sin(a1))
-		ci.draw_polygon(PackedVector2Array([c + d0 * 143.0, c + d1 * 143.0, c + d1 * r1, c + d0 * r1]), PackedColorArray([c0, c0, cm, cm]))
-	# inset 1.2u hairline at the rim
-	ci.draw_arc(c, r1 - 0.6, 0, TAU, 160, T.rgba(236, 217, 164, 0.45), 1.2, true)
-	# ::before — the inner circle (inset 153u → r 103u): a 1.2u brass ring with a faint glow outward
-	for i in 4:
-		ci.draw_arc(c, 103.0 + 1.2 + 3.0 + i * 5.0, 0, TAU, 128, T.rgba(236, 217, 164, 0.05 - i * 0.01), 6.0, true)
-	ci.draw_arc(c, 103.6, 0, TAU, 128, T.rgba(236, 217, 164, 0.5), 1.2, true)
-	# ::after — the astrolabe (inset −24u → 560u), brass at .5
-	U.mask(ci, "astrolabe", c, Vector2(560, 560), T.a(T.BRASS2, 0.5))
+	for i in 72:
+		if i == 36:
+			continue       # the lowest name stands there
+		var d := Vector2.UP.rotated(TAU * i / 72.0)
+		var big := i % 9 == 0
+		ci.draw_line(c + d * 246.0, c + d * (240.0 if big else 242.5), T.a(T.INK, 0.8 if big else 0.55), 1.4 if big else 0.9, true)
+	for i in 8:
+		var d := Vector2.UP.rotated(TAU * (i + 0.5) / 8.0)
+		D_.pen(ci, c + d * (HUB + 9.0), c + d * 226.0, 1.0, T.a(T.INK2, 0.5), 30.0)
+		U.star(ci, c + d * 234.0, 9.0, T.a(T.INK2, 0.8), d.angle())
+	for i in 96:
+		var a := TAU * i / 96.0
+		ci.draw_circle(c + Vector2.from_angle(a) * (HUB + 7.0), 0.75, T.a(T.INK2, 0.6), true, -1.0, true)
 
 
 # ---------------------------------------------------------------------------------------------------------------

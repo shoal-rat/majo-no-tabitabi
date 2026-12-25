@@ -89,6 +89,7 @@
   "client.ui.padWheel": "拨动右摇杆选择　松开 {key} 确认　{cancel} 取消",
   "client.ui.padMap": "左摇杆挪移　扳机远近　{ok} 回到自己",
   "client.ui.sections": "{prev} {next} 分区",
+  "client.ui.leaf": "{prev} {next} 上下翻看",
   "client.ui.pin": "{pin} 标记　{clear} 清除",
   "client.ui.sound": "调整旅途中听见的声音",
   "client.ui.view": "调整转向和操作反馈",
@@ -352,6 +353,7 @@
   "client.settings.displayOpt.window": "窗口",
   "client.settings.displayOpt.fullscreen": "全屏",
   "client.settings.vsync": "垂直同步",
+  "client.settings.cap60": "最高 60 帧（省电、降温）",
   "client.settings.vibration": "手柄振动",
   "client.credits.toolsLines": [
     "Godot Engine",
@@ -376,6 +378,8 @@
     }
   ],
   "story.kit.hint.cast_at": "别急，先瞄准，再看准了出手。",
+  "story.kit.hint.combo": "先放一个。趁地上的痕迹还没散，再朝同一处放下一个。",
+  "story.kit.hint.combo_lies": "一半已经躺在那儿了。你只要送去另一半。",
   "story.kit.hint.carry_to": "用星线把它拎起来，送到地方再松手。",
   "story.kit.hint.tie": "把两样东西凑得再近一点，等星结亮起来再松手。",
   "story.kit.hint.rewind": "溯光要对着碎掉的地方点。",
@@ -426,7 +430,7 @@
   "chart.legend": "岔路上的线索",
   "ui.hud.returnWind": "归风缓降",
   "story.name.loaves": "面包师米拉",
-  "story.name.doorhost": "旅馆招待露茜",
+  "story.name.doorhost": "旅馆招待蒂娜",
   "story.name.porter": "脚夫尤里",
   "story.name.herder": "牧人托马",
   "guild.board": "读旅人协会的委托板",

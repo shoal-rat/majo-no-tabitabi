@@ -1,9 +1,11 @@
 extends Control
-## HUD spell dial (web hud.js .hud-spell / .hud-trio / .hud-sp.main / .hud-dango): the selected magic as a night
-## medallion (84u) with the brass gauge ring (「契」) and the astrolabe round it, the cooldown sweep, the 「蓄能」 badge
-## top-right (gold when the 金环 gauge is full, with the ultimate key bobbing above); every magic as a glyph pip on an
-## arc above-left (unknown: a faint dot; the selected pip larger with its element's glow); the name and mana cost under
-## it; the bread (dango) chip with the heal key to the left. Anchored by its bottom-right corner (right 30u, bottom 24u).
+## HUD spell dial (web hud.js .hud-spell / .hud-trio / .hud-sp.main / .hud-dango): a round of paper with the selected
+## magic as a wash of its element and the sign drawn on it in ink; while it cools the wash is painted afresh, clockwise.
+## Round it the gauge (「契」), an ochre stroke over a pencil ring, and the 「蓄能」 badge top-right (ochre when the gauge is
+## full and she can gather light, with the ultimate key bobbing above); every magic as a small paper round on an
+## arc above-left (unknown: a faint dot; the selected one larger, washed in its colour); the name and mana cost under
+## it; to the left the chip of the food she would eat next, with the heal key, and above it the paper birds once she
+## knows them (their ring runs down while they are out, then the pause). Bottom-right corner: right 30u, bottom 24u.
 ## It rests (.62) after 9 s without a swap, a charge or a fight.
 
 const T = preload("res://ui/theme/mv_tok.gd")
@@ -11,38 +13,49 @@ const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
 const MvArt = preload("res://ui/theme/mv_art.gd")
 const HK = preload("res://ui/screens/hud/hk.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 
 const S := 84.0
 const TRIO := Vector2(-84, -110)          # trio top-left from the anchor (margin-bottom 26u)
-const LOCKED := Color("#8a7d70")
-const GLOW := [[1.5, 0.12], [1.25, 0.2]]   # icon drop-shadow(0 0 7u sc) as two enlarged faint copies
+const ULT_Y := -62.0                      # the crown's call, clear of the spells that stand round the medallion
+const ROUND := 104.0                      # the paper under it all
+const GAUGE_R := 45.5
+const WASH_D := 76.0
 
 var ui
 var trio: Control
 var main: Control
-var halo_box: Control
 var icon_draw: Control
 var ring: Control
+var ring_glow: Control
 var kei: Control
 var kei_box: Control
 var kei_lb: Label
 var ult: Control
 var ult_key
 var ult_lb: Label
+var ult_hold: Label
 var cap: Control
 var cap_name: Label
 var cap_cost_ic: Control
 var cap_cost: Label
 var pips: Array = []
 var pips_root: Control
-var dango: Control
-var dango_box: Control
-var dango_ic: Control
-var dango_num: Label
-var dango_key
-var dango_w := 0.0
+var food: Control
+var food_box: Control
+var food_ic: Control
+var food_num: Label
+var food_key
+var food_w := 0.0
+var birds: Control
+var birds_box: Control
+var birds_ic: Control
+var birds_ring: Control
+var birds_hold: Label
+var birds_key
+var _birds_out := -1.0
+var _birds_wait := -1.0
 
-var sc := LOCKED
 var sel_icon := "lock"
 var dry := false
 var cd := 0.0
@@ -60,21 +73,35 @@ var _cost := -1.0
 var _known := 0
 var _last_sel := "~"
 var _dg := -1
+var _food_ic := ""
+var _food_hop := 1.0
 var _slot_frame := -100
+var _held := 0                            # which keys must be held (bit 0 the gauge's, bit 1 the birds'): a new craft changes that
 var slots: Array = []
 
 
 func build(u) -> void:
 	ui = u
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# ---- dango chip ----
-	dango = Control.new()
-	dango.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dango)
-	dango_box = MvBox.make(dango, "glass_chip", Rect2(), {"radius": Vector4.ONE * 15.0})
-	dango_ic = U.icon(dango, "dango", 20, T.STAR)
-	dango_num = U.label(dango, "0", "display", 14, T.STAR, 700, 0, true, 1.0)
-	dango_key = U.keycap(dango, "", true)
+	# ---- the next bite ----
+	food = Control.new()
+	food.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(food)
+	food_box = MvBox.make(food, "glass_chip", Rect2())
+	food_ic = U.icon(food, "dango", 22, T.INK)
+	food_ic.pivot_offset = Vector2(11, 11)
+	food_num = U.label(food, "0", "display", 15, T.INK, 700, 0, false, 1.0)
+	food_key = U.keycap(food, "", true, true)
+	# ---- the paper birds ----
+	birds = Control.new()
+	birds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	birds.visible = false
+	add_child(birds)
+	birds_box = MvBox.make(birds, "glass_chip", Rect2())
+	birds_ic = U.icon(birds, "shikigami", 19, T.INK)
+	birds_ring = U.drawer(birds, Rect2(0, 0, 30, 30), _draw_birds)
+	birds_hold = U.tlabel(birds, "client.arts.hold", {}, "body", 12, T.INK2, 500, 0.02, false, 1.0)
+	birds_key = U.keycap(birds, "", true, true)
 	# ---- trio ----
 	trio = Control.new()
 	trio.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,11 +118,13 @@ func build(u) -> void:
 		p.size = Vector2(22, 22)
 		p.pivot_offset = Vector2(11, 11)
 		p.position = Vector2(42, 42) + Vector2(cos(a), sin(a)) * 66.0 - Vector2(11, 11)
-		var b := MvBox.make(p, "coin", Rect2(0, 0, 22, 22), {"out_a": Vector2.ZERO, "ring_a": Vector2(0, 1), "ring_a_c": T.rgba(236, 217, 164, 0.4),
-			"sh_off": Vector2(0, 1), "sh_blur": 4.0, "sh_c": T.rgba(0, 0, 0, 0.45)})
-		var dot := U.drawer(p, Rect2(0, 0, 22, 22), func(ci): ci.draw_circle(Vector2(11, 11), 11, T.rgba(236, 217, 164, 0.55), true, -1.0, true))
-		var ic := U.icon(p, "lock", 12, T.STAR)
-		ic.position = Vector2(5, 5)
+		var b := MvBox.make(p, "coin", Rect2(0, 0, 22, 22), {"ring_a": Vector2.ZERO, "out_a": Vector2(0, 1.0), "out_a_c": T.INK2,
+			"sh_off": Vector2(0, 1), "sh_blur": 3.0})
+		var dot := U.drawer(p, Rect2(0, 0, 22, 22), func(ci):
+			ci.draw_circle(Vector2(11, 11), 12.5, T.a(T.INK, 0.45), true, -1.0, true)
+			ci.draw_circle(Vector2(11, 11), 9.5, T.a(T.PARCH2, 0.85), true, -1.0, true))
+		var ic := U.icon(p, "lock", 14, T.INK)
+		ic.position = Vector2(4, 4)
 		pips_root.add_child(p)
 		pips.append({"p": p, "box": b, "dot": dot, "ic": ic, "id": "", "on": null, "sel": null, "k": 0.0, "kt": 0.36})
 	# ---- the medallion ----
@@ -104,60 +133,73 @@ func build(u) -> void:
 	main.size = Vector2(S, S)
 	main.pivot_offset = Vector2(S, S) * 0.5
 	trio.add_child(main)
-	MvBox.make(main, "medallion", Rect2(0, 0, S, S))
-	halo_box = MvBox.make(main, "", Rect2(10, 10, 64, 64), {"radius": Vector4.ONE * 32.0, "fill_kind": 2, "fill0": T.a(LOCKED, 0.3),
-		"fill1": T.a(LOCKED, 0.0), "fill_end": 0.7, "rad_center": Vector2(0.5, 0.5), "rad_size": Vector2(0.5, 0.5)})
+	var edge := (S - ROUND) * 0.5
+	MvBox.make(main, "medallion", Rect2(edge, edge, ROUND, ROUND), {"ring_a": Vector2(2.4, 1.1), "ring_b": Vector2.ZERO})
 	icon_draw = U.drawer(main, Rect2(0, 0, S, S), _draw_icon)
+	ring_glow = U.drawer(main, Rect2(-14, -14, S + 28, S + 28), func(ci): D_.arc(ci, ci.size * 0.5, GAUGE_R, 0.0, TAU, 9.0, Color("#ffc24d"), false))
+	ring_glow.visible = false
 	ring = U.drawer(main, Rect2(-14, -14, S + 28, S + 28), _draw_ring)
 	kei = Control.new()
 	kei.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	kei.position = Vector2(S + 8 - 26, -8)
+	kei.position = Vector2(S + 11 - 26, -11)
 	kei.size = Vector2(26, 26)
 	main.add_child(kei)
-	kei_box = MvBox.make(kei, "coin", Rect2(0, 0, 26, 26), {"out_a": Vector2(0, 1.2), "out_a_c": T.BRASS2, "sh_off": Vector2(0, 1), "sh_blur": 4.0})
-	kei_lb = U.tlabel(kei, "ui.hud.gauge", {}, "display", 12, T.BRASS2, 700, 0, false, 1.0)
+	kei_box = MvBox.make(kei, "coin", Rect2(0, 0, 26, 26), _kei_look(false))
+	kei_lb = U.tlabel(kei, "ui.hud.gauge", {}, "display", 13, T.INK3, 700, 0, false, 1.0)
 	ult = Control.new()
 	ult.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ult.visible = false
 	main.add_child(ult)
+	ult_hold = U.tlabel(ult, "client.arts.hold", {}, "body", 12.5, T.STAR, 500, 0.02, true, 1.0)
 	ult_key = U.keycap(ult, "", true)
-	ult_lb = U.tlabel(ult, "ui.hud.gaugeReady", {}, "display", 12.5, T.BRASS2, 600, 0.12, true, 1.0)
+	ult_lb = U.tlabel(ult, "ui.hud.gaugeReady", {}, "display", 13.5, T.STAR, 600, 0.12, true, 1.0)
 	# ---- the caption ----
 	cap = Control.new()
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	trio.add_child(cap)
-	cap_name = U.label(cap, "", "display", 14, T.STAR, 700, 0.1, true, 1.0)
-	cap_cost_ic = U.icon(cap, "spirit", 11.5, Color("#a9cfff"))
-	cap_cost = U.label(cap, "", "display", 11.5, Color("#a9cfff"), 600, 0.02, true, 1.0)
+	cap_name = U.label(cap, "", "display", 15, T.STAR, 700, 0.1, true, 1.0)
+	cap_cost_ic = U.icon(cap, "spirit", 11.5, Color("#c3dcff"))
+	cap_cost = U.label(cap, "", "display", 12.5, Color("#c3dcff"), 600, 0.02, true, 1.0)
 	relabel()
 
 
 func relabel() -> void:
-	dango_key.set_text(ui.input.key_label("heal"))
+	food_key.set_text(ui.input.key_label("heal"))
 	ult_key.set_text(ui.input.key_label("ultimate"))
 	HK.place(kei_lb, roundf((26 - HK.text_w(kei_lb)) * 0.5), 0, 26)
-	var lw := HK.text_w(ult_lb)
-	var kw: float = ult_key.size.x
-	var w := kw + 6 + lw
+	ult_hold.visible = ui.touch == null and ui.model.by_holding("ultimate")
+	var x := HK.place(ult_hold, 0, 0, 22) + 5 if ult_hold.visible else 0.0
+	ult_key.position = Vector2(x, 2)
+	x += ult_key.size.x + 6
+	var w: float = x + HK.place(ult_lb, x, 0, 22)
 	ult.size = Vector2(w, 22)
-	ult.position = Vector2(roundf(S * 0.5 - w * 0.5), -40)
-	ult_key.position = Vector2(0, 2)
-	HK.place(ult_lb, kw + 6, 0, 22)
+	ult.position = Vector2(roundf(S * 0.5 - w * 0.5), ULT_Y)
 	_dg = -1
 	_sel_idx = -2
-	_layout_dango()
+	_layout_food()
+	birds_key.set_text(ui.input.key_label("summon"))
+	birds_hold.visible = ui.touch == null and ui.model.by_holding("summon")
+	x = 33.0
+	if birds_hold.visible:
+		x += HK.place(birds_hold, x, 0, 30) + 5
+	birds_key.visible = ui.touch == null
+	birds_key.position = Vector2(x, 6)
+	birds.size = Vector2(x + birds_key.size.x + 6 if ui.touch == null else 30.0, 30)
+	birds_box.size = birds.size
+	birds_ic.position = Vector2(5.5, 5.5)
+	birds.position = Vector2(TRIO.x - 62 - birds.size.x, -30 - 30 - 37)
 
 
-func _layout_dango() -> void:
-	var nw := HK.place(dango_num, 7 + 20 + 6, 0, 30)
+func _layout_food() -> void:
+	var nw := HK.place(food_num, 7 + 20 + 6, 0, 30)
 	var kx := 7 + 20 + 6 + nw + 6
-	dango_key.position = Vector2(kx, 6)
-	dango_w = kx + dango_key.size.x + 6
-	dango_ic.position = Vector2(7, 5)
-	dango.size = Vector2(dango_w, 30)
-	dango_box.size = dango.size
-	# .hud-dango: margin-bottom 30u, then the 62u gap to the trio
-	dango.position = Vector2(TRIO.x - 62 - dango_w, -30 - 30)
+	food_key.position = Vector2(kx, 6)
+	food_w = kx + food_key.size.x + 6
+	food_ic.position = Vector2(6, 4)
+	food.size = Vector2(food_w, 30)
+	food_box.size = food.size
+	# margin-bottom 30u, then the 62u gap to the trio
+	food.position = Vector2(TRIO.x - 62 - food_w, -30 - 30)
 
 
 ## once per frame; returns the selected slot (or {}) for the crosshair's colour, and the known count via `known`
@@ -167,6 +209,10 @@ func update(rdt: float, v: Dictionary) -> Dictionary:
 	if slots.is_empty() or ui.frame - _slot_frame >= 12:
 		_slot_frame = ui.frame
 		slots = model.spell_slots()
+		var held := (1 if model.by_holding("ultimate") else 0) | (2 if model.by_holding("summon") else 0)
+		if held != _held:
+			_held = held
+			relabel()
 	var sel: String = model.selected_id()
 	var known := 0
 	var sel_idx := -1
@@ -210,16 +256,18 @@ func update(rdt: float, v: Dictionary) -> Dictionary:
 	# the gauge ring; g_ready only once she holds 金环 (play-test)
 	var g := roundf(model.gauge() * 200.0) / 200.0
 	var rd: bool = g >= 0.999 and model.ability("kinkan")
-	if g != gauge or rd != g_ready or rd:
+	if g != gauge or rd != g_ready:
 		gauge = g
 		if rd != g_ready:
 			g_ready = rd
-			kei_box.set_skin("" if rd else "coin", _kei_ready() if rd else {"out_a": Vector2(0, 1.2), "out_a_c": T.BRASS2, "sh_off": Vector2(0, 1), "sh_blur": 4.0})
-			kei_lb.add_theme_color_override("font_color", T.INK if rd else T.BRASS2)
+			kei_box.set_skin("coin", _kei_look(rd))
+			kei_lb.add_theme_color_override("font_color", T.INK if rd else T.INK3)
+			ring_glow.visible = rd
 			ult.visible = rd
 		ring.queue_redraw()
 	if g_ready:
-		ult.position.y = -40 + 3.0 * (0.5 - 0.5 * cos(_t / 1.0 * TAU))
+		ring_glow.modulate.a = 0.16 + 0.44 * (0.5 - 0.5 * cos(_t / 1.1 * TAU))
+		ult.position.y = ULT_Y + 3.0 * (0.5 - 0.5 * cos(_t / 1.0 * TAU))
 	# swap: from scale .75, −25°, overshooting back (.3 s)
 	if _swap < 1.0:
 		_swap = minf(1.0, _swap + rdt / 0.3)
@@ -231,13 +279,34 @@ func update(rdt: float, v: Dictionary) -> Dictionary:
 		if pp.k != pp.kt:
 			pp.k = move_toward(pp.k, pp.kt, rdt / 0.25 * 1.2)
 			pp.p.scale = Vector2.ONE * pp.k
-	# dango
-	var dg: int = model.inv("dango")
-	if dg != _dg:
+	# the next bite: another food takes the chip with a small hop
+	var fd: Dictionary = model.food()
+	var dg: int = fd.n
+	if dg != _dg or fd.icon != _food_ic:
+		if fd.icon != _food_ic:
+			if _food_ic != "":
+				_food_hop = 0.0
+			_food_ic = fd.icon
+			food_ic.set_icon(fd.icon, T.INK)
 		_dg = dg
-		dango_num.text = str(dg)
-		_layout_dango()
-		dango.modulate.a = 0.5 if dg <= 0 else 1.0
+		food_num.text = str(dg)
+		_layout_food()
+		food.modulate.a = 0.5 if dg <= 0 else 1.0
+	var bd: Dictionary = model.birds()
+	if bd.known != birds.visible:
+		birds.visible = bd.known
+		relabel()
+	if bd.known:
+		var left := roundf(bd.out * 90.0) / 90.0
+		var pause := roundf(bd.wait * 48.0) / 48.0
+		if left != _birds_out or pause != _birds_wait:
+			_birds_out = left
+			_birds_wait = pause
+			birds_ic.modulate.a = 1.0 if left > 0.0 or pause <= 0.0 else 0.45
+			birds_ring.queue_redraw()
+	if _food_hop < 1.0:
+		_food_hop = minf(1.0, _food_hop + rdt / 0.32)
+		food_ic.scale = Vector2.ONE * lerpf(0.6, 1.0, HK.ease_back(_food_hop, 2.4))
 	return s
 
 
@@ -250,20 +319,15 @@ func known() -> int:
 	return _known
 
 
-func _kei_ready() -> Dictionary:
-	return {"radius": Vector4.ONE * 13.0, "fill_kind": 1, "fill0": Color("#fff3cf"), "fill1": T.BRASS, "fill_angle": 180.0,
-		"out_a": Vector2(0, 1.2), "out_a_c": T.BRASS2, "sh_off": Vector2(0, 1), "sh_blur": 4.0, "sh_c": T.rgba(0, 0, 0, 0.5)}
+static func _kei_look(ready: bool) -> Dictionary:
+	var d := {"ring_a": Vector2.ZERO, "out_a": Vector2(0, 1.2), "out_a_c": T.INK2, "sh_off": Vector2(0, 1), "sh_blur": 4.0}
+	if ready:
+		d.merge({"fill0": Color("#ffd98c"), "fill1": Color("#f0b04a"), "fill2": Color("#d98f2c"), "wash": 0.7, "wash_rim": 4.0})
+	return d
 
 
 func _restyle(s: Dictionary, known: int) -> void:
-	if not s.is_empty():
-		sel_icon = s.id
-		sc = s.color
-	else:
-		sel_icon = "lock"
-		sc = LOCKED
-	halo_box.set_param("fill0", T.a(sc, 0.3))
-	halo_box.set_param("fill1", T.a(sc, 0.0))
+	sel_icon = "lock" if s.is_empty() else str(s.id)
 	icon_draw.queue_redraw()
 	for i in pips.size():
 		var pp: Dictionary = pips[i]
@@ -278,23 +342,20 @@ func _restyle(s: Dictionary, known: int) -> void:
 			pp.ic.visible = on
 			if on:
 				pp.id = sl.id
-				var col: Color = sl.color
-				pp.ic.set_icon(sl.id, T.a(col, 0.9))
-				if is_sel:
-					pp.box.set_param("ring_a", Vector2(0, 1.5))
-					pp.box.set_param("ring_a_c", col)
-					pp.box.set_param("sh2_off", Vector2.ZERO)
-					pp.box.set_param("sh2_blur", 9.0)
-					pp.box.set_param("sh2_c", T.a(col, 0.8))
-				else:
-					pp.box.set_param("ring_a", Vector2(0, 1))
-					pp.box.set_param("ring_a_c", T.rgba(236, 217, 164, 0.4))
-					pp.box.set_param("sh2_c", Color(0, 0, 0, 0))
+				var col: Color = T.EL_WASH.get(sl.id, HK.on_paper(sl.color))
+				pp.ic.set_icon(sl.id, T.INK if is_sel else col)
+				pp.box.set_param("fill0", col.lerp(Color("#fff6e2"), 0.55) if is_sel else Color("#fdf7e9"))
+				pp.box.set_param("fill1", col.lerp(Color("#fff6e2"), 0.25) if is_sel else Color("#f1e3c6"))
+				pp.box.set_param("fill2", col if is_sel else Color("#ead9b8"))
+				pp.box.set_param("wash", 0.7 if is_sel else 0.0)
+				pp.box.set_param("wash_rim", 3.0)
+				pp.box.set_param("out_a", Vector2(0, 1.6 if is_sel else 1.0))
+				pp.box.set_param("out_a_c", T.INK if is_sel else T.a(T.INK2, 0.8))
 			pp.kt = (1.2 if is_sel else 1.0) if on else 0.36
 	pips_root.visible = known >= 2
 	# the caption: the name and the small form's mana cost; dim "未习得" / "尚无魔法" otherwise
 	if not s.is_empty():
-		U.style_label(cap_name, "display", 14, T.STAR, 700, 0.1, true, 1.0)
+		U.style_label(cap_name, "display", 15, T.STAR, 700, 0.1, true, 1.0)
 		cap_name.text = s.name
 		cap.modulate.a = 1.0
 		cap_cost.text = str(int(s.cost))
@@ -309,43 +370,59 @@ func _restyle(s: Dictionary, known: int) -> void:
 	var cw := (8 + 11.5 + 2 + HK.text_w(cap_cost)) if show_cost else 0.0
 	var w := nw + cw
 	var x := roundf(S * 0.5 - w * 0.5)
-	cap.position = Vector2(0, S + 26 - 20)
+	cap.position = Vector2(0, S + 10)
 	HK.place(cap_name, x, 0, 20)
 	if show_cost:
 		cap_cost_ic.position = Vector2(x + nw + 8, 4.5)
 		HK.place(cap_cost, x + nw + 8 + 11.5 + 2, 0, 20)
 
 
+## Their stay as a stroke of ochre that runs down; then the pause before they can be called again, in pencil.
+func _draw_birds(ci: Control) -> void:
+	var c := Vector2(15, 15)
+	if _birds_out > 0.0:
+		D_.arc(ci, c, 12.6, -PI * 0.5, -PI * 0.5 + TAU * _birds_out, 2.6, T.BRASS)
+	elif _birds_wait > 0.0:
+		D_.arc(ci, c, 12.6, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - _birds_wait), 1.2, T.INK3)
+
+
 func _draw_icon(ci: Control) -> void:
 	var c := Vector2(S, S) * 0.5
-	var a := 0.4 if dry else 1.0
-	if not dry and sel_icon != "lock":
-		# drop-shadow(0 0 7u sc)
-		for k in GLOW:
-			var s: float = 40.0 * k[0]
-			ci.draw_texture_rect(MvArt.icon(sel_icon, s, Color.WHITE), Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, T.a(sc, k[1]))
-	ci.draw_texture_rect(MvArt.icon(sel_icon, 40, Color.WHITE), Rect2(c - Vector2(20, 20), Vector2(40, 40)), false, T.a(sc, a))
-	# the cooldown sweep: a dark pie from the top, clockwise
-	if cd_a > 0.001 and cd > 0.0:
-		var n := maxi(3, int(48 * cd))
-		var pts := PackedVector2Array([c])
-		for i in n + 1:
-			var ang := -PI * 0.5 + TAU * cd * i / n
-			pts.append(c + Vector2(cos(ang), sin(ang)) * 42.0)
-		ci.draw_colored_polygon(pts, T.rgba(6, 8, 18, 0.72 * cd_a))
+	var box := Rect2(c - Vector2.ONE * WASH_D * 0.5, Vector2.ONE * WASH_D)
+	var ink := 0.92
+	if sel_icon == "lock":
+		D_.dab(ci, c, WASH_D * 0.92, T.a(T.INK3, 0.22), 2)
+		ink = 0.5
+	else:
+		var tex := MvArt.painting("blot_" + sel_icon)
+		var left := cd if cd_a > 0.001 else 0.0
+		if dry:
+			ci.draw_texture_rect(tex, box, false, Color(1, 1, 1, 0.26))
+			ink = 0.42
+		elif left <= 0.0:
+			ci.draw_texture_rect(tex, box, false)
+			ci.draw_texture_rect(tex, box, false, Color(1, 1, 1, 0.45))
+		else:
+			ci.draw_texture_rect(tex, box, false, Color(1, 1, 1, 0.2))
+			ink = 0.5
+			# what is painted again already, clockwise from the top
+			var done := 1.0 - left
+			var n := maxi(3, int(48 * done))
+			var pts := PackedVector2Array([c])
+			var uv := PackedVector2Array([Vector2(0.5, 0.5)])
+			for i in n + 1:
+				var d := Vector2.from_angle(-PI * 0.5 + TAU * done * i / n) * 0.5
+				pts.append(c + d * WASH_D)
+				uv.append(Vector2(0.5, 0.5) + d)
+			if done > 0.01:
+				ci.draw_colored_polygon(pts, Color.WHITE, uv, tex)
+			var tip := pts[pts.size() - 1]
+			ci.draw_line(c + (tip - c) * 0.16, c + (tip - c) * 0.96, T.a(T.INK2, 0.75 * cd_a), 1.2, true)
+	ci.draw_texture_rect(MvArt.icon(sel_icon, 40, Color.WHITE), Rect2(c - Vector2(20, 20), Vector2(40, 40)), false, T.a(T.INK, ink))
 
 
 func _draw_ring(ci: Control) -> void:
 	var c := ci.size * 0.5
-	# the gauge ring (r 47u, from the top clockwise), a faint full track
-	ci.draw_arc(c, 47, 0, TAU, 96, T.rgba(236, 217, 164, 0.2), 1.6, true)
+	D_.arc(ci, c, GAUGE_R, 0.0, TAU, 1.0, T.a(T.INK3, 0.7), false)
 	if gauge > 0.0:
-		var glow := T.rgba(236, 217, 164, 0.6)
-		var w := 3.2
-		if g_ready:
-			var p := 0.5 - 0.5 * cos(_t / 1.1 * TAU)
-			HK.glow_arc(ci, c, 47, -PI * 0.5, -PI * 0.5 + TAU * gauge, w + 2.0 * p, T.rgba(255, 191, 98, 0.35 * p), T.rgba(255, 191, 98, 0.5 * p), 12.0 * p)
-			glow = T.rgba(236, 217, 164, 0.6 + 0.4 * p)
-		HK.glow_arc(ci, c, 47, -PI * 0.5, -PI * 0.5 + TAU * gauge, w, T.BRASS2, glow, 2.0)
-	# ::after — the astrolabe round it (inset −14u → 112u), brass at .4
-	U.mask(ci, "astrolabe", c, Vector2(112, 112), T.a(T.BRASS2, 0.4))
+		D_.arc(ci, c, GAUGE_R, -PI * 0.5, -PI * 0.5 + TAU * gauge, 5.0, Color("#d08a26"), gauge < 0.999)

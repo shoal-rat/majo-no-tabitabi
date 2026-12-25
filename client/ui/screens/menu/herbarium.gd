@@ -5,10 +5,11 @@ extends RefCounted
 const K := preload("res://ui/screens/menu/kit.gd")
 const U := preload("res://ui/widgets/mv_ui.gd")
 const T := preload("res://ui/theme/mv_tok.gd")
+const D_ := preload("res://ui/widgets/mv_draw.gd")
 const NS := "story.ep1.herbs."
-const GREEN := Color("51816a")
-const PALE := Color("aebd79")
-const DARK := Color("426354")
+const GREEN := Color("4f8a5c")
+const PALE := Color("a5bd5c")
+const DARK := Color("35523f")
 const PETAL := Color("fffcdf")
 const OCHRE := Color("c48c3f")
 
@@ -29,7 +30,7 @@ static func draw_page(v: VBoxContainer, q: Dictionary) -> void:
 
 
 static func _line(ci, a: Vector2, b: Vector2, tint := DARK, width := 1.2) -> void:
-	ci.draw_line(a, b, tint, width, true)
+	D_.pen(ci, a, b, width, tint, 5.0, 0.7)
 
 
 static func _blade(ci, start: Vector2, end: Vector2, w: float, dart := false) -> void:
@@ -44,8 +45,9 @@ static func _blade(ci, start: Vector2, end: Vector2, w: float, dart := false) ->
 				width = 1.13 if j == 1 else 0.72
 				u -= 0.39 if j == 1 else 0.095
 			edge.append(start + long * u + perp * (s * width))
-		ci.draw_colored_polygon(edge, PALE if s > 0 else GREEN)
-		ci.draw_polyline(edge, DARK, 1.15, true)
+		ci.draw_colored_polygon(edge, Color(PALE if s > 0 else GREEN, 0.45))
+		D_.fill(ci, edge, PALE if s > 0 else GREEN, 1)
+		D_.stroke(ci, edge, 1.1, DARK, 2.0, 5.0)
 	_line(ci, start, end, DARK, 0.78)
 	for j in 3:
 		var t := 0.14 + 0.16 * j
@@ -61,14 +63,14 @@ static func _flower(ci, p: Vector2, radius: float, fork: bool) -> void:
 		var v := PackedVector2Array([p, p + dir * 0.58 - cross * 0.26, p + dir - cross * 0.18,
 			p + dir * (0.62 if fork else 1.0), p + dir + cross * 0.18, p + dir * 0.58 + cross * 0.26, p])
 		ci.draw_colored_polygon(v, PETAL)
-		ci.draw_polyline(v, DARK, 0.8, true)
-	ci.draw_circle(p, 0.235 * radius, OCHRE, true, -1.0, true)
+		D_.stroke(ci, v, 0.85, DARK)
+	ci.draw_circle(p, 0.26 * radius, OCHRE, true, -1.0, true)
 
 
 static func _study(ci: Control, name: String, pressed: bool, guided: bool) -> void:
 	var base := Vector2(33, 75)
 	var mid := Vector2(46, 45)
-	ci.draw_arc(Vector2(51, 40), 36, 0.23, 5.94, 58, Color("5b713b32"), 1.0, true)
+	D_.dab(ci, Vector2(51, 41), 84, Color("#eabf6c", 0.36), name.length(), name.length())
 	_line(ci, base, mid, DARK, 1.8)
 	match name:
 		"garlic":
@@ -92,8 +94,8 @@ static func _study(ci: Control, name: String, pressed: bool, guided: bool) -> vo
 			_blade(ci, base.lerp(mid, 0.5), Vector2(66, 51), 8)
 	if pressed:
 		var p := Vector2(83, 60)
-		ci.draw_arc(p, 10.6, -0.02, TAU, 40, T.WINE, 1.5, true)
-		ci.draw_polyline(PackedVector2Array([p + Vector2(-6, 0), p + Vector2(-1, 4), p + Vector2(8, -6)]), T.WINE, 2.3, true)
+		D_.arc(ci, p, 10.6, -0.6, TAU - 0.3, 1.5, T.WINE)
+		D_.sketch(ci, PackedVector2Array([p + Vector2(-6, 0), p + Vector2(-1, 5), p + Vector2(10, -8)]), 2.3, T.WINE)
 	elif guided:
 		ci.draw_colored_polygon(PackedVector2Array([Vector2(80, 52), Vector2(91, 52), Vector2(91, 72),
 			Vector2(85, 67), Vector2(80, 72)]), T.WINE)

@@ -6,7 +6,7 @@ const INK := preload("res://systems/fx/spellwork.gdshader")
 const Y := Vector3.UP
 const PALETTE := {
 	"charm":[Color("ff9227"),Color("3cdce7")], "guard":[Color("43caf5"),Color("ffee91")],
-	"shikigami":[Color("fe6946"),Color("fff2c6")], "kinkan":[Color("ff872e"),Color("ffd842")],
+	"shikigami":[Color("f7b23c"),Color("fff2c6")], "kinkan":[Color("f7a52a"),Color("fff0b4")],
 	"fire":[Color("ff3919"),Color("ffa21d")], "water":[Color("1473ff"),Color("24e6ff")],
 	"ice":[Color("4990f9"),Color("67fff5")], "wind":[Color("12c69c"),Color("7affc3")],
 	"earth":[Color("dc5a11"),Color("ffc12d")], "thunder":[Color("8034ff"),Color("e57bff")],
@@ -34,6 +34,7 @@ class Stroke:
 	var life := 0.0
 	var size := 1.0
 	var p := Vector3.ZERO
+	var v := Vector3.ZERO         # it goes along with whoever drew it
 	var frame := Basis()
 	var kind := ""
 
@@ -105,7 +106,7 @@ func cast(e: Dictionary) -> void:
 		0.51 if big else 0.25, id, id)
 
 
-func play(kind: String, pos: Vector3, axis: Vector3, radius: float, life: float, one := "", two := "") -> void:
+func play(kind: String, pos: Vector3, axis: Vector3, radius: float, life: float, one := "", two := "", vel := Vector3.ZERO) -> void:
 	if _live.size() >= cap or not meshes.has(kind) or life <= 0.0 or radius <= 0.0:
 		return
 	var s: Stroke
@@ -118,6 +119,7 @@ func play(kind: String, pos: Vector3, axis: Vector3, radius: float, life: float,
 	s.life = life
 	s.t = 0.0
 	s.p = pos
+	s.v = vel
 	# Only compact the decorative impact. Fields, damage and landing
 	# telegraphs keep their gameplay radii even right under the lens.
 	s.size = radius
@@ -187,6 +189,7 @@ func update(now: float, dt: float, arts) -> void:
 	for i in range(_live.size()-1,-1,-1):
 		var s := _live[i]
 		s.t += dt
+		s.p += s.v * dt
 		if s.t >= s.life:
 			s.node.visible = false
 			_live.remove_at(i)

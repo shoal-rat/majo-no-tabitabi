@@ -65,7 +65,7 @@ func drive(R, _t: float) -> void:
 
 func frame(R, t: float) -> void:
 	if FB and C and FB._key != "rain":
-		FB._place_on(FB._bunch, C.actor("walker"), FB.BUNCH_XF)
+		FB._place_on(FB._bunch, C.actor("walker"))
 	if int(round(t * 60.0)) % 30 == 0:
 		var n = C.get_npc("walker") if C else null
 		if n:

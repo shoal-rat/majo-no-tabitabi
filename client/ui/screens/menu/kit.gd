@@ -1,7 +1,7 @@
 extends RefCounted
 ## Shared pieces of the pause grimoire's pages (web `src/ui/menu.js` shared CSS): the two-column list + detail split,
 ## list rows (`.mn-row`), chapter lines, the detail flow (kick, big title, text, rule, objectives, ghost glyph),
-## empty states, scroll lists, provider calls and sfx. All lengths in design units (u).
+## empty states, scroll lists, provider calls and sfx. Drawn as in her sketchbook (docs/systems/ui.md "Sketchbook"). All lengths in design units (u).
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
@@ -10,9 +10,13 @@ const MvArt = preload("res://ui/theme/mv_art.gd")
 const D_ = preload("res://ui/widgets/mv_draw.gd")
 
 
-## rgba(148,113,47,a): the brass ink every hairline on the page uses
+const OCHRE := Color("#e2a945")
+const PENCIL := Color("#6e655c")
+
+
+## The sepia ink every line on the page uses
 static func br(a: float) -> Color:
-	return Color(148 / 255.0, 113 / 255.0, 47 / 255.0, a)
+	return Color(108 / 255.0, 74 / 255.0, 50 / 255.0, a)
 
 
 static func sfx(name: String, vol := 1.0) -> void:
@@ -85,7 +89,7 @@ static func full(c: Control) -> Control:
 	return c
 
 
-## A scrolling column: [ScrollContainer, VBoxContainer content]. Thin brass bar (the Theme), wheel scrolls.
+## A scrolling column: [ScrollContainer, VBoxContainer content]. Thin bar (the Theme), wheel scrolls.
 static func scroll(parent: Node, rect := Rect2(), sep := 0) -> Array:
 	var s := ScrollContainer.new()
 	s.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -104,8 +108,30 @@ static func scroll(parent: Node, rect := Rect2(), sep := 0) -> Array:
 	return [s, v]
 
 
+## A scrap of paper stuck on the page with a strip of tape; it grows with what is written on it. → the column to fill
+static func scrap(parent: Node, tape := "", pad := Vector4(15, 12, 14, 11), over := {}) -> VBoxContainer:
+	var box := MvBox.new("scrap", over)
+	parent.add_child(box)
+	var m := MarginContainer.new()
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_theme_constant_override("margin_left", int(pad.x))
+	m.add_theme_constant_override("margin_top", int(pad.y))
+	m.add_theme_constant_override("margin_right", int(pad.z))
+	m.add_theme_constant_override("margin_bottom", int(pad.w))
+	box.add_child(m)
+	var fit := func():
+		m.size = Vector2(box.size.x, 0)
+		box.custom_minimum_size.y = m.get_combined_minimum_size().y
+	m.minimum_size_changed.connect(fit)
+	box.resized.connect(fit)
+	if tape != "":
+		var t := U.drawer(box, Rect2(0, -9, 62, 22), func(ci: CanvasItem): D_.paint(ci, tape, Rect2(0, 0, 62, 22), Color(1, 1, 1, 0.92), 0.05))
+		t.position.x = 22.0
+	return vbox(m)
+
+
 # ---------------------------------------------------------------------------------------------------------------
-# the two-column page: list (400u | 440u wide) + 28u + detail with a fading brass rule on its left (.mn-split)
+# the two-column page: list (400u | 440u wide) + 28u + detail with a pencil line on its left (.mn-split)
 
 class Det extends Control:
 	func _init() -> void:
@@ -113,15 +139,10 @@ class Det extends Control:
 		clip_contents = true
 
 	func _draw() -> void:
-		# background: linear-gradient(180deg, transparent, rgba(148,113,47,.35) 12%, … 88%, transparent) left / 1u 100%
-		var h := size.y
-		var c := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.35)
-		var c0 := Color(c.r, c.g, c.b, 0.0)
-		var ys := [0.0, h * 0.12, h * 0.88, h]
-		var cs := [c0, c, c, c0]
-		for i in 3:
-			draw_polygon(PackedVector2Array([Vector2(0, ys[i]), Vector2(1, ys[i]), Vector2(1, ys[i + 1]), Vector2(0, ys[i + 1])]),
-				PackedColorArray([cs[i], cs[i], cs[i + 1], cs[i + 1]]))
+		# two goes of the pencil along a ruler that slipped a little
+		var y1 := size.y - 8.0
+		D_.pen(self, Vector2(1.6, 4), Vector2(1.6, y1), 1.2, T.a(PENCIL, 0.42), 40.0, 0.5)
+		D_.pen(self, Vector2(2.9, 26), Vector2(2.1, y1 * 0.72), 0.8, T.a(PENCIL, 0.30), 60.0, 0.6)
 
 
 ## {list: Control, det: Control (the flow parent, padded), det_box: Det}
@@ -151,39 +172,180 @@ static func split(parent: Control, list_w := 400.0) -> Dictionary:
 	return {"root": R, "list": L, "det": flow, "det_box": D}
 
 
-## The detail column: a VBox filling `flow`, plus the ghost glyph behind (right -6u, bottom -36u of .mn-det).
+## The detail column: a VBox filling `flow`. What is longer than the paper scrolls: wheel, finger, turn().
 static func det_flow(flow: Control) -> VBoxContainer:
 	clear(flow)
-	var v := vbox(flow)
-	v.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)   # width follows the column; height = content
-	return v
+	var sc := scroll(flow)
+	full(sc[0])
+	return sc[1]
 
 
-## `.ghost`: a 280u glyph (or pictogram) in brass at 7 %, bottom-right of the detail column.
-static func ghost(flow: Control, glyph: String, is_icon := false, col := T.BRASS3) -> Control:
+## The scroller of a detail column that runs on past the foot of its paper, else null.
+static func long_page(flow: Control) -> ScrollContainer:
+	var s := flow.get_child(0) as ScrollContainer if flow and flow.get_child_count() else null
+	return s if s and s.get_v_scroll_bar().visible else null
+
+
+## PgUp / PgDn (the pad's triggers) move such a page by most of its height. → did they?
+static func turn(flow: Control, inp) -> bool:
+	var by := int(inp.code_pressed("PageDown")) - int(inp.code_pressed("PageUp"))
+	var s := long_page(flow) if by else null
+	if s == null:
+		return false
+	s.scroll_vertical += roundi(by * s.size.y * 0.8)
+	return true
+
+
+## What is painted in the lower right corner of the detail column: as large as the words leave room for, down to `least`
+## of its size, else not at all. It never lies under text.
+class CornerArt extends Control:
+	const EDGE := Vector2(10, 8)
+	var flow: Control
+	var full := Vector2(200, 200)
+	var least := 0.5
+	var _wait := 0
+
+	func _init(f: Control, s: Vector2, smallest: float) -> void:
+		name = "ghost"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flow = f
+		full = s
+		least = smallest
+		size = s
+		modulate.a = 0.0
+
+	func _ready() -> void:
+		get_parent().resized.connect(_again)
+		_again()
+
+	## wrapped lines have their height two frames after they are written
+	func _again() -> void:
+		_wait = 3
+		set_process(true)
+
+	func _process(_dt: float) -> void:
+		_wait -= 1
+		if _wait <= 0:
+			set_process(false)
+			_place()
+
+	func _place() -> void:
+		var words: Array[Rect2] = []
+		_words(flow, flow.position, words)
+		var room: Vector2 = get_parent().size
+		var k := 1.0
+		while k >= least:
+			var r := Rect2(room - full * k - EDGE, full * k)
+			if not words.any(func(w: Rect2): return w.intersects(r)):
+				position = r.position
+				scale = Vector2.ONE * k
+				create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
+				return
+			k -= 0.05
+		modulate.a = 0.0
+
+	static func _words(n: Control, at: Vector2, out: Array[Rect2]) -> void:
+		for c in n.get_children():
+			if not (c is Control) or not c.visible:
+				continue
+			var p: Vector2 = at + c.position
+			var s: Vector2 = c.size
+			if c is Label:
+				if c.get_line_count() < 2:
+					var f: Font = c.get_theme_font("font")
+					s.x = minf(s.x, f.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x)
+			elif not c is PanelContainer and (c is Container or c.get_script() == null):
+				_words(c, p, out)
+				continue
+			out.append(Rect2(p, s).grow(9.0))
+
+
+static func corner(flow: Control, art: Control, full: Vector2, least := 0.5) -> CornerArt:
+	free_ghost(flow)
+	var c := CornerArt.new(flow, full, least)
+	c.add_child(art)
 	var box: Control = flow.get_parent()   # the Det (clips)
+	box.add_child(c)
+	box.move_child(c, 0)
+	return c
+
+
+## A painting from assets/ui/ in that corner, `w` u wide.
+static func vignette(flow: Control, name: String, w := 150.0, rot := 0.0, alpha := 0.85) -> Control:
+	var ts := MvArt.painting(name).get_size()
+	var s := Vector2(w, w * ts.y / ts.x)
+	return corner(flow, U.drawer(null, Rect2(Vector2.ZERO, s), func(ci): D_.paint(ci, name, Rect2(Vector2.ZERO, s), Color(1, 1, 1, alpha), rot)), s)
+
+
+const PRESSED: Array[String] = ["press_cosmos", "press_corn", "press_fern", "press_lavender"]
+
+
+## A flower pressed between the pages, a strip of tape over its stem; the same one for the same `key`.
+static func pressed(flow: Control, key: String) -> Control:
+	var i := key.hash() % PRESSED.size()
+	var tape: String = ["tape_ochre", "tape_red", "tape_blue", "tape_green"][i]
+	return corner(flow, U.drawer(null, Rect2(0, 0, 150, 190), func(ci):
+		D_.paint(ci, PRESSED[i], Rect2(8, 0, 134, 184), Color(1, 1, 1, 0.9), 0.16)
+		D_.paint(ci, tape, Rect2(34, 150, 58, 21), Color(1, 1, 1, 0.92), -0.12)), Vector2(150, 190), 0.6)
+
+
+## The quill in its inkpot: a page that is still being written.
+static func writing(flow: Control) -> Control:
+	return corner(flow, U.drawer(null, Rect2(0, 0, 170, 176), func(ci):
+		D_.pen(ci, Vector2(14, 171), Vector2(150, 169), 1.0, T.a(T.INK2, 0.45), 50.0, 1.0)
+		D_.paint(ci, "quill", Rect2(34, 0, 132, 130), Color(1, 1, 1, 0.92), -0.10)
+		D_.paint(ci, "inkpot", Rect2(18, 70, 80, 101), Color(1, 1, 1, 0.95))), Vector2(170, 176))
+
+
+const WASH_SHADER := """
+shader_type canvas_item;
+// a letter or a pictogram laid in with a wet brush: the outline wanders, the pigment blooms inside and pools at the edge
+uniform sampler2D pigment : repeat_enable, filter_linear_mipmap;
+uniform float rim = 5.0;
+varying vec2 lp;
+varying vec4 tint;
+void vertex() { lp = VERTEX; tint = COLOR; }
+void fragment() {
+	vec3 n = texture(pigment, lp / 260.0).rgb;
+	vec2 e = TEXTURE_PIXEL_SIZE;
+	vec2 uv = UV + (vec2(texture(pigment, lp / 900.0).b, texture(pigment, lp.yx / 900.0 + 0.37).b) - 0.5) * e * 7.0
+		+ (vec2(n.b, texture(pigment, lp.yx / 260.0 + 0.37).b) - 0.5) * e * 2.0;
+	float a = texture(TEXTURE, uv).a;
+	float lo = min(min(texture(TEXTURE, uv + vec2(e.x * rim, 0.0)).a, texture(TEXTURE, uv - vec2(e.x * rim, 0.0)).a),
+		min(texture(TEXTURE, uv + vec2(0.0, e.y * rim)).a, texture(TEXTURE, uv - vec2(0.0, e.y * rim)).a));
+	float body = 0.62 + 1.5 * (n.r - 0.5) + 0.35 * (n.g - 0.5);
+	COLOR = vec4(tint.rgb, tint.a * clamp(a * body + (a - lo) * 0.55, 0.0, 1.3));
+}
+"""
+static var _wash_shader: Shader
+
+
+static func wash_material() -> ShaderMaterial:
+	if _wash_shader == null:
+		_wash_shader = Shader.new()
+		_wash_shader.code = WASH_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _wash_shader
+	m.set_shader_parameter("pigment", MvArt.pigment())
+	return m
+
+
+## `.ghost`: a glyph (or pictogram) laid in with a wet brush in that corner.
+static func ghost(flow: Control, glyph: String, is_icon := false, col := T.BRASS3) -> Control:
+	var s := Vector2(190, 190) if is_icon else Vector2(210, 214)
 	var g: Control
 	if is_icon:
-		g = U.icon(null, glyph, 280.0, col)
-		g.modulate.a = 0.07
+		g = U.icon(null, glyph, 190.0, T.a(col, 0.34))
 	else:
-		var l := U.label(null, glyph, "display", 280.0, T.a(col, 0.07), 700, 0.0, false, 1.0)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		var l := U.label(null, glyph, "display", 210.0, T.a(col, 0.30), 700, 0.0, false, 1.0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var h := l.get_minimum_size()
+		l.size = h
+		l.position = (s - h) * 0.5
 		g = l
-	g.name = "ghost"
-	box.add_child(g)
-	box.move_child(g, 0)
-	var place := func():
-		if not is_instance_valid(g):
-			return
-		var s := g.get_minimum_size() if not is_icon else Vector2(280, 280)
-		g.size = s
-		# right: -6u; bottom: -36u (a glyph's line box is ~1.0 em tall)
-		g.position = Vector2(box.size.x + 6.0 - s.x, box.size.y + 36.0 - s.y)
-	box.resized.connect(place)
-	place.call()
-	return g
+	g.material = wash_material()
+	return corner(flow, g, s, 0.55)
 
 
 static func free_ghost(flow: Control) -> void:
@@ -194,7 +356,7 @@ static func free_ghost(flow: Control) -> void:
 		g.queue_free()
 
 
-## `.kick`: a small brass line of parts (600 12u display brass3 .24em, gap 10u); parts are strings or Controls.
+## `.kick`: a small ochre line of parts (600 12u display brass3 .24em, gap 10u); parts are strings or Controls.
 static func kick(parent: Node, parts: Array, top := 0.0) -> HBoxContainer:
 	if top > 0.0:
 		gap(parent, top)
@@ -246,7 +408,7 @@ static func seal(parent: Node, text: String, side := false, d := 24.0) -> Contro
 	return s
 
 
-## `.empty`: the faint astrolabe, a line and a quieter line, centred in `parent`.
+## `.empty`: a quill laid down, a line and a quieter line, centred in `parent`.
 static func empty_state(parent: Control, k1: String, k2 := "") -> Control:
 	var c := CenterContainer.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -257,8 +419,10 @@ static func empty_state(parent: Control, k1: String, k2 := "") -> Control:
 	var hc := CenterContainer.new()
 	hc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(hc)
-	var m := U.mask_node(hc, "astrolabe", Rect2(0, 0, 92, 92), T.a(T.BRASS3, 0.32))
-	m.custom_minimum_size = Vector2(92, 92)
+	var m := U.drawer(hc, Rect2(), func(ci):
+		D_.paint(ci, "quill", Rect2(16, 0, 104, 102), Color(1, 1, 1, 0.9))
+		D_.pen(ci, Vector2(6, 104), Vector2(124, 102), 1.1, T.a(T.INK2, 0.5), 40.0, 0.9))
+	m.custom_minimum_size = Vector2(130, 108)
 	gap(v, 6 - 10)
 	var l1 := U.tlabel(v, k1, {}, "display", 19.0, T.INK, 600, 0.1, false, 1.5)
 	l1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -269,7 +433,7 @@ static func empty_state(parent: Control, k1: String, k2 := "") -> Control:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# a list row (.mn-row): padding 9u 12u 9u 16u, gap 10u, hairline under it, hover wash, selected wash + ring + star
+# a list row (.mn-row): padding 9u 12u 9u 16u, gap 10u, a pen line under it, an ochre wash when chosen (fainter under the pointer) + star
 
 class Row extends Control:
 	signal hovered
@@ -277,7 +441,7 @@ class Row extends Control:
 	var box: HBoxContainer
 	var sel := false
 	var hover := false
-	var done := false          # the title struck through in wine
+	var done := false          # the title struck through
 	var title: Label
 	var pad := Vector4(22, 11, 12, 11)
 
@@ -309,22 +473,18 @@ class Row extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
-		# the hairline: 14u from each side, 1u at the bottom
-		draw_rect(Rect2(14, size.y - 1.0, size.x - 28.0, 1.0), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.18))
+		D_.pen(self, Vector2(14, size.y - 0.8), Vector2(size.x - 14, size.y - 0.8), 1.05, T.a(T.INK2, 0.34), 24.0, 0.6)
+		if sel or hover:
+			D_.lay(self, Rect2(-3, 1, size.x + 4, size.y - 2), T.a(OCHRE, 0.62 if sel else 0.26), T.a(OCHRE, 0.40 if sel else 0.14), get_index())
 		if sel:
-			D_.hgrad(self, r, Color("#b1cfc7"), Color("#dfdfc780"))
-			draw_rect(Rect2(0, 0, 3, size.y), Color("#215859"))
-			D_.star(self, Vector2(12, size.y * 0.5), 10, Color("#215859"))
-		elif hover:
-			draw_rect(r, Color("#be96412b"))
+			D_.star(self, Vector2(11, size.y * 0.5), 12, T.WINE, 0.15)
 		if done and title and is_instance_valid(title):
 			var f: Font = title.get_theme_font("font")
 			var fs := title.get_theme_font_size("font_size")
 			var w := minf(f.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, title.size.x)
-			var p := title.get_global_rect().position - get_global_rect().position
+			var p := box.position + title.position
 			var y := p.y + title.size.y * 0.5 + 1.0
-			draw_rect(Rect2(p.x, y, w, 1.0), Color(139 / 255.0, 51 / 255.0, 67 / 255.0, 0.5))
+			D_.pen(self, Vector2(p.x - 4, y + 1.2), Vector2(p.x + w + 3, y - 0.8), 1.2, T.a(T.INK2, 0.72), 10.0, 0.9)
 
 
 ## a row: `parts` added left to right; title label (flex 1) styled 600 15u/1.35 display ink .04em
@@ -355,7 +515,27 @@ static func row_chip(r: Row, text: String, act := false) -> Label:
 static func row_icon(r: Row, name: String, units: float, col: Color) -> Control:
 	var i := U.icon(r.box, name, units, col)
 	i.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var look := r.get_index()
+	U.drawer(i, Rect2(), func(ci): D_.dab(ci, Vector2(units, units) * 0.5, units * 1.75, T.a(col, 0.26), look, look * 0.9)).show_behind_parent = true
 	return i
+
+
+## An element as a dab of its colour with its sign left white in it; one she does not know is only pencilled.
+static func el_dab(parent: Node, el: String, d: float, known := true) -> Control:
+	var look := el.hash() % 7
+	var c := U.drawer(parent, Rect2(0, 0, d, d), func(ci):
+		var m := Vector2(d, d) * 0.5
+		if known:
+			D_.dab(ci, m, d * 1.12, T.a(T.EL_WASH[el], 0.95), look, look * 0.8)
+			D_.dab(ci, m, d * 1.0, T.a(T.EL_WASH[el], 0.55), look + 1, look * 1.7)
+		else:
+			D_.arc(ci, m, d * 0.47, -1.9 + look * 0.2, TAU - 2.1 + look * 0.2, 0.9, T.a(PENCIL, 0.62)))
+	c.custom_minimum_size = Vector2(d, d)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var s := d * (0.64 if known else 0.56)
+	var i := U.icon(c, el, s, T.PARCH if known else T.a(PENCIL, 0.62))
+	i.position = Vector2(d - s, d - s) * 0.5
+	return c
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -417,7 +597,7 @@ static func nav(rows: Array, on_sel: Callable, scroller: ScrollContainer = null,
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# a chapter line (.mn-ch): star, title, a fading rule, a count
+# a chapter line (.mn-ch): star, title, a pen rule, a count
 
 static func chapter(parent: Node, title: String, count: String, done := false, first := false) -> Control:
 	var m := MarginContainer.new()
@@ -431,28 +611,28 @@ static func chapter(parent: Node, title: String, count: String, done := false, f
 	var st := U.drawer(h, Rect2(0, 0, 9, 9), func(ci): D_.star(ci, ci.size * 0.5, 9.0, T.BRASS3))
 	st.custom_minimum_size = Vector2(9, 9)
 	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l := U.label(h, title, "display", 12.5, T.INK3 if done else T.BRASS3, 600, 0.1, false, 1.4)
+	var l := U.label(h, title, "display", 12.5, T.INK2 if done else T.BRASS3, 600, 0.1, false, 1.4)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# natural width, ellipsis past 290u (a clipping label alone would shrink to nothing in the row)
 	l.custom_minimum_size.x = minf(l.get_minimum_size().x, 290.0)
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var line := U.drawer(h, Rect2(), func(ci): D_.hgrad(ci, Rect2(0, ci.size.y * 0.5, ci.size.x, 1.0), br(0.45), br(0.0)))
+	var line := U.drawer(h, Rect2(), func(ci): D_.hline(ci, 0.0, ci.size.x, ci.size.y * 0.5, 1.0, T.a(T.INK2, 0.5), 0.05, 0.4))
 	line.custom_minimum_size = Vector2(12, 9)
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if count != "":
-		var n := U.label(h, count, "display", 11.0, T.INK3, 500, 0.04, false, 1.0)
+		var n := U.label(h, count, "display", 11.0, T.INK2, 500, 0.04, false, 1.0)
 		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return m
 
 
-## `.sp-h` / `.sh`: a brass heading with a fading rule after it (and an optional count after the rule)
+## `.sp-h` / `.sh`: an ochre heading with a pen rule after it (and an optional count after the rule)
 static func head(parent: Node, text: String, size := 13.0, count: Label = null) -> HBoxContainer:
 	var h := hbox(parent, 8)
 	var l := U.label(h, text, "display", size, T.BRASS3, 600, 0.24, false, 1.0)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var line := U.drawer(h, Rect2(), func(ci): D_.hgrad(ci, Rect2(0, ci.size.y * 0.5, ci.size.x, 1.0), br(0.5), br(0.0)))
+	var line := U.drawer(h, Rect2(), func(ci): D_.hline(ci, 0.0, ci.size.x, ci.size.y * 0.5, 1.0, T.a(T.INK2, 0.55), 0.05, 0.4))
 	line.custom_minimum_size = Vector2(8, 4)
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -462,28 +642,20 @@ static func head(parent: Node, text: String, size := 13.0, count: Label = null) 
 	return h
 
 
-## `.hint` slip: brass-edged (inset 2u bar), padding 11u 16u, radius 0 6u 6u 0; a small brass head over a body line
+## `.hint`: a scrap taped to the page, as long as its line needs: a small head over a body line
 static func slip(head_text: String, body_text: String, max_w := 560.0) -> Control:
-	var pc := PanelContainer.new()
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = br(0.08)
-	sb.corner_radius_top_right = 6
-	sb.corner_radius_bottom_right = 6
-	sb.border_width_left = 2
-	sb.border_color = T.BRASS
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 11
-	sb.content_margin_bottom = 11
-	sb.anti_aliasing = true
-	pc.add_theme_stylebox_override("panel", sb)
-	pc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	pc.custom_minimum_size.x = max_w
-	var hv := vbox(pc)
-	U.label(hv, head_text, "display", 11.5, T.BRASS3, 600, 0.24, false, 1.6)
-	para(hv, body_text, "body", 15.0, T.INK2, 400, 0.0, 1.8)
-	return pc
+	var m := MarginContainer.new()
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_theme_constant_override("margin_top", 10)     # room for the tape
+	m.add_theme_constant_override("margin_bottom", 8)
+	m.add_theme_constant_override("margin_left", 5)     # and for its shadow: the column clips
+	m.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var v := scrap(m, "tape_ochre", Vector4(18, 15, 18, 13))
+	U.label(v, head_text, "display", 11.5, T.BRASS3, 600, 0.24, false, 1.6)
+	var l := para(v, body_text, "body", 15.0, T.INK, 400, 0.0, 1.8)
+	var long := l.get_theme_font("font").get_string_size(body_text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+	m.custom_minimum_size.x = clampf(long + 62.0, 250.0, max_w)
+	return m
 
 
 # ---------------------------------------------------------------------------------------------------------------

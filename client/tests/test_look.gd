@@ -10,6 +10,19 @@ func _site_i(x: int, z: int) -> int:
 	return -1
 
 
+## The textures a shader declares in the web's renderer, its includes' with it.
+func _samplers(path: String, seen: Dictionary) -> int:
+	if seen.has(path):
+		return 0
+	seen[path] = true
+	var src := RegEx.create_from_string("(?<!:)//[^\\n]*").sub(FileAccess.get_file_as_string(path), "", true)
+	src = RegEx.create_from_string("(?s)#if CURRENT_RENDERER != RENDERER_COMPATIBILITY.*?(#else|#endif)").sub(src, "", true)
+	var n := RegEx.create_from_string("\\buniform\\s+(?:(?:highp|mediump|lowp)\\s+)?sampler").search_all(src).size()
+	for inc in RegEx.create_from_string("#include\\s+\"([^\"]+)\"").search_all(src):
+		n += _samplers(inc.get_string(1), seen)
+	return n
+
+
 func run(t) -> void:
 	await t.boot()
 	var g = t.root.get_node("G")
@@ -174,7 +187,25 @@ func run(t) -> void:
 		"the terrain's data texture reaches a weathered material made before it")
 	if prev_ground:
 		Look.terrain_material(prev_ground, prev_rect)
-	t.ok(FileAccess.get_file_as_string("res://render/toon.gdshader").contains("* (1.0 - 0.4 * v_foot)"), "the wall foot loses sky light")
+	# the foot shade is now one of several: eaves, balconies and the ground all take their share (wall.gdshaderinc mv_shade)
+	t.ok(FileAccess.get_file_as_string("res://render/toon.gdshader").contains("* v_wall.x / PI"), "the wall foot loses sky light")
+	# walls and fittings are painted once a frame: NORMAL, which the pass before the picture works out too, stays the mesh's own
+	# but where indirect light goes by it
+	for wall: String in ["toon", "ornament"]:
+		var sh := Shader.new()
+		sh.code = FileAccess.get_file_as_string("res://render/%s.gdshader" % wall)
+		var bare := RegEx.create_from_string("(?s)#ifdef PAINTED_DEPTH.*?#endif").sub(sh.code, "", true)
+		t.ok(bare != sh.code and RegEx.create_from_string("(?m)^\\s*NORMAL\\s*=").search(bare) == null, "render/%s keeps its painted normal for light()" % wall)
+		var handed := RegEx.create_from_string("v_bent = (\\w+)").search_all(bare)
+		t.ok(not handed.is_empty() and handed.all(func(m): return m.get_string(1) == "normalize"), "... at full length, or a round roof shines in half the width")
+		var tier: Dictionary = g.quality
+		for indirect in [false, true]:
+			g.quality = tier.merged({"sdfgi": indirect, "ssil": false}, true)
+			Look.wall_brush(sh)
+			t.eq(sh.code.contains("#define PAINTED_DEPTH"), indirect, "... and writes it for the depth pass only where indirect light goes by it")
+		g.quality = tier
+	var tile_m = Look.world_material({"id": 30, "type": "MeshToonMaterial", "color": "#ffffff", "vertexColors": true, "userData": {"surface": "tile"}})
+	t.ok(low or is_equal_approx(float(tile_m.get_shader_parameter("weather_k")), 1.0), "a baked roof weathers like the walls under it")
 	t.ok(FileAccess.get_file_as_string("res://render/post.gdshader").contains("pow(max(c, vec3(0.0)), vec3(tone_pow))"), "the post pass takes the AgX look power")
 	var tex_m = Look.world_material({"id": 38, "type": "MeshToonMaterial", "color": "#edd2aa", "map": 0, "userData": {}})
 	var xs = tex_m.get_shader_parameter("surf")
@@ -208,10 +239,10 @@ func run(t) -> void:
 		var l0 := im.duplicate()
 		l0.clear_mipmaps()
 		t.ok(l0.get_data() == a0.get_data(), "its level 0 is the bake's atlas (regenerate: node tools/look/gen-flora-mips.mjs)")
-	# the forest floor under the crowns (bake woodland mask, web scorch alpha): the terrain and the grass read it
+	# the forest floor under the crowns (world/woods.gd: it follows the trees, at the plan's 4 m): the terrain and the grass read it
 	if FileAccess.file_exists("res://assets/world/world.json"):
 		var wt := Look.woodland()
-		t.ok(wt != null and wt.get_width() == 2560, "the bake's woodland mask loads (2560²)")
+		t.ok(wt != null and wt.get_width() == 1280, "the plan's forest floor loads (1280²)")
 		var tm := Look.terrain_material(null, Vector4(-2560, -2560, 5120, 5120))
 		t.ok(bool(tm.get_shader_parameter("has_wood")) and tm.get_shader_parameter("wood_tex") == wt, "the terrain lays the forest floor")
 	var broom := PlayerProps.broom()
@@ -371,7 +402,7 @@ func run(t) -> void:
 	t.eq(bare.call(-2160.0, -500.0), 0.0, "no grass in the city")
 	t.ok(is_equal_approx(bare.call(-2160.0, -445.0), 0.92), "grass again outside the city's box (thinned: still in its settlement)")
 	t.eq(bare.call(-1250.0, 470.0), 0.0, "no grass inside the crown country's ring")
-	t.ok(is_equal_approx(bare.call(-1330.0, 255.0), 0.42), "low turf under the flower sea")
+	t.ok(is_equal_approx(bare.call(-1330.0, 255.0), 0.62), "lower turf under the flower sea")
 	# farm plots round the hometown (web paddyFarm, plot grid): rice hills, bare soil, vegetable rows; the field from the bake
 	var fa := FileAccess.open("res://assets/world/terrain/data_rgba16f.bin", FileAccess.READ)
 	var field_at := func(x: float, z: float) -> Dictionary:
@@ -443,7 +474,8 @@ func run(t) -> void:
 		if str(c.name).begins_with("Flowers"):
 			fl.append(c)
 	var fr: Array = Look.FLOWER_RINGS.get(tier, Look.FLOWER_RINGS.high)
-	t.ok(fl.size() >= fr.size() * 4 and fl.size() <= fr.size() * Look.FLOWER_SECTORS, "the flower rings are in wedges (%d)" % fl.size())
+	var hearts := fr.filter(func(r): return r[2] < 2.5 * r[0]).size()      # rings that begin within the wedges' common heart
+	t.ok(fl.size() >= fr.size() * 4 and fl.size() <= fr.size() * Look.FLOWER_SECTORS + hearts, "the flower rings are in wedges, the sprays at her feet by themselves (%d)" % fl.size())
 	var fm: ShaderMaterial = (fl[0] as MultiMeshInstance3D).material_override if fl.size() > 0 else null
 	t.ok(fm != null and fm.get_shader_parameter("flowers") == true and fm.shader == Look.shader("grass"),
 		"a flower ring is the grass shader in its flower mode")
@@ -453,9 +485,10 @@ func run(t) -> void:
 	Look.grass_follow(grass, Vector3(2220.0, 19.0, 60.0))
 	t.eq(ring.get_shader_parameter("clear_n"), 1, "at home the shader tests only the home's floor")
 	if fm:
-		# the sprays reach 207 m (high): they test the zones out to there, the grass rings only their own reach
+		# the sprays end inside the grass (74 m on high; beyond, a drift is coloured blade tips and paint on the ground)
 		var fn := int(fm.get_shader_parameter("clear_n"))
-		t.ok(fn >= 1 and float(grass.get_meta("reach_flowers", 0.0)) > float(grass.get_meta("reach", 0.0)),
+		var last: Array = fr[-1]
+		t.ok(fn >= 1 and is_equal_approx(float(grass.get_meta("reach_flowers", 0.0)), float(last[1]) + 1.5 * float(last[0]) + 3.0),
 			"... the flowers the zones out to their own reach (%d)" % fn)
 	t.eq(ring.get_shader_parameter("settle_n"), 1, "... the hometown's plaza")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 170.0, "... and the farm ring round it")
@@ -475,13 +508,42 @@ func run(t) -> void:
 		if not (c as Node3D).visible:
 			hid.append(str(c.name))
 	t.ok(hid.has("Ring0") and hid.has("Ring1"), "in the city square the bare near rings are hidden (%s)" % ", ".join(hid))
+	Look.grass_follow(grass, Vector3(-2157.6, 20.0, -609.0))
+	t.ok(not (grass.get_child(0) as Node3D).visible, "... and stay hidden as she walks on")
 	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
 	var shown := true
 	for c in grass.get_children():
 		shown = shown and (c as Node3D).visible
 	t.ok(shown, "... and every ring shows in the meadow")
+	# from the broom the rings whose blades would be under a pixel are hidden, and come back on the way down
+	Look.grass_follow(grass, Vector3(-455.0, 75.0, 150.0), 60.0)
+	var tops := {}
+	for c in grass.get_children():
+		tops[str(c.name)] = (c as Node3D).visible
+	var outer := str(grass.get_child(fl[0].get_index() - 1).name)
+	t.ok(not tops.Ring0 and tops[outer], "60 m up only the wide rings are drawn (%s)" % str(tops.keys().filter(func(k): return tops[k])))
+	Look.grass_follow(grass, Vector3(-455.0, 15.0, 150.0))
+	t.ok((grass.get_child(0) as Node3D).visible, "... and near the ground all of them")
+	Look.grass_follow(grass, Vector3(-440.0, 21.0, 345.0))          # (out of reach of the fen and of the dew pond, whose waters are zones)
 	t.eq(ring.get_shader_parameter("clear_n"), 0, "in the open meadow the shader tests no zone")
-	t.eq(ring.get_shader_parameter("settle_n"), 0, "... no settlement")
+	# a wedge's box is as high as its ground, so the view leaves out what lies over, under and beside it
+	for at: Vector3 in [Vector3(-455.0, 15.0, 150.0), Vector3(-449.5, 15.0, 144.5), Vector3(900.0, 200.0, -900.0)]:
+		Look.grass_follow(grass, at, 0.0, w.ground_span)
+		var out := 0
+		var tall := 0.0
+		for wedge: GeometryInstance3D in grass.get_children():
+			var box := wedge.global_transform * wedge.custom_aabb
+			tall = maxf(tall, box.size.y)
+			var lo: Vector2 = wedge.get_meta("cells_lo")
+			var hi: Vector2 = wedge.get_meta("cells_hi")
+			for x in range(int(lo.x), int(hi.x) + 1, 3):
+				for z in range(int(lo.y), int(hi.y) + 1, 3):
+					var foot := wedge.global_position + Vector3(x, 0.0, z)
+					foot.y = w.height_at(foot.x, foot.z)
+					out += int(foot.y > Look.GRASS_SEA and (not box.grow(-1.0).has_point(foot) or not wedge.visible and not wedge.get_meta("bare", false)))
+		t.eq(out, 0, "every blade near %.0f %.0f stands in its wedge's box (the tallest %.0f m)" % [at.x, at.z, tall])
+	Look.grass_follow(grass, Vector3(-440.0, 21.0, 345.0))
+	t.eq(ring.get_shader_parameter("settle_n"), 0, "in the meadow there is no settlement")
 	t.eq((ring.get_shader_parameter("farm") as Vector4).w, 0.0, "... and no farm")
 	# the flooded trial lake: the blades stand on the bake's height patch (on the dry field they hung 12 m over the water)
 	if w.has_method("set_flooded") and not bool(w.get("flooded")):
@@ -498,11 +560,18 @@ func run(t) -> void:
 		t.eq(tm.get_shader_parameter("farm"), Vector4(2220.0, 50.0, 64.0, 170.0), "... and the hometown's farm (web trFarm)")
 		t.eq(tm.get_shader_parameter("paddy_reach"), Look.paddy_reach(G.quality) if Look.PADDY_CROPS else 0.0,
 			"... and its far rice paint starts where the grass's rice hills end")
-		t.ok(tm.get_shader_parameter("has_lawn_tex") == true and tm.get_shader_parameter("lawn_tex") is Texture2D
-			and tm.get_shader_parameter("clover_nrm") is Texture2D, "... and the web's lawn detail tiles (GRASS, CLOVER)")
-	var pond = water.add_body(-455.0, 150.0, 40.0, 6.0, 6.0, 1.0, true)
+		var lawn = tm.get_shader_parameter("lawn_tiles")
+		t.ok(tm.get_shader_parameter("has_lawn_tex") == true and lawn is Texture2DArray and lawn.get_layers() == 6
+			and lawn.has_mipmaps(), "... and the lawn's detail tiles (the web's GRASS and CLOVER, the short lands' TURF, each with its normals)")
+		var cut = tm.get_shader_parameter("rock_tiles")
+		t.ok(cut is TextureLayered and cut.get_layers() == 2 and cut.get_width() >= 1024 and cut.has_mipmaps(),
+			"... and the hewn rock's two tiles with their mips (node tools/look/gen-facets.mjs, then import)")
+	for kind in ["terrain", "grass"]:
+		var units := _samplers("res://render/%s.gdshader" % kind, {})
+		t.ok(units > 8 and units <= 13, "%s.gdshader keeps to the 13 texture units of the web's renderer (%d)" % [kind, units])
+	var pond = water.add_body(-455.0, 330.0, 40.0, 6.0, 6.0, 1.0, true)
 	t.eq(ring.get_shader_parameter("clear_n"), 1, "a new water body near the camera clears its grass")
-	t.eq(Look.grass_clear_at(w.grass_clear_zones(), -455.0, 150.0, w.height_at(-455.0, 150.0)), 0.0, "no grass under the new pond")
+	t.eq(Look.grass_clear_at(w.grass_clear_zones(), -455.0, 330.0, w.height_at(-455.0, 330.0)), 0.0, "no grass under the new pond")
 	water.remove_body(pond)
 	t.eq(ring.get_shader_parameter("clear_n"), 0, "a removed body gives the grass back")
 
@@ -609,11 +678,11 @@ func run(t) -> void:
 	t.eq(wall_m.get_shader_parameter("season_snow"), 1.0, "the baked world's toon surfaces take the winter's snow")
 	t.ok(not Look.toon(Color.WHITE).get_shader_parameter("season_snow"), "hand-built props keep their own")
 	# the air (round 10): the world's look shaders write the web's near-faded fog, the characters take the street canyon
-	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel", "flower_head", "flower_stem", "flower_petal"]:
-		var code := FileAccess.get_file_as_string("res://render/%s.gdshader" % sn)
+	for sn in ["toon", "terrain", "flora", "flora_card", "grass", "cel", "flower_head", "flower_stem", "flower_petal", "crown", "wood", "water", "outline", "falls", "mist"]:
+		var code := FileAccess.get_file_as_string("res://render/%s" % (sn + ("_body.gdshaderinc" if sn in ["terrain", "crown"] else ".gdshader")))
 		t.ok(code.contains("FOG = mv_air(VERTEX, INV_VIEW_MATRIX, CAMERA_VISIBLE_LAYERS)"), "%s writes the air with the near fade (mv_air)" % sn)
-	# round 13: under an overcast day sky the air is the web's hooked fog (veilhook mvFc: 75 % its day fog row, no
-	# aerial fog on top); clear skies keep the x1.2 aerial share that stands in for the sunbeam haze
+	# under an overcast day sky the air has no aerial share; its colour comes ready from the sky (sky.gd GREY_AIR: the slate
+	# of the deck, so far hills no longer stand blue against it)
 	var inc := FileAccess.get_file_as_string("res://render/look.gdshaderinc")
-	t.ok(inc.contains("1.2 * (1.0 - ov) * mv_fog.w") and inc.contains("mix(mv_fog_col, MV_FOG_DAY, 0.75 * ov)"), "overcast air: no aerial fog, the web's hooked fog colour")
+	t.ok(inc.contains("1.2 * (1.0 - ov) * mv_fog.w") and inc.contains("vec3 c = mv_fog_col + scatter;"), "overcast air: no aerial fog, the sky's own slate")
 	t.ok(FileAccess.get_file_as_string("res://render/cel.gdshader").contains("mv_ambient_at(nw, key, tint_k, v_wp"), "characters take the City of Magic's street canyon and the lamp pools")

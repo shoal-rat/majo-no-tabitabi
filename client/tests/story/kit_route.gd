@@ -1,6 +1,6 @@
 extends RefCounted
 ## kit_route — one client story step (`c_…`) played with real inputs, for the chapter route tests (EXPANSION §3 K0).
-## Drives the story kit's nine kinds (systems/story/kit/kinds.gd: cast_at, carry_to, tie, rewind, choose, lead,
+## Drives the story kit's ten kinds (systems/story/kit/kinds.gd: cast_at, combo, carry_to, tie, rewind, choose, lead,
 ## follow_trail, listen, deduce) and the layer's own (talk, object, reach, visit, flag) through tests/story/route.gd:
 ## her feet or broom (R.go), interact and the dialogue keys, the element keys and her cast, the star thread (the craft's
 ## own grab / release: headless frames can run between physics ticks, where a held key stays consumed), the back-light.
@@ -41,6 +41,8 @@ static func step(R, step_def, opts := {}) -> void:
 			await _choose(R, st, int(opts.get("pick", st.get("route_pick", 1))))
 		"cast_at":
 			await _cast_at(R, st)
+		"combo":
+			await _combo(R, st)
 		"carry_to":
 			await _carry_to(R, st)
 		"tie":
@@ -126,6 +128,24 @@ static func _card(R, st: Dictionary) -> void:
 
 static func _mana(R, need: float) -> void:
 	await R.until(func(): return R.P.mana >= minf(need, R.P.max_mana), 30.0)
+
+
+# ---- combo -----------------------------------------------------------------------------------------------------------
+
+## The first of the two elements onto the spot, then the other while the first still lies there.
+static func _combo(R, st: Dictionary) -> void:
+	var id := str(st.id)
+	var at: Vector3 = _ground(R, R.S.target(st))
+	await R.dismount()
+	await R.go(_beside(R, at, 5.0), {"walk": true, "r": 1.0})
+	for k in TRIES:
+		for el in st.element:
+			if R.step() != id:
+				return
+			await _mana(R, 30.0)
+			await _cast(R, str(el), at + Vector3(0, 0.1, 0))
+			await R.wait(1.2)
+		await R.until(func(): return R.step() != id, 3.0)
 
 
 # ---- choose ----------------------------------------------------------------------------------------------------------
@@ -219,7 +239,7 @@ static func _grab(R, part) -> bool:
 		C.release(false)
 	C.set_aim(part.global_position, part)
 	await R.f(2)
-	var ok: bool = C.grab(part)
+	var ok: bool = is_instance_valid(part) and C.grab(part)
 	await R.f(2)
 	return ok and C.mode == "hold"
 

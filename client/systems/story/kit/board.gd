@@ -234,7 +234,8 @@ func _open_step() -> void:
 		return
 	var st: Dictionary = _st
 	_opening = true
-	var ok := await open(str(st.get("board", "")))
+	await S.beats.relight()
+	var ok: bool = _st != null and is_same(_st, st) and await open(str(st.get("board", "")))
 	_opening = false
 	if ok and kit:
 		kit.board_solved(st)

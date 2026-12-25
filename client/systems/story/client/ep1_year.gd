@@ -25,17 +25,18 @@ const Vapor := preload("res://systems/story/client/hearth_vapor.gdshader")
 const Craft := preload("res://systems/story/client/clearing_craft.gd")
 const Tricks := preload("res://systems/story/client/clearing_magic.gd")
 const Hearth := preload("res://systems/fx/hearth.gd")   # the story fires (fx flame cards, smoke, embers, light)
+const Keepsakes := preload("res://systems/story/kit/keepsakes.gd")
 const STEPS := ["storm", "c_e1_clap", "c_e1_breakdown", "honest", "c_e1_hearth", "c_e1_cook", "c_e1_kettle", "c_e1_stove",
-	"c_e1_weeds", "c_e1_spring", "c_e1_summer",
-	"c_e1_autumn", "c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4", "c_e1_theory5",
-	"c_e1_theory6", "c_e1_eave", "c_e1_chase",
+	"c_e1_weeds", "c_e1_spring", "c_e1_springThaw", "c_e1_summer", "c_e1_summerIce",
+	"c_e1_autumn", "c_e1_autumnSteam", "c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4", "c_e1_theory5",
+	"c_e1_theory6", "c_e1_eave", "c_e1_winterRime", "c_e1_chase",
 	"c_e1_chaseRun", "c_e1_night", "c_e1_nightFly", "c_e1_nightSky", "practice", "duel", "invest", "c_e1_walkBack", "c_e1_packing", "c_e1_trunk", "c_e1_turn", "c_e1_glade", "c_e1_home",
 	"c_e1_pack", "c_e1_mirror", "c_e1_door", "c_e1_roadBread", "c_e1_roadCool", "c_e1_roadGarden", "c_e1_roadWater",
 	"c_e1_roadPin", "promise"]
 const WINTER := ["c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4", "c_e1_theory5",
-	"c_e1_theory6", "c_e1_eave"]
+	"c_e1_theory6", "c_e1_eave", "c_e1_winterRime"]
 const HEARTH := ["c_e1_hearth", "c_e1_winter", "c_e1_theory1", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4",
-	"c_e1_theory5", "c_e1_theory6", "c_e1_eave"]
+	"c_e1_theory5", "c_e1_theory6", "c_e1_eave", "c_e1_winterRime"]
 const HOME := ["c_e1_home", "c_e1_pack", "c_e1_mirror", "c_e1_door"]
 const COOK := ["c_e1_cook", "c_e1_kettle", "c_e1_stove", "c_e1_weeds"]
 const ROAD := ["c_e1_roadBread", "c_e1_roadCool", "c_e1_roadGarden", "c_e1_roadWater", "c_e1_roadPin", "promise"]
@@ -57,6 +58,7 @@ const CLOUD_SPEED := 1.1
 const CLOUD_PUSH := 5.0
 const CLOUD_GONE := 16.0       # m off the line: pushed away (the clouds come in from ~13.5 m)
 const CLOUD_WET := 0.22
+const RAIN_R := 30.0           # m from the line: she is there for the lesson
 const CLOUD_HAIL := 6.0
 const CLOUD_FROM := [Vector2(-13.0, 3.0), Vector2(9.0, 10.0), Vector2(4.0, -13.0)]   # offsets from the line (x, z)
 const MIRROR_R := 2.0
@@ -72,7 +74,6 @@ var S
 var key := ""
 var _built := {}
 var _t := 0.0
-var _mats := {}
 
 # ep1-05
 var _taunt_t := 0.0
@@ -126,10 +127,12 @@ var _ice := {"on": false, "fly": false, "caught": false, "t": 0.0, "from": Vecto
 var mirror: Node3D
 var paper: Node3D
 var spare_hat: Node3D
+var _in_hand := {}                # prop -> [who holds it, where in front of them]
+var _brim := {}                    # her mother's hands on the spare hat's brim (actor_pose.gd reach)
 var purse: Node3D
 var _turn := {"on": false, "sum": 0.0, "last": 0.0}
 var bread_set: Node3D
-var bread_steam: Array = []
+var bread_steam: MeshInstance3D
 var bed_set: Node3D
 var bed_stems: Array = []         # pivots at the stems' feet; the heads hang until the bed is watered
 var _bloom := {"k": 0.0, "to": 0.0}
@@ -151,106 +154,16 @@ func _notification(what: int) -> void:
 				prop.free()
 
 
-# ---- materials of its own (the stage's toon set covers wood, stone, cloth …) ---------------------------------------------
+# ---- small helpers --------------------------------------------------------------------------------------------------------
 
-func mat(id: String) -> Material:
-	if _mats.has(id):
-		return _mats[id]
-	var m: Material
-	match id:
-		"flame", "flame2", "ice", "steam", "smoke", "mirror":
-			var s := StandardMaterial3D.new()
-			s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			s.cull_mode = BaseMaterial3D.CULL_DISABLED
-			match id:
-				"flame":
-					s.albedo_color = Color(1.0, 0.55, 0.18, 0.9)
-					s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-				"flame2":
-					s.albedo_color = Color(1.0, 0.85, 0.4, 0.85)
-					s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-				"ice":
-					s.albedo_color = Color(0.78, 0.93, 1.0, 0.8)
-					s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-				"steam":
-					s.albedo_color = Color(1, 1, 1, 0.35)
-				"smoke":
-					s.albedo_color = Color(0.45, 0.43, 0.42, 0.45)
-				"mirror":
-					s.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-					s.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-					s.albedo_color = Color(0.78, 0.84, 0.9)
-					s.metallic = 0.9
-					s.roughness = 0.06
-			m = s
-		"ash": m = Look.toon(Color("4b4542"), {"surface": "stone"})
-		"snow": m = Look.toon(Color("f3f6fa"), {"surface": "plaster"})
-		"hat": m = Look.toon(Color("2f2b3d"), {"surface": "cloth"})
-		"purse": m = Look.toon(Color("8d5a3a"), {"surface": "cloth"})
-		"blossom": m = Look.toon(Color("f2c4d0"), {"surface": "petal"})
-		"bread": m = Look.toon(Color("d39a55"), {"surface": "cloth"})
-		"soil": m = Look.toon(Color("4b3526"), {"surface": "stone"})
-		_:
-			m = PR.mat(id)
-	_mats[id] = m
+## The looking glass: a bright, almost smooth plate.
+func _silvered() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.78, 0.84, 0.9)
+	m.metallic = 0.9
+	m.roughness = 0.06
 	return m
-
-
-func _mi(parent: Node3D, mesh: Mesh, mat_id: String, at: Vector3, sc := Vector3.ONE) -> MeshInstance3D:
-	var o := MeshInstance3D.new()
-	o.mesh = mesh
-	o.material_override = mat(mat_id)
-	o.position = at
-	o.scale = sc
-	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(o)
-	return o
-
-
-var _mesh_cache := {}
-
-func _box(parent: Node3D, sz: Vector3, id: String, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
-	var o: MeshInstance3D = PR.box(parent, sz, "wood", at, rot)
-	o.material_override = mat(id)
-	return o
-
-
-func _cyl(parent: Node3D, rt: float, rb: float, h: float, id: String, at: Vector3, seg := 10) -> MeshInstance3D:
-	var o: MeshInstance3D = PR.cyl(parent, rt, rb, h, "wood", at, Vector3.ZERO, seg)
-	o.material_override = mat(id)
-	return o
-
-
-func _ball(parent: Node3D, r: float, id: String, at: Vector3, sc := Vector3.ONE) -> MeshInstance3D:
-	var o: MeshInstance3D = PR.ball(parent, r, "wood", at, sc)
-	o.material_override = mat(id)
-	return o
-
-
-func _sphere(r: float) -> Mesh:
-	var k := "s%.3f" % r
-	if not _mesh_cache.has(k):
-		var m := SphereMesh.new()
-		m.radius = r
-		m.height = r * 2.0
-		m.radial_segments = 10
-		m.rings = 6
-		_mesh_cache[k] = m
-	return _mesh_cache[k]
-
-
-func _cone(r: float, h: float) -> Mesh:
-	var k := "k%.3f_%.3f" % [r, h]
-	if not _mesh_cache.has(k):
-		var m := CylinderMesh.new()
-		m.top_radius = 0.0
-		m.bottom_radius = r
-		m.height = h
-		m.radial_segments = 8
-		m.rings = 1
-		_mesh_cache[k] = m
-	return _mesh_cache[k]
 
 
 func _ground(x: float, z: float) -> float:
@@ -288,7 +201,7 @@ func reset(id: String, _restore := false) -> void:
 		bowl.visible = HEARTH.has(id) or COOK.has(id)
 		_bowl_lit = 1.0 if id in ["c_e1_hearth", "c_e1_weeds", "c_e1_theory2", "c_e1_theory3", "c_e1_theory4",
 				"c_e1_theory5", "c_e1_theory6"] \
-			else (0.35 if id == "c_e1_eave" else 0.0)
+			else (0.35 if id in ["c_e1_eave", "c_e1_winterRime"] else 0.0)
 	if kettle:
 		_end_stream()
 		var spells = G.sys("spells")
@@ -319,9 +232,9 @@ func reset(id: String, _restore := false) -> void:
 		_build_winter()
 	if winter_set:
 		winter_set.stage(id,WINTER.has(id))
-		roof.reset(id == Roof.STEP)
+		roof.reset(id == Roof.STEP, id == Porch.AFTER)
 	if spring_set:
-		spring_set.visible = id == "c_e1_spring"
+		spring_set.visible = id in ["c_e1_spring", "c_e1_springThaw"]      # as long as the kit's bottles stand on them
 		for stump in spring_set.get_children():
 			stump.collision_layer = 1 if spring_set.visible else 0
 	dry_out()
@@ -574,7 +487,7 @@ func cook_task(ok: Callable) -> bool:
 			"story.prompt.c_e1_weed", pick, 1.8))
 	B.task_card("story.ep1.task.cook")
 	while _cook.on:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			break
 		if bool(_cook.bread) or int(_cook.n) >= weed_clumps.size():
@@ -1032,7 +945,7 @@ func rain_task(ok: Callable) -> bool:
 		if C:
 			C.gesture("fran", "cast_water")
 		while _rain.on:
-			await get_tree().process_frame
+			await G.frame
 			if not ok.call():
 				return false
 		if not ok.call():
@@ -1069,6 +982,10 @@ func _rain_tick(dt: float) -> void:
 	if not _rain.on:
 		return
 	var line := _line_center()
+	# the cloud hangs where it is while somebody talks or a page is open, and while she is somewhere else
+	var P = _P()
+	if P == null or S.dialogue.active or G.mode != "play" or P.pos.distance_to(line) > RAIN_R:
+		return
 	var pos: Vector3 = _rain.pos
 	# drift toward the line, plus any push still running
 	var to := Vector3(line.x - pos.x, 0, line.z - pos.z)
@@ -1174,8 +1091,7 @@ func theory_done(step_id: String) -> void:
 		"c_e1_theory1","c_e1_theory2","c_e1_theory3","c_e1_theory4","c_e1_theory5","c_e1_theory6":
 			winter_set.accepted()
 		"c_e1_roadCool":
-			for st in bread_steam:
-				(st.node as Node3D).visible = false
+			bread_steam.visible = false
 			B.burst(bread_set.global_position + Vector3(0, 0.6, 0), Color("dff3ff"), 0.25)
 		"c_e1_roadWater":
 			_bloom.to = 1.0
@@ -1341,53 +1257,94 @@ func fran_mount() -> void:
 # ---- ep1-08: the newspaper, the mirror, the purse, the spare hat ---------------------------------------------------------------
 
 func _build_home() -> void:
-	paper = Node3D.new()
-	_box(paper, Vector3(0.46, 0.32, 0.01), "paper", Vector3.ZERO)
-	for i in 4:
-		_box(paper, Vector3(0.18, 0.01, 0.012), "char", Vector3(-0.1, 0.1 - i * 0.05, 0.0))
+	paper = Keepsakes.stand(self, Keepsakes.newspaper(), "paper")
+	paper.visible = false
 	spare_hat = Node3D.new()
-	_mi(spare_hat, _cone(0.15, 0.42), "hat", Vector3(0, 0.22, 0))
-	_cyl(spare_hat, 0.33, 0.33, 0.012, "hat", Vector3(0, 0.01, 0), 16)
+	add_child(spare_hat)
+	spare_hat.visible = false
 	mirror = Node3D.new()
 	add_child(mirror)
 	var m := _at("c_e1_mirror")
 	mirror.position = m
 	mirror.rotation.y = S.layer.face("c_e1_mirror") if S and S.layer else 0.0
-	_box(mirror, Vector3(0.74, 1.74, 0.07), "dark", Vector3(0, 0.95, 0))
-	var g := _box(mirror, Vector3(0.6, 1.58, 0.01), "paper", Vector3(0, 0.95, 0.04))
-	g.material_override = mat("mirror")
-	for x in [-0.3, 0.3]:
-		_box(mirror, Vector3(0.06, 0.1, 0.4), "dark", Vector3(x, 0.05, -0.12))
+	Keepsakes.stand(mirror, Keepsakes.mirror(), "frame")
+	(PR.box(mirror, Vector3(0.6, 1.58, 0.01), "paper", Vector3(0, 0.95, 0.04)) as MeshInstance3D).material_override = _silvered()
 	mirror.visible = false
-	purse = Node3D.new()
-	add_child(purse)
+	purse = Keepsakes.stand(self, Keepsakes.purse(), "purse")
 	var sill = PR.at("sill")
 	purse.position = (sill as Vector3) + Vector3(0.35, 0.04, 0.0) if sill is Vector3 else _at("c_e1_window", 1.1)
-	_box(purse, Vector3(0.14, 0.08, 0.05), "purse", Vector3.ZERO)
-	_ball(purse, 0.012, "yellow", Vector3(0, 0.045, 0.026))
 	purse.visible = false
 
 
-## Hold a small prop on a cast member (in front of the father's face, in the mother's hands).
+## Hold a small prop on a cast member (in front of the father's face, in the mother's hands). Their models come and go
+## with her distance (cast.gd): _hands_tick() puts it there whenever there is one.
 func _attach(n: Node3D, who: String, at: Vector3, on: bool) -> void:
+	_in_hand.erase(n)
+	n.visible = false
+	if on:
+		_in_hand[n] = [who, Transform3D(Basis.IDENTITY, at)]
+		_hands_tick()
+	elif n == spare_hat:
+		var npc = _C().get_npc(who) if _C() else null
+		for side: String in _brim:
+			if npc and is_instance_valid(npc.actor) and is_same(npc.actor.reach[side], _brim[side]):
+				npc.actor.reach[side] = null
+
+
+func _hands_tick() -> void:
 	var C = _C()
-	var npc = C.get_npc(who) if C else null
-	var holder: Node3D = npc.holder if npc and npc.get("holder") is Node3D else null
-	if not on or holder == null:
-		if n.get_parent():
-			n.get_parent().remove_child(n)
-		return
-	if n.get_parent() != holder:
-		if n.get_parent():
-			n.get_parent().remove_child(n)
-		holder.add_child(n)
-	n.position = at
-	n.visible = true
+	for n: Node3D in _in_hand:
+		var npc = C.get_npc(_in_hand[n][0]) if C else null
+		var holder: Node3D = npc.holder if npc and is_instance_valid(npc.holder) else null
+		n.visible = holder != null
+		if holder:
+			n.global_transform = holder.global_transform * (_in_hand[n][1] as Transform3D)
+			if n == spare_hat and is_instance_valid(npc.actor):
+				for side: String in _brim:
+					_brim[side].target = n.global_transform * (_brim[side].at as Vector3)
+					npc.actor.reach[side] = _brim[side]
 
 
+## Her mother holds it out by the brim in both hands.
 func show_spare_hat(on: bool) -> void:
-	if spare_hat:
-		_attach(spare_hat, "mother", Vector3(0.0, 0.98, 0.32), on)
+	if not spare_hat:
+		return
+	if on and spare_hat.get_child_count() == 0:
+		_copy_hat()
+	_attach(spare_hat, "mother", Vector3(0.0, 0.98, 0.40), on)
+
+
+## The spare is the very hat she has on: its cloth and its colours as they are at this moment, set down on the brim.
+func _copy_hat() -> void:
+	var p = _P()
+	var worn: MeshInstance3D = p.actor.find_child("akari_witch_hat", true, false) if p and p.get("actor") is Node3D else null
+	var sk := worn.get_node_or_null(worn.skeleton) as Skeleton3D if worn and worn.mesh is ArrayMesh else null
+	var head := sk.find_bone("J_Bip_C_Head") if sk else -1
+	var cloth := worn.bake_mesh_from_current_skeleton_pose() if head >= 0 else null
+	if not cloth or cloth.get_surface_count() == 0:
+		return
+	var o := MeshInstance3D.new()
+	o.mesh = cloth
+	for i in cloth.get_surface_count():
+		o.set_surface_override_material(i, worn.get_active_material(i))
+	var upright := sk.get_bone_global_pose(head).affine_inverse()
+	var box := upright * cloth.get_aabb()
+	o.transform = Transform3D(Basis(), -Vector3(0.0, box.position.y, 0.0)) * upright
+	spare_hat.add_child(o)
+	# where the brim is widest, a little towards her who holds it: palms inwards, the fingers under it, the thumbs on top
+	var edge := {"R": Vector3.ZERO, "L": Vector3.ZERO}
+	for i in cloth.get_surface_count():
+		for v: Vector3 in cloth.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			var p1 := o.transform * v
+			var side := "R" if p1.x < 0.0 else "L"
+			if absf(p1.z + 0.08) < 0.06 and absf(p1.x) > absf(edge[side].x):
+				edge[side] = p1
+	for side: String in edge:
+		var s := -1.0 if side == "R" else 1.0
+		var along := Vector3(-0.42 * s, 0.10, 0.90).normalized() * s
+		var back := Vector3(0.80 * s, -0.60, 0.0).slide(along).normalized()
+		_brim[side] = {"w": 1.0, "at": edge[side] - Vector3(0.035 * s, 0.0, 0.0), "target": Vector3.ZERO, "grip": Vector3(0.085 * s, -0.022, 0.0),
+			"palm": Basis(along, back, along.cross(back)), "curl": 0.55}
 
 
 ## Turn all the way round in front of the mirror (her own yaw summed while within 2 m of it).
@@ -1397,7 +1354,7 @@ func mirror_task(ok: Callable) -> bool:
 	_turn.on = true
 	B.task_card("story.ep1.task.mirror")
 	while _turn.on:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			_turn.on = false
 			return false
@@ -1437,32 +1394,25 @@ func _build_road() -> void:
 	add_child(bread_set)
 	bread_set.position = _at("c_e1_bakerCrate")
 	bread_set.rotation.y = S.layer.face("c_e1_bakerCrate") if S and S.layer else 0.0
-	_box(bread_set, Vector3(0.56, 0.44, 0.42), "wood", Vector3(0, 0.22, 0))
-	_box(bread_set, Vector3(0.58, 0.04, 0.44), "dark", Vector3(0, 0.3, 0))
-	_box(bread_set, Vector3(0.22, 0.24, 0.14), "paper", Vector3(0.04, 0.56, 0))
-	for k in 3:
-		_ball(bread_set, 0.055, "bread", Vector3(-0.02 + k * 0.05, 0.69, -0.01 + (k % 2) * 0.03), Vector3(1.0, 0.8, 1.0))
-	for i in 3:
-		var st := _mi(bread_set, _sphere(0.04), "steam", Vector3(0.04, 0.72, 0))
-		bread_steam.append({"node": st, "ph": i / 3.0})
+	Keepsakes.stand(bread_set, Keepsakes.bakery(), "crate")
+	var curls := Kitchen.new()
+	curls.curls()
+	var vapor := ShaderMaterial.new()
+	vapor.shader = Vapor
+	bread_steam = curls.put(bread_set, "Steam", vapor)
+	bread_steam.position = Vector3(0.04, 0.66, 0)
+	bread_steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bread_steam.extra_cull_margin = 0.15
 	bread_set.visible = false
 	bed_set = Node3D.new()
 	add_child(bed_set)
 	bed_set.position = _at("c_e1_flowerBed")
 	bed_set.rotation.y = S.layer.face("c_e1_flowerBed") if S and S.layer else 0.0
 	# a plank box of earth beside him, seven flowers in a row
-	_box(bed_set, Vector3(1.9, 0.26, 0.56), "wood", Vector3(0, 0.13, 0))
-	_box(bed_set, Vector3(1.8, 0.04, 0.46), "soil", Vector3(0, 0.25, 0))
-	var cols := ["pink", "yellow", "white", "blossom", "pink", "yellow", "white"]
+	Keepsakes.stand(bed_set, Keepsakes.row_box(), "box")
 	for i in BED_N:
-		var pv := Node3D.new()
-		bed_set.add_child(pv)
-		pv.position = Vector3(-0.78 + i * 0.26, 0.26, (i % 2) * 0.1 - 0.05)
-		_cyl(pv, 0.01, 0.013, 0.44, "green2", Vector3(0, 0.22, 0), 6)
-		_ball(pv, 0.075, cols[i], Vector3(0, 0.46, 0), Vector3(1.0, 0.55, 1.0))
-		_ball(pv, 0.03, "dark" if cols[i] == "yellow" else "yellow", Vector3(0, 0.49, 0))
-		var leaf := _mi(pv, _cone(0.045, 0.15), "leafdark", Vector3(0.035, 0.12, 0))
-		leaf.rotation.z = -0.8
+		var pv := Keepsakes.stand(bed_set, Keepsakes.row_flower(i), "flower%d" % i)
+		pv.position = Vector3(-0.78 + i * 0.26, 0.24, (i % 2) * 0.1 - 0.05)
 		bed_stems.append(pv)
 	bed_set.visible = false
 
@@ -1470,8 +1420,7 @@ func _build_road() -> void:
 func _road_set(id: String) -> void:
 	if bread_set:
 		bread_set.visible = id in ["c_e1_roadBread", "c_e1_roadCool"]
-		for st in bread_steam:
-			(st.node as Node3D).visible = bread_set.visible
+		bread_steam.visible = bread_set.visible
 	if bed_set:
 		bed_set.visible = ROAD.has(id)
 		_bloom.k = 1.0 if ROAD.find(id) > ROAD.find("c_e1_roadWater") else 0.0
@@ -1487,13 +1436,7 @@ func _bloom_pose() -> void:
 
 func _road_tick(dt: float) -> void:
 	if bread_set and bread_set.visible:
-		for st in bread_steam:
-			var n: Node3D = st.node
-			if not n.visible:
-				continue
-			var ph := fmod(_t * 0.5 + float(st.ph), 1.0)
-			n.position = Vector3(0.04 + sin(ph * 6.0) * 0.03, 0.72 + ph * 0.36, 0.0)
-			n.scale = Vector3.ONE * (0.5 + ph)
+		(bread_steam.material_override as ShaderMaterial).set_shader_parameter("elapsed", _t)
 	if float(_bloom.k) != float(_bloom.to):
 		_bloom.k = move_toward(float(_bloom.k), float(_bloom.to), dt / 1.2)
 		_bloom_pose()
@@ -1526,6 +1469,7 @@ func tick(dt: float) -> void:
 		roof.tick(dt)
 	_cap_tick(dt)
 	_turn_tick()
+	_hands_tick()
 	_resting(dt)
 	_cook_tick(dt)
 	_road_tick(dt)

@@ -33,6 +33,7 @@ var rise_rate := 0.0
 var acceleration := 0.0
 var skim := 0.0
 var boosting := false
+var thrift := 1.0               # share of the boost's mana that is due (knot "skimmer")
 var indoors := false
 var _low_tip := false
 var exhausted := false
@@ -61,6 +62,12 @@ var hover_t := 0.0
 var _was_boost := false
 var _told_empty := false
 var P   # the player system
+var air := Vector3.ZERO    # what the wind does with her: x, z aside, y lift (systems/winds)
+var carried := 0.0         # 0…1: a warm column takes her round
+var _round := 0.0          # rad/s it would give her
+var _pace := 0.0           # m/s: so fast does she go round
+var _above := 0.0          # m over the ground or the water, last tick
+var reins := Callable()   # what moves her instead of the flight below, until she gets off: (dt, inp) -> what fly() returns (systems/regions/sand_sail.gd)
 
 var wake := {"pos": Vector3.ZERO, "speed": 0.0, "height": 0.0, "surface": "ground", "skim": 0.0, "drive": 0.0, "boosting": false}
 
@@ -132,6 +139,7 @@ func mount(on_land := false, returning := false) -> bool:
 	speed = Vector2(P.vel.x, P.vel.z).length() * 0.8
 	vy = 0.0 if launch else maxf(P.vel.y, 0.0) + 1.5
 	strafe = 0.0; bank = 0.0; pitch = 0.0
+	carried = 0.0; _round = 0.0; air = Vector3.ZERO
 	glow = 0.0
 	if returning:
 		flight_t = 0.7
@@ -151,6 +159,7 @@ func dismount(reason: String = "manual") -> bool:
 	if not active:
 		return false
 	active = false
+	reins = Callable()
 	indoors = false
 	_low_tip = false
 	clear_approach()
@@ -181,13 +190,14 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 		# Ease toward a running step with forward held, or a full stop.
 		speed = move_toward(speed, 3.35 * my, (43.0 if absf(speed) > 8.0 else 27.0) * dt)
 	elif my > 0.0:
-		var target := cruise + (boost_v - cruise) * gust
-		# a dive feeds kinetic energy into the glide (actual altitude change, so descend against a lake gains nothing)
-		var exchange := -7.5 * rise_rate / maxf(8.0, absf(speed))
-		var drag := 0.84 if speed > target else 1.25 + 0.92 * gust
+		var target := lerpf(cruise, _pace, carried) + (boost_v - cruise) * gust
+		# a dive feeds kinetic energy into the glide (actual altitude change, so descend against a lake gains nothing);
+		# height the wind gives does not brake her, and falling through rising air is not faster
+		var exchange := -7.5 * (rise_rate - clampf(air.y, 0.0, maxf(rise_rate, 0.0))) / maxf(8.0, absf(speed))
+		var drag := 0.84 + 0.9 * carried if speed > target else 1.25 + 0.92 * gust
 		speed = clampf(damp(speed, target, drag, dt) + exchange * dt, -3.5, boost_v * 1.18)
 	else:
-		var target := -3.5 if my < 0.0 else 0.0
+		var target := -3.5 if my < 0.0 else _pace * carried
 		var decel := 20.0 if my < 0.0 or flight_t < _turn_until else 5.5
 		speed += clampf(target - speed, -decel * dt, decel * dt)
 	acceleration = damp(acceleration, (speed - prev) / maxf(dt, 0.001), 5.0, dt)
@@ -196,6 +206,12 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 	var steering := clampf(angle_difference(heading, cam_yaw) * 3.8, -2.25, 2.25)
 	var mx: float = inp.mx
 	var want_bank := moving * clampf(-steering * (0.44 + 0.23 * fast) + 0.32 * mx, -0.93, 0.93)
+	# in rising air a lean to one side becomes a circle inside the column; the lens comes round with her
+	carried = damp(carried, smoothstep(0.25, 0.6, absf(mx)) if _round > 0.0 and my >= 0.0 else 0.0, 4.0, dt)
+	if carried > 0.001:
+		moving = lerpf(moving, 1.0, carried)          # slow as the circle is, she leans all the way into it
+		want_bank = lerpf(want_bank, signf(mx) * atan(_round * maxf(cruise * 0.78, absf(speed)) / 21.0), carried)
+		steering *= 1.0 - carried
 	look = damp(look, -want_bank, 22.0, dt)
 	bank = damp(bank, want_bank, 5.6, dt)
 	var turn_rate := -tan(bank) * 21.0 / maxf(cruise * 0.78, absf(speed))
@@ -207,7 +223,7 @@ func _advance(inp: Dictionary, cam_yaw: float, cruise: float, boost_v: float, dt
 	if braking:
 		strafe = move_toward(strafe, mx * 2.25, 23.0 * dt)
 	else:
-		strafe = damp(strafe, mx * (6.5 - 4.2 * fast), 5.0, dt)
+		strafe = damp(strafe, mx * (6.5 - 4.2 * fast) * (1.0 - 0.7 * carried), 5.0, dt)
 
 
 ## Under a roof she pivots over the saddle before accelerating. Countersteer
@@ -285,6 +301,8 @@ func _clear_lip(dt: float, velocity: Vector3) -> Vector3:
 
 ## One flight tick. inp = { mx, my, up, down, boost }. Returns "fly", "landed" or "dive".
 func fly(dt: float, inp: Dictionary) -> String:
+	if reins.is_valid():
+		return reins.call(dt, inp)
 	var k: float = 1.0 + 0.08 * P.upgrade("broom")
 	var cruise: float = CRUISE * k
 	var boost_v: float = BOOST * k
@@ -311,7 +329,7 @@ func fly(dt: float, inp: Dictionary) -> String:
 		clear_approach()
 	boosting = not indoors and inp.boost and inp.my > 0.0 and not exhausted and not braking
 	if boosting:
-		P.mana = maxf(0.0, P.mana - BOOST_MANA * dt)
+		P.mana = maxf(0.0, P.mana - BOOST_MANA * thrift * dt)
 		if not _was_boost:
 			var cam = G.sys("camera")
 			if cam:
@@ -328,6 +346,11 @@ func fly(dt: float, inp: Dictionary) -> String:
 	if not exhausted:
 		_told_empty = false
 
+	var winds = G.sys("winds")
+	air = winds.broom_air(P.pos, course, speed, _above, inp.down, carried) if winds and not indoors and not braking else Vector3.ZERO
+	_round = winds.round_turn(P.pos, course, speed, signf(inp.mx)) if winds and not indoors and inp.mx != 0.0 else 0.0
+	if _round > 0.0:
+		_pace = winds.round_speed()
 	var cam = G.sys("camera")
 	var cam_yaw: float = cam.yaw + PI if cam else heading
 	if indoors:
@@ -352,6 +375,7 @@ func fly(dt: float, inp: Dictionary) -> String:
 		vy_t = maxf(vy_t, clampf(-gap / lead - 1.0, -22.0, 7.0))
 	if exhausted:
 		vy_t = minf(vy_t, -2.2)
+	vy_t += air.y
 	if pos.y > MAX_Y - 4.0:
 		vy_t = minf(vy_t, (MAX_Y - pos.y) * 1.5)
 	if braking and not inp.up:
@@ -376,7 +400,7 @@ func fly(dt: float, inp: Dictionary) -> String:
 	var fz := cos(course)
 	var rx := -fz
 	var rz := fx
-	P.vel = Vector3(fx * speed + rx * strafe, vy, fz * speed + rz * strafe)
+	P.vel = Vector3(fx * speed + rx * strafe + air.x, vy, fz * speed + rz * strafe + air.z)
 	_probe = maxf(0.0, _probe - dt)
 	var climbing: bool = inp.up and not inp.down and not exhausted and vy_t > 0.0
 	if not climbing:
@@ -390,8 +414,8 @@ func fly(dt: float, inp: Dictionary) -> String:
 		for i in P.body.get_slide_collision_count():
 			resolved = slide_velocity(resolved, P.body.get_slide_collision(i).get_normal())
 		P.vel = resolved
-		speed = resolved.x * fx + resolved.z * fz
-		strafe = resolved.x * rx + resolved.z * rz
+		speed = (resolved.x - air.x) * fx + (resolved.z - air.z) * fz
+		strafe = (resolved.x - air.x) * rx + (resolved.z - air.z) * rz
 	pos = P.pos
 	if hit_ceiling and climbing and _lip <= 0.0 and _probe <= 0.0:
 		_probe = 0.21
@@ -440,6 +464,7 @@ func fly(dt: float, inp: Dictionary) -> String:
 		vy = maxf(vy, 0.0)
 		pos = P.pos
 	var hgt: float = pos.y - floor_y
+	_above = hgt
 	rise_rate = damp(rise_rate, clampf((pos.y - before.y) / maxf(dt, 0.001), -16.0, 16.0), 5.0, dt)
 	skim = damp(skim, (1.0 - smoothstep(0.55, 4.5, hgt)) * smoothstep(6.0, 16.0, absf(speed)), 6.0, dt)
 	# dive: skimming deep water at speed with {descend} held for a moment takes her into the water

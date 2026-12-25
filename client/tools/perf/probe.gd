@@ -5,7 +5,16 @@ extends SceneTree
 ##
 ##   tools/godot.sh --path . --resolution 1x1 --position -30000,-30000 -s res://tools/perf/probe.gd -- --offscreen \
 ##       --size=1920x1080 --nosave --quality=high --perf-views=meadow,wood --perf-frames=240 --perf-out=<file.jsonl> \
-##       [--perf-parts=mirror,flowers,...] [--perf-shots] [--perf-tag=label]
+##       [--perf-parts=mirror,flowers,...] [--perf-pairs=10] [--perf-shots] [--perf-tag=label]
+##
+## What does a part of the picture cost? Only --perf-pairs answers that: on a machine that is warm or shared, the same view
+## takes half as long again a few minutes later, so two measures of two runs, or of one run with a pause between, say nothing.
+## With pairs each part (--perf-parts) is drawn with and without within a second, --perf-pairs times, now one first and now
+## the other; its cost is the median of the differences, with p10 and p90 beside it. A part whose p10 and p90 lie on both
+## sides of zero has no cost that can be measured. Parts: PARTS below, and
+##   n:<name>|<name>         every node whose name begins so (n:Grove_ all trees, n:Cast the houses' shadow twins)
+##   shader:<name>=<path>    the materials of render/<name>.gdshader wear the shader at <path> meanwhile: "without" is the
+##                           other one, so a cost below zero is what render/<name>.gdshader saves
 ##
 ## Per view it waits for the world to stream in and the frame to settle, then reads --perf-frames frames and bursts:
 ##   gpu_ms     the GPU's time for one frame. Godot's GPU timestamps read 0 on Metal (4.7.2), so the probe times bursts
@@ -19,14 +28,11 @@ extends SceneTree
 ##              (draws_per_frame ~1.5), so wall_ms is not a frame time to quote
 ##   draws, prims, objects   RenderingServer totals for the frame (every viewport: the water mirror included)
 ##   vram_mb    video memory in use
-##   gpu_own_ms this process's own GPU time per frame: ioreg's accumulatedGPUTime of its AGXDeviceUserClient entries
-##              (Apple GPUs) read round --perf-own (48) back-to-back draws, three times (median). Other processes' GPU
-##              work is not in it (WindowServer holds ~60 % of the GPU on the dev Mac, so gpu_ms is ~2-2.5x as long and
-##              drifts with it); it may miss vertex-only work (blades the shader clears), which gpu_ms sees
+## (A process's own GPU time from ioreg stood here once: it read 1-4 ms for frames of 60, so it is gone.)
 ## tools/perf/run.sh also samples the GPU's busy share (ioreg) next to the results: ~100 % in every window is expected
 ## (the bursts keep it busy); background load from other processes is not visible in it, so check for them first.
-## --perf-parts: per view, each part (PARTS) is switched off, measured and switched back right after a full measure;
-## the part's cost = that full measure - the part-off measure (tools/perf/report.py --parts).
+## --perf-parts without --perf-pairs: each part is switched off, measured and switched back right after a full measure
+## (draws, primitives and memory with and without it: tools/perf/report.py --parts).
 ## Results: one JSON object per measure, appended to --perf-out (tools/perf/report.py sums them up).
 ## Part "wake": a broom pass is laid through the view first (systems/wake seed_pass, its clock held so nothing fades),
 ## and the part's cost is reading it (grass, flowers, the water's trail foam) against not reading it.
@@ -138,8 +144,9 @@ var out_path := ""
 var _off := {}            # part -> true while switched off
 var _surf_mats := {}      # ShaderMaterial -> its "surf" (surface detail) value
 var _shader_has_surf := {}
+var _hidden := {}         # Node3D -> true: what an "n:" part keeps out of the picture
+var _worn := {}           # ShaderMaterial -> its own shader, while a "shader:" part is off
 var settle_s := 0.0
-var _re_gpu := RegEx.create_from_string("\"accumulatedGPUTime\"=(\\d+)")
 
 
 func _initialize() -> void:
@@ -188,13 +195,17 @@ func _run() -> void:
 		if "wake" in parts:
 			_seed_wake(v)
 		await _settle(float(args.get("perf-settle", "4")))
+		if int(args.get("perf-pairs", "0")) > 0:
+			for p in parts:
+				if _known(p):
+					await _pairs(v, p, int(args["perf-pairs"]))
+			continue
 		await _record(v, "", frames)
 		# each part off is measured right after a full measure (the pair's difference is the part's cost), so a slow
 		# drift of the GPU's clock (heat) over the run does not end up in the costs
 		for i in parts.size():
 			var p := parts[i]
-			if not p in PARTS:
-				push_error("[perf] no part " + p)
+			if not _known(p):
 				continue
 			if i > 0:
 				await _settle(2.0)
@@ -204,6 +215,63 @@ func _run() -> void:
 			await _record(v, p, frames)
 			_set_part(p, true)
 	quit()
+
+
+func _known(p: String) -> bool:
+	if p in PARTS or p.begins_with("n:") or p.begins_with("shader:"):
+		return true
+	push_error("[perf] no part " + p)
+	return false
+
+
+## The GPU's time for one frame (ms): back-to-back draws of the same frame, the lower quartile, so what other programs put in
+## between drops out.
+func _burst(draws: int) -> float:
+	var a := PackedFloat64Array()
+	var t := 0
+	for i in draws:
+		RenderingServer.force_draw(false, 0.0)
+		var now := Time.get_ticks_usec()
+		if i >= 4:
+			a.append((now - t) / 1000.0)
+		t = now
+	a.sort()
+	return a[a.size() / 4]
+
+
+## What a part costs: the view with it and without it in turn, n times.
+func _pairs(v: String, p: String, n: int) -> void:
+	var draws := maxi(6, int(args.get("perf-draws", "12")))
+	for on in [false, true]:   # both pictures are built before the clock runs
+		_set_part(p, on)
+		for i in 4:
+			await process_frame
+		_burst(6)
+	var ms := [PackedFloat64Array(), PackedFloat64Array()]   # without, with
+	var cost := PackedFloat64Array()
+	for k in n:
+		var now := [0.0, 0.0]
+		for s: int in ([1, 0] if k % 2 == 0 else [0, 1]):
+			_set_part(p, s == 1)
+			await process_frame
+			await process_frame
+			now[s] = _burst(draws)
+		_set_part(p, true)
+		ms[0].append(now[0])
+		ms[1].append(now[1])
+		cost.append(now[1] - now[0])
+	var r := {"view": v, "tier": str(g.quality.get("name", "?")), "tag": str(args.get("perf-tag", "")), "pair": p,
+		"with": _stats(ms[1]), "without": _stats(ms[0]), "cost": _stats(cost)}
+	print("[perf] %s %s %s: %.2f ms with, %.2f without, costs %.2f (p10 %.2f p90 %.2f) = %.0f %%" % [r.tier, v, p, r.with.med,
+		r.without.med, r.cost.med, r.cost.p10, r.cost.p90, 100.0 * r.cost.med / r.with.med])
+	_store(r)
+
+
+func _store(r: Dictionary) -> void:
+	var f := FileAccess.open(out_path, FileAccess.READ_WRITE if FileAccess.file_exists(out_path) else FileAccess.WRITE)
+	f.seek_end()
+	f.store_line(JSON.stringify(r))
+	f.close()
 
 
 func _record(v: String, off: String, frames: int) -> void:
@@ -219,16 +287,13 @@ func _record(v: String, off: String, frames: int) -> void:
 	if g.has_sys("water") and g.sys("water").has_method("mirror_stats"):
 		var ms: Dictionary = g.sys("water").mirror_stats()
 		r["mirror"] = {"on": ms.get("on", false), "size": str(ms.get("size", "")), "draws": ms.get("draws", 0)}
-	print("[perf] %s %s off=%s own %.2f ms gpu %.2f ms (p10 %.2f p90 %.2f) wall %.2f cpu %.2f (process %.2f physics %.2f)" % [
-		r.tier, v, off, r.gpu_own_ms.med if r.gpu_own_ms else -1.0, r.gpu_ms.med, r.gpu_ms.p10, r.gpu_ms.p90,
+	print("[perf] %s %s off=%s gpu %.2f ms (p10 %.2f p90 %.2f) wall %.2f cpu %.2f (process %.2f physics %.2f)" % [
+		r.tier, v, off, r.gpu_ms.med, r.gpu_ms.p10, r.gpu_ms.p90,
 		r.wall_ms.mean, r.cpu_ms.mean, r.process_ms.mean, r.physics_ms.mean],
 		" rest %.2f draw %.2f draws %d prims %d vram %.0f MB" % [r.rest_ms.mean, r.draw_ms.mean, r.draws, r.prims,
 		r.vram_mb])
 	print("[perf]   frames drawn per frame %.2f" % r.draws_per_frame)
-	var f := FileAccess.open(out_path, FileAccess.READ_WRITE if FileAccess.file_exists(out_path) else FileAccess.WRITE)
-	f.seek_end()
-	f.store_line(JSON.stringify(r))
-	f.close()
+	_store(r)
 	if args.has("perf-shots"):
 		g.sys("debug").capture("perf_%s_%s%s" % [r.tier, v, ("_no-" + off) if off != "" else ""])
 
@@ -376,19 +441,6 @@ func _measure(frames: int) -> Dictionary:
 		await process_frame
 		if own:
 			RenderingServer.force_draw(false, 0.0)
-	# the process's own GPU time over back-to-back draws (two first, so the frames in flight at both reads match)
-	var gpu_own := PackedFloat64Array()
-	var k := int(args.get("perf-own", "48"))
-	for b in (3 if k > 0 else 0):
-		RenderingServer.force_draw(false, 0.0)
-		RenderingServer.force_draw(false, 0.0)
-		var n0 := _own_gpu_ns()
-		for i in k:
-			RenderingServer.force_draw(false, 0.0)
-		var n1 := _own_gpu_ns()
-		if n0 >= 0 and n1 > n0:
-			gpu_own.append((n1 - n0) / 1e6 / k)
-		await process_frame
 	if own:
 		dbg._offscreen = true
 	Engine.max_physics_steps_per_frame = steps
@@ -400,7 +452,7 @@ func _measure(frames: int) -> Dictionary:
 		main.append(wall[i] - draw[i])
 	return {
 		"t0": unix0, "t1": unix1, "own_draw": own, "draws_per_frame": snappedf(float(drawn) / frames, 0.01),
-		"gpu_ms": _stats(gpu), "gpu_own_ms": _stats(gpu_own) if gpu_own.size() > 0 else null,
+		"gpu_ms": _stats(gpu),
 		"wall_ms": _stats(wall), "draw_ms": _stats(draw), "main_ms": _stats(main),
 		"cpu_ms": _stats(cpu), "process_ms": _stats(proc), "physics_ms": _stats(phys), "rest_ms": _stats(rest),
 		"render_cpu_ms": _stats(rcpu),
@@ -410,22 +462,6 @@ func _measure(frames: int) -> Dictionary:
 		"buf_mb": snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0, 0.1),
 		"size": str(g.sys("sky").view.size),
 	}
-
-
-## This process's GPU time so far (ns): the accumulatedGPUTime of its AGXDeviceUserClient entries in ioreg (Apple
-## GPUs, macOS), -1 when there are none.
-func _own_gpu_ns() -> int:
-	var out := []
-	if OS.execute("ioreg", ["-r", "-l", "-w", "0", "-c", "AGXDeviceUserClient"], out) != 0 or out.is_empty():
-		return -1
-	var tag := "\"IOUserClientCreator\" = \"pid %d," % OS.get_process_id()
-	var total := -1
-	for blk in str(out[0]).split("+-o "):
-		if blk.contains(tag):
-			total = maxi(total, 0)
-			for m in _re_gpu.search_all(blk):
-				total += int(m.get_string(1))
-	return total
 
 
 ## {med, mean, p10, p90, n} of a sample (ms)
@@ -448,6 +484,12 @@ func _set_part(p: String, on: bool) -> void:
 		_off[p] = true
 	var q: Dictionary = g.quality
 	var sky = g.sys("sky")
+	if p.begins_with("n:"):
+		_hide(p.substr(2).split("|", false), on)
+		return
+	if p.begins_with("shader:"):
+		_other_shader(p.substr(7).get_slice("=", 0), p.get_slice("=", 1), on)
+		return
 	match p:
 		"mirror":
 			if g.has_sys("water") and g.sys("water").has_method("set_mirror_scale"):
@@ -474,7 +516,7 @@ func _set_part(p: String, on: bool) -> void:
 			if g.has_sys("world"):
 				g.sys("world").cast_gate = on
 		"clouds":
-			sky.sky_mat.set_shader_parameter("cloud_steps", int(q.get("cloud_steps", 7)) if on else 1)
+			sky.clouds.share = sky.clouds.SHARE if on else 0.01   # off = a picture of a few pixels
 		"wake":
 			if g.has_sys("wake"):
 				g.sys("wake").shown = on
@@ -514,8 +556,41 @@ func _seed_wake(v: String) -> void:
 	print("[perf] wake seeded in %s: %s" % [v, wk.stats()])
 
 
+## Every node whose name begins with one of these out of the picture, and back.
+func _hide(names: PackedStringArray, on: bool) -> void:
+	if on:
+		for n in _hidden:
+			if is_instance_valid(n):
+				n.visible = true
+		_hidden.clear()
+		return
+	for n in root.find_children("*", "GeometryInstance3D", true, false):
+		if n.visible and Array(names).any(func(s: String) -> bool: return str(n.name).begins_with(s)):
+			_hidden[n] = true
+
+
+## The materials of render/<name>.gdshader in another shader, and back in their own.
+func _other_shader(name: String, path: String, on: bool) -> void:
+	if on:
+		for m: ShaderMaterial in _worn:
+			m.shader = _worn[m]
+		_worn.clear()
+		return
+	var own: Shader = load("res://render/%s.gdshader" % name)
+	var other: Shader = load(path)
+	for m in _materials():
+		if m is ShaderMaterial and m.shader == own:
+			_worn[m] = own
+			m.shader = other
+
+
 ## Parts held off every frame (their systems would set them again).
 func _hold_parts() -> void:
+	if _off.has("shadows"):
+		g.sys("sky").sun.shadow_enabled = false
+	for n in _hidden:
+		if is_instance_valid(n):
+			n.visible = false
 	if _off.has("lamps"):
 		RenderingServer.global_shader_parameter_set("mv_lamp_box", Vector4(0.0, 0.0, 1.0, 0.0))
 	if _off.has("marks"):
@@ -524,19 +599,27 @@ func _hold_parts() -> void:
 
 ## Every world material with surface detail (render/look.gdshaderinc mv_surface: uniform "surf") now in the scene.
 func _collect_surface() -> void:
-	for n in root.find_children("*", "GeometryInstance3D", true, false):
-		var gi := n as GeometryInstance3D
-		_surf_mat(gi.material_override)
+	for m in _materials():
+		_surf_mat(m)
+
+
+## The materials of all geometry in the scene, each once.
+func _materials() -> Array:
+	var out := {}
+	for gi: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		out[gi.material_override] = true
 		var mesh: Mesh = null
 		if gi is MeshInstance3D:
 			mesh = (gi as MeshInstance3D).mesh
 			for i in (gi as MeshInstance3D).get_surface_override_material_count():
-				_surf_mat((gi as MeshInstance3D).get_surface_override_material(i))
+				out[(gi as MeshInstance3D).get_surface_override_material(i)] = true
 		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:
 			mesh = (gi as MultiMeshInstance3D).multimesh.mesh
 		if mesh:
 			for i in mesh.get_surface_count():
-				_surf_mat(mesh.surface_get_material(i))
+				out[mesh.surface_get_material(i)] = true
+	out.erase(null)
+	return out.keys()
 
 
 func _surf_mat(m: Material) -> void:

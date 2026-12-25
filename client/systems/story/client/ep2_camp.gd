@@ -3,13 +3,15 @@ extends RefCounted
 ##   c_e2_campFire    three dry branches into the old fire ring with the star thread, then a small fire on them (a big
 ##                    one sets the grass alight: put it out with water); ledger ep2_fire, ep2_grass
 ##   c_e2_campSupper  bread toasted on a stick (how close she holds it decides golden, burnt or raw: ep2_toast), the
-##                    spare hat, the volume she packed (chapter one's ep1_volume), the stars
+##                    spare hat, the book she packed (chapter one's ep1_volume), the stars
 ##   c_e2_campNote    the travel journal's first page (three openings: ep2_note, journal note c_e2_note_<a|b|c>), dawn
 ## Fail forward: hints after 3 misses, wider after 5; any result goes on.
 
 const X = preload("res://systems/story/client/ep2_lib.gd")
 
+const BOOKS := ["nicole", "herbs", "theory", "stars", "diary"]   # what she may have packed (c_e1_pack)
 const RING_R := 1.45       # a branch inside the stones
+const LOST_R := 26.0       # and one flung out of sight: it lies where it lay at first again
 const LIGHT_R := 2.2       # a fire landing this close lights the stack
 const EDGE := Vector2(1.0, 1.9)   # toasting: closer than .x is too hot, beyond .y not hot enough
 
@@ -48,14 +50,19 @@ static func _fire(S, ok: Callable) -> void:
 		homes.append([Vector3(x, y, z), a + 1.2])
 		var p = craft.spawn("log_short", Vector3(x, y, z), {"yaw": a + 1.2, "persistent": true}) if craft else null
 		parts.append(p)
-	# a branch that snaps (a bolt, a hard landing) is replaced where it first lay: the stack can always be built
+	# a branch that snaps (a bolt, a hard landing) or is gone down the road is replaced where it first lay: the stack can always
+	# be built
 	var spare := {"t": 0.0}
 	var restock := func():
 		if craft == null:
 			return
 		for k in parts.size():
 			var p = parts[k]
-			if p == null or not is_instance_valid(p) or not p.alive:
+			var here: bool = p != null and is_instance_valid(p) and p.alive
+			if here and X.flat(p.global_position, ring) > LOST_R and not (craft.mode == "hold" and craft._hold.get("body") == p):
+				craft.remove_part(p)
+				here = false
+			if not here:
 				parts[k] = craft.spawn("log_short", homes[k][0], {"yaw": homes[k][1], "persistent": true})
 	var st := {"miss": 0, "check": -1.0, "before": 0, "carry": false, "t": 0.0, "idle": 0.0, "last": 0}
 	var in_ring := func() -> int:
@@ -101,7 +108,7 @@ static func _fire(S, ok: Callable) -> void:
 					X.coach("coach.threadHint")
 				if st.miss == 5:
 					add_carry.call()
-		await G.get_tree().process_frame
+		await G.frame
 		st.t += G.get_process_delta_time()
 		spare.t += G.get_process_delta_time()
 		if spare.t > 2.0:
@@ -250,7 +257,7 @@ static func _supper(S, ok: Callable) -> void:
 		mat.albedo_color = raw.lerp(gold, clampf(v, 0.0, 1.0)) if v <= 1.0 else gold.lerp(burnt, clampf((v - 1.0) / 0.6, 0.0, 1.0))
 		if v >= 1.6:
 			break
-		await G.get_tree().process_frame
+		await G.frame
 	X.unhot(h)
 	stick.queue_free()
 	if not ok.call():
@@ -267,8 +274,8 @@ static func _supper(S, ok: Callable) -> void:
 	await X.say("c_e2_campSupper_hat")
 	if not ok.call():
 		return
-	var vol := clampi(int(X.ep1("volume", 1)), 1, 5)
-	await X.say("c_e2_campSupper_vol%d" % vol)
+	var book = X.ep1("volume")          # the word of her choice at home (c_e1_pack); an old save may have a number
+	await X.say("c_e2_campSupper_" + (book if book is String and book in BOOKS else "vol%d" % clampi(int(book) if book is int or book is float else 1, 1, 5)))
 	if not ok.call():
 		return
 	# the stars: the view tips up to the sky

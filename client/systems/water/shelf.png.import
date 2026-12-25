@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cap74agjdot4k"
+path="res://.godot/imported/shelf.png-a0015b41e74f6146f433aeca304a3f91.image"
+
+[deps]
+
+source_file="res://systems/water/shelf.png"
+dest_files=["res://.godot/imported/shelf.png-a0015b41e74f6146f433aeca304a3f91.image"]
+
+[params]
+

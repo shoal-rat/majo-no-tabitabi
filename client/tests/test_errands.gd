@@ -114,6 +114,19 @@ func _talk(id: String) -> void:
 	t.ok(not E.talking, "%s: the talk played through" % id)
 
 
+## The same talk, but she leaves for the title after its first words: nothing may be settled by that.
+func _leave(id: String) -> void:
+	var n = E.travellers.get_npc(id)
+	await _place(n.pos + Vector3(1.6, 0, 1.2))
+	await _until(func(): return E.travellers.is_present(id), 900)
+	E.talk(id)
+	await _ticks(12)
+	t.ok(E.talking, "%s has begun to talk" % id)
+	g.sys("story").dialogue.reset()
+	await _ticks(2)
+	t.ok(not E.talking, "%s stops when she leaves" % id)
+
+
 func _lm(id: String) -> Vector3:
 	for l in g.data("landmarks", {}).get("LANDMARKS", []):
 		if str(l.id) == id:
@@ -191,12 +204,18 @@ func _letter() -> void:
 	var inv0 := int(sv.state.inventory.get("dango", 0))
 	var dust0 := int(sv.state.inventory.get("stardust", 0))
 	t.ok(not E._present("greta"), "the sister is not out before the letter")
+	await _leave("marta")
+	t.ok(E.rec("er_letter") == null, "an offer she did not hear to its end is not accepted")
 	await _talk("marta")
 	t.eq(E.step_of("er_letter"), "deliver", "the letter accepted: deliver")
 	t.ok(events["errand:accepted"].size() == 1, "errand:accepted")
 	t.ok(E.travellers.home("greta") and E._present("greta"), "now the sister is out at the west farm")
+	await _leave("greta")
+	t.eq(E.step_of("er_letter"), "deliver", "a talk cut off delivers nothing")
 	await _talk("greta")
 	t.eq(E.step_of("er_letter"), "reply", "delivered: the reply goes back")
+	await _leave("marta")
+	t.eq(E.step_of("er_letter"), "reply", "nor does it end the errand")
 	await _talk("marta")
 	t.ok(E.is_done("er_letter"), "the reply read: done")
 	t.ok(events["errand:done"].size() == 1, "errand:done")
@@ -215,6 +234,8 @@ func _hat() -> void:
 	await _until(func(): return E.travellers.is_present("otto"), 900)
 	await _ticks(2)
 	t.ok(H.state == "head" and H.mesh.get_parent() is BoneAttachment3D, "the hat sits on the painter's head")
+	await _leave("otto")
+	t.ok(H.state == "head" and E.rec("er_hat") == null, "the hat stays on when she leaves before the gust")
 	await _talk("otto")
 	t.eq(H.state, "fly", "the offer's gust took it (dialogue hook errand:hatOff)")
 	t.eq(E.step_of("er_hat"), "chase", "and the chase is on")
@@ -277,8 +298,13 @@ func _stove() -> void:
 
 func _ford() -> void:
 	var F = E.ford
+	F.freeze()
+	t.ok(F.frozen > 0.0 and not F.crossing, "the ford: frozen before anybody asked, nobody sets off")
 	E.accept("er_ford")
 	t.eq(E.step_of("er_ford"), "freeze", "the ford: freeze it")
+	t.ok(F.crossing, "asked for while the ice lies, it will do")
+	F.restore()
+	t.ok(F.frozen == 0.0 and not F.crossing, "a reload in the middle: the water, and he on his bank")
 	var tom = E.travellers.get_npc("tomas")
 	await _place(F.start + Vector3(0, 0, 6))
 	await _until(func(): return E.travellers.is_present("tomas"), 900)
@@ -308,6 +334,7 @@ func _stars() -> void:
 	t.ok(E.is_open("er_stars"), "named: the witch at the city road is out")
 	E.accept("er_stars")
 	t.eq(E.step_of("er_stars"), "stars", "find the stray stars")
+	await _stars_tracker()
 	var ws: Dictionary = sv.state.get("wilds", {})
 	sv.state["wilds"] = ws
 	ws["stars"] = {}
@@ -327,6 +354,34 @@ func _stars() -> void:
 	ws.stars[ids[5]] = true
 	g.emit("wilds:star", {"id": ids[5], "n": 6, "of": 30})
 	t.eq(E.step_of("er_stars"), "tell", "six: tell her")
+
+
+## "Find the stars" has no one place: it must not cover the main quest's objective everywhere, nor an errand with a place.
+func _stars_tracker() -> void:
+	var q0 = sv.state.get("quests")
+	var list0: Dictionary = E.estate().list.duplicate(true)
+	var w0 = sv.state.get("wilds")
+	sv.state["wilds"] = {}
+	sv.state["quests"] = {"mages": {"state": "active", "step": 0, "vars": {}}}
+	for id in list0:
+		if id != "er_stars":
+			E.estate().list.erase(id)
+	t.ok(not g.sys("quests").active().is_empty(), "a main quest is running")
+	await _place(Vector3(2220, 0, 50))
+	t.eq(E.tracker(), {}, "main quest running, no star near: the stars' errand keeps quiet")
+	var star: Dictionary = g.sys("wilds").star_list[0]
+	var at: Vector3 = P.pos
+	P.body.global_position = star.pos + Vector3(40, 0, 0)
+	t.eq(E.tracker().get("source_id"), "er_stars", "a star within reach: the errand speaks")
+	P.body.global_position = at
+	E.estate().list["er_stove"] = {"s": "active", "step": 0}
+	t.eq(E._tracked().e.id, "er_stove", "an errand with a place outranks the one without")
+	E.estate().list.erase("er_stove")
+	sv.state["quests"] = {}
+	t.eq(E.tracker().get("source_id"), "er_stars", "no quest running: the stars are the thing to do")
+	E.estate().list.merge(list0, true)
+	sv.state["quests"] = q0
+	sv.state["wilds"] = w0
 
 
 # ---- blocking, providers ------------------------------------------------------------------------------------------------------

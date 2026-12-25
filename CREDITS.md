@@ -55,7 +55,7 @@
 | LXGWWenKaiLite | LXGW (LXGW WenKai Lite; based on Klee by Fontworks) | [字体项目](https://github.com/lxgw/LxgwWenKai-Lite) · [OFL 与版权声明](assets/fonts/zh-CN/OFL-LXGWWenKaiLite.txt) |
 | MaShanZheng | The Ma Shan Zheng Project Authors | [字体项目](https://github.com/googlefonts/mashanzheng) · [OFL 与版权声明](assets/fonts/zh-CN/OFL-MaShanZheng.txt) |
 | ZhiMangXing | The Zhi Mang Xing Project Authors | [字体项目](https://github.com/googlefonts/zhimangxing) · [OFL 与版权声明](assets/fonts/zh-CN/OFL-ZhiMangXing.txt) |
-| NotoSerifSC | Google (Noto Serif SC; based on Source Han Serif by Adobe) | [字体项目](https://github.com/google/fonts/tree/main/ofl/notoserifsc) · [OFL 与版权声明](assets/fonts/zh-CN/OFL-NotoSerifSC-UI.txt) |
+| NotoSerifSC | Google (Noto Serif SC; based on Source Han Serif by Adobe) | [字体项目](https://github.com/google/fonts/tree/main/ofl/notoserifsc) · [OFL 与版权声明](assets/fonts/zh-CN/OFL-NotoSerifSC-UI.txt)；客户端另裁一份 [NotoSerifSC-Client](client/assets/fonts/NotoSerifSC-Client.woff2) · [OFL 与版权声明](client/assets/fonts/OFL-NotoSerifSC.txt) |
 
 ## CC0 素材来源
 
@@ -109,9 +109,12 @@
 - `lettering_zh_title`、`lettering_zh_plaque_shrine`、`lettering_zh_banner_sun`、`lettering_zh_banner_fox`、`ui_outfit_swim_a`、`ui_outfit_swim_b`、`ui_outfit_apprentice`、`ui_outfit_elaina`、`ui_portrait_elaina_apprentice`、`ui_portrait_elaina_elaina`、`ui_portrait_fran`、`ui_portrait_saya`、`ui_portrait_mother`、`ui_portrait_father`、`ui_portrait_exam`、`ui_portrait_innkeeper`、`ui_portrait_gateGuard`、`ui_portrait_jeweller`、`ui_portrait_clerk`、`ui_portrait_oldWitch`、`ui_portrait_resident1`、`ui_portrait_resident2`、`ui_portrait_resident3`、`ui_portrait_flowerGirl`、`ui_portrait_youngGuard`、`ui_portrait_seniorGuard`、`ui_portrait_brother`、`ui_portrait_bookseller`
 - `char_akari_swim_b`、`char_akari_swim_a` [制作工具](tools/costume/wardrobe-build.mjs)
 - `sky_traveller_cloudbank`
-- `char_fran`、`char_saya`、`char_elaina_mother`、`char_innkeeper`、`char_exam_witch`、`char_elaina`、`char_elaina_father`、`char_elaina_apprentice`、`char_elaina_swim_a`、`char_elaina_swim_b` [制作工具](tools/journey/build-cast.mjs)
+- `char_fran`、`char_saya`、`char_elaina_mother`、`char_innkeeper`、`char_exam_witch`、`char_elaina`、`char_elaina_father`、`char_elaina_apprentice`、`char_elaina_swim_a`、`char_elaina_swim_b`、`char_elaina_voile` [制作工具](tools/journey/build-cast.mjs)
+- `ui_outfit_voile`
+- `ui_portrait_elaina_voile`
 
 - 睡衣和衣装菜单改编自 [Mortis77 的提案与实现](https://github.com/shoal-rat/majo-no-tabitabi/pull/95)。[新裙装](tools/costume/voile-dress.mjs)使用项目已有的旅人骨架、头发和表情，重新缝制棉裙、腰带、星扣和软鞋。衣装卡与对话头像以本项目的日常服立绘为参考，由 OpenAI Image Gen 生成。
+- 客户端的手帐界面与地图：纸上的小画（行囊、墨水瓶、压花、胶带、屋顶、风车和石拱，海上的船、鲸与海蛇，骑扫帚的剪影，封面的夜空）由 OpenAI Image Gen 绘制，再由[裁切脚本](client/tools/ui/cut.py)去底、分张。纸纹、水彩底和笔触的底图由[绘制脚本](client/tools/ui/paint.py)算出，地图的山川、道路和城镇按游戏里的地形现画。
 
 ## 程序库
 

@@ -18,6 +18,8 @@ extends SceneTree
 
 const MapPatch = preload("res://systems/world/map_patch.gd")
 const Landforms = preload("res://systems/world/landforms.gd")
+const Woods = preload("res://systems/world/woods.gd")
+const TreeKit = preload("res://systems/world/tree_kit.gd")
 const HALF := 2560.0
 const W := "res://assets/world/"
 const OUT := "res://assets/map/"
@@ -64,12 +66,14 @@ var _hn := 0
 var _mp = null                       # systems/world/map_patch.gd (null: --no-map, or no patch)
 var _lf = null                       # systems/world/landforms.gd, built off-line on _ground
 var _ground: Ground
+var woods := Woods.new()             # where the trees stand (null plan with --no-map)
 
 
 ## The ground the patch and the landforms stand on (systems/world/world.gd height_at / ground_normal, the lake unflooded).
 class Ground:
 	var h: PackedFloat32Array
 	var n := 0
+	var _mp = null   # world/woods.gd asks the world for districts and brooks; the picture does without
 
 	func height_at(x: float, z: float) -> float:
 		var u := clampf((x + 2560.0) / 2.0, 0.0, n - 1.001)
@@ -233,6 +237,7 @@ func _load_inputs(meta: Dictionary) -> void:
 		_mp = mp
 		mp.apply_heights(_hgrid, _hn, [PackedFloat32Array(), 0, 0, 0, 0])
 		mp.apply_data(db, int(d.n), _hgrid, _hn)
+		woods.load_data()
 		var lf = Landforms.new()
 		lf.W = _ground
 		lf.MP = mp
@@ -244,8 +249,10 @@ func _load_inputs(meta: Dictionary) -> void:
 	var di := Image.create_from_data(int(d.n), int(d.n), false, Image.FORMAT_RGBAH, db)
 	data_tex = ImageTexture.create_from_image(di)
 	var wd: Dictionary = t.get("woodland", {})
-	var wi: Image
-	if not wd.is_empty() and FileAccess.file_exists(W + str(wd.file)):
+	var wi: Image = Woods.floor_image() if woods.ok else null
+	if wi:
+		pass
+	elif not wd.is_empty() and FileAccess.file_exists(W + str(wd.file)):
 		wi = Image.create_from_data(int(wd.n), int(wd.n), false, Image.FORMAT_R8, FileAccess.get_file_as_bytes(W + str(wd.file)))
 	else:
 		wi = Image.create(8, 8, false, Image.FORMAT_R8)
@@ -323,9 +330,17 @@ func _build_splats() -> void:
 		for b in row.blocks:
 			var stride := int(b.stride)
 			var buf := bytes.slice(int(b.offset), int(b.offset) + int(b.count) * stride * 4).to_float32_array()
+			var pid := str(b.proto)
+			if woods.ok and (Woods.BUSH.has(pid) or str(_protos.get(pid, {}).get("def", {}).get("kind", "")) == "tree"):
+				buf = woods.thin(pid, buf, stride, PackedInt32Array())
 			if patched:
 				buf = _mp.ground_block(buf, stride, _ground)
-			blocks.append([str(b.proto), buf, stride])
+			blocks.append([pid, buf, stride])
+	for key: String in woods._chunks:
+		for pid: String in woods._chunks[key]:
+			var buf := PackedFloat32Array()
+			woods.grow(_ground, key, pid, buf, PackedInt32Array())
+			blocks.append([pid, buf, Woods.STRIDE])
 	if _lf:
 		for pid in _lf._inst:
 			blocks.append([str(pid), _lf._inst[pid], 20])
@@ -339,7 +354,8 @@ func _build_splats() -> void:
 		var cov = COVER_KIND.get(pid)
 		if kind != "tree" and not site and cov == null:
 			continue
-		var crown := float(pr.get("crown", {}).get("rx", 3.0))
+		var species := TreeKit.species_of(pid)
+		var crown := float(TreeKit.row(species).R[0]) if species != "" else float(pr.get("crown", {}).get("rx", 3.0))
 		var site_tint: Color = Color(0.22, 0.40, 0.10)
 		if site:
 			for k in SITE_TINT:
@@ -349,13 +365,16 @@ func _build_splats() -> void:
 			var o := i * stride
 			var x: float = buf[o + 3]
 			var z: float = buf[o + 11]
-			var sc := Vector3(buf[o], buf[o + 4], buf[o + 8]).length()
+			var sc := Vector3(buf[o + 1], buf[o + 5], buf[o + 9]).length()
 			if cov != null:
 				var cc: Color = cov[2] if cov[2] != null else Color(buf[o + 12] * buf[o + 16], buf[o + 13] * buf[o + 17], buf[o + 14] * buf[o + 18])
 				cover.append([(x + HALF) * kc, (z + HALF) * kc, 2.0 * float(cov[1]) * kc, cc, float(cov[0])])
 				continue
 			var r := 4.0 if site else crown * sc * 1.3 + 1.6
 			var tint := site_tint if site else Color(buf[o + 12] * buf[o + 16], buf[o + 13] * buf[o + 17], buf[o + 14] * buf[o + 18])
+			if species != "" and not site:
+				var leaf := TreeKit.leaf(species, x, z, Vector3(tint.r, tint.g, tint.b))
+				tint = Color(leaf.x, leaf.y, leaf.z)
 			if not site and buf[o + 19] < -0.5:      # charred
 				tint = Color(0.05, 0.045, 0.04)
 			trees.append([(x + HALF) * ks, (z + HALF) * ks, 2.0 * r * ks, tint, 1.0])

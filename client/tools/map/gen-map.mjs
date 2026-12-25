@@ -1,16 +1,26 @@
 #!/usr/bin/env node
-// Round-20 landforms (docs/systems/map-design.md): the height patch and the landform list, from the baked world.
-//   node tools/map/gen-map.mjs [--preview=<dir>]
+// The island's ground (docs/systems/regions.md) and its landforms (docs/systems/map-design.md), from the baked world.
+//   node tools/map/gen-map.mjs [--preview=<dir>] [--no-relief]
 // Reads assets/world (heights, colliders, anchors, placements, water), data/wilds_sites.json, data/story/**, data/gen/
-// camps.json; writes data/map/patch.bin (zlib: per region int16 or int32 height deltas in cm, row = z) and data/map/landforms.json
-// (regions, towers, knobs, stacks, arch, bridge, isles, falls, pools, mist, boulders, tint / snow zones, LOD tiles).
-// Deterministic: same bake in, same bytes out. The game applies both at load (systems/world/map_patch.gd, landforms.gd).
-// Every gameplay point (story anchors and places, wilds sites, placements, camps, structure colliders, roads, rivers,
-// rock pools) keeps its baked ground: the patch fades to zero round each.
+// camps.json, data/map/lands.json; writes into data/map
+//   patch.bin        what the ground differs from the bake by: zlib of one head per 128 m tile (i, j, unit in cm, 0: 4
+//                    bytes) and then each tile's 64 x 64 int16 (row = z), stored as what is left after predicting a
+//                    value from its left, upper and upper-left neighbours
+//   landforms.json   the patch's row, towers, knobs, stacks, arch, bridge, isles, falls, pools, mist, boulders, tint and
+//                    snow zones, LOD tiles
+//   regions.json     the nine regions with their spots and trails, the lakes, the rivers' courses, the coast's kinds
+//   stair.bin        the sky stair's terraces (docs/systems/regions.md)
+//   snow.bin         the snow mask
+// --preview=<dir> also writes the finished heights there (h_new.f32). --no-relief leaves out relief.mjs and regions.mjs.
+// Deterministic: same bake in, same bytes out. The game applies it at load (systems/world/map_patch.gd, landforms.gd).
+// Every gameplay point (story anchors and places, wilds sites, placements, camps, structure colliders, roads) keeps its
+// baked ground: keep() below; round it the ground changes no faster than a bank stands.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { erode, erodeWide, landField, relief, walls } from './relief.mjs';
+import { shape } from './regions.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WD = path.join(ROOT, 'assets/world');
@@ -77,8 +87,9 @@ const r1 = (v) => Math.round(v * 10) / 10;
 // ---- what keeps its baked ground -----------------------------------------------------------------------------------
 const discs = [];   // [x, z, r, why]
 const lines = [];   // [[x, z], ...], r, why
+const rings = [];   // [x, y, z] flight rings
 const an = rd(path.join(WD, 'anchors.json'));
-for (const [k, v] of Object.entries(an.anchors)) discs.push([v.x, v.z, 10, 'anchor:' + k]);
+for (const [k, v] of Object.entries(an.anchors)) if (k !== 'lake_lantern') discs.push([v.x, v.z, 10, 'anchor:' + k]);   // that one lies under the Mirror Lake; nothing in the client uses it
 for (const [k, v] of Object.entries(an.places)) {
 	const s = Math.max(v.size[0], v.size[2]) / 2;
 	if (s < 200) discs.push([v.centre[0], v.centre[2], s + 6, 'place:' + k]);
@@ -87,11 +98,12 @@ for (const r of an.roads) lines.push([r.pts, 10, 'road:' + r.id]);
 for (const it of rd(path.join(WD, 'placements.json')).items) {
 	const [x, , z] = it.pos;
 	if (x === 0 && z === 0) continue;
+	if (it.name === 'raceRing') { rings.push([x, it.pos[1], z]); continue; }   // hangs in the air: the ground may sink under it, not rise into it
 	discs.push([x, z, /camp|foe/.test(it.cat) ? 22 : 8, 'pl:' + it.name]);
 }
 const wilds = rd(path.join(ROOT, 'data/wilds_sites.json'));
 for (const [k, r] of [['stars', 6], ['cairns', 8], ['puzzles', 14]]) for (const s of wilds[k]) {
-	if (s.id === 'pk_northmoor') continue; // follows the raised plateau in Wilds._build_stars
+	if (s.id.startsWith('pk_')) continue;   // the stars of the hilltops follow the ground (Wilds._build_stars)
 	const p = s.pos || s.p || s.at;
 	if (Array.isArray(p)) discs.push([p[0], p.length > 2 ? p[2] : p[1], r, 'wilds:' + s.id]);
 }
@@ -112,18 +124,28 @@ for (const f of fs.readdirSync(path.join(ROOT, 'data/story'), { recursive: true 
 function walkCamps(o) {
 	if (Array.isArray(o)) for (const v of o) walkCamps(v);
 	else if (o && typeof o === 'object') {
-		if (typeof o.x === 'number' && typeof o.z === 'number') discs.push([o.x, o.z, 22, 'camp']);
+		if (typeof o.x === 'number' && typeof o.z === 'number' && !(o.x === 120 && o.z === 400)) discs.push([o.x, o.z, 22, 'camp']);
 		for (const v of Object.values(o)) walkCamps(v);
 	}
 }
 try { walkCamps(rd(path.join(ROOT, 'data/gen/camps.json'))); } catch { /* no converted data */ }
+const errands = rd(path.join(ROOT, 'data/gen/errands.json'));
+walkStory(errands, 'errands');
+discs.push([errands.FORD.x, errands.FORD.z, 26, 'ford']);
 const ci = rd(path.join(WD, 'colliders.json'));
 const FLORA = ci.tags.indexOf('flora');
 const colChunks = new Map(ci.chunks.map((c) => [c.key, c]));
 const water = rd(path.join(WD, 'water.json'));
 for (const r of water.rivers) lines.push([r.pts, 32, 'river:' + r.id]);
 for (const p of water.pools) discs.push([p.x, p.z, p.r + 8, 'pool:' + p.landmark]);
-for (const k of ['lake', 'spring', 'lakeisle']) if (water[k]) discs.push([water[k].x, water[k].z, water[k].r + 10, k]);
+for (const k of ['spring']) if (water[k]) discs.push([water[k].x, water[k].z, water[k].r + 10, k]);
+{   // the trial lake of the first episode: its bed, dry and flooded, and its shores are the story's
+	const { heightPatch: hp } = rd(path.join(WD, 'flooded/flooded.json'));
+	const raw = fs.readFileSync(path.join(WD, hp.file)), wet = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+	for (let j = 0; j < hp.nz; j += 6) for (let i = 0; i < hp.nx; i += 6) {
+		if (Math.abs(wet[j * hp.nx + i] - H[(hp.j0 + j) * N + hp.i0 + i]) > 0.05) discs.push([(hp.i0 + i) * ST - HALF, (hp.j0 + j) * ST - HALF, 12, 'trial lake']);
+	}
+}
 
 // ---- regions --------------------------------------------------------------------------------------------------------
 class Reg {
@@ -139,10 +161,10 @@ class Reg {
 	z(b) { return this.z0 + b * ST; }
 	idx(a, b) { return (this.j0 + b) * N + this.i0 + a; }
 	near(x, z, r) { return x > this.x0 - r && x < this.x1 + r && z > this.z0 - r && z < this.z1 + r; }
-	// 1 = free to edit, 0 = keep the baked ground
-	keep() {
-		const K = new Float32Array(this.nx * this.nz);
-		const ds = discs.filter((d) => this.near(d[0], d[1], d[2] + FADE));
+	// 1 = free to edit, 0 = keep the baked ground. but: a pattern of reasons that do not hold here
+	keep(but = null) {
+		const K = new Float32Array(this.nx * this.nz).fill(1);
+		const ds = discs.filter((d) => this.near(d[0], d[1], d[2] + FADE) && !(but && but.test(d[3])));
 		// structure colliders (every collider but the flora's trunks) in the chunks the region touches
 		for (let cj = Math.floor((this.z0 + HALF) / 256); cj <= Math.floor((this.z1 + HALF) / 256); cj++)
 			for (let cii = Math.floor((this.x0 + HALF) / 256); cii <= Math.floor((this.x1 + HALF) / 256); cii++) {
@@ -154,27 +176,24 @@ class Reg {
 				for (const c of d.cyls) if (c[5] !== FLORA) ds.push([c[0], c[3], c[4] + 6, 'struct']);
 			}
 		this.kept = ds.filter((d) => this.near(d[0], d[1], d[2])).map((d) => d[3]);
-		const segs = [];
-		for (const [pts, r] of lines) for (let k = 0; k + 1 < pts.length; k++) {
-			const [ax, az] = pts[k], [bx, bz] = pts[k + 1];
-			if (Math.max(ax, bx) < this.x0 - r - FADE || Math.min(ax, bx) > this.x1 + r + FADE
-				|| Math.max(az, bz) < this.z0 - r - FADE || Math.min(az, bz) > this.z1 + r + FADE) continue;
-			segs.push([ax, az, bx, bz, r]);
+		const mark = (x0, x1, z0, z1, r, dist) => {   // only the cells a disc or a stretch of line reaches
+			const R = r + FADE;
+			for (let b = Math.max(0, Math.floor((z0 - R - this.z0) / ST)); b <= Math.min(this.nz - 1, Math.ceil((z1 + R - this.z0) / ST)); b++)
+				for (let a = Math.max(0, Math.floor((x0 - R - this.x0) / ST)); a <= Math.min(this.nx - 1, Math.ceil((x1 + R - this.x0) / ST)); a++) {
+					const k = b * this.nx + a;
+					K[k] = Math.min(K[k], ss(r, R, dist(this.x(a), this.z(b))));
+				}
+		};
+		for (const d of ds) mark(d[0], d[0], d[1], d[1], d[2], (x, z) => Math.hypot(x - d[0], z - d[1]));
+		for (const [pts, r, why] of lines) if (!(but && but.test(why))) for (let k = 0; k + 1 < pts.length; k++) {
+			const [ax, az] = pts[k], [bx, bz] = pts[k + 1], vx = bx - ax, vz = bz - az;
+			mark(Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz), r, (x, z) => {
+				const t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz + 1e-6), 0, 1);
+				return Math.hypot(x - ax - t * vx, z - az - t * vz);
+			});
 		}
-		for (let b = 0; b < this.nz; b++) for (let a = 0; a < this.nx; a++) {
-			const x = this.x(a), z = this.z(b);
-			let k = 0;
-			for (const d of ds) {
-				const dd = Math.abs(x - d[0]) + Math.abs(z - d[1]);
-				if (dd > (d[2] + FADE) * 1.5) continue;
-				k = Math.max(k, 1 - ss(d[2], d[2] + FADE, Math.hypot(x - d[0], z - d[1])));
-			}
-			for (const [ax, az, bx, bz, r] of segs) {
-				const vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz + 1e-6), 0, 1);
-				k = Math.max(k, 1 - ss(r, r + FADE, Math.hypot(x - ax - t * vx, z - az - t * vz)));
-			}
-			K[b * this.nx + a] = 1 - k;
-		}
+		// what a region does fades out over 24 m at the edge of its box: no box may show as a step
+		for (let b = 0; b < this.nz; b++) for (let a = 0; a < this.nx; a++) K[b * this.nx + a] *= ss(0, 24 / ST, Math.min(a, b, this.nx - 1 - a, this.nz - 1 - b));
 		return K;
 	}
 	// surf(x, z, old) -> target; mode max (only raise), min (only lower), set
@@ -682,6 +701,18 @@ const T = L.towers;
 		return Math.max(low + rise * lerp(rim, 1 - ss(0, 56, dm), 0.31 * apron), old + cover * slope);
 	});
 	g.apply(surf, 'set');
+	// the arm of the bay under the east rim: a slot with sheer walls and a round pool at its head, for the fall to land in
+	const ARM = [[1450, -668], [1458, -634], [1468, -604], [1472, -578], [1474, -554]];
+	g.apply(g.grid((x, z, old) => {
+		if (old > 200) return old;   // the table itself
+		let d = 1e9, way = 0;
+		for (let k = 0; k + 1 < ARM.length; k++) {
+			const [ax, az] = ARM[k], vx = ARM[k + 1][0] - ax, vz = ARM[k + 1][1] - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz), 0, 1);
+			const e = Math.hypot(x - ax - t * vx, z - az - t * vz); if (e < d) { d = e; way = (k + t) / (ARM.length - 1); }
+		}
+		const half = lerp(8, 15, ss(0.7, 1, way)) + 5 * (fbm(x, z, 1 / 14, 2) - 0.5);
+		return Math.min(old, d < half ? -6 * (1 - (d / half) ** 3) : 3.4 * (d - half) + 7 * (fbm(x, z, 1 / 9, 2) - 0.5) * ss(0, 6, d - half));
+	}), 'min');
 	regs.push(g);
 	// its fall: from the east rim into the arm of the bay, facing the farewell hill where the journey starts
 	const dir = FD;
@@ -727,7 +758,7 @@ const T = L.towers;
 			const dz = z - ze;
 			if (dz < 3) h = lerp(TOP, 0.4, dz / 3);
 			else if (dz < 3 + plat[a]) h = -0.35 + 0.9 * (ridged(x, z, 1 / 9) - 0.4) - 0.6 * vnoise(x / 3, z / 3);
-			else h = Math.max(-14, -1.5 - (dz - 3 - plat[a]) * 0.45);
+			else h = Math.max(-17, -1.5 - (dz - 3 - plat[a]) * 0.45);
 		}
 		const endw = ss(-1175, -1135, x) * (1 - ss(-830, -790, x));
 		return old + (h - old) * endw;
@@ -866,28 +897,74 @@ const T = L.towers;
 	}
 }
 
+// =====================================================================================================================
+// the shaped lands, the coast and the brook's flood plain (docs/systems/regions.md)
+// =====================================================================================================================
+const wildsJson = rd(path.join(ROOT, 'data/gen/wilds.json'));
+for (const p of wildsJson.PAGE_SITES) discs.push([p.x, p.z, (p.arena || 20) + 4, 'page:' + p.id]);
+for (const m of fs.readFileSync(path.join(ROOT, 'systems/windbells/roads.gd'), 'utf8').matchAll(/"id": "(\w+)"[\s\S]*?"path": \[([\s\S]*?)\]\}/g))
+	lines.push([[...m[2].matchAll(/Vector2\((-?\d+), (-?\d+)\)/g)].map((a) => [+a[1], +a[2]]), 14, 'bell:' + m[1]]);
+for (const m of fs.readFileSync(path.join(ROOT, 'systems/wilds/wind_roads.gd'), 'utf8').matchAll(/^\s*\[(-?\d+),\s*(-?\d+),\s*"(\w+)"/gm))
+	discs.push([+m[1], +m[2], 6, 'windpost:' + m[3]]);
+discs.push([640, 256, 10, 'stone']);   // a facet stone under the Long Edge
+// the rice terraces west of the hometown (baked into static chunks, a wall and a flat to every paddy): rows of [z, x, x, …]
+for (const [z, ...xs] of [[-120, 2240], [-100, 2220, 2240, 2260, 2280], [-80, 2160, 2220, 2240, 2260, 2280, 2300], [-60, 2160, 2180, 2200, 2220, 2240, 2260, 2280, 2300], [-40, 2160, 2180, 2200, 2220, 2240, 2260, 2280, 2320], [-20, 2160, 2180, 2200, 2220, 2240, 2260, 2280, 2300, 2320], [0, 2160, 2180, 2260, 2280, 2300, 2320], [20, 2140, 2160, 2280, 2300], [40, 2120, 2140, 2300], [60, 2080, 2100, 2120, 2140, 2160], [80, 2080, 2100, 2120, 2140, 2160], [100, 2060, 2080, 2100, 2120, 2140, 2160, 2320], [120, 2100, 2120, 2220, 2240, 2280, 2300, 2320, 2340], [140, 2220, 2240, 2260, 2280, 2300, 2320, 2340], [160, 2240, 2260, 2280, 2300, 2320], [180, 2260, 2280, 2300, 2320], [200, 2280, 2300]]) for (const x of xs) discs.push([x, z, 15, 'rice']);
+// crop parcels follow the ground (map_patch.gd drape()), but those by the home coast and over the Glass Flats would drown
+for (const f of rd(path.join(ROOT, 'render/tex/fields.json')).fields) if (f.x > 2240 || (f.x < -1700 && f.z > 240)) discs.push([f.x, f.z, Math.hypot(f.hw, f.hd) + 3, 'field']);
+const colliders = [];   // every collider but the flora's trunks, as discs
+for (const row of ci.chunks) {
+	const d = rd(path.join(WD, 'colliders', row.file));
+	for (const b of [...d.boxes, ...d.plats]) if (b[7] !== FLORA) colliders.push([b[0], b[3], (b[5] < 0 ? b[4] : Math.hypot(b[4], b[5])) + 6]);
+	for (const c of d.cyls) if (c[5] !== FLORA) colliders.push([c[0], c[3], c[4] + 6]);
+}
+const lands = landField(rd(path.join(OUT, 'lands.json')));
+const TOOLS = { H, H0, HALF, ST, N, Reg, hAt, mulberry, vnoise, fbm, ridged, hash2, cells, ss, clamp, lerp, r1, water, discs, lines, colliders, lands, erode, erodeWide };
+const broad = process.argv.includes('--no-relief') ? {} : relief(TOOLS);
+TOOLS.courses = Object.fromEntries((broad.rivers || []).map((r) => [r.id, r.pts]));   // the brooks' new beds, [x, z, half width]
+const shaped = shape(TOOLS);
+for (const p of broad.ponds || []) if (!p.missing) L.pools.push({ id: p.id, x: p.x, z: p.z, r: p.r, level: p.level, pond: true });
+regs.push(...shaped.regs);
+if (broad.dHold) {   // what the relief and the regions made of rock and bank, as far as a 2 m grid can show it
+	const may = new Float32Array(N * N), columns = shaped.regs.find((g) => g.name === 'organ_shore');   // basalt columns are meant to be steps
+	for (let k = 0; k < N * N; k++) may[k] = ss(0, 10, broad.dHold[k]) * ss(0, 16, broad.dMoved[k]);
+	for (let b = 0; b < columns.nz; b++) for (let a = 0; a < columns.nx; a++) may[columns.idx(a, b)] *= 1 - ss(0, 20, Math.min(a, b, columns.nx - 1 - a, columns.nz - 1 - b));
+	const rills = shaped.regs.find((g) => g.name === 'painted_downs');   // and the painted downs live by their rills
+	for (let b = 0; b < rills.nz; b++) for (let a = 0; a < rills.nx; a++) may[rills.idx(a, b)] *= 1 - 0.8 * ss(0, 20, Math.min(a, b, rills.nx - 1 - a, rills.nz - 1 - b));
+	walls(H, may, N, ST);
+	for (const r of shaped.regions) {   // the named places stand on the ground as it came out
+		for (const s of [...(r.spots || []), r.tree, r.crest, r.rushes, r.fan, r.hall, r.spindle]) if (s && s.y !== undefined) s.y = r1(hAt(s.x, s.z));
+		for (const t of r.trails || []) for (const p of t.pts) p[1] = r1(hAt(p[0], p[2]));
+		if (r.log) for (const e of [r.log.a, r.log.b]) e[1] = r1(hAt(e[0], e[2]));
+	}
+}
+for (const [name, data] of Object.entries(shaped.files)) fs.writeFileSync(path.join(OUT, name), zlib.deflateSync(data, { level: 9 }));
+if (broad.dHold) {   // for gen-trails.mjs, which cuts its paths into the slopes: metres to the next place that keeps its ground, x 4
+	const near = path.join(ROOT, '.tmp/map'); fs.mkdirSync(near, { recursive: true });
+	fs.writeFileSync(path.join(near, 'hold.bin'), zlib.deflateSync(Buffer.from(Uint8Array.from(broad.dHold, (d) => Math.min(255, Math.max(0, d) * 4)))));
+}
+
 // ---- outputs -------------------------------------------------------------------------------------------------------
 fs.mkdirSync(OUT, { recursive: true });
-const parts = [];
-let off = 0, maxd = 0, changed = 0;
-const done = new Uint8Array(N * N);   // regions overlap (the tepui's and the bay's): each cell's delta lives in one region
-for (const g of regs) {
-	const wide = ['frostwatch', 'tepui', 'pillar_bay'].includes(g.name);
-	const d = wide ? new Int32Array(g.nx * g.nz) : new Int16Array(g.nx * g.nz);
-	for (let b = 0; b < g.nz; b++) for (let a = 0; a < g.nx; a++) {
-		const k = g.idx(a, b);
-		if (done[k]) continue;
-		done[k] = 1;
-		const v = Math.round((H[k] - H0[k]) * 100);
-		if (!wide && Math.abs(v) > 32767) throw new Error(`${g.name}: delta ${v} cm does not fit int16`);
-		d[b * g.nx + a] = v;
-		maxd = Math.max(maxd, Math.abs(v));
-		if (Math.abs(v) > 5) changed++;
+// The height patch: tiles of 64 x 64 cells of the 2 m grid, only those the ground moved in. Per tile a head (i, j, unit in
+// cm, 0) and its deltas in units, row = z, each stored as its difference from left + up - up-left (smooth ground is
+// nearly all zeros then).
+const TC = 64, TN = Math.floor(N / TC), heads = [], bodies = [];
+let maxd = 0, changed = 0;
+for (let tj = 0; tj < TN; tj++) for (let ti = 0; ti < TN; ti++) {
+	let top = 0;
+	for (let b = 0; b < TC; b++) for (let a = 0; a < TC; a++) { const k = (tj * TC + b) * N + ti * TC + a, v = Math.abs(H[k] - H0[k]) * 100; if (v > top) top = v; if (v > 5) changed++; }
+	if (top < 1) continue;
+	maxd = Math.max(maxd, top);
+	const unit = top > 32000 ? 4 : 1, d = new Int16Array(TC * TC), q = new Int32Array(TC * TC);
+	for (let b = 0; b < TC; b++) for (let a = 0; a < TC; a++) {
+		const k = (tj * TC + b) * N + ti * TC + a, o = b * TC + a; q[o] = Math.round((H[k] - H0[k]) * 100 / unit);
+		const p = (a ? q[o - 1] : 0) + (b ? q[o - TC] : 0) - (a && b ? q[o - TC - 1] : 0), r = q[o] - p;
+		if (Math.abs(r) > 32767) throw new Error(`tile ${ti},${tj}: residual ${r} does not fit int16`);
+		d[o] = r;
 	}
-	parts.push(Buffer.from(d.buffer));
-	L.regions.push({ name: g.name, i0: g.i0, j0: g.j0, nx: g.nx, nz: g.nz, offset: off, stride: d.BYTES_PER_ELEMENT, kept: [...new Set(g.kept)].length });
-	off += d.byteLength;
+	heads.push(ti, tj, unit, 0); bodies.push(Buffer.from(d.buffer));
 }
+for (const g of regs) L.regions.push({ name: g.name, i0: g.i0, j0: g.j0, nx: g.nx, nz: g.nz, kept: [...new Set(g.kept)].length });
 // the Frostwatch's snow mask (4 m, R8): ledges and gentle ground above the line, and the couloirs' floors far below it
 // (render/terrain.gdshader map_snow_tex; tools/map/bake.gd paints it)
 if (FROST) {
@@ -914,21 +991,23 @@ if (FROST) {
 	fs.writeFileSync(path.join(OUT, 'snow.bin'), mz);
 	L.snow_mask = { file: 'snow.bin', x0, z0, step: SN, n, bytes: m.length, format: 'zlib of R8, row = z' };
 }
-const raw = Buffer.concat(parts);
+const raw = Buffer.concat([Buffer.from(heads), ...bodies]);
 const z = zlib.deflateSync(raw, { level: 9 });
 fs.writeFileSync(path.join(OUT, 'patch.bin'), z);
-L.patch = { file: 'patch.bin', format: 'zlib (Godot COMPRESSION_DEFLATE) of signed little-endian cm deltas (stride 2 or 4), per region, row = z; a cell overlapped by two regions holds its delta in the first', bytes: raw.length };
+L.patch = { file: 'patch.bin', format: 'zlib (Godot COMPRESSION_DEFLATE): tiles x (i, j, unit cm, 0), then per tile cells x cells int16, row = z, in units, each less left + up - up-left', bytes: raw.length, tiles: bodies.length, cells: TC };
 // terrain tiles under the landforms keep at least LOD 2 (8 m) at any distance: their silhouettes
 const lod = new Set();
-for (const g of regs) if (g.name !== 'waytree')
+for (const g of regs) if (!['waytree', 'white_combs', 'glass_flats', 'lampwick_fen', 'calf_water'].includes(g.name))
 	for (let tj = Math.floor((g.z0 + HALF) / 256); tj <= Math.floor((g.z1 + HALF) / 256); tj++)
 		for (let ti = Math.floor((g.x0 + HALF) / 256); ti <= Math.floor((g.x1 + HALF) / 256); ti++) lod.add(`${ti}_${tj}`);
 L.lod_tiles = [...lod].map((k) => k.split('_').map(Number));
 fs.writeFileSync(path.join(OUT, 'landforms.json'), JSON.stringify(L, null, '\t') + '\n');
-console.log(`patch: ${regs.length} regions, ${changed} cells changed (${(changed * 4 / 1e6).toFixed(3)} km2), max |d| ${(maxd / 100).toFixed(1)} m, `
+fs.writeFileSync(path.join(OUT, 'regions.json'), JSON.stringify({ note: 'generated by tools/map/gen-map.mjs (docs/systems/regions.md); metres, +x east, +z south', regions: shaped.regions, coves: broad.coves, heads: broad.heads, rivers: broad.rivers, lakes: broad.lakes, ponds: broad.ponds, domes: broad.domes, edge: broad.edge }, null, '\t') + '\n');
+console.log(`patch: ${bodies.length} tiles, ${regs.length} regions, ${changed} cells changed (${(changed * 4 / 1e6).toFixed(3)} km2), max |d| ${(maxd / 100).toFixed(1)} m, `
 	+ `${raw.length} B raw, ${z.length} B zlib; towers ${T.length}, falls ${L.falls.length}, pools ${L.pools.length}, boulders ${L.boulders.length}`);
 for (const r of L.regions) console.log(`  ${r.name}: ${r.nx}x${r.nz} at ${r.i0},${r.j0}; ${r.kept} kept points`);
 if (process.argv.includes('--kept')) for (const g of regs) console.log(g.name, [...new Set(g.kept)].join(' '));
+console.log('relief', JSON.stringify({ valleys: broad.valleys, coast: broad.coast, rivers: (broad.rivers || []).map((r) => `${r.id} ${r.pts.length}`) }));
 console.log('summit', JSON.stringify(L.summit), 'falls', L.falls.map((f) => `${f.id} ${f.top[1]}→${f.bottom[1]}`).join(', '));
 const pv = arg('preview');
 if (pv) {   // the new heights over the regions, float32, for scratch previews

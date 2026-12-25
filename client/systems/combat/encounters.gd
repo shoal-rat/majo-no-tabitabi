@@ -7,14 +7,20 @@ extends RefCounted
 ##   calm   any non-play mode, C.story_calm, a story scene / dialogue / Fran's spar, the eclipse crossing over the lake:
 ##          foes stop, forget her and drift home (C.calm), nothing new spawns and ambushers leave
 ##   never  inside NO_FOES (home, Fran's forest, the city), on warded ground or within 35 m of a story anchor
-## Streaming is by distance to her, twice a second (camps 88 m, 120 m on the broom, gone past 150 m). Groups are
-## Dictionaries: the camps.json row + {alive: [Foe], spawned, engaged}; a foe's camp and encounter point at its group.
+## Streaming is by distance to her, twice a second (camps 88 m, 120 m on the broom, gone past 150 m), and made ready from
+## further off, so that nothing hitches and nothing comes out of the air before her eyes. Groups are Dictionaries: the
+## camps.json row + {alive: [Foe], spawned, engaged, set (all is ready), held (its time came with her about)}; a foe's camp
+## and encounter point at its group.
 ## Save (save_state / load_state, web G.state.combat): {cleared: {camp: play_time}, elites: {id: play_time},
-## seen: {type: true}, trials: {best, clears}}.
+## seen: {type: true}, goals: {camp: {t: play_time, n: times}}, trials: {best, clears}}.
 
 const SPAWN_R := 88.0
 const SPAWN_R_AIR := 120.0
 const DESPAWN_R := 150.0
+const READY_R := 176.0         # a band is made ready from here on, one thing a frame: its bodies and what its camp is about
+const NEAR_R := 48.0           # one whose time comes with her about waits until she is this far off, or looks elsewhere
+const ELBOW := 0.3             # m of air round a foe that is set down
+const FIRE_CALM := 55.0        # m round a fire beside the road (systems/campfire) that no roadside foe keeps
 const RANDOM_AFFIX := ["frenzy", "warded", "bulwark", "blink", "leech", "volatile"]
 const INV_SYS := ["inventory", "gameplay"]
 const FLAG_SYS := ["story", "save"]
@@ -32,6 +38,7 @@ var flags: Dictionary = {}     # story flags when no story / save system answers
 var inventory: Dictionary = {} # her pouch when no inventory system answers (stardust, dango): the pickpocket reads it
 
 var _acc := 0.0
+var _coming: Array = []        # bands that are being made ready
 var _next_ambush_t := 60.0
 var _ambush_roll_t := 0.0
 var _next_thief_t := 150.0
@@ -40,6 +47,7 @@ var _forced := false
 var _no_foes: Array = []
 var _anchors: Array = []       # Vector2 of every JOURNEY_ANCHORS row
 var _road: Array = []
+var _fires: Array = []         # Vector2 of every fire beside the road
 var _zones: Array = []
 var _shore_row: Dictionary = {}
 var _city := Vector2(-2160, -520)
@@ -59,6 +67,10 @@ func _init(c) -> void:
 	_road = jm.get("ROAD_ACROSS", [])
 	for a in jm.get("JOURNEY_ANCHORS", {}).values():
 		_anchors.append(Vector2(float(a.x), float(a.z)))
+	var lands: Dictionary = G.data("regions", {})
+	for id in lands:
+		if lands[id] is Dictionary and lands[id].get("script") == "fireside":
+			_fires.append(Vector2(float(lands[id].site[0]), float(lands[id].site[1])))
 	var city = jm.get("CITY")
 	if city is Dictionary:
 		_city = Vector2(float(city.x), float(city.z))
@@ -68,7 +80,7 @@ func _init(c) -> void:
 
 
 static func _fresh_state() -> Dictionary:
-	return {"cleared": {}, "elites": {}, "seen": {}, "trials": {"best": 0.0, "clears": 0}}
+	return {"cleared": {}, "elites": {}, "seen": {}, "goals": {}, "trials": {"best": 0.0, "clears": 0}}
 
 
 ## A runtime group from a camps.json row (camps, elites; tests add their own).
@@ -106,7 +118,7 @@ func calm() -> bool:
 			return true
 	if C.spar != null and C.spar.active:
 		return true
-	var dl = G.sys("dialogue")
+	var dl = S.get("dialogue") if S != null else null
 	if dl != null and dl.get("active") == true:
 		return true
 	# the eclipse crossing: the lake step of episode two, anywhere near the lake
@@ -222,15 +234,49 @@ func protection_at(x: float, z: float) -> float:
 	return k * k * (3.0 - 2.0 * k)
 
 
-func _ring(x: float, z: float, r: float, i: int, n: int) -> Vector3:
+## Is there room for a body of this kind with its feet at `at`? Trunks, rocks and walls count, for a flyer up to where it
+## hovers.
+func room(def: Dictionary, at: Vector3) -> bool:
+	var W = G.sys("world")
+	if W == null or not W.has_method("fit"):
+		return true
+	var up := float(def.get("hover", 0.0)) if def.get("fly", false) else 0.0
+	return W.fit(at, float(def.get("radius", 0.5)) + ELBOW, float(def.get("height", 1.2)) + up)
+
+
+## May a foe of this type be set down at (x, z)? The land first, then its body.
+func stands(type: String, x: float, z: float) -> bool:
+	return spot_ok(x, z) and room(C.TYPES.get(type, {}), Vector3(x, C.land_at(x, z), z))
+
+
+## The nearest place to (x, z) where one can stand: the spot itself, then rings of 1.5 m out to `r`.
+func place(type: String, x: float, z: float, r := 8.0) -> Vector3:
+	for ring in 1 + int(r / 1.5):
+		for k in 1 if ring == 0 else 8:
+			var a := TAU * k / 8.0 + ring * 0.4
+			var px := x + cos(a) * ring * 1.5
+			var pz := z + sin(a) * ring * 1.5
+			if stands(type, px, pz):
+				return Vector3(px, C.land_at(px, pz), pz)
+	return Vector3(x, C.land_at(x, z), z)
+
+
+## Number i of n round the middle of a camp of radius r.
+func _ring(type: String, x: float, z: float, r: float, i: int, n: int) -> Vector3:
 	for k in 8:
 		var a := (float(i) / maxf(1.0, n)) * TAU + randf() * 0.7 + k * 0.9
 		var d := r * (0.3 + 0.6 * randf())
 		var px := x + cos(a) * d
 		var pz := z + sin(a) * d
-		if spot_ok(px, pz):
-			return Vector3(px, NAN, pz)
-	return Vector3(x, NAN, z)
+		if stands(type, px, pz):
+			return Vector3(px, C.land_at(px, pz), pz)
+	return place(type, x, z, r)
+
+
+## The solids of a place are in: before that a body test would find room inside every trunk.
+func _solid_in(x: float, z: float) -> bool:
+	var W = G.sys("world")
+	return W == null or not W.has_method("ground_ready") or W.ground_ready(x, z)
 
 
 ## Spawn kinds [[type, n], ...] around group g; null when there is no room for all of them (MAX_ACTIVE).
@@ -247,7 +293,7 @@ func spawn_group(g: Dictionary, kinds: Array):
 		r = 8.0
 	for k in kinds:
 		for j in int(k[1]):
-			var p := _ring(float(g.x), float(g.z), r, i, total)
+			var p := _ring(str(k[0]), float(g.x), float(g.z), r, i, total)
 			i += 1
 			var e: Foe = C.spawn(str(k[0]), p, {"camp": g, "roadside": true})
 			if e == null:
@@ -258,7 +304,69 @@ func spawn_group(g: Dictionary, kinds: Array):
 	return made
 
 
+## `c` is born of `e` or came at its call: it counts wherever `e` counts (camp, elite's band, roadside spot, wave, trial),
+## goes when that goes, and leaves nothing behind where `e` leaves nothing. Call it while `e` still stands.
+func join(c: Foe, e: Foe) -> void:
+	c.encounter = e.encounter
+	c.wave = e.wave
+	c.persistent = e.persistent
+	c.no_drop = e.no_drop
+	c.phantom = e.phantom
+	for g in [e.encounter, e.camp]:
+		if g is Dictionary and g.has("alive") and not g.alive.has(c):
+			g.alive.append(c)
+	if e.wave is Dictionary:
+		e.wave.members.append(c)
+	if C.trials.members.has(e):
+		C.trials.members.append(c)
+
+
+# ---- got ready from afar --------------------------------------------------------------------------------------------------
+
+## Is it time for a band whose hour has come? From READY_R on it is made ready, so that it comes out in one light frame. Where
+## she has only just turned up herself (a save, a door) it is there at once; where it comes due with her about it waits
+## until she is some way off or looks elsewhere.
+func _due(g: Dictionary, d: float, within: float) -> bool:
+	if not g.get("set", false) and (d >= within or g.get("held", false)):
+		_coming.append(g)
+		return false
+	return d < within and (not g.get("held", false) or d > NEAR_R or _unseen(g))
+
+
+func _unseen(g: Dictionary) -> bool:
+	var cam: Camera3D = C.get_viewport().get_camera_3d()
+	return cam == null or not cam.is_position_in_frustum(Vector3(float(g.x), C.land_at(float(g.x), float(g.z)) + 1.0, float(g.z)))
+
+
+## One thing a frame for the first band in line: a body, or a piece of what its camp is about.
+func _make_ready() -> void:
+	if _coming.is_empty():
+		return
+	var g: Dictionary = _coming[0]
+	for k: Array in _roster(g):
+		FoeBody.ask(FoeBody.file_of(C.TYPES[k[0]]))
+	for k: Array in _roster(g):
+		if not FoeBody.stock(k[0], C.TYPES[k[0]], int(k[1])):
+			return
+	if g.has("kinds") and not g.get("held", false) and not C.goals.prepare(g):
+		return
+	g["set"] = true
+	_coming.pop_front()
+	_acc = 0.0
+
+
+## Who a band is made of: [[type, n], …].
+func _roster(g: Dictionary) -> Array:
+	if g.has("kinds"):
+		C.goals.muster(g)
+		return g.mobileKinds if _small() and g.has("mobileKinds") else g.kinds
+	if g.has("day"):
+		return [[_spot_kind(g), 2]]
+	return [[str(g.type), 1]] + g.get("escorts", [])
+
+
 func despawn_group(g: Dictionary) -> void:
+	g["set"] = false
 	var alive: Array = g.alive
 	while not alive.is_empty():
 		var e = alive.pop_back()
@@ -268,12 +376,13 @@ func despawn_group(g: Dictionary) -> void:
 
 
 func spawn_camp(c: Dictionary) -> void:
-	var kinds: Array = c.mobileKinds if _small() and c.has("mobileKinds") else c.kinds
-	var made = spawn_group(c, kinds)
+	var made = spawn_group(c, _roster(c))
 	if made == null:
 		return
 	c.spawned = true
+	c["set"] = false
 	c.engaged = false
+	c["told"] = false
 	if c.get("plain", false):
 		c["guild_announced"] = false
 	if made.is_empty():
@@ -287,6 +396,7 @@ func spawn_camp(c: Dictionary) -> void:
 	# web data.leader (the howl and the call for help) is the core's data.pack_leader
 	if made[0].type == "wolf" and made[0].elite:
 		made[0].data["pack_leader"] = true
+	C.goals.open(c)
 
 
 ## The camp elite roll (web: 18 %, a random member, one random affix): {i, affix} or {}.
@@ -298,12 +408,12 @@ func roll_elite(n: int) -> Dictionary:
 
 
 func spawn_elite(el: Dictionary) -> void:
-	var so := {"camp": el, "hp_mul": float(el.get("hp", 1.5))}
+	var so := {"camp": el, "hp_mul": float(CombatTricks.named.get(el.id, el).get("hp", 1.5))}
 	if el.has("element"):
 		so["element"] = el.element
 	if el.has("wardEl"):
 		so["ward_el"] = el.wardEl
-	var e: Foe = C.spawn(str(el.type), Vector3(float(el.x), NAN, float(el.z)), so)
+	var e: Foe = C.spawn(str(el.type), place(str(el.type), float(el.x), float(el.z)), so)
 	if e == null:
 		return
 	e.encounter = el
@@ -318,6 +428,7 @@ func spawn_elite(el: Dictionary) -> void:
 			for x in m:
 				x.encounter = el
 	el.spawned = true
+	el["set"] = false
 
 
 # ---- the sprinkle --------------------------------------------------------------------------------------------------------
@@ -387,13 +498,22 @@ func build_shore() -> Array:
 	return out
 
 
+## Whoever sleeps at a fire beside the road does not wake up among wolves.
+func _off_fires(s: Dictionary) -> bool:
+	return not _fires.any(func(f: Vector2): return f.distance_to(Vector2(float(s.x), float(s.z))) < FIRE_CALM)
+
+
+func _spot_kind(s: Dictionary) -> String:
+	return s.night if C._env_light() < 0.35 else s.day
+
+
 func _spawn_spot(s: Dictionary) -> void:
-	var night: bool = C._env_light() < 0.35
-	var type: String = s.night if night else s.day
+	var type := _spot_kind(s)
 	var n := 2 if type == "wolf" else (2 if type == "paper" and randf() < 0.5 else 1)
 	var made = spawn_group(s, [[type, n]])
 	if made != null:
 		s.spawned = true
+		s["set"] = false
 
 
 # ---- air ambush ----------------------------------------------------------------------------------------------------------
@@ -429,7 +549,7 @@ func _try_ambush(P, force := "") -> void:
 		return
 	var g := {"id": "ambush", "engaged": false, "raiders": raiders, "x": x, "z": z, "r": 6.0, "alive": [], "t": 0.0, "far_t": 0.0, "retreating": false, "rt": 0.0}
 	for k in n:
-		var v := Vector3(x + (_r() - 0.5) * 8.0, pp.y + 3.0 + _r() * 3.0, z + (_r() - 0.5) * 8.0)
+		var v := _air(type, Vector3(x, pp.y + 3.0, z))
 		var e: Foe = C.spawn(type, v, {"roadside": true, "snap": false, "yaw": a + PI})
 		if e == null:
 			continue
@@ -442,6 +562,18 @@ func _try_ambush(P, force := "") -> void:
 	if g.alive.is_empty():
 		return
 	ambush = g
+
+
+## Free air within 4 m of `c`, up to 3 m higher: no ambusher starts inside a crown's trunk or a tower.
+func _air(type: String, c: Vector3) -> Vector3:
+	var def: Dictionary = C.TYPES.get(type, {})
+	var W = G.sys("world")
+	var v := c
+	for k in 6:
+		v = c + Vector3((_r() - 0.5) * 8.0, _r() * 3.0, (_r() - 0.5) * 8.0)
+		if W == null or not W.has_method("fit") or W.fit(v, float(def.get("radius", 0.5)) + ELBOW, float(def.get("height", 1.2))):
+			break
+	return v
 
 
 func _update_ambush(dt: float, P, calm_now: bool) -> void:
@@ -513,9 +645,9 @@ func _try_thief(P) -> void:
 	var back: float = float(P.yaw) + PI + (_r() - 0.5) * 0.8
 	var x := pp.x + sin(back) * 26.0
 	var z := pp.z + cos(back) * 26.0
-	if not spot_ok(x, z) or not C.TYPES.has("thief"):
+	if not C.TYPES.has("thief") or not stands("thief", x, z):
 		return
-	var e: Foe = C.spawn("thief", Vector3(x, NAN, z), {"yaw": back + PI})
+	var e: Foe = C.spawn("thief", Vector3(x, C.land_at(x, z), z), {"yaw": back + PI})
 	if e == null:
 		return
 	thief = e
@@ -577,6 +709,8 @@ func _on_enemy_killed(ev) -> void:
 	var e = ev.get("enemy") if ev is Dictionary else null
 	if e == null:
 		return
+	if e.camp is Dictionary and C.mine(e.hit_by):
+		e.camp["engaged"] = true      # beaten before it saw her: her win all the same
 	if e.named != null and str(e.named) != "":
 		var id := str(e.named)
 		state.elites[id] = now()
@@ -611,10 +745,12 @@ func update(dt: float) -> void:
 	_update_ambush(dt, P, calm_now)
 	if thief != null and (thief.dead or not C.enemies.has(thief)):
 		thief = null
+	_make_ready()
 	_acc -= dt
 	if _acc > 0.0:
 		return
 	_acc = 0.5
+	_coming.clear()
 	var live: bool = armed() and not calm_now and not P.dead
 	var pp: Vector3 = P.pos
 	var pr := SPAWN_R_AIR if P.on_broom else SPAWN_R
@@ -624,19 +760,24 @@ func update(dt: float) -> void:
 	for c: Dictionary in camps:
 		_prune(c)
 		var d := Vector2(pp.x - float(c.x), pp.z - float(c.z)).length()
-		if c.spawned and c.alive.is_empty():
+		if c.spawned and c.alive.is_empty() and not C.goals.owes(c.id):
 			c.spawned = false
 			state.cleared[c.id] = tnow
-			if c.engaged:
+			if c.engaged and not c.get("told", false):
 				G.emit("combat:campCleared", {"id": c.id})
 		if c.spawned:
 			for e in c.alive:
 				if e.aggro:
 					c.engaged = true
 		var cl := float(state.cleared.get(c.id, 0.0))
-		var ready := not (cl > 0.0) or tnow - cl > float(c.respawn) or cl > tnow
-		if not c.spawned and live and d < pr and ready and C.camps_enabled:
-			spawn_camp(c)
+		var ready: bool = (not (cl > 0.0) or tnow - cl > float(c.respawn) or cl > tnow) and not C.goals.resting(c.id)
+		if not (live and ready and C.camps_enabled):
+			c["held"] = d < pr
+		if d >= READY_R:
+			c["set"] = false
+		if not c.spawned and live and d < READY_R and ready and C.camps_enabled and _solid_in(float(c.x), float(c.z)):
+			if _due(c, d, pr):
+				spawn_camp(c)
 		elif c.spawned and d > DESPAWN_R:
 			despawn_group(c)
 		if c.spawned:
@@ -648,15 +789,16 @@ func update(dt: float) -> void:
 			el.spawned = false
 		var d := Vector2(pp.x - float(el.x), pp.z - float(el.z)).length()
 		var beaten := float(state.elites.get(el.id, 0.0)) > 0.0
-		if not el.spawned and not beaten and live and d < pr + 20.0 and C.camps_enabled:
-			spawn_elite(el)
+		if not el.spawned and not beaten and live and d < READY_R and C.camps_enabled and _solid_in(float(el.x), float(el.z)):
+			if _due(el, d, pr + 20.0):
+				spawn_elite(el)
 		elif el.spawned and d > DESPAWN_R + 30.0:
 			despawn_group(el)
 		if el.spawned:
 			out += 1
 	# sprinkle + shore
 	if sprinkles == null:
-		sprinkles = build_sprinkles()
+		sprinkles = build_sprinkles().filter(_off_fires)
 		shore = build_shore()
 	var small := 0
 	for sp: Dictionary in sprinkles:
@@ -672,10 +814,14 @@ func update(dt: float) -> void:
 				sp.spawned = false
 				sp.cleared_at = C.time
 			var d := Vector2(pp.x - float(sp.x), pp.z - float(sp.z)).length()
-			if not sp.spawned and live and d < pr - 5.0 and small < 8 and C.time - float(sp.cleared_at) > float(sp.respawn) \
-					and C.camps_enabled and C.enemies.size() < CombatSpawner.MAX_ACTIVE - 6:
-				_spawn_spot(sp)
-				small += sp.alive.size()
+			var again: bool = C.time - float(sp.cleared_at) > float(sp.respawn)
+			if not again:
+				sp["held"] = d < pr
+			if not sp.spawned and live and d < READY_R and small < 8 and again and C.camps_enabled \
+					and C.enemies.size() < CombatSpawner.MAX_ACTIVE - 6 and _solid_in(float(sp.x), float(sp.z)):
+				if _due(sp, d, pr - 5.0):
+					_spawn_spot(sp)
+					small += sp.alive.size()
 			elif sp.spawned and d > DESPAWN_R:
 				despawn_group(sp)
 			if sp.spawned:
@@ -709,6 +855,7 @@ func clear() -> void:
 			C.despawn(thief)
 		thief = null
 	active = false
+	_coming.clear()
 
 
 func stats() -> Dictionary:
@@ -738,10 +885,16 @@ func save_state() -> Dictionary:
 
 func load_state(d: Dictionary) -> void:
 	state = _fresh_state()
-	for k in ["cleared", "elites", "seen"]:
+	for k in ["cleared", "elites", "seen", "goals"]:
 		var v = d.get(k)
 		if v is Dictionary:
 			state[k] = v.duplicate(true)
+	for k in state.seen:                        # counts come back from JSON with a point
+		if state.seen[k] is float:
+			state.seen[k] = int(state.seen[k])
+	for g in state.goals.values():
+		if g is Dictionary:
+			g["n"] = int(g.get("n", 0))
 	var tr = d.get("trials")
 	if tr is Dictionary:
 		state.trials = {"best": float(tr.get("best", 0.0)), "clears": int(tr.get("clears", 0))}

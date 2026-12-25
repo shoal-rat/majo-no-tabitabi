@@ -23,14 +23,16 @@ const HINGE_Y := 0.6              # m: the hinge (the stump's top) above the foo
 const FALL_TO := 1.42             # rad: the angle the web's scripted fall ended at (the crown on the ground)
 const SETTLE := 0.4               # s the trunk bounces and settles after its crown strikes, before it is logs
 const LAYER_PART := 16
+const TreeKit := preload("res://systems/world/tree_kit.gd")
+const Woods := preload("res://systems/world/woods.gd")
+const Plots := preload("res://systems/world/plots.gd")
+const STRIDE := 20
 
 var C
 var W
 var guards: Array = []            # Callable(x, z) -> bool: true = never chopped / felled here (story places)
 var wrecks: Dictionary = {}       # tree id -> record
-var _protos: Dictionary = {}      # tree proto id -> {h, trunk_r, detail}
-var _index: Dictionary = {}       # "<flooded?>|key" -> chunk tree list
-var _inst_rows: Dictionary = {}
+var _protos: Dictionary = {}      # tree proto id -> {h, trunk_r}
 var _fl_rows: Dictionary = {}
 var _chops: Dictionary = {}       # tree id -> {k, t}
 var _anims: Array = []
@@ -48,20 +50,15 @@ func _init(c) -> void:
 		var ids := {}
 		for row in pj.get("protos", []):
 			ids[str(row.id)] = row
+		for species: String in Woods.NEW:
+			ids["flora_" + species] = Woods.proto_row(species)
 		for id in ids:
 			var row: Dictionary = ids[id]
 			var d = row.get("def")
 			if str(row.get("kind", "")) == "flora" and d is Dictionary and str(d.get("kind", "")) == "tree":
-				_protos[id] = {"h": float(row.get("height", 6.0)), "trunk_r": float(d.get("trunkR", 0.3)),
-					"detail": id + "_detail" if ids.has(id + "_detail") else ""}
-	# the world's own chunk tables (dry and flooded), keyed by chunk
-	if W and "_inst" in W:
-		_inst_rows = W._inst
+				_protos[id] = {"h": float(row.get("height", 6.0)), "trunk_r": float(d.get("trunkR", 0.3))}
+	if W and "_fl_inst" in W:   # the chunks the flooded lake replants
 		_fl_rows = W._fl_inst
-	else:
-		var ij = _json("instances.json")
-		for row in (ij.get("chunks", []) if ij is Dictionary else []):
-			_inst_rows[str(row.key)] = row
 	_stump_mesh = CylinderMesh.new()
 	_stump_mesh.top_radius = 0.42
 	_stump_mesh.bottom_radius = 0.55
@@ -92,62 +89,47 @@ func _key(x: float, z: float) -> String:
 	return W.chunk_key(x, z) if W and W.has_method("chunk_key") else "%d_%d" % [int(floor((x + 2560.0) / 256.0)), int(floor((z + 2560.0) / 256.0))]
 
 
-## Trees of one chunk: [{id, key, proto, block, i, xf: Transform3D, x, y, z, h, trunk_r, s, detail: [block, i]}]
+## The trees of a chunk as the world plants them, by 32 m squares (systems/world/plots.gd).
+func _stand(key: String) -> RefCounted:
+	return W.plots.stand(key, _flooded(key)) if W and "plots" in W else Plots.Stand.new()
+
+
+## Trees of one chunk: [{id, key, proto, block, i, xf: Transform3D, x, y, z, h, trunk_r, s}]
 func _chunk(key: String) -> Array:
-	var fl := _flooded(key)
-	var ck := ("f|" if fl else "d|") + key
-	if _index.has(ck):
-		return _index[ck]
 	var out := []
-	_index[ck] = out
-	var row = _fl_rows.get(key) if fl else _inst_rows.get(key)
-	if not (row is Dictionary):
-		return out
-	var bytes := FileAccess.get_file_as_bytes(DIR + ("flooded/" if fl else "") + "instances/" + str(row.file))
-	if bytes.is_empty():
-		return out
-	var details := {}   # proto -> {rounded xz -> [block, i]}
-	var blocks: Array = row.get("blocks", [])
-	for bi in blocks.size():
-		var b: Dictionary = blocks[bi]
-		var pid := str(b.proto)
-		if not pid.ends_with("_detail"):
-			continue
-		var f := bytes.slice(int(b.offset), int(b.offset) + int(b.count) * int(b.stride) * 4).to_float32_array()
-		var ids := PackedInt32Array()
-		f = W.fix_block(key, pid, f, int(b.stride), ids)
-		var m := {}
-		for i in f.size() / int(b.stride):
-			var o := i * int(b.stride)
-			var dxf := Transform3D(Basis(Vector3(f[o], f[o + 4], f[o + 8]), Vector3(f[o + 1], f[o + 5], f[o + 9]), Vector3(f[o + 2], f[o + 6], f[o + 10])),
-				Vector3(f[o + 3], f[o + 7], f[o + 11]))
-			m["%d_%d" % [roundi(f[o + 3] * 10.0), roundi(f[o + 11] * 10.0)]] = [bi, i if ids.is_empty() else ids[i], int(b.count), dxf,
-				Color(f[o + 12], f[o + 13], f[o + 14], f[o + 15]), Color(f[o + 16], f[o + 17], f[o + 18], f[o + 19]), pid]
-		details[pid] = m
-	for bi in blocks.size():
-		var b: Dictionary = blocks[bi]
-		var pid := str(b.proto)
-		if not _protos.has(pid):
-			continue
-		var pr: Dictionary = _protos[pid]
-		var f := bytes.slice(int(b.offset), int(b.offset) + int(b.count) * int(b.stride) * 4).to_float32_array()
-		var stride := int(b.stride)
-		var ids := PackedInt32Array()
-		f = W.fix_block(key, pid, f, stride, ids)
-		for row_i in f.size() / stride:
-			var i := row_i if ids.is_empty() else ids[row_i]
-			var o := row_i * stride
-			var bas := Basis(Vector3(f[o], f[o + 4], f[o + 8]), Vector3(f[o + 1], f[o + 5], f[o + 9]), Vector3(f[o + 2], f[o + 6], f[o + 10]))
-			var org := Vector3(f[o + 3], f[o + 7], f[o + 11])
-			var s := bas.y.length()
-			var det = null
-			if pr.detail != "" and details.has(pr.detail):
-				det = details[pr.detail].get("%d_%d" % [roundi(org.x * 10.0), roundi(org.z * 10.0)])
-			out.append({"id": "%s:%s:%d" % [key, pid, i], "key": key, "proto": pid, "block": bi, "i": i, "count": int(b.count),
-				"xf": Transform3D(bas, org), "x": org.x, "y": org.y, "z": org.z, "s": s, "h": pr.h * s,
-				"trunk_r": pr.trunk_r * s, "detail": det,
-				"col": Color(f[o + 12], f[o + 13], f[o + 14], f[o + 15]), "cus": Color(f[o + 16], f[o + 17], f[o + 18], f[o + 19])})
+	var st = _stand(key)
+	for slot in st.rows.size():
+		for row in st.rows[slot][2].size() / STRIDE:
+			var t := _record(key, st.rows[slot], row)
+			if not t.is_empty():
+				out.append(t)
 	return out
+
+
+## One tree's record. The same tree keeps the same record while it is a wreck.
+func _record(key: String, block: Array, row: int) -> Dictionary:
+	var pid: String = block[1]
+	if not _protos.has(pid):
+		return {}
+	var ids: PackedInt32Array = block[3]
+	var i := row if ids.is_empty() else ids[row]
+	var id := "%s:%s:%d" % [key, pid, i]
+	if wrecks.has(id):
+		return wrecks[id].t
+	var pr: Dictionary = _protos[pid]
+	var f: PackedFloat32Array = block[2]
+	var o := row * STRIDE
+	var bas := Basis(Vector3(f[o], f[o + 4], f[o + 8]), Vector3(f[o + 1], f[o + 5], f[o + 9]), Vector3(f[o + 2], f[o + 6], f[o + 10]))
+	var org := Vector3(f[o + 3], f[o + 7], f[o + 11])
+	var s := bas.y.length()
+	var col := Color(f[o + 12], f[o + 13], f[o + 14], f[o + 15])
+	var species := TreeKit.species_of(pid)
+	if species != "":   # the tint the grove gives it, so a fallen or rewound tree keeps its colour
+		var leaf := TreeKit.leaf(species, org.x, org.z, Vector3(col.r, col.g, col.b))
+		col = Color(leaf.x, leaf.y, leaf.z, col.a)
+	return {"id": id, "key": key, "proto": pid, "block": int(block[0]), "i": i, "count": int(block[4]),
+		"xf": Transform3D(bas, org), "x": org.x, "y": org.y, "z": org.z, "s": s, "h": pr.h * s,
+		"trunk_r": pr.trunk_r * s, "col": col, "cus": Color(f[o + 16], f[o + 17], f[o + 18], f[o + 19])}
 
 
 ## Standing trees within r of pos: [{id, pos, height, trunk_r}].
@@ -161,16 +143,29 @@ func near(pos: Vector3, r: float) -> Array:
 
 func _trees_in(pos: Vector3, r: float) -> Array:
 	var out := []
-	var seen := {}
-	for dx in [-r, 0.0, r]:
-		for dz in [-r, 0.0, r]:
-			var k := _key(pos.x + dx, pos.z + dz)
-			if seen.has(k):
+	var r2 := r * r
+	var lo := Vector2i(floori((pos.x - r) / Plots.SQUARE), floori((pos.z - r) / Plots.SQUARE))
+	var hi := Vector2i(floori((pos.x + r) / Plots.SQUARE), floori((pos.z + r) / Plots.SQUARE))
+	var last := ""
+	var st = null
+	for j in range(lo.y, hi.y + 1):
+		for i in range(lo.x, hi.x + 1):
+			var key := _key((i + 0.5) * Plots.SQUARE, (j + 0.5) * Plots.SQUARE)   # (a chunk is eight squares wide)
+			if key != last:
+				last = key
+				st = _stand(key)
+			var list = st.squares.get(Vector2i(i, j))
+			if list == null:
 				continue
-			seen[k] = true
-			for t in _chunk(k):
-				if Vector2(t.x - pos.x, t.z - pos.z).length() <= r:
-					out.append(t)
+			for at: int in list:
+				var block: Array = st.rows[at / Plots.ROW]
+				var row := at % Plots.ROW
+				var dx: float = block[2][row * STRIDE + 3] - pos.x
+				var dz: float = block[2][row * STRIDE + 11] - pos.z
+				if dx * dx + dz * dz <= r2:
+					var t := _record(key, block, row)
+					if not t.is_empty():
+						out.append(t)
 	return out
 
 
@@ -188,6 +183,11 @@ func find(pos: Vector3, maxd := 1.5) -> Dictionary:
 	return best
 
 
+## A stem of more than two metres has stood through worse than her spells.
+static func ancient(t: Dictionary) -> bool:
+	return float(t.trunk_r) > 1.05
+
+
 func _guarded(x: float, z: float) -> bool:
 	for gfn in guards:
 		if gfn.is_valid() and gfn.call(x, z):
@@ -202,6 +202,10 @@ func hit(pos: Vector3, el: String, power: float, info: Dictionary = {}) -> bool:
 	var t := find(pos, 1.5)
 	if t.is_empty():
 		return false
+	if ancient(t):                               # it takes the blow, drops some needles and stands
+		C._fx("leaves", Vector3(t.x, t.y + 6.0, t.z), {"scale": 1.4})
+		C._sfx("hit_wood", Vector3(t.x, t.y + 1.2, t.z), 0.5)
+		return true
 	var strong: bool = (el == "thunder" and (info.get("split", false) or power >= 0.6)) or (el == "earth" and power >= 0.9) \
 		or info.get("heavy", false) or (el == "fire" and power >= 2.2) or (el == "wind" and power >= 1.6)
 	if not strong:
@@ -245,7 +249,7 @@ func fell_at(pos: Vector3, dir: Vector3, opts: Dictionary = {}) -> bool:
 
 ## Fell tree t toward dir. opts.splinter: the trunk bursts; opts.char: the stump is burnt black.
 func fell(t: Dictionary, dir: Vector3, opts: Dictionary = {}) -> bool:
-	if wrecks.has(t.id) or _guarded(t.x, t.z):
+	if wrecks.has(t.id) or ancient(t) or _guarded(t.x, t.z):
 		return false
 	var d := Vector3(dir.x, 0, dir.z)
 	if d.length_squared() < 1e-6:
@@ -282,6 +286,16 @@ func char_at(pos: Vector3) -> bool:
 	return true
 
 
+## The standing trees burnt black within r of pos get their colours back over dur seconds. Returns how many.
+func unchar(pos: Vector3, r: float, dur: float) -> int:
+	var n := 0
+	for rec: Dictionary in wrecks.values():
+		if rec.state == "char" and Vector2(rec.t.x - pos.x, rec.t.z - pos.z).length() < r:
+			restore(rec, dur)
+			n += 1
+	return n
+
+
 # ---- the world's instances ------------------------------------------------------------------------------------------
 
 func _holder(key: String) -> Node:
@@ -292,36 +306,34 @@ func _holder(key: String) -> Node:
 	return W.root.get_node_or_null("inst_" + key) if W and "root" in W and W.root else null
 
 
-const TreeBlocks := preload("res://systems/world/tree_blocks.gd")
-
-
-## Every MultiMeshInstance of the chunk that draws tree t (its proto parts and the close-up detail parts):
+## Every MultiMeshInstance of the chunk that draws tree t (one per part of its prototype):
 ## [[mmi, index, original transform, colour, custom], ...]. Matched by the world's own proto meshes and the block's
-## original stream index. A canopy proxy is hidden and retinted with its
-## trunk but never attached to the falling pivot as a second tree.
-func _mmis(t: Dictionary, include_canopy := false) -> Array:
+## stream index. Only the ancient tree and the dead ones have blocks of their own; the rest stand in the grove.
+func _mmis(t: Dictionary) -> Array:
 	var out := []
 	var h := _holder(t.key)
 	if h == null:
 		return out
 	var main := _meshes(t.proto)
-	var det = t.detail
-	var dm := _meshes(det[6]) if det != null else []
 	for c in h.get_children():
 		if not (c is MultiMeshInstance3D):
 			continue
 		var mm: MultiMesh = (c as MultiMeshInstance3D).multimesh
 		if mm == null:
 			continue
-		if main.has(mm.mesh) or (include_canopy and c.get_meta("canopy_proto", "") == t.proto):
-			var i := TreeBlocks.slot(c, int(t.count), int(t.i))
-			if i >= 0:
-				out.append([c, i, t.xf, t.col, t.cus])
-		elif det != null and dm.has(mm.mesh):
-			var i := TreeBlocks.slot(c, int(det[2]), int(det[1]))
-			if i >= 0:
-				out.append([c, i, det[3], det[4], det[5]])
+		if main.has(mm.mesh) and mm.instance_count == int(t.count):
+			out.append([c, int(t.i), t.xf, t.col, t.cus])
 	return out
+
+
+## The tree as the world draws it now: {xf, tint, land}, or {} while its chunk is not here.
+func drawn(t: Dictionary) -> Dictionary:
+	if _in_grove(t):
+		return W.grove.tree(t.key, t.proto, int(t.i))
+	for it in _mmis(t):
+		var mm: MultiMesh = it[0].multimesh
+		return {"xf": mm.get_instance_transform(it[1]), "tint": mm.get_instance_color(it[1]), "land": mm.get_instance_custom_data(it[1])}
+	return {}
 
 
 func _meshes(pid: String) -> Array:
@@ -332,21 +344,34 @@ func _meshes(pid: String) -> Array:
 	return out
 
 
+## The tree kit's species are drawn by world/grove.gd, all others by their own blocks.
+func _in_grove(t: Dictionary) -> bool:
+	return W != null and "grove" in W and W.grove.takes(str(t.proto))
+
+
 func _hide(t: Dictionary, on: bool) -> void:
-	if W and "botany" in W:
-		W.botany.invalidate()
-	for it in _mmis(t, true):
+	if _in_grove(t):
+		var at: Transform3D = t.xf
+		W.grove.change(t.key, t.proto, int(t.i), Transform3D(Basis().scaled(Vector3.ONE * 1e-4), at.origin) if on else at)
+		return
+	for it in _mmis(t):
 		var mm: MultiMesh = it[0].multimesh
+		if W and "botany" in W:
+			W.botany.changed(mm)
 		var xf: Transform3D = it[2]
 		mm.set_instance_transform(it[1], Transform3D(Basis().scaled(Vector3.ONE * 1e-4), xf.origin) if on else xf)
 
 
 ## Colours toward charred: k 0 = charred, 1 = the instance's own.
 func _tint_k(t: Dictionary, k: float) -> void:
-	if W and "botany" in W:
-		W.botany.invalidate()
-	for it in _mmis(t, true):
+	if _in_grove(t):
+		var c := _char_k(t.col, t.cus, k)
+		W.grove.change(t.key, t.proto, int(t.i), t.xf, c[0], c[1])
+		return
+	for it in _mmis(t):
 		var mm: MultiMesh = it[0].multimesh
+		if W and "botany" in W:
+			W.botany.changed(mm)
 		var cu := _char_k(it[3], it[4], k)
 		if mm.use_colors:
 			mm.set_instance_color(it[1], cu[0])
@@ -431,7 +456,22 @@ func _tree_node(t: Dictionary, charred: bool) -> Node3D:
 	C.root.add_child(pivot)
 	var foot := Vector3(t.x, t.y, t.z)
 	pivot.global_position = foot
-	for it in _mmis(t):
+	if _in_grove(t):
+		for part in W.grove.body(str(t.proto)):
+			var one := MultiMesh.new()
+			one.transform_format = MultiMesh.TRANSFORM_3D
+			one.use_colors = true
+			one.use_custom_data = true
+			one.mesh = part[0]
+			one.instance_count = 1
+			one.set_instance_transform(0, Transform3D((t.xf as Transform3D).basis, (t.xf as Transform3D).origin - foot))
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = one
+			node.material_override = part[1]
+			node.extra_cull_margin = float(t.h)
+			node.set_meta("cu", [t.col, t.cus])
+			pivot.add_child(node)
+	for it in [] if _in_grove(t) else _mmis(t):
 		var src: MultiMeshInstance3D = it[0]
 		var sm: MultiMesh = src.multimesh
 		var xf: Transform3D = it[2]
@@ -445,11 +485,6 @@ func _tree_node(t: Dictionary, charred: bool) -> Node3D:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = src.material_override
-		# A fallen crown has left its upright shadow partner. Give the
-		# rotating pivot its own caster all the way to the ground.
-		if mi.material_override is ShaderMaterial and mi.material_override.get_shader_parameter("mv_paired_caster"):
-			mi.material_override = mi.material_override.duplicate()
-			mi.material_override.set_shader_parameter("mv_paired_caster", false)
 		mi.extra_cull_margin = float(t.h)
 		mi.set_meta("cu", [it[3], it[4]])
 		pivot.add_child(mi)

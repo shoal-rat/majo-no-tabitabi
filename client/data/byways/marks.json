@@ -1,0 +1,906 @@
+{
+	"loose_table": {
+		"at": { "p": [2072.2, 178.0] },
+		"when": { "offer": { "id": "loose_pages", "s": ["open", "active", "aside", "later"] } },
+		"pieces": [{ "k": "prop", "fn": "cover_table", "at": { "p": [2072.2, 178.0] }, "face": 0.5, "col": [0.55, 0.8] }],
+		"grass": [[{ "p": [2072.2, 178.0] }, 2.2]]
+	},
+	"loose_ovens": {
+		"at": { "p": [2066, 158] },
+		"when": { "offer": { "id": "loose_pages", "s": ["open", "active", "aside", "later", "done"] } },
+		"pieces": [
+			{ "k": "prop", "fn": "field_oven", "at": { "p": [2050, 168] }, "face": 0.8, "col": [0.6, 0.85] },
+			{ "k": "prop", "fn": "field_oven", "at": { "p": [2064, 152] }, "face": 0.1, "col": [0.6, 0.85] },
+			{ "k": "prop", "fn": "field_oven", "at": { "p": [2088, 158] }, "face": -0.7, "col": [0.6, 0.85] }
+		]
+	},
+	"bread_knoll": {
+		"at": { "p": [2072.2, 178.0] },
+		"pieces": [
+			{
+				"k": "stall",
+				"fn": "bread_table",
+				"at": { "p": [2072.2, 178.0] },
+				"face": 0.5,
+				"col": [0.6, 0.8],
+				"prompt": "bread",
+				"goods": { "whole": "gran_loaf", "salt": "salt_loaf", "honey": "honey_loaf", "plain": "plain_loaf" }
+			}
+		],
+		"grass": [[{ "p": [2072.2, 178.0] }, 2.2]]
+	},
+	"lantern_stand": {
+		"at": { "lm": "farm_well", "x": 4.6, "z": 3.6 },
+		"when": { "offer": { "id": "lantern_load", "s": ["open", "soon", "later", "aside", "active"] } },
+		"pieces": [{ "k": "prop", "fn": "lantern_stand", "at": { "lm": "farm_well", "x": 4.6, "z": 3.6 }, "face": 0.2 }],
+		"grass": [[{ "lm": "farm_well", "x": 4.6, "z": 3.6 }, 1.8]]
+	},
+	"pier_lamps": {
+		"at": { "p": [2352, 350] },
+		"pieces": [
+			{
+				"k": "lamps",
+				"quest": "lantern_load",
+				"prop": "crook",
+				"spots": {
+					"pier": [
+						{ "lm": "sea_pier", "x": 1.2, "z": 0.05, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 7.25, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 14.45, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
+					],
+					"slope": [{ "p": [2312, 338.6] }, { "p": [2321.5, 341.8] }, { "p": [2330.7, 342.9] }, { "p": [2338.6, 344.2] }, { "p": [2346.5, 345.6] }, { "p": [2354.0, 347.0] }],
+					"both": [
+						{ "p": [2321.5, 341.8] },
+						{ "p": [2338.6, 344.2] },
+						{ "p": [2354.0, 347.0] },
+						{ "lm": "sea_pier", "x": 1.2, "z": 3.65, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 10.85, "y": 2.05, "abs": true },
+						{ "lm": "sea_pier", "x": 1.2, "z": 18.05, "y": 2.05, "abs": true }
+					]
+				}
+			}
+		]
+	},
+	"pier_boat": {
+		"at": { "lm": "sea_pier", "x": 0, "z": 22.6 },
+		"pieces": [{ "k": "prop", "fn": "home_boat", "arg": false, "at": { "lm": "sea_pier", "x": 0, "z": 22.6, "water": true }, "face": 1.5708, "afloat": true }]
+	},
+	"mills": { "at": { "p": [2224, -434] }, "when": {}, "pieces": [{ "k": "mills", "quest": "mill_song", "up": { "p": [2205, -431], "r": 10 } }] },
+	"mill_song": { "at": { "p": [2224, -434] }, "pieces": [] },
+	"mill_chair": {
+		"at": { "p": [2234.2, -429.6] },
+		"when": { "passed": "apprentice.c_e1_vane" },
+		"pieces": [{ "k": "prop", "fn": "door_chair", "at": { "p": [2234.2, -429.6] }, "face": 2.4 }]
+	},
+	"fold_flock": {
+		"at": { "way": "eastFold", "x": 0, "z": 14 },
+		"when": { "passed": "apprentice.c_e1_vane" },
+		"pieces": [
+			{
+				"k": "flock",
+				"quest": "more_sheep",
+				"pen": { "way": "eastFold", "x": 0, "z": 0, "rx": 9, "rz": 6.4, "gate": 0, "half": 0.34 },
+				"spots": [[-34, 30], [-39, 36], [-31, 37], [30, 20], [36, 26], [28, 29], [-3, 58], [5, 64], [1, 69]]
+			}
+		],
+		"grass": [[{ "way": "eastFold", "x": 0, "z": 0 }, 7], [{ "way": "eastFold", "x": 0, "z": 9 }, 3]]
+	},
+	"fold_cloud": {
+		"at": { "way": "eastFold", "x": 0, "z": 0 },
+		"pieces": [{ "k": "cloud", "at": { "way": "eastFold", "x": 0, "z": -1 }, "garden": { "way": "eastFold", "x": 13, "z": 8 } }]
+	},
+	"brook_quays": {
+		"at": { "p": [548, 350.7] },
+		"when": { "done": "apprentice" },
+		"pieces": [
+			{ "k": "footbridge", "fn": "quay", "at": { "p": [546.98, 346.32], "y": 3.2, "abs": true }, "face": 0.214, "len": 12.75, "cloth": "#4f7f9b" },
+			{ "k": "footbridge", "fn": "quay", "at": { "p": [548.89, 355.12], "y": 3.3, "abs": true }, "face": 3.3556, "len": 12.75, "cloth": "#e07a5f" },
+			{ "k": "prop", "fn": "bread_crate", "arg": 0, "at": { "p": [544.9, 341.45], "y": 3.2, "abs": true }, "face": 1.784 },
+			{ "k": "prop", "fn": "bread_crate", "arg": 1, "at": { "p": [550.63, 358.43], "y": 3.3, "abs": true }, "face": 4.926 },
+			{ "k": "prop", "fn": "bread_crate", "arg": 1, "at": { "p": [550.91, 359.7], "y": 3.3, "abs": true }, "face": 4.856 }
+		]
+	},
+	"brook_footbridge": {
+		"at": { "p": [548, 350.7] },
+		"pieces": [
+			{ "k": "footbridge", "at": { "p": [546.98, 346.32], "y": 3.2, "abs": true }, "face": 0.214, "span": 9.0, "tilt": -0.0111, "lamps": true },
+			{
+				"k": "stall",
+				"fn": "bread_table",
+				"at": { "p": [544.35, 338.7], "y": 3.2, "abs": true },
+				"face": 1.785,
+				"prompt": "taste",
+				"goods": { "mona": "sour_loaf", "bart": "sweet_roll", "both": "bread_basket", "pudding": "bridge_pudding" }
+			}
+		]
+	},
+	"post_mist": {
+		"at": { "p": [-645, -435] },
+		"more": 170,
+		"when": { "done": "apprentice" },
+		"pieces": [{ "k": "mist", "at": { "p": [-645, -435] }, "r": 270, "hour": [3.5, 8.5], "while": ["fog_post", 12.5] }]
+	},
+	"west_letterbox": {
+		"at": { "p": [-568.6, -296.5] },
+		"grass": [[{ "p": [-568.6, -296.5] }, 1.6]],
+		"pieces": [{ "k": "letterbox", "at": { "p": [-568.6, -296.5] }, "face": 0.3 }]
+	},
+	"standing_walkers": {
+		"at": { "p": [186, -223] },
+		"when": { "done": "apprentice" },
+		"pieces": [
+			{
+				"k": "stones",
+				"quest": "walking_stones",
+				"spots": [{ "p": [189.4, -229.4] }, { "p": [190.6, -225.0] }, { "p": [189.8, -220.4] }, { "p": [187.0, -216.4] }],
+				"path": [{ "p": [186.5, -233] }, { "p": [187.2, -243.5] }, { "p": [187.4, -252.5] }, { "p": [185, -262] }, { "p": [184.4, -273] }, { "p": [184.2, -281.5] }],
+				"over": [[{ "p": [184.7, -267.3] }, 0.8]],
+				"warm": { "p": [184, -287] },
+				"there": ["think", "tell", "tell_wrong", "warm", "warmed", "pegs", "pegged"]
+			}
+		]
+	},
+	"stones_desk": {
+		"at": { "p": [195.4, -227.2] },
+		"when": { "done": "apprentice" },
+		"grass": [[{ "p": [195.6, -227.6] }, 2.2]],
+		"pieces": [{ "k": "prop", "fn": "field_desk", "at": { "p": [195.4, -227.2] }, "face": 4.2, "col": [0.5, 0.9] }]
+	},
+	"stones_flags": {
+		"at": { "p": [186, -223] },
+		"when": { "run": { "id": "walking_stones", "n": ["draw"] } },
+		"pieces": [
+			{ "k": "prop", "fn": "flag", "at": { "p": [199.5, -224] }, "face": 0.6 },
+			{ "k": "prop", "fn": "flag", "at": { "p": [184, -204] }, "face": 0.6 },
+			{ "k": "prop", "fn": "flag", "at": { "p": [172, -229] }, "face": 0.6 }
+		]
+	},
+	"stone_brood": {
+		"at": { "p": [183, -287] },
+		"when": { "any": [{ "run": { "id": "walking_stones" } }, { "byway": "walking_stones" }, { "offer": { "id": "walking_stones", "s": ["aside"] } }] },
+		"grass": [[{ "p": [183, -287.8] }, 4.2]],
+		"pieces": [
+			{ "k": "prop", "fn": "brood", "at": { "p": [181, -288.6] }, "lie": true },
+			{ "k": "prop", "fn": "wall_mud", "at": { "p": [184.7, -267.3], "y": -0.24 }, "face": 0.39 }
+		]
+	},
+	"stone_pegs": {
+		"at": { "p": [186, -262] },
+		"grass": [[{ "p": [188, -237] }, 1.3], [{ "p": [188.6, -248.5] }, 1.3], [{ "p": [187.4, -258.5] }, 1.3], [{ "p": [185.9, -274] }, 1.3], [{ "p": [187.4, -283.6] }, 1.3]],
+		"pieces": [
+			{ "k": "prop", "fn": "peg", "at": { "p": [188, -237] }, "face": 0.3 },
+			{ "k": "prop", "fn": "peg", "at": { "p": [188.6, -248.5] }, "face": 0.1 },
+			{ "k": "prop", "fn": "peg", "at": { "p": [187.4, -258.5] }, "face": 0.5 },
+			{ "k": "prop", "fn": "peg", "at": { "p": [185.9, -274] }, "face": 0.2 },
+			{ "k": "prop", "fn": "pennant_peg", "at": { "p": [187.4, -283.6] }, "toward": "star" }
+		]
+	},
+	"valley_garden": {
+		"at": { "p": [-457, 338] },
+		"when": { "passed": "apprentice.honest" },
+		"grass": [
+			[{ "p": [-464, 335] }, 2.0],
+			[{ "p": [-457, 335] }, 2.0],
+			[{ "p": [-450, 335] }, 2.0],
+			[{ "p": [-464, 342] }, 2.0],
+			[{ "p": [-457, 342] }, 2.0],
+			[{ "p": [-450, 342] }, 2.0]
+		],
+		"pieces": [
+			{
+				"k": "garden",
+				"quest": "borrowed_rain",
+				"beds": [{ "p": [-464, 335] }, { "p": [-457, 335] }, { "p": [-450, 335] }, { "p": [-464, 342] }, { "p": [-457, 342] }, { "p": [-450, 342] }],
+				"face": 0.0
+			}
+		]
+	},
+	"valley_pool": {
+		"at": { "p": [-450.5, 321.5] },
+		"grass": [[{ "p": [-450.5, 321.5] }, 7.6]],
+		"pieces": [{ "k": "pool", "at": { "p": [-450.5, 321.5] }, "lift": 0.3, "most": 7.0 }]
+	},
+	"valley_jar": {
+		"at": { "p": [-469.4, 337.2] },
+		"when": { "passed": "apprentice.honest" },
+		"grass": [[{ "p": [-468.8, 338] }, 1.8]],
+		"pieces": [{ "k": "prop", "fn": "rain_jar", "at": { "p": [-469.4, 337.2] }, "face": 1.4, "col": [0.35, 0.8] }]
+	},
+	"lotta_table": {
+		"at": { "p": [-2187.5, -531] },
+		"when": { "passed": "mages.repair" },
+		"pieces": [{ "k": "prop", "fn": "sewing_table", "at": { "p": [-2187.5, -531] }, "face": 0.75, "col": [0.8, 0.8] }]
+	},
+	"blue_nest": {
+		"at": { "p": [-2174, -482], "top": true },
+		"when": { "run": { "id": "blue_tail", "n": ["chase", "feathers", "nest", "shells", "swap"] } },
+		"pieces": [{ "k": "prop", "fn": "nest", "arg": 5, "at": { "p": [-2174, -482], "top": true }, "face": 0.6 }]
+	},
+	"magpie_nest": {
+		"at": { "p": [-2174, -482], "top": true },
+		"pieces": [
+			{ "v": "none", "k": "nest", "at": { "p": [-2174, -482], "top": true }, "face": 0.6, "cups": 0, "later": 5 },
+			{ "v": "shells", "k": "nest", "at": { "p": [-2174, -482], "top": true }, "face": 0.6, "cups": -5 },
+			{ "v": "cups", "k": "nest", "at": { "p": [-2174, -482], "top": true }, "face": 0.6, "cups": 5 }
+		]
+	},
+	"thimbles": { "at": { "p": [-2187.5, -531] }, "pieces": [{ "k": "prop", "fn": "thimble_row", "arg": 6, "at": { "p": [-2187.2, -530.75], "y": 0.81 }, "face": 0.75 }] },
+	"lost_line": {
+		"at": { "p": [-2184.4, -533.6] },
+		"pieces": [
+			{
+				"k": "stall",
+				"fn": "lost_line",
+				"at": { "p": [-2184.4, -533.6] },
+				"face": 0.75,
+				"prompt": "find",
+				"goods": {
+					"swapped": ["button_biscuit", { "dust": 6 }, "apple", { "dust": 9 }, "berry", { "dust": 4 }, "candy_knot"],
+					"guests": ["candy_knot", { "dust": 9 }, "berry", { "dust": 6 }, "button_biscuit", "apple", { "dust": 12 }]
+				}
+			}
+		]
+	},
+	"oak_gallery": {
+		"at": { "p": [892.4, -51.0] },
+		"grass": [[{ "p": [890.6, -51.4] }, 3.0], [{ "p": [894.8, -50.0] }, 3.0]],
+		"pieces": [
+			{
+				"v": "plain",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "birds", "c": "plain" },
+				"at": { "p": [888.6, -53.0] },
+				"face": 2.72,
+				"look": "three_sketches_look_birds",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "plain",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "arc", "c": "plain" },
+				"at": { "p": [892.4, -51.0] },
+				"face": 2.94,
+				"look": "three_sketches_look_arc",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "plain",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "leap", "c": "plain" },
+				"at": { "p": [896.4, -50.4] },
+				"face": 3.2,
+				"look": "three_sketches_look_leap",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "figure",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "birds", "c": "figure" },
+				"at": { "p": [888.6, -53.0] },
+				"face": 2.72,
+				"look": "three_sketches_look_birds",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "figure",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "arc", "c": "figure" },
+				"at": { "p": [892.4, -51.0] },
+				"face": 2.94,
+				"look": "three_sketches_look_arc",
+				"col": [0.45, 1.8]
+			},
+			{
+				"v": "figure",
+				"k": "prop",
+				"fn": "hung_picture",
+				"arg": { "n": "leap", "c": "figure" },
+				"at": { "p": [896.4, -50.4] },
+				"face": 3.2,
+				"look": "three_sketches_look_leap",
+				"col": [0.45, 1.8]
+			}
+		]
+	},
+	"shy_rock": {
+		"at": { "p": [-1236, 606], "water": true },
+		"when": { "byway": "lantern_load" },
+		"pieces": [{ "k": "prop", "fn": "tide_rock", "at": { "p": [-1236, 606], "water": true }, "col": [1.35, 0.56] }]
+	},
+	"shy_basket": {
+		"at": { "p": [-1236, 606], "water": true },
+		"when": { "byway": "lantern_load", "not": { "any": [{ "byway": "shy_boat" }, { "run": { "id": "shy_boat", "n": ["shore", "wait", "moor"] } }] } },
+		"pieces": [{ "k": "prop", "fn": "mussel_basket", "at": { "p": [-1235.2, 605.3], "water": true, "y": 0.55 } }]
+	},
+	"shy_sulk": {
+		"at": { "p": [-1196, 622], "water": true },
+		"when": { "byway": "lantern_load", "not": { "any": [{ "byway": "shy_boat" }, { "run": { "id": "shy_boat", "n": ["wait", "moor"] } }] } },
+		"pieces": [{ "k": "prop", "fn": "eye_boat", "at": { "p": [-1196, 622], "water": true }, "face": 2.2, "afloat": true, "draft": 0.18 }]
+	},
+	"shy_in": {
+		"at": { "p": [-1189.4, 595.4], "water": true },
+		"when": { "run": { "id": "shy_boat", "n": ["moor"] } },
+		"pieces": [{ "k": "prop", "fn": "eye_boat", "at": { "p": [-1189.4, 595.4], "water": true }, "face": 2.9, "afloat": true, "draft": 0.18 }]
+	},
+	"shy_boat": {
+		"at": { "p": [-1010, 620] },
+		"more": 60,
+		"pieces": [
+			{
+				"v": "loose",
+				"k": "boat",
+				"prop": "eye_boat",
+				"at": { "p": [-1189.4, 595.4], "water": true },
+				"pace": 5.4,
+				"ashore": [{ "p": [-1190, 591.4] }, { "shore": [-817, 625], "to": [-836, 638], "back": 1.6 }],
+				"way": [
+					{ "p": [-1180, 613], "water": true },
+					{ "p": [-1142, 628], "water": true },
+					{ "p": [-1104, 633], "water": true },
+					{ "p": [-1066, 621], "water": true },
+					{ "p": [-1012, 621], "water": true },
+					{ "p": [-968, 640], "water": true },
+					{ "p": [-932, 650], "water": true },
+					{ "p": [-896, 652], "water": true },
+					{ "p": [-862, 637], "water": true },
+					{ "p": [-834, 635], "water": true }
+				],
+				"says": [[0.1, "byways.shy_boat.r1"], [0.4, "byways.shy_boat.r2"], [0.7, "byways.shy_boat.r3"], [0.93, "byways.shy_boat.r4"]],
+				"back": [[0.15, "byways.shy_boat.b1"], [0.78, "byways.shy_boat.b2"]]
+			},
+			{
+				"v": "own",
+				"shy": 24,
+				"k": "boat",
+				"prop": "eye_boat",
+				"at": { "p": [-1189.4, 595.4], "water": true },
+				"pace": 5.4,
+				"ashore": [{ "p": [-1190, 591.4] }, { "shore": [-817, 625], "to": [-836, 638], "back": 1.6 }],
+				"way": [
+					{ "p": [-1180, 613], "water": true },
+					{ "p": [-1142, 628], "water": true },
+					{ "p": [-1104, 633], "water": true },
+					{ "p": [-1066, 621], "water": true },
+					{ "p": [-1012, 621], "water": true },
+					{ "p": [-968, 640], "water": true },
+					{ "p": [-932, 650], "water": true },
+					{ "p": [-896, 652], "water": true },
+					{ "p": [-862, 637], "water": true },
+					{ "p": [-834, 635], "water": true }
+				],
+				"says": [[0.1, "byways.shy_boat.r1"], [0.4, "byways.shy_boat.r2"], [0.7, "byways.shy_boat.r3"], [0.93, "byways.shy_boat.r4"]],
+				"back": [[0.15, "byways.shy_boat.b1"], [0.78, "byways.shy_boat.b2"]]
+			},
+			{ "v": "loose", "k": "prop", "fn": "mooring", "arg": 1, "at": { "p": [-1186.4, 592.6] }, "face": 3.0, "col": [0.16, 1.0] },
+			{ "v": "own", "k": "prop", "fn": "mooring", "arg": 0, "at": { "p": [-1186.4, 592.6] }, "face": 3.0, "col": [0.16, 1.0] }
+		]
+	},
+	"ruben_cart": {
+		"at": { "p": [-1562, 30] },
+		"grass": [[{ "p": [-1561.4, 30.6] }, 3.4]],
+		"when": { "done": "apprentice", "not": { "byway": "white_crown" } },
+		"pieces": [{ "k": "prop", "fn": "doctor_cart", "at": { "p": [-1562, 30] }, "face": 0.9, "col": [0.95, 1.2] }]
+	},
+	"ruben_stall": {
+		"at": { "p": [-1562, 30] },
+		"grass": [[{ "p": [-1561.4, 30.6] }, 3.4]],
+		"pieces": [
+			{
+				"v": "moss",
+				"k": "stall",
+				"fn": "doctor_cart",
+				"arg": "moss",
+				"at": { "p": [-1562, 30] },
+				"face": 0.9,
+				"prompt": "dose",
+				"goods": { "moss": "moss_drops", "powder": "horn_powder" },
+				"col": [0.95, 1.2]
+			},
+			{
+				"v": "powder",
+				"k": "stall",
+				"fn": "doctor_cart",
+				"arg": "powder",
+				"at": { "p": [-1562, 30] },
+				"face": 0.9,
+				"prompt": "dose",
+				"goods": { "moss": "moss_drops", "powder": "horn_powder" },
+				"col": [0.95, 1.2]
+			}
+		]
+	},
+	"white_horn": {
+		"at": { "p": [-1477, 13] },
+		"when": { "run": { "id": "white_crown", "n": ["horn"] } },
+		"grass": [[{ "run": "white_crown", "var": "spot" }, 2.0]],
+		"pieces": [{ "k": "prop", "fn": "shed_antler", "at": { "run": "white_crown", "var": "spot" }, "lie": true }]
+	},
+	"stag_pass": {
+		"at": { "p": [-1400, -220] },
+		"pieces": [{ "k": "stags", "camp": "pass_stags", "herd": [[-1378, -206, 6], [-1418, -230, 5], [-1372, -224, 5]], "gift": { "dust": 6 }, "dlg": "stag_pass_touch" }]
+	},
+	"stag_meadow": { "at": { "p": [-1477, 13] }, "pieces": [{ "k": "stags", "herd": [[-1477, 13, 12]], "gift": { "items": { "moss_drops": 1 } }, "dlg": "stag_meadow_touch" }] },
+	"bee_pane": {
+		"at": { "p": [-1698.6, -174.2] },
+		"when": { "done": "mages", "not": { "byway": "hive_ledger" } },
+		"grass": [[{ "p": [-1698.0, -172.9] }, 2.8]],
+		"pieces": [{ "k": "comb", "at": { "p": [-1698.6, -174.2] }, "face": 0.5, "to": { "p": [-1776, -50] } }]
+	},
+	"bee_bough": {
+		"at": { "p": [-1708, -185] },
+		"when": { "done": "mages", "not": { "any": [{ "byway": "hive_ledger" }, { "run": { "id": "hive_ledger", "n": ["wild", "page", "box", "rub", "jar"] } }] } },
+		"grass": [[{ "p": [-1708, -185] }, 1.8]],
+		"pieces": [{ "k": "prop", "fn": "swarm_bough", "at": { "p": [-1708, -185] }, "face": 0.0, "col": [0.14, 2.2] }]
+	},
+	"bee_bare": {
+		"at": { "p": [-1708, -185] },
+		"when": { "done": "mages", "any": [{ "byway": "hive_ledger" }, { "run": { "id": "hive_ledger", "n": ["wild", "page", "box", "rub", "jar"] } }] },
+		"grass": [[{ "p": [-1708, -185] }, 1.8]],
+		"pieces": [{ "k": "prop", "fn": "swarm_bough", "arg": "bare", "at": { "p": [-1708, -185] }, "face": 0.0, "col": [0.14, 2.2] }]
+	},
+	"bee_angry": {
+		"at": { "p": [-1708, -185] },
+		"when": {
+			"done": "mages",
+			"not": { "any": [{ "byway": "hive_ledger" }, { "run": { "id": "hive_ledger", "n": ["dance", "house", "wild", "box", "rub", "page", "jar"] } }] }
+		},
+		"pieces": [{ "k": "prop", "fn": "swarm", "arg": { "n": 150, "r": 1.5, "hurry": 1.5 }, "at": { "p": [-1707.28, -185], "y": 2.35 } }]
+	},
+	"bee_quiet": {
+		"at": { "p": [-1708, -185] },
+		"when": { "run": { "id": "hive_ledger", "n": ["dance", "house"] } },
+		"pieces": [{ "k": "prop", "fn": "swarm", "arg": { "n": 60, "r": 0.8, "hurry": 0.35 }, "at": { "p": [-1707.28, -185], "y": 2.35 } }]
+	},
+	"bee_pane_after": {
+		"at": { "p": [-1698.6, -174.2] },
+		"grass": [[{ "p": [-1698.0, -172.9] }, 2.8]],
+		"pieces": [
+			{ "k": "comb", "at": { "p": [-1698.6, -174.2] }, "face": 0.5, "to": { "p": [-1776, -50] }, "v": "wild" },
+			{ "k": "comb", "at": { "p": [-1698.6, -174.2] }, "face": 0.5, "to": { "p": [-1588, 328] }, "v": "box" }
+		]
+	},
+	"bee_oaks": {
+		"at": { "p": [-1745, -110] },
+		"more": 120,
+		"when": { "done": "mages" },
+		"grass": [[{ "p": [-1690, -28.6] }, 2.4], [{ "p": [-1786, -226.6] }, 2.4]],
+		"pieces": [
+			{ "k": "prop", "fn": "hollow_tree", "at": { "p": [-1690, -30] }, "face": 0.4, "col": [1.15, 5.0] },
+			{ "k": "prop", "fn": "hollow_tree", "arg": "owl", "at": { "p": [-1786, -228] }, "face": 0.9, "col": [1.15, 5.0] }
+		]
+	},
+	"bee_oak": {
+		"at": { "p": [-1776, -50] },
+		"when": { "done": "mages", "not": { "mark": "bee_tree" } },
+		"grass": [[{ "p": [-1776, -48.6] }, 2.4]],
+		"pieces": [{ "k": "prop", "fn": "hollow_tree", "at": { "p": [-1776, -50] }, "face": 0.0, "col": [1.15, 5.0] }]
+	},
+	"bee_tree": {
+		"at": { "p": [-1776, -50] },
+		"grass": [[{ "p": [-1776, -48.6] }, 2.4]],
+		"pieces": [
+			{
+				"k": "stall",
+				"fn": "hollow_tree",
+				"arg": "bees",
+				"at": { "p": [-1776, -50] },
+				"face": 0.0,
+				"goods": "comb_honey",
+				"prompt": "honey",
+				"col": [1.15, 5.0],
+				"dlg": "hive_ledger_taste"
+			},
+			{ "k": "prop", "fn": "swarm", "arg": { "n": 40, "r": 0.8, "hurry": 0.7 }, "at": { "p": [-1775.9, -48.7], "y": 2.2 } }
+		]
+	},
+	"bee_box": {
+		"at": { "p": [-1588, 328] },
+		"when": { "run": { "id": "hive_ledger", "n": ["box", "rub", "page"], "var": "home==box" } },
+		"grass": [[{ "p": [-1588, 329] }, 2.6]],
+		"pieces": [{ "k": "prop", "fn": "bee_box", "at": { "p": [-1588, 328] }, "face": 0.2, "col": [0.42, 1.2] }]
+	},
+	"bee_farm": {
+		"at": { "p": [-1588, 328] },
+		"grass": [[{ "p": [-1588, 329] }, 2.6]],
+		"pieces": [
+			{ "k": "stall", "fn": "bee_box", "at": { "p": [-1588, 328] }, "face": 0.2, "goods": "bloom_honey", "prompt": "jar", "col": [0.42, 1.2] },
+			{ "k": "prop", "fn": "swarm", "arg": { "n": 60, "r": 1.0, "hurry": 0.7 }, "at": { "p": [-1587.7, 329.0], "y": 1.2 } }
+		]
+	},
+	"keep_lamp": {
+		"at": { "p": [-2187.0, -1011.6], "top": true },
+		"more": 420,
+		"when": { "done": "mages", "not": { "byway": "good_night" } },
+		"pieces": [
+			{ "k": "beacon", "at": { "p": [-2187.0, -1011.6], "top": true }, "face": 2.06, "eye": [0, 1.42, 0.3], "says": ["night"], "col": [0.42, 1.7] },
+			{ "k": "prop", "fn": "sign_board", "at": { "p": [-2187.36, -1013.56], "top": true }, "face": -0.85, "col": [0.5, 1.7] }
+		]
+	},
+	"far_lamp": {
+		"at": { "p": [-1829.6, -1204.0] },
+		"more": 420,
+		"when": { "done": "mages", "not": { "byway": "good_night" } },
+		"grass": [[{ "p": [-1828.4, -1202.4] }, 2.6]],
+		"pieces": [
+			{ "k": "beacon", "at": { "p": [-1829.6, -1204.0] }, "face": -1.08, "eye": [0, 1.42, 0.3], "says": ["night"], "late": 13.0, "col": [0.42, 1.7] },
+			{ "k": "prop", "fn": "far_hut", "at": { "p": [-1826.4, -1203.6] }, "face": -1.08, "col": [1.55, 3.0], "light": ["#ffb866", 1.6, 7.0, 1.6] }
+		]
+	},
+	"evening_lamps": {
+		"at": { "p": [-2187.0, -1011.6], "top": true },
+		"more": 520,
+		"pieces": [
+			{
+				"k": "beacon",
+				"at": { "p": [-2187.0, -1011.6], "top": true },
+				"face": 2.06,
+				"eye": [0, 1.42, 0.3],
+				"says": { "same": ["night"], "truth": ["here", "night"] },
+				"col": [0.42, 1.7],
+				"late": 0.0
+			},
+			{ "k": "prop", "fn": "sign_board", "at": { "p": [-2187.36, -1013.56], "top": true }, "face": -0.85, "col": [0.5, 1.7], "v": "same" },
+			{ "k": "prop", "fn": "sign_board", "at": { "p": [-2187.36, -1013.56], "top": true }, "face": -0.85, "col": [0.5, 1.7], "v": "truth", "arg": "soup" },
+			{ "k": "stall", "fn": "keeper_tray", "at": { "p": [-2190.9, -1012.5], "top": true }, "face": 0.6, "goods": "keeper_tea", "prompt": "tea" }
+		]
+	},
+	"evening_far": {
+		"at": { "p": [-1829.6, -1204.0] },
+		"more": 520,
+		"grass": [[{ "p": [-1828.4, -1202.4] }, 2.6]],
+		"pieces": [
+			{
+				"k": "beacon",
+				"at": { "p": [-1829.6, -1204.0] },
+				"face": -1.08,
+				"eye": [0, 1.42, 0.3],
+				"says": { "same": ["night"], "truth": ["here", "night"] },
+				"late": 13.0,
+				"col": [0.42, 1.7]
+			},
+			{ "k": "prop", "fn": "far_hut", "at": { "p": [-1826.4, -1203.6] }, "face": -1.08, "col": [1.55, 3.0], "light": ["#ffb866", 1.6, 7.0, 1.6] }
+		]
+	},
+	"bern_rod": {
+		"at": { "p": [676.2, -1009.0] },
+		"when": { "done": "apprentice", "not": { "byway": "yesterday_fish" } },
+		"grass": [[{ "p": [673.6, -1009.0] }, 3.6]],
+		"pieces": [
+			{ "k": "angle", "at": { "p": [676.2, -1009.0] }, "face": 1.16, "out": { "p": [694.5, -1001.0], "water": true, "y": 0.8 }, "stand": { "p": [675.6, -1009.9] } },
+			{ "k": "prop", "fn": "lost_shelf", "at": { "p": [672.5, -1009.5] }, "face": -1.571, "col": [0.6, 0.7] },
+			{ "k": "prop", "fn": "stool", "at": { "p": [672.15, -1007.95] } },
+			{ "k": "mist", "at": { "p": [712, -1000], "water": true }, "hour": [4.2, 20.5], "r": 150, "lid": 0.6, "spread": 34, "n": 34 }
+		]
+	},
+	"yesterday_rod": {
+		"at": { "p": [676.2, -1009.0] },
+		"grass": [[{ "p": [673.6, -1009.0] }, 3.6]],
+		"pieces": [
+			{
+				"k": "angle",
+				"at": { "p": [676.2, -1009.0] },
+				"face": 1.16,
+				"out": { "p": [694.5, -1001.0], "water": true, "y": 0.8 },
+				"stand": { "p": [675.6, -1009.9] },
+				"catch": {
+					"keep": [
+						{ "what": "lost_small", "arg": "paper", "say": "byways.yesterday_fish.up.paper", "give": { "dust": 6 }, "pull": 0.2, "beat": 2.2, "secs": 6.0 },
+						{ "what": "lost_small", "arg": "hat", "say": "byways.yesterday_fish.up.hat", "give": { "dust": 8 }, "pull": 0.3, "beat": 1.4, "secs": 7.5 },
+						{ "what": "lost_small", "arg": "watch", "say": "byways.yesterday_fish.up.watch", "give": { "dust": 8 }, "pull": 0.12, "beat": 1.0, "secs": 7.0 },
+						{ "what": "lost_glove", "say": "byways.yesterday_fish.up.right", "give": { "dust": 6 }, "pull": 0.16, "beat": 2.0, "secs": 5.5, "size": 1.3 },
+						{ "what": "lost_small", "arg": "spoon", "say": "byways.yesterday_fish.up.spoon", "give": { "dust": 6 }, "pull": 0.18, "beat": 2.6, "secs": 5.5 },
+						{ "what": "lost_small", "arg": "tooth", "say": "byways.yesterday_fish.up.tooth", "give": { "dust": 10 }, "pull": 0.08, "beat": 3.4, "secs": 5.0 }
+					],
+					"come": [
+						{ "what": "said", "arg": "byways.yesterday_fish.b1", "say": "byways.yesterday_fish.up.b1", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "paper", "say": "byways.yesterday_fish.up.paper", "give": { "dust": 6 }, "pull": 0.2, "beat": 2.2, "secs": 6.0 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b2", "say": "byways.yesterday_fish.up.b2", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "hat", "say": "byways.yesterday_fish.up.hat", "give": { "dust": 8 }, "pull": 0.3, "beat": 1.4, "secs": 7.5 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b3", "say": "byways.yesterday_fish.up.b3", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "watch", "say": "byways.yesterday_fish.up.watch", "give": { "dust": 8 }, "pull": 0.12, "beat": 1.0, "secs": 7.0 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b4", "say": "byways.yesterday_fish.up.b4", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_glove", "say": "byways.yesterday_fish.up.right", "give": { "dust": 6 }, "pull": 0.16, "beat": 2.0, "secs": 5.5, "size": 1.3 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b5", "say": "byways.yesterday_fish.up.b5", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "spoon", "say": "byways.yesterday_fish.up.spoon", "give": { "dust": 6 }, "pull": 0.18, "beat": 2.6, "secs": 5.5 },
+						{ "what": "said", "arg": "byways.yesterday_fish.b6", "say": "byways.yesterday_fish.up.b6", "give": { "dust": 8 }, "pull": 0.2, "beat": 2.8, "secs": 7.0 },
+						{ "what": "lost_small", "arg": "tooth", "say": "byways.yesterday_fish.up.tooth", "give": { "dust": 10 }, "pull": 0.08, "beat": 3.4, "secs": 5.0 }
+					]
+				}
+			},
+			{ "k": "prop", "fn": "lost_shelf", "at": { "p": [672.5, -1009.5] }, "face": -1.571, "col": [0.6, 0.7] },
+			{ "k": "prop", "fn": "stool", "at": { "p": [672.15, -1007.95] } },
+			{ "k": "mist", "at": { "p": [712, -1000], "water": true }, "hour": [4.2, 20.5], "r": 150, "lid": 0.6, "spread": 34, "n": 34 }
+		]
+	},
+	"old_pot": {
+		"at": { "p": [921.0, 665.0] },
+		"when": { "done": "apprentice", "not": { "byway": "crossroad_soup" } },
+		"grass": [[{ "p": [921.0, 665.0] }, 3.4], [{ "p": [925.5, 663.8] }, 3.0], [{ "p": [916.2, 661.4] }, 1.0]],
+		"pieces": [
+			{ "k": "prop", "fn": "soup_pot", "at": { "p": [921.0, 665.0] }, "face": 0.35, "col": [0.95, 1.9], "light": ["#ff9a4a", 2.2, 9.0, 0.7] },
+			{ "k": "prop", "fn": "soup_table", "at": { "p": [925.5, 663.8] }, "face": 0.35, "col": [1.1, 0.8] },
+			{ "k": "prop", "fn": "old_signpost", "at": { "p": [916.2, 661.4] }, "face": 0.4, "col": [0.2, 2.4] }
+		]
+	},
+	"crossroad_fire": {
+		"at": { "p": [921.0, 665.0] },
+		"grass": [[{ "p": [921.0, 665.0] }, 3.4], [{ "p": [925.5, 663.8] }, 3.0], [{ "p": [916.2, 661.4] }, 1.0]],
+		"pieces": [
+			{ "k": "stall", "fn": "soup_pot", "at": { "p": [921.0, 665.0] }, "face": 0.35, "goods": ["crossroad_bowl"], "prompt": "bowl", "col": [0.95, 1.9] },
+			{ "k": "prop", "fn": "soup_table", "at": { "p": [925.5, 663.8] }, "face": 0.35, "col": [1.1, 0.8], "v": "leave" },
+			{ "k": "prop", "fn": "soup_table", "at": { "p": [925.5, 663.8] }, "face": 0.35, "col": [1.1, 0.8], "v": "stay", "arg": 2 },
+			{ "k": "prop", "fn": "old_signpost", "at": { "p": [916.2, 661.4] }, "face": 0.4, "col": [0.2, 2.4] }
+		]
+	},
+	"tide_seals": {
+		"at": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 },
+		"more": 60,
+		"when": { "done": "mages", "not": { "byway": "tide_choir" } },
+		"grass": [[{ "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 2.4, "z": -1.8 }, 3.2]],
+		"pieces": [
+			{
+				"k": "choir",
+				"seats": [
+					{ "p": [-168.5, 741.5], "water": true },
+					{ "p": [-173.6, 747.6], "water": true },
+					{ "p": [-167.2, 750.6], "water": true },
+					{ "p": [-179.4, 742.2], "water": true },
+					{ "p": [-174.6, 756.0], "water": true },
+					{ "p": [-236.0, 800.0], "water": true }
+				],
+				"near": { "p": [-163.4, 746.8], "water": true },
+				"ledge": { "p": [-233.4, 797.6], "water": true },
+				"stand": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 },
+				"eye": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 4.7, "z": -7.6, "y": 2.4 },
+				"look": { "p": [-184.0, 0.4, 755.0] },
+				"bank": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 },
+				"beat": 0.62,
+				"comes": { "run": { "id": "tide_choir", "n": ["dusk", "clap"], "var": "seat==near" } },
+				"drill": { "when": { "run": { "id": "tide_choir", "n": ["ear"] } }, "every": 3.6 }
+			},
+			{ "k": "prop", "fn": "music_stand", "at": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 1.35, "z": -1.75 }, "face": 0.95, "col": [0.34, 1.4] },
+			{ "k": "prop", "fn": "herring_pail", "at": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 4.4, "z": -1.4 }, "face": 0.3 },
+			{ "k": "prop", "fn": "far_seat", "at": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 }, "face": 0.5 }
+		]
+	},
+	"evening_choir": {
+		"at": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 },
+		"more": 60,
+		"grass": [[{ "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 2.4, "z": -1.8 }, 3.2]],
+		"pieces": [
+			{
+				"k": "choir",
+				"seats": [
+					{ "p": [-168.5, 741.5], "water": true },
+					{ "p": [-173.6, 747.6], "water": true },
+					{ "p": [-167.2, 750.6], "water": true },
+					{ "p": [-179.4, 742.2], "water": true },
+					{ "p": [-174.6, 756.0], "water": true },
+					{ "p": [-236.0, 800.0], "water": true }
+				],
+				"near": { "p": [-163.4, 746.8], "water": true },
+				"ledge": { "p": [-233.4, 797.6], "water": true },
+				"stand": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 },
+				"eye": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 4.7, "z": -7.6, "y": 2.4 },
+				"look": { "p": [-184.0, 0.4, 755.0] },
+				"bank": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 },
+				"beat": 0.62,
+				"tune": {
+					"first": [
+						[0, 5, 1.0],
+						[1, [0, 1], 1.0],
+						[2, 5, 1.25],
+						[3, [1, 2], 1.25],
+						[4, 5, 1.5],
+						[5, [2, 3], 1.5],
+						[6, 5, 1.875],
+						[7, [3, 4], 1.875],
+						[8, 5, 1.6875],
+						[9, [0, 4], 1.6875],
+						[10, 5, 1.5],
+						[11, [1, 3], 1.5],
+						[12, 5, 1.25],
+						[13, [2, 4], 1.25],
+						[14, 5, 1.125],
+						[15, [0, 1, 2, 3, 4], 1.125],
+						[16, [0, 1, 2, 3, 4, 5], 1.0]
+					],
+					"near": [
+						[0, 0, 1.0],
+						[1, 1, 1.125],
+						[2, 2, 1.25],
+						[3, 3, 1.5],
+						[4, 5, 2.0],
+						[4, [0, 1], 1.0],
+						[6, 5, 1.875],
+						[6, [2, 3], 0.9375],
+						[8, [0, 1, 2, 3, 4], 1.5],
+						[10, 5, 1.6875],
+						[11, 4, 1.25],
+						[12, 3, 1.125],
+						[12, [0, 2], 0.75],
+						[14, [0, 1, 2, 3, 4, 5], 1.0]
+					]
+				},
+				"hour": [18.0, 20.6],
+				"dust": 8
+			},
+			{ "k": "prop", "fn": "music_stand", "at": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 1.35, "z": -1.75 }, "face": 0.95, "col": [0.34, 1.4] },
+			{ "k": "prop", "fn": "herring_pail", "at": { "from": { "shore": [-138, 736], "to": [-180, 748], "back": 2.6 }, "x": 4.4, "z": -1.4 }, "face": 0.3 },
+			{ "k": "prop", "fn": "far_seat", "at": { "shore": [-200, 650], "to": [-189, 716], "back": 3.2 }, "face": 0.5 }
+		]
+	},
+	"wheres_meadow": {
+		"at": { "p": [-1524.0, -737.0] },
+		"when": { "done": "apprentice", "not": { "byway": "unseen_dog" } },
+		"grass": [
+			[{ "p": [-1522.8, -745.0] }, 4.4],
+			[{ "p": [-1527.4, -741.4] }, 1.6],
+			[{ "p": [-1518.4, -740.6] }, 1.4],
+			[{ "p": [-1523.5, -739.0] }, 3.0],
+			[{ "p": [-1520.4, -733.6] }, 1.6]
+		],
+		"pieces": [
+			{
+				"k": "dog",
+				"at": { "p": [-1520.4, -733.6] },
+				"r": 90,
+				"look": "prints",
+				"away": { "run": { "id": "unseen_dog", "n": ["run", "wet", "seen"] } },
+				"sits": { "run": { "id": "unseen_dog", "n": ["home", "bath", "bell"] } }
+			},
+			{ "k": "prop", "fn": "cottage", "arg": 2, "at": { "p": [-1522.8, -745.0] }, "face": 0.12, "house": [4.6, 3.9, 2.1, 3.7] },
+			{ "k": "prop", "fn": "elixir_table", "at": { "p": [-1527.4, -741.4] }, "face": 0.5, "col": [0.6, 0.8] },
+			{ "k": "prop", "fn": "fetched_pile", "at": { "p": [-1518.4, -740.6] }, "face": -0.4, "col": [0.6, 0.6] },
+			{ "k": "prop", "fn": "dog_basket", "at": { "p": [-1524.9, -742.2] }, "face": 0.2 },
+			{ "k": "prop", "fn": "dog_sign", "at": { "p": [-1517.6, -731.8] }, "face": 0.75, "col": [0.15, 1.2] }
+		]
+	},
+	"wheres_home": {
+		"at": { "p": [-1524.0, -737.0] },
+		"grass": [
+			[{ "p": [-1522.8, -745.0] }, 4.4],
+			[{ "p": [-1527.4, -741.4] }, 1.6],
+			[{ "p": [-1518.4, -740.6] }, 1.4],
+			[{ "p": [-1523.5, -739.0] }, 3.0],
+			[{ "p": [-1520.4, -733.6] }, 1.6]
+		],
+		"pieces": [
+			{
+				"k": "dog",
+				"at": { "p": [-1520.4, -733.6] },
+				"r": 130,
+				"look": { "seen": "seen", "bell": "bell" },
+				"finds": [
+					{ "say": "byways.unseen_dog.find.glove", "give": { "dust": 8 } },
+					{ "say": "byways.unseen_dog.find.coin", "give": { "dust": 10 } },
+					{ "say": "byways.unseen_dog.find.berry", "give": { "items": { "berry": 2 } } },
+					{ "say": "byways.unseen_dog.find.bone", "give": { "dust": 6 } }
+				]
+			},
+			{ "k": "prop", "fn": "cottage", "arg": 2, "at": { "p": [-1522.8, -745.0] }, "face": 0.12, "house": [4.6, 3.9, 2.1, 3.7] },
+			{ "k": "prop", "fn": "elixir_table", "at": { "p": [-1527.4, -741.4] }, "face": 0.5, "col": [0.6, 0.8] },
+			{ "k": "prop", "fn": "fetched_pile", "at": { "p": [-1518.4, -740.6] }, "face": -0.4, "col": [0.6, 0.6] },
+			{ "k": "prop", "fn": "dog_basket", "at": { "p": [-1524.9, -742.2] }, "face": 0.2 },
+			{ "k": "prop", "fn": "dog_sign", "at": { "p": [-1517.6, -731.8] }, "face": 0.75, "col": [0.15, 1.2] }
+		]
+	},
+	"shade_yard": {
+		"at": { "p": [955, -816] },
+		"more": 60,
+		"when": { "done": "mages" },
+		"grass": [
+			[{ "p": [957.5, -826.0] }, 5.0],
+			[{ "p": [941.2, -813.4] }, 4.6],
+			[{ "p": [969.4, -817.6] }, 4.4],
+			[{ "p": [953.6, -816.5] }, 5.2],
+			[{ "p": [958.5, -811.5] }, 3.6],
+			[{ "p": [962.6, -806.4] }, 1.6]
+		],
+		"pieces": [
+			{ "k": "prop", "fn": "cottage", "arg": 0, "at": { "p": [941.2, -813.4] }, "face": 1.45, "house": [5.2, 3.9, 2.1, 3.7] },
+			{ "k": "prop", "fn": "cottage", "arg": 1, "at": { "p": [957.5, -826.0] }, "house": [5.8, 3.9, 2.1, 3.7] },
+			{ "k": "prop", "fn": "cottage", "arg": 2, "at": { "p": [969.4, -817.6] }, "face": -1.45, "house": [4.6, 3.9, 2.1, 3.7] },
+			{ "k": "prop", "fn": "wash_line", "at": { "p": [953.07, -817.93] }, "face": 0.812 },
+			{ "k": "prop", "fn": "yard_bench", "at": { "p": [949.18, -816.15] }, "face": 0.812 },
+			{ "k": "prop", "fn": "sun_sign", "at": { "p": [962.6, -806.4] }, "face": -2.562, "col": [0.5, 1.6] }
+		]
+	},
+	"rim_mirror": {
+		"at": { "p": [957.0, -712.4] },
+		"more": 260,
+		"when": { "done": "mages", "not": { "mark": "rim_turned" } },
+		"grass": [[{ "p": [957.0, -712.4] }, 2.6]],
+		"pieces": [{ "k": "mirror", "fn": "sun_mirror", "at": { "p": [957.0, -712.4] }, "face": 0.0, "hour": [9.0, 15.2], "r": 3.0, "wide": 1.5, "col": [1.5, 0.5] }]
+	},
+	"rim_turned": {
+		"at": { "p": [957.0, -712.4] },
+		"more": 260,
+		"grass": [[{ "p": [957.0, -712.4] }, 2.6]],
+		"pieces": [
+			{
+				"k": "mirror",
+				"fn": "sun_mirror",
+				"at": { "p": [957.0, -712.4] },
+				"face": 0.0,
+				"hour": [9.0, 15.2],
+				"r": 1.6,
+				"wide": 1.5,
+				"col": [1.5, 0.5],
+				"to": { "p": [957.5, -809.5], "y": 1.75 }
+			}
+		]
+	},
+	"yard_glass": {
+		"at": { "p": [957.5, -809.5] },
+		"more": 60,
+		"when": { "done": "mages", "not": { "mark": "yard_sun" } },
+		"pieces": [
+			{
+				"k": "mirror",
+				"fn": "yard_mirror",
+				"at": { "p": [957.5, -809.5] },
+				"face": -2.33,
+				"hour": [9.0, 15.2],
+				"r": 2.3,
+				"wide": 0.5,
+				"fed": "rim_turned",
+				"col": [0.3, 1.8],
+				"dust": 1.6
+			}
+		]
+	},
+	"yard_sun": {
+		"at": { "p": [957.5, -809.5] },
+		"more": 60,
+		"pieces": [
+			{
+				"k": "mirror",
+				"fn": "yard_mirror",
+				"at": { "p": [957.5, -809.5] },
+				"face": -2.33,
+				"hour": [9.0, 15.2],
+				"r": 2.3,
+				"wide": 0.5,
+				"fed": "rim_turned",
+				"col": [0.3, 1.8],
+				"dust": 1.6,
+				"to": { "bench": { "p": [949.8, -816.8], "y": 0.35 }, "window": { "p": [956.15, -824.03], "y": 1.1, "on": [957.5, -826.0] } }
+			},
+			{ "k": "shade", "v": "bench", "at": { "p": [951.45, -816.47], "y": 0.46, "on": [953.07, -817.93] }, "face": 3.954, "of": "yard_sun", "as": "child" },
+			{ "k": "shade", "v": "window", "at": { "p": [956.15, -824.07], "y": 1.1, "on": [957.5, -826.0] }, "face": 0.0, "of": "yard_sun", "as": "puppets" }
+		]
+	},
+	"yard_apples": {
+		"at": { "p": [957.5, -809.5] },
+		"pieces": [
+			{ "k": "stall", "fn": "apple_rings", "at": { "p": [951.9, -812.0] }, "face": 0.9, "goods": "sun_apple", "prompt": "sunny" },
+			{ "k": "prop", "fn": "sun_flowers", "at": { "p": [949.8, -816.8] }, "v": "bench" },
+			{ "k": "prop", "fn": "sun_flowers", "at": { "p": [956.15, -822.33] }, "size": 0.8, "v": "window" }
+		]
+	},
+	"board_inn": {
+		"at": { "p": [-2127.8, -509.6] },
+		"when": { "passed": "mages.c_e2_raceEnd" },
+		"pieces": [{ "k": "board", "board": "board_inn", "at": { "p": [-2127.8, -509.6] }, "face": -1.571 }]
+	},
+	"board_home": {
+		"at": { "p": [2229.9, 33.4] },
+		"when": { "done": "apprentice" },
+		"pieces": [{ "k": "board", "board": "board_home", "at": { "p": [2229.9, 33.4] }, "face": 0.0 }]
+	},
+	"day_pot": {
+		"at": { "p": [2242.6, 29.2] },
+		"when": { "done": "apprentice" },
+		"grass": [[{ "p": [2242.6, 29.2] }, 2.6]],
+		"pieces": [{ "k": "prop", "fn": "soup_pot", "at": { "p": [2242.6, 29.2] }, "face": 0.35, "size": 0.86, "col": [0.85, 1.65] }]
+	}
+}

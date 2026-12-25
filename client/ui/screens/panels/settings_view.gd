@@ -7,11 +7,14 @@ extends Control
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
+const MvArt = preload("res://ui/theme/mv_art.gd")
 const MvInput = preload("res://systems/ui/mv_input.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 
 const ROW_H := 48.0
 const TRACK := 238.0
-const LINE_C := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.22)
+const LINE_C := Color(0.392, 0.286, 0.227, 0.34)      # T.INK2, thinned
+const OCHRE := Color("#e6a945")
 
 var ui
 var scroll: ScrollContainer
@@ -46,7 +49,7 @@ func _init(u) -> void:
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(content)
 	rail = U.drawer(self, Rect2(), func(ci):
-		ci.draw_rect(Rect2(ci.size.x - 1, 0, 1, ci.size.y), LINE_C))
+		D_.pen(ci, Vector2(ci.size.x - 1, 2), Vector2(ci.size.x - 1, ci.size.y - 2), 1.0, LINE_C, 40.0))
 	heading = U.label(self, "", "display", 23, T.INK, 700, 0.1)
 	heading.position = Vector2(247, 0)
 	detail = U.label(self, "", "body", 14, T.INK2, 400, 0.04)
@@ -84,12 +87,13 @@ func _sections() -> Array:
 			{"k": "look", "label": "ui.settings.look", "type": "choice", "opts": _opts(["soft", "vivid"], "ui.settings.lookOpt.")},
 			{"k": "display", "label": "client.settings.display", "type": "choice", "opts": _opts(["window", "fullscreen"], "client.settings.displayOpt.")},
 			tog.call("vsync", "client.settings.vsync"),
+			tog.call("cap60", "client.settings.cap60"), tog.call("adaptive", "android.adaptive"),
 			tog.call("shake", "ui.settings.shake"), tog.call("cinematic", "ui.settings.cinematic"), tog.call("hints", "ui.settings.hints")]},
 	]
 	var practice := {"k": "_range", "label": "client.range.open", "type": "action"}
 	if ui.touch != null:
 		secs[1].rows = secs[1].rows.filter(func(row): return row.k != "sens")
-		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync"])
+		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync", "cap60", "adaptive"])
 		if G.quality.get("mobile", false):
 			secs[2].rows[0].label = "android.quality"
 			secs[2].rows[0].opts = _opts(_tiers(), "android.tier.")
@@ -102,7 +106,7 @@ func _sections() -> Array:
 		secs.back().rows.append(practice)
 		return secs
 	if OS.has_feature("web"):
-		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync"])
+		secs[2].rows = secs[2].rows.filter(func(row): return row.k not in ["display", "vsync", "cap60", "adaptive"])
 	elif preload("res://ui/desktop_update.gd").home() != "":
 		secs[2].rows.append(tog.call("desktopUpdates", "client.settings.desktopUpdates"))
 	var keys := []
@@ -235,7 +239,9 @@ func _row(d: Dictionary) -> void:
 					_slide_at(d, e.position.x))
 		"key":
 			d.cap = U.keycap(r, "", true, true)
+			d.slot = MvBox.make(r, "keycap_paper", Rect2(), {"ring_a": Vector2(0, 1.6), "ring_a_c": T.WINE, "hand": 0.9})     # an empty cap waits for its letter
 			d.wait = U.tlabel(r, "ui.settings.keyPress", {}, "body", 13.5, T.WINE, 400, 0.06, false, 1.4)
+			d.slot.visible = false
 			d.wait.visible = false
 			r.gui_input.connect(func(e):
 				if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -254,9 +260,10 @@ func _row(d: Dictionary) -> void:
 				var n := Control.new()
 				n.mouse_filter = Control.MOUSE_FILTER_STOP
 				r.add_child(n)
-				var on_bg := MvBox.make(n, "opt_on")
+				var on_bg := MvBox.make(n, "opt_on", Rect2(), {"ring_a": Vector2(0.6, 1.2), "ring_a_c": T.a(T.INK, 0.72), "hand": 0.8,
+					"fill0": T.a(OCHRE, 0.34), "fill1": T.a(OCHRE, 0.26), "wash": 0.6})
 				on_bg.name = "on"
-				var l := U.tlabel(n, op.l, {}, "display", 15, T.INK3, 600, 0.06, false, 1.5)
+				var l := U.tlabel(n, op.l, {}, "display", 15, T.INK2, 600, 0.06, false, 1.5)
 				l.name = "l"
 				var v = op.v
 				n.mouse_entered.connect(func(): n.set_meta("hov", true); _paint_opts(d))
@@ -276,27 +283,14 @@ func _row(d: Dictionary) -> void:
 
 func _draw_row_bg(ci: Control, d: Dictionary) -> void:
 	var on: bool = defs.find(d) == sel
-	ci.draw_rect(Rect2(18, ci.size.y - 1, ci.size.x - 36, 1), LINE_C)
-	var a := 0.15 if on else (0.06 if d.hover else 0.0)
-	if a > 0.0:
-		var sb := _sb(a)
-		ci.draw_style_box(sb, Rect2(Vector2.ZERO, ci.size))
+	D_.hline(ci, 18, ci.size.x - 18, ci.size.y - 1.5, 0.9, LINE_C, 0.1)
 	var k: float = d.k_sel
-	if k > 0.01:
-		U.star(ci, Vector2(12, ci.size.y * 0.5), 10.0 * k, T.BRASS3)
-
-
-var _sbs := {}
-
-
-func _sb(a: float) -> StyleBoxFlat:
-	if not _sbs.has(a):
-		var s := StyleBoxFlat.new()
-		s.bg_color = Color(0.08, 0.41, 0.43, a)
-		s.set_corner_radius_all(4)
-		s.anti_aliasing = true
-		_sbs[a] = s
-	return _sbs[a]
+	if on or k > 0.01:
+		# the brush goes along the line that is chosen
+		D_.swash(ci, Rect2(-2, 3, (ci.size.x + 10) * lerpf(0.5, 1.0, k), ci.size.y - 7), Color(OCHRE, 0.40 * k), 0)
+		U.star(ci, Vector2(13, ci.size.y * 0.5), 10.0 * k, T.BRASS3)
+	elif d.hover:
+		D_.swash(ci, Rect2(1, 3, ci.size.x - 2, ci.size.y - 7), Color(OCHRE, 0.16), 0)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -313,13 +307,13 @@ func _section_button(key: String, idx: int) -> Control:
 	var btn := U.drawer(rail, Rect2(0, idx * 59 + 8, 205, 51), func(ci):
 		var active := section == idx
 		if active:
-			U.hgrad(ci, Rect2(Vector2.ZERO, ci.size), Color("#18314a"), Color("#285456"))
-			ci.draw_rect(Rect2(0, 0, 4, ci.size.y), T.BRASS)
-			U.star(ci, Vector2(ci.size.x - 22, 25), 13, T.BRASS2)
+			D_.swash(ci, Rect2(-3, 1, ci.size.x + 4, ci.size.y - 3), Color(OCHRE, 0.62), 1)
+			D_.pen(ci, Vector2(54, ci.size.y - 9), Vector2(ci.size.x - 34, ci.size.y - 9.6), 1.6, T.WINE, 14.0, 0.8)
+			U.star(ci, Vector2(ci.size.x - 20, 25), 13, T.WINE, 0.15)
 		elif ci.get_meta("hover", false):
-			ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color("#bd954628"))
+			D_.swash(ci, Rect2(-3, 1, ci.size.x + 4, ci.size.y - 3), Color(OCHRE, 0.2), 1)
 		else:
-			ci.draw_rect(Rect2(10, 50, ci.size.x - 20, 1), LINE_C))
+			D_.hline(ci, 10, ci.size.x - 10, 49.5, 0.9, LINE_C, 0.15))
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.mouse_entered.connect(func(): btn.set_meta("hover", true); btn.queue_redraw())
@@ -351,8 +345,6 @@ func _layout() -> void:
 		var s: Dictionary = _secs[i]
 		var active := section == i
 		var b: Control = s.btn
-		b.get_node("title").add_theme_color_override("font_color", T.STAR if active else T.INK)
-		b.get_node("nr").add_theme_color_override("font_color", T.BRASS2 if active else T.BRASS3)
 		b.queue_redraw()
 		if active:
 			heading.text = G.t(s.key)
@@ -389,7 +381,6 @@ func _layout() -> void:
 		landscape.queue_redraw()
 
 
-# Two translucent ink passes on the unused lower margin of short settings pages.
 func _pad_help() -> void:
 	var inp = G.sys("input")
 	if inp == null:
@@ -408,28 +399,25 @@ func _pad_help() -> void:
 	detail.text = G.t("client.pad.help", hints)
 
 
+## The road she is on, in watercolour at the foot of a short page.
 func _landscape(ci: Control) -> void:
 	var w := ci.size.x
-	var sun := Vector2(w * 0.79, 45)
-	ci.draw_circle(sun, 27, Color("#bd863f32"), true, -1.0, true)
-	ci.draw_arc(sun, 34, 0, TAU, 64, Color("#ad793854"), 1, true)
-	U.star(ci, sun + Vector2(26, -22), 11, Color("#b17d3ba6"))
-	for layer in 2:
-		var line := PackedVector2Array()
-		for i in 121:
-			var u := i / 120.0
-			var x := u * w
-			var noise := 14 * sin(u * 18 + layer * 1.7) + 6 * cos(u * 51) + 2 * sin(u * 123 + layer)
-			var y := 134 - (63 - 25 * layer + noise) * smoothstep(0.0, 0.7, u)
-			line.append(Vector2(x, y))
-		var ink := Color("#41626323") if layer == 0 else Color("#1b50552a")
-		ci.draw_polyline(line, T.a(ink, 0.23), 1.0, true)
-		line.append(Vector2(w, 138))
-		line.append(Vector2(0, 138))
-		ci.draw_colored_polygon(line, ink)
-	for i in 4:
-		var c := Vector2(w * 0.57 + 21 * i, 34 - 6 * sin(float(i) * 2))
-		ci.draw_polyline(PackedVector2Array([c + Vector2(-6, -2), c + Vector2(0, 1), c + Vector2(6, -4)]), Color("#254c5280"), 1.2, true)
+	var h := ci.size.y
+	var foot := h - 16.0
+	D_.dab(ci, Vector2(w * 0.80, 42), 62, Color("#f0b64e8c"), 1)
+	for r in [[0.30, 30.0, 120.0], [0.42, 38.0, 150.0], [0.62, 22.0, 170.0], [0.74, 34.0, 130.0], [0.93, 26.0, 120.0]]:   # clouds
+		ci.draw_texture_rect(MvArt.painting("dab1"), Rect2(w * r[0] - r[2] * 0.5, r[1] - 9.0, r[2], 20.0), false, Color("#9cb7dc4d"))
+	for r in [[0.36, 150.0, 0.5], [0.53, 210.0, 0.62], [0.71, 170.0, 0.45], [0.88, 230.0, 0.6]]:                          # far hills
+		D_.paint(ci, "mark_hill", Rect2(w * r[0] - r[1] * 0.5, foot - r[1] * 0.66, r[1], r[1]), Color(0.86, 0.95, 1.0, r[2]))
+	D_.swash(ci, Rect2(w * 0.05, foot - 8, w * 0.95, 20), Color("#a9b86a8c"), 3)
+	D_.swash(ci, Rect2(w * 0.24, foot - 3, w * 0.70, 14), Color("#7f9a566e"), 1)
+	for r in [["mark_grove", 0.40, 66.0], ["mark_roof", 0.555, 62.0], ["mark_mill", 0.70, 92.0], ["mark_grove", 0.86, 74.0], ["mark_cart", 0.255, 46.0]]:
+		D_.paint(ci, r[0], Rect2(w * r[1] - r[2] * 0.5, foot - r[2] * 0.88, r[2], r[2]), Color(1, 1, 1, 0.92))
+	D_.hline(ci, w * 0.02, w * 0.98, foot + 7.0, 1.0, LINE_C, 0.3)
+	D_.paint(ci, "witch", Rect2(w * 0.10, 0, 92, 57), Color(1, 1, 1, 0.94), -0.06)
+	for i in 7:                                                              # where she came from
+		var a := Vector2(w * 0.10 - 6.0 - i * 9.0, 41.0 + i * i * 0.55)
+		D_.pen(ci, a, a + Vector2(-5.0, 1.0 + i * 0.25), 1.1, T.a(T.WINE, 0.6 - i * 0.07), 1.5, 0.2)
 
 
 func jump_section(direction: int) -> void:
@@ -456,7 +444,10 @@ func _place_row(d: Dictionary, p: Vector2, w: float) -> void:
 			var wl: Label = d.wait
 			var ws := wl.get_minimum_size()
 			wl.position = Vector2(right - ws.x, (ROW_H - ws.y) * 0.5)
+			wl.position.x -= 14.0
 			wl.size = ws
+			d.slot.position = wl.position - Vector2(14, 4)
+			d.slot.size = ws + Vector2(28, 8)
 		"action":
 			pass
 		_:
@@ -520,6 +511,7 @@ func paint() -> void:
 			"key":
 				var on: bool = capturing == d
 				d.wait.visible = on
+				d.slot.visible = on
 				d.cap.visible = not on
 				if not on:
 					var b: Array = ui.input.bindings(d.k)
@@ -558,7 +550,7 @@ func _paint_opts(d: Dictionary) -> void:
 		var on: bool = d.vals[i] == cur
 		n.get_node("on").visible = on
 		var hov: bool = n.get_meta("hov", false)
-		n.get_node("l").add_theme_color_override("font_color", T.INK if (on or hov) else T.INK3)
+		n.get_node("l").add_theme_color_override("font_color", T.INK if (on or hov) else T.INK2)
 
 
 func set_sel(i: int, quiet := false, reveal := true) -> void:

@@ -1,10 +1,11 @@
 extends RefCounted
 ## Spatially restricted, opaque relief over the streamed flora. One draw per
-## nearby species, irrespective of how many 256 m chunks meet at the camera.
+## nearby species, irrespective of how many 256 m chunks meet at the camera. Plants are gathered every PAD metres she
+## moves, a turn of the camera only picks among the gathered groups.
 ## Keep the source MultiMesh as the authority for felling and char / rewind.
 const Shape := preload("res://systems/world/botanical_mesh.gd")
 const Surface := preload("res://render/botany.gdshader")
-const CELL := 24.0
+const CELL := 12.0        # m: also the grain in which plants out of view are left out
 const PAD := 1.5
 var _root: Node3D
 var _look: Script
@@ -16,6 +17,8 @@ var _chunks := {}  # stream key -> Array[Group]
 var _batches := {}
 var _materials := {}   # source material -> shared near variant
 var _at := Vector3.INF
+var _near_at := Vector3.INF          # where the groups last gathered their plants
+var _around: Array[Group] = []       # the groups with plants within reach
 var _planes := Projection.IDENTITY
 var _max_range := 0.0
 var _templates := {}
@@ -38,29 +41,21 @@ class Batch:
 	var used := 0
 	var template: Template
 
+	var rows := PackedFloat32Array()   # the plants drawn, 20 numbers each
+
 	static func _outside(box: AABB, plane: Vector4) -> bool:
 		var dir := Vector3(plane.x, plane.y, plane.z)
 		return box.get_support(dir).dot(dir) + plane.w < 0.0
 
-	func put(src: MultiMesh, i: int, planes: Projection, cull: bool) -> void:
-		var xf := src.get_instance_transform(i)
-		if xf.basis.x.length_squared() < 0.00001:
-			return
-		if cull:
-			# Pad for a small camera translation and rotation between uploads.
-			var box := (xf * template.bounds).grow(PAD + 0.52 + 0.064 * reach)
-			if _outside(box, planes.x) or _outside(box, planes.y) or _outside(box, planes.z) or _outside(box, planes.w):
-				return
-		if used == mm.instance_count:
-			# Doubling is rare. Spare slots stay invisible.
-			var buf := mm.buffer
-			mm.instance_count *= 2
-			buf.resize(mm.instance_count * 20)
-			mm.buffer = buf
-		mm.set_instance_transform(used, xf)
-		mm.set_instance_color(used, src.get_instance_color(i))
-		mm.set_instance_custom_data(used, src.get_instance_custom_data(i))
-		used += 1
+	## Upload what `rows` holds, in one piece. Spare slots stay invisible; doubling is rare.
+	func publish() -> void:
+		used = rows.size() / 20
+		if used > mm.instance_count:
+			mm.instance_count = maxi(used, mm.instance_count * 2)
+		if used > 0:
+			rows.resize(mm.instance_count * 20)
+			mm.buffer = rows
+		mm.visible_instance_count = used
 
 
 class Group:
@@ -70,6 +65,45 @@ class Group:
 	var ids := PackedInt32Array()
 	var xyz := PackedVector3Array()
 	var vertical := PackedFloat32Array()
+	var buf := PackedFloat32Array()      # the block as it was loaded (shared, not copied)
+	var read := false                    # a tree of it was felled or charred: ask the block itself from then on
+	var near := PackedFloat32Array()     # the rows of its plants within reach
+	var box := AABB()                    # round them, with their leaves
+
+	## Gather the plants within reach of p. Asking a MultiMesh for a row reads the GPU back the first time, a stall of
+	## many milliseconds, so the loaded block answers as long as nothing has changed in it.
+	func gather(p: Vector3, reach: float) -> void:
+		near.clear()
+		box = AABB()
+		var r2 := reach * reach
+		var tall := not vertical.is_empty()
+		for j in xyz.size():
+			var d := p - xyz[j]
+			if tall:
+				d.y *= vertical[j]
+			if d.length_squared() >= r2:
+				continue
+			var i := ids[j]
+			var a := i * 20
+			var xf: Transform3D
+			if read or buf.is_empty():
+				xf = source.get_instance_transform(i)
+				if xf.basis.x.length_squared() < 0.00001:
+					continue
+				var c := source.get_instance_color(i)
+				var u := source.get_instance_custom_data(i)
+				near.append_array([xf.basis.x.x, xf.basis.y.x, xf.basis.z.x, xf.origin.x, xf.basis.x.y, xf.basis.y.y, xf.basis.z.y, xf.origin.y,
+					xf.basis.x.z, xf.basis.y.z, xf.basis.z.z, xf.origin.z, c.r, c.g, c.b, c.a, u.r, u.g, u.b, u.a])
+			else:
+				xf = Transform3D(Vector3(buf[a], buf[a + 4], buf[a + 8]), Vector3(buf[a + 1], buf[a + 5], buf[a + 9]),
+					Vector3(buf[a + 2], buf[a + 6], buf[a + 10]), Vector3(buf[a + 3], buf[a + 7], buf[a + 11]))
+				if xf.basis.x.length_squared() < 0.00001:
+					continue
+				near.append_array(buf.slice(a, a + 20))
+			var leaves := xf * batch.template.bounds
+			box = leaves if near.size() == 20 else box.merge(leaves)
+		if not near.is_empty():   # and room for a small step or turn of the camera between two looks
+			box = box.grow(PAD + 0.52 + 0.064 * batch.reach)
 
 	func distance_squared(p: Vector3, i: int) -> float:
 		var delta := p - xyz[i]
@@ -256,6 +290,7 @@ func index_block(key: String, id: String, part: Array, src: MultiMeshInstance3D,
 			group.batch = batch
 			group.cell = cell
 			group.source = src.multimesh
+			group.buf = buf
 			by_cell[cell] = group
 			_chunks[key].append(group)
 			if not _cells.has(cell):
@@ -309,6 +344,16 @@ func drop(key: String) -> void:
 
 func invalidate() -> void:
 	_at = Vector3.INF
+	_near_at = Vector3.INF
+
+
+## A tree in this block has been felled, charred or stood up again.
+func changed(source: MultiMesh) -> void:
+	for key in _chunks:
+		for g: Group in _chunks[key]:
+			if g.source == source:
+				g.read = true
+	invalidate()
 
 
 static func _turned(a: Vector4, b: Vector4) -> bool:
@@ -322,26 +367,28 @@ func follow(p: Vector3, planes := Projection.IDENTITY) -> void:
 		return
 	_at = p
 	_planes = planes
+	if p.distance_squared_to(_near_at) >= PAD * PAD:
+		_near_at = p
+		_around.clear()
+		var c := _cell(p)
+		var radius := ceili((_max_range + PAD) / CELL)
+		for z in range(c.y - radius, c.y + radius + 1):
+			for x in range(c.x - radius, c.x + radius + 1):
+				for g: Group in _cells.get(Vector2i(x, z), []):
+					if g.batch.template.task >= 0:
+						continue
+					g.gather(p, g.batch.reach + PAD)
+					if not g.near.is_empty():
+						_around.append(g)
+	for id in _batches:
+		if _batches[id]:
+			(_batches[id] as Batch).rows.clear()
 	var cull := planes != Projection.IDENTITY
+	for g in _around:
+		if cull and (Batch._outside(g.box, planes.x) or Batch._outside(g.box, planes.y) or Batch._outside(g.box, planes.z) or Batch._outside(g.box, planes.w)):
+			continue
+		g.batch.rows.append_array(g.near)
 	for id in _batches:
 		var batch: Batch = _batches[id]
-		if batch:
-			batch.used = 0
-	var c := _cell(p)
-	var radius := ceili((_max_range + PAD) / CELL)
-	for z in range(c.y - radius, c.y + radius + 1):
-		for x in range(c.x - radius, c.x + radius + 1):
-			var cell := Vector2i(x, z)
-			if not _cells.has(cell):
-				continue
-			for g: Group in _cells[cell]:
-				if g.batch.template.task >= 0:
-					continue
-				var reach := g.batch.reach + PAD
-				for j in g.ids.size():
-					if g.distance_squared(p, j) < reach * reach:
-						g.batch.put(g.source, g.ids[j], planes, cull)
-	for id in _batches:
-		var batch: Batch = _batches[id]
-		if batch:
-			batch.mm.visible_instance_count = batch.used
+		if batch and (batch.used > 0 or not batch.rows.is_empty()):
+			batch.publish()

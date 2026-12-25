@@ -13,7 +13,7 @@ gameplay events, no player-visible text. `--nocity` skips the city module (A/B);
 | `systems/life/city_plan.gd` | the exported layout (`data/life_city.json`): grids, perches, lanes, streets, shops, keep-out zones |
 | `systems/life/town_pose.gd` | shoulder, resting hand, boarding arc and one-handed greeting in the offline bake |
 | `systems/life/post_broom.gd` | two scales of birch twigs, shaft and satchel in each flying body |
-| `systems/life/city_bodies.gd` | the five baked bodies (parts, broom bone, LODs) and the draw pool (one MultiMesh per body x LOD) |
+| `systems/life/city_bodies.gd` | the five baked bodies (parts, broom bone, LODs) and the draw pool (one MultiMesh per body x LOD); while somebody speaks it draws nobody within 2.8 m of the lens or 2.4 m of the heroine |
 | `systems/life/people_pack.gd`, `data/life/people` | checked local meshes, one shared animation atlas |
 | `tools/life/bake_people.gd`, `tools/life/people_lod.mjs` | offline sampler and pose-aware surface reduction |
 | `systems/life/city_body.gdshader` | skinning (vat.gdshaderinc) + costume palette + hatless / parcel flags + robe / hair flutter, toon light |
@@ -39,7 +39,9 @@ libraries (ClipLib), with 15 states in the same rows for every body: ride, boost
 neck and head), mount, dismount, idle, walk, jog, talk, listen (fold arms), rail, call, lookup (neck + head pitched
 back 0.62 rad), wave, carry. On top of Vat: every surface is sorted into a costume part by material name (web
 `partOf`: robe, hat, hair, trim, hat trim recoloured per instance from a 4-colour palette row; skin, eyes, leather
-kept), with the texture's own light / dark detail kept as a shade (luminance over the surface mean, 0.35..1.7); a
+kept), with the texture's own light / dark detail kept as a shade (luminance over the surface mean, 0.35..1.7). A
+townswoman wears no hat: that slot of her palette dyes her shawl and tints her blouse (`shawled` in
+`city_body.gdshader`, which knows the two by their colour), so two in one street are not twins. A
 broom and satchel use a visibility track that collapses on foot. Only the three flying roles carry these meshes.
 Grip placement uses the player's curved shaft and two-arm solver during the offline bake. A greeting frees the
 forward hand while the back hand stays braced. The ground poses start with clean joints, including translations
@@ -96,7 +98,8 @@ threats (r x 1.5 + 6 m); after 3 s of fast straight flight (> 8 m/s) a nearby wi
 
 **Townsfolk** (high: 50 balconies, 16 walkers, 14 shop fronts): pairs chat facing each other, others lean on the
 rail, call out, wave at her or a passing broom, look up, turn to a witch who lands beside them; walkers keep to the
-street lines (never into a blocked 2 m cell), sidestep and stop for her, pause to look up at a low broom; browsers
+street lines (never into a blocked 2 m cell), sidestep and stop for her, step round whoever stands in their way (the story's
+cast, people at rest, each other: `_pass`, a shoulder's width to the nearer side that is free), pause to look up at a low broom; browsers
 stand at the shop fronts. Folk far from her or behind the camera are moved (one move per 0.5 s, never someone the
 camera can see) to balconies 20-70 m ahead of where she looks, to streets / shop fronts near her. Residents: the ten
 mage-folk.js people at their spots round the gate and the market (strollers, the merchant and a customer, the old

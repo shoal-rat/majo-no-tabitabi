@@ -1,8 +1,8 @@
 extends Control
-## 衣装 — the wardrobe page (web `src/ui/wardrobe.js`): Elaina's outfits as tall cards: the painted picture
-## (`res://assets/web/textures/ui/ui_outfit_<id>.webp`) on a softly lit plate in an arched brass frame (wine for the
-## worn one), the name, a short caption, the worn one badged 着. An outfit she may not pick yet is a folded-away card
-## (pale frame, the robe-stand pictogram, a lock, when it opens). While the story dresses her a note says so.
+## 衣装 — the wardrobe page (web `src/ui/wardrobe.js`): Elaina's outfits as pictures pasted into the book: the painting
+## (`res://assets/web/textures/ui/ui_outfit_<id>.webp`) on a wash with a white rim, held by washi tape, the name, a
+## short caption, the worn one stamped 穿着 in crimson. An outfit she may not pick yet is only a pencil sketch on bare
+## paper with a lock and when it opens. While the story dresses her a note says so.
 ## Choosing one calls the player system's set_outfit(id) (behind the paused scroll). ← → move, Enter wears.
 ## Sources: ui.providers.outfits → [{id, name, desc, pic, icon, unlock, unlocked?}] else data/gen/outfits.json + the
 ## save flags (unlock = a flag id).
@@ -14,14 +14,15 @@ const MvArt = preload("res://ui/theme/mv_art.gd")
 const K = preload("res://ui/screens/menu/kit.gd")
 const D_ = preload("res://ui/widgets/mv_draw.gd")
 
-## the colour wash behind each picture (web WASH)
+## the wash behind each picture: light in the middle, its colour, the colour where it dried
 const WASH := {
-	"apprentice": [Color(236 / 255.0, 224 / 255.0, 196 / 255.0, 0.55), Color(184 / 255.0, 166 / 255.0, 140 / 255.0, 0.6)],
-	"elaina": [Color(208 / 255.0, 192 / 255.0, 224 / 255.0, 0.55), Color(140 / 255.0, 120 / 255.0, 168 / 255.0, 0.6)],
-	"swim_a": [Color(182 / 255.0, 214 / 255.0, 228 / 255.0, 0.55), Color(128 / 255.0, 176 / 255.0, 204 / 255.0, 0.6)],
-	"swim_b": [Color(190 / 255.0, 176 / 255.0, 222 / 255.0, 0.55), Color(108 / 255.0, 94 / 255.0, 158 / 255.0, 0.6)],
-	"voile": [Color("#d1c5e9a8"), Color("#8072a9b8")],
+	"apprentice": [Color("#fdf4dc"), Color("#f0dba9"), Color("#ddbb7a")],
+	"elaina": [Color("#f6effa"), Color("#dccdec"), Color("#b9a2d6")],
+	"swim_a": [Color("#f1fafa"), Color("#bfe2ea"), Color("#86bfd4")],
+	"swim_b": [Color("#f3effb"), Color("#cdc2ea"), Color("#988bcb")],
+	"voile": [Color("#faf1f6"), Color("#ecd2df"), Color("#d2a5bd")],
 }
+const TAPES := ["tape_blue", "tape_ochre", "tape_green", "tape_red"]
 
 var ui
 var menu
@@ -43,15 +44,16 @@ class Card extends Control:
 	var on := false
 	var hover := false
 	var pic: Control
-	var fr: ColorRect
-	var wash: ColorRect
+	var back: Control
+	var ground: Control
+	var tape: Control
 	var img: TextureRect
 	var ico: Control
 	var lk: Control
 	var nm: Label
 	var rule: Control
 	var desc: Label
-	var badge: Control
+	var stamp: Control
 	var go: HBoxContainer
 	var _lift := 0.0
 	var _shake := -1.0
@@ -61,7 +63,7 @@ class Card extends Control:
 	var _start := Vector2.ZERO
 	var _offset := 0
 
-	func _init(od: Dictionary, is_lock: bool) -> void:
+	func _init(od: Dictionary, is_lock: bool, i: int) -> void:
 		o = od
 		lock = is_lock
 		mouse_filter = Control.MOUSE_FILTER_PASS
@@ -69,21 +71,19 @@ class Card extends Control:
 		pic = Control.new()
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(pic)
-		var w: Array = WASH.get(str(o.id), WASH.elaina)
-		fr = K.arch(pic, {"mode": 0, "ry": 0.16, "rb": 6.0, "ring_c": Color(1, 248 / 255.0, 226 / 255.0, 0.6), "ring_w": 1.0})
-		wash = K.arch(pic, {"mode": 1, "ry": 0.15, "rb": 4.0, "base_c": T.PARCH, "grain": MvArt.parch(), "use_grain": 1.0,
-			"c0": Color(1, 252 / 255.0, 242 / 255.0, 0.95), "c1": w[0], "c2": w[1], "ground": 1.0,
-			"ring_c": Color(122 / 255.0, 92 / 255.0, 46 / 255.0, 0.35), "ring_w": 1.0, "inner": 22.0, "inner_c": Color(122 / 255.0, 92 / 255.0, 46 / 255.0, 0.18)})
+		pic.rotation = deg_to_rad(0.9 * sin(i * 2.3 + 1.0))
 		if lock:
-			wash.material.set_shader_parameter("c0", Color(246 / 255.0, 240 / 255.0, 228 / 255.0, 0.9))
-			wash.material.set_shader_parameter("c1", Color(200 / 255.0, 194 / 255.0, 184 / 255.0, 0.5))
-			wash.material.set_shader_parameter("c2", Color(160 / 255.0, 154 / 255.0, 146 / 255.0, 0.55))
-			wash.material.set_shader_parameter("ground", 0.0)
-			ico = U.icon(pic, "wardrobe", 92.0, T.INK3)
-			ico.modulate.a = 0.4
-			lk = U.icon(pic, "lock", 24.0, T.INK2)
-			lk.modulate.a = 0.7
+			back = MvBox.new("scrap", {"fill0": Color("#fdf7ea"), "fill1": Color("#f5e8cd"), "torn": Vector4(0, 0, 0, 3.0), "sh_c": Color(0.11, 0.063, 0.086, 0.24)})
+			pic.add_child(back)
+			ico = U.drawer(pic, Rect2(0, 0, 100, 150), _sketch)
+			lk = U.icon(pic, "lock", 22.0, T.INK2)
 		else:
+			var w: Array = WASH.get(str(o.id), WASH.elaina)
+			back = MvBox.new("cameo", {"radius": Vector4(4, 3, 4, 3), "fill0": w[0], "fill1": w[1], "fill2": w[2], "fill_mid": 0.72,
+				"rad_center": Vector2(0.5, 0.42), "rad_size": Vector2(0.78, 0.66), "wash": 1.0, "wash_rim": 18.0, "out_a": Vector2(0, 6.5), "out_b": Vector2(6.5, 0.9)})
+			pic.add_child(back)
+			ground = U.drawer(pic, Rect2(), func(ci):
+				ci.draw_texture_rect(MvArt.painting("dab0"), Rect2(Vector2.ZERO, ci.size), false, T.a(w[2].darkened(0.45), 0.42)))
 			var path := "res://assets/web/textures/ui/%s.webp" % str(o.get("pic", "ui_outfit_" + str(o.id)))
 			var tex = load(path) if ResourceLoader.exists(path) else null
 			if tex is Texture2D:
@@ -95,29 +95,23 @@ class Card extends Control:
 				pic.add_child(img)
 			else:
 				ico = U.icon(pic, str(o.get("icon", "wardrobe")), 116.0, T.INK)
-		nm = U.label(self, U.t(str(o.name)), "display", 21.0, T.INK3 if lock else T.INK, 600, 0.16, false, 1.3)
+		tape = U.drawer(pic, Rect2(0, 0, 66, 24), func(ci): D_.paint(ci, TAPES[i % TAPES.size()], Rect2(Vector2.ZERO, ci.size), Color(1, 1, 1, 0.94), 0.06 * (1 if i % 2 else -1)))
+		nm = U.label(self, U.t(str(o.name)), "display", 21.0, T.INK2 if lock else T.INK, 600, 0.16, false, 1.3)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rule = U.drawer(self, Rect2(), func(ci):
-			var c := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.6)
-			D_.hline(ci, 0, ci.size.x, 0, 1.0, c, 0.5))
-		desc = U.label(self, U.t("ui.wardrobe.lock." + str(o.get("unlock", ""))) if lock else U.t(str(o.desc)), "body", 12.5, T.INK3 if lock else T.INK2, 400, 0.02, false, 1.38)
+			D_.hline(ci, 0, ci.size.x, 0, 1.0, T.a(T.INK2, 0.55), 0.4))
+		desc = U.label(self, U.t("ui.wardrobe.lock." + str(o.get("unlock", ""))) if lock else U.t(str(o.desc)), "body", 12.5, T.INK2, 400, 0.02, false, 1.38)
 		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		U.wrap(desc, TextServer.AUTOWRAP_WORD_SMART)
 		desc.max_lines_visible = 3
 		desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		# the worn badge: a night pill, the 着 seal and 穿着
-		badge = MvBox.new("", {"radius": Vector4.ONE * 14, "fill_kind": 1, "fill0": Color(18 / 255.0, 26 / 255.0, 47 / 255.0, 0.9),
-			"fill1": Color(18 / 255.0, 26 / 255.0, 47 / 255.0, 0.9), "ring_a": Vector2(0, 1), "ring_a_c": T.HAIR,
-			"sh_off": Vector2(0, 2), "sh_blur": 6.0, "sh_c": Color(0, 0, 0, 0.25)})
-		add_child(badge)
-		var sl := U.seal(badge, U.t("ui.seal.worn"), 22.0)
-		sl.lab.add_theme_font_size_override("font_size", 11)
-		sl.position = Vector2(4, 4)
-		var bl := U.label(badge, U.t("ui.wardrobe.worn"), "display", 12.0, T.BRASS2, 600, 0.16, false, 1.0)
-		var bs := bl.get_minimum_size()
-		bl.position = Vector2(4 + 22 + 6, (30 - bs.y) * 0.5)
-		bl.size = bs
-		badge.size = Vector2(4 + 22 + 6 + bs.x + 10, 30)
+		stamp = U.drawer(self, Rect2(0, 0, 58, 30), _draw_stamp)
+		stamp.pivot_offset = stamp.size * 0.5
+		stamp.rotation = -0.16
+		var sl := U.label(stamp, U.t("ui.wardrobe.worn"), "display", 15.0, T.WINE, 700, 0.12, false, 1.0)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		go = HBoxContainer.new()
 		go.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(go)
@@ -152,24 +146,7 @@ class Card extends Control:
 	func set_state(is_sel: bool, is_worn: bool, go_key: String, go_caps: Dictionary) -> void:
 		on = is_sel
 		worn = is_worn
-		badge.visible = worn
-		if not lock:
-			# .worn: the wine frame
-			var m: ShaderMaterial = fr.material
-			if worn:
-				m.set_shader_parameter("c0", Color("#f0cbd0"))
-				m.set_shader_parameter("c1", T.WINE2)
-				m.set_shader_parameter("c2", T.WINE)
-			else:
-				m.set_shader_parameter("c0", Color("#f3e2b4"))
-				m.set_shader_parameter("c1", T.BRASS)
-				m.set_shader_parameter("c2", T.BRASS3)
-		else:
-			var m: ShaderMaterial = fr.material
-			m.set_shader_parameter("c0", Color("#e2d8c4"))
-			m.set_shader_parameter("c1", Color("#cdc1ab"))
-			m.set_shader_parameter("c2", Color("#b9ab92"))
-			fr.modulate.a = 0.7
+		stamp.visible = worn
 		for c in go.get_children():
 			go.remove_child(c)
 			c.queue_free()
@@ -217,20 +194,20 @@ class Card extends Control:
 		var desc_h := 57.0
 		var tail := 12.0 + ns.y + 15.0 + desc_h + 27.0
 		var ph := maxf(110.0, size.y - 12.0 - 10.0 - tail)
-		pic.position = Vector2(12 + sx, 12 + y0)
-		pic.size = Vector2(w - 24, ph)
-		fr.position = Vector2.ZERO
-		fr.size = pic.size
-		wash.position = Vector2(5, 5)
-		wash.size = pic.size - Vector2(10, 10)
+		pic.position = Vector2(20 + sx, 20 + y0)
+		pic.size = Vector2(w - 40, ph - 15)
+		pic.pivot_offset = pic.size * 0.5
+		back.size = pic.size
+		tape.position = Vector2((pic.size.x - 66.0) * 0.5, -17)
 		if img:
-			img.position = Vector2(0, ph * 0.05)
-			img.size = Vector2(pic.size.x, ph * 0.915)
+			img.position = Vector2(0, pic.size.y * 0.055)
+			img.size = Vector2(pic.size.x, pic.size.y * 0.9)
+			ground.size = Vector2(pic.size.x * 0.56, 13)
+			ground.position = Vector2(pic.size.x * 0.22, pic.size.y * 0.955 - 9.0)
 		if ico:
-			var s: float = ico.size.x
-			ico.position = (pic.size - Vector2(s, s)) * 0.5
+			ico.position = (pic.size - ico.size) * Vector2(0.5, 0.42)
 		if lk:
-			lk.position = Vector2((pic.size.x - 24) * 0.5, ph * 0.88 - 24)
+			lk.position = Vector2((pic.size.x - 22) * 0.5, pic.size.y * 0.93 - 22)
 		var y := 12.0 + ph + y0 + 12.0
 		nm.position = Vector2(sx, y)
 		nm.size = Vector2(w, ns.y)
@@ -244,47 +221,44 @@ class Card extends Control:
 		var gs := go.get_combined_minimum_size()
 		go.position = Vector2((w - gs.x) * 0.5 + sx, y + (21.0 - gs.y) * 0.5)
 		go.size = gs
-		badge.position = Vector2(w - 12 - badge.size.x + sx, 8 + y0)
+		stamp.position = Vector2(w - 21 - stamp.size.x + sx, 30 + y0)
 
 	func _draw() -> void:
-		var r := Rect2(Vector2(0, _lift), size)
-		var sb := StyleBoxFlat.new()
-		sb.anti_aliasing = true
-		sb.set_corner_radius_all(8)
-		sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.05 if (hover and not on) else 0.0)
+		var r := Rect2(Vector2(2, _lift + 2), size - Vector2(4, 4))
 		if on:
-			sb.shadow_color = Color(80 / 255.0, 60 / 255.0, 30 / 255.0, 0.18)
-			sb.shadow_size = 12
-			sb.shadow_offset = Vector2(0, 6)
-		draw_style_box(sb, r)
-		# radial-gradient(ellipse at 50% 30%, rgba(255,253,246,.7), rgba(148,113,47,.06)) — a soft lit card
-		var n := 24
-		var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.3)
-		var pts := PackedVector2Array()
-		var cols := PackedColorArray()
-		var inner := Color(1, 253 / 255.0, 246 / 255.0, 0.7)
-		var outer := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.06)
-		var sb2 := StyleBoxFlat.new()
-		sb2.anti_aliasing = true
-		sb2.set_corner_radius_all(8)
-		sb2.bg_color = outer
-		draw_style_box(sb2, r)
-		for i in n:
-			var a := TAU * i / n
-			pts.append(c + Vector2(cos(a) * r.size.x * 0.55, sin(a) * r.size.y * 0.45))
-			cols.append(T.a(inner, 0.0))
-		# centre fan
-		for i in n:
-			var p0 := pts[i]
-			var p1 := pts[(i + 1) % n]
-			draw_polygon(PackedVector2Array([c, p0, p1]), PackedColorArray([inner, T.a(inner, 0.0), T.a(inner, 0.0)]))
-		var ring := StyleBoxFlat.new()
-		ring.anti_aliasing = true
-		ring.set_corner_radius_all(8)
-		ring.draw_center = false
-		ring.set_border_width_all(2 if on else 1)
-		ring.border_color = T.BRASS3 if on else Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.28)
-		draw_style_box(ring, r)
+			draw_texture_rect(MvArt.painting("dab2"), r.grow(5.0), false, T.a(Color("#eab558"), 0.10))
+			draw_rect(r, T.a(Color("#eab558"), 0.24))
+			D_.pen_frame(self, r, T.a(T.INK, 0.8), 1.3, 5.0, 3.5)
+		elif hover:
+			draw_rect(r, T.a(Color("#eab558"), 0.12))
+
+	## A ring of ink from a rubber stamp, not quite evenly pressed.
+	func _draw_stamp(ci: Control) -> void:
+		var s := ci.size
+		ci.draw_texture_rect(MvArt.painting("dab1"), Rect2(-4, -5, s.x + 8, s.y + 10), false, T.a(Color("#fff8ea"), 0.8))
+		D_.pen_frame(ci, Rect2(1, 1, s.x - 2, s.y - 2), T.a(T.WINE, 0.9), 2.0, 0.6, 3.4)
+
+	## The dress she has only heard of, on its hanger, in pencil.
+	func _sketch(ci: Control) -> void:
+		var c := T.a(T.INK2, 0.85)
+		var f := T.a(T.INK2, 0.5)
+		D_.arc(ci, Vector2(50, 13), 5.5, -3.0, 1.5, 1.1, c)
+		D_.stroke(ci, PackedVector2Array([Vector2(50, 18), Vector2(50, 23), Vector2(27, 34)]), 1.1, c, 0, 4)
+		D_.stroke(ci, PackedVector2Array([Vector2(50, 23), Vector2(73, 34)]), 1.1, c, 0, 4)
+		for m in [1.0, -1.0]:        # one side, then the other
+			var at := func(x: float, y: float) -> Vector2: return Vector2(50.0 + m * x, y)
+			D_.stroke(ci, PackedVector2Array([at.call(9, 27), at.call(20, 31), at.call(29, 39), at.call(35, 53), at.call(37, 66), at.call(26, 69), at.call(21, 55)]), 1.4, c, 5, 5)
+			D_.stroke(ci, PackedVector2Array([at.call(21, 50), at.call(18, 64), at.call(16, 74), at.call(22, 92), at.call(31, 114), at.call(38, 134)]), 1.4, c, 5, 5)
+			D_.stroke(ci, PackedVector2Array([at.call(9, 27), at.call(5, 34), at.call(0, 38)]), 1.0, c, 3, 3)
+			D_.stroke(ci, PackedVector2Array([at.call(7, 78), at.call(12, 102), at.call(18, 131)]), 0.9, f, 8, 14)
+			D_.stroke(ci, PackedVector2Array([at.call(39, 133), at.call(28, 139), at.call(17, 136), at.call(8, 141), at.call(0, 138)]), 1.2, c, 5, 3)
+			for k in 4:              # the shade of a sleeve
+				D_.pen(ci, at.call(27.0 + k * 2.2, 45.0 + k * 5.0), at.call(23.0 + k * 2.4, 52.0 + k * 4.4), 0.7, f, 3.0)
+		D_.pen(ci, Vector2(33, 75), Vector2(67, 74), 1.2, c, 5.0)
+		D_.pen(ci, Vector2(34, 79), Vector2(66, 78), 0.8, f, 5.0)
+		for k in 6:                  # and of the skirt
+			D_.pen(ci, Vector2(57 + k * 3.4, 92 + k * 6.0), Vector2(51 + k * 3.6, 104 + k * 5.4), 0.7, f, 3.0)
+		D_.stroke(ci, PackedVector2Array([Vector2(12, 147), Vector2(46, 145), Vector2(90, 147)]), 0.8, f, 16, 16)
 
 
 func setup(u, m) -> void:
@@ -300,7 +274,7 @@ func setup(u, m) -> void:
 	row = Control.new()
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	sc.add_child(row)
-	note = U.label(self, "", "body", 13.0, T.INK3, 400, 0.08, false, 1.4)
+	note = U.label(self, "", "body", 13.0, T.INK2, 400, 0.08, false, 1.4)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	resized.connect(_lay)
 
@@ -348,7 +322,7 @@ func render() -> void:
 	var w := _worn()
 	for o in outfits:
 		var lock: bool = not _open(o) and o.id != w
-		var c := Card.new(o, lock)
+		var c := Card.new(o, lock, cards.size())
 		c.strip = _scroll
 		row.add_child(c)
 		var idx := cards.size()

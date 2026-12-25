@@ -8,7 +8,7 @@ This Godot 4 project powers the macOS, Windows and Web editions of the fan game 
 
 This is an unofficial, non-commercial fan project with no connection to the rights holders of the original work.
 
-**Desktop 0.2.0** supports automatic updates. Download once from the [public site](https://weikezhang.cn/majo-no-tabitabi/), extract everything and keep launching the top-level `majo-client.exe` or `Majo.app`. Your local save carries over. Automatic updates can be disabled in Settings. Windows is unsigned. The Mac app is ad-hoc signed without notarization. See the [desktop release notes](../tools/updater/README.md).
+The desktop edition updates itself in the background. Download it once from the [public site](https://weikezhang.cn/majo-no-tabitabi/), extract everything and keep launching the top-level `majo-client.exe` or `Majo.app`; your local save carries over, and automatic updates can be switched off in Settings. Windows is unsigned. The Mac app is ad-hoc signed without notarization. See the [update notes](../tools/updater/README.md).
 
 ## The picture: the same style, lit natively
 
@@ -58,7 +58,7 @@ By an estimate from the game data, a normal first play of the three main routes 
 
 ![Close behind Elaina as she walks a lantern-lit street of the City of Magic toward the market stalls and the cathedral steps; her robe shows the cel shading.](docs/images/city-street.webp)
 
-Gameplay matches the web edition: broom flight, climbing and swimming; magic in six elements and their combinations; duels where every attack shows its wind-up; six page trials; the star thread and rewind; landmarks, stray stars and puzzles across the open country; errands for travellers on the road; city life in the City of Magic; a wardrobe and an original score. The full tour and the controls table are in the web edition's [README](https://github.com/shoal-rat/majo-no-tabitabi/blob/main/README.en.md). Keys can be rebound in the settings. The [Web build](docs/systems/web.md) uses WebGL 2 and supports touch in landscape.
+Gameplay matches the web edition: broom flight, climbing and swimming; magic in eight elements and their combinations; duels where every attack shows its wind-up; six page trials; the star thread and rewind; landmarks, stray stars and puzzles across the open country; errands for travellers on the road; city life in the City of Magic; a wardrobe and an original score; nine new places, rising air that carries a broom upward, and campfires along the road. The full tour is on the [front page](../README.en.md) and in the [travel guide](../docs/guide/README.en.md). Keys can be rebound in the settings. The [Web build](docs/systems/web.md) uses WebGL 2 and supports touch in landscape.
 
 ![A tracking shot of Elaina flying low across the flower sea toward the wood.](docs/images/broom-flowers.webp)
 

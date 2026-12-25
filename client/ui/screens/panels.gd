@@ -8,6 +8,7 @@ extends Control
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 const SettingsView = preload("res://ui/screens/panels/settings_view.gd")
 const ControlsView = preload("res://ui/screens/panels/controls_view.gd")
 
@@ -146,7 +147,7 @@ func open_sheet(kind: String) -> void:
 	var ft := Control.new()
 	ft.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(ft)
-	var ft_line := U.drawer(ft, Rect2(), func(ci): ci.draw_rect(Rect2(0, 0, ci.size.x, 1), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.25)))
+	var ft_line := U.drawer(ft, Rect2(), func(ci): D_.hline(ci, 0, ci.size.x, 0, 1.0, T.a(T.INK2, 0.5), 0.12))
 	var hs := {"box": null}       # (a lambda cannot assign an outer local)
 	var paint_hint := func():
 		hs.box = U.hint_line(hs.box, "ui.menu.hintAdjust" if kind == "settings" else "ui.menu.hintClose",
@@ -182,8 +183,8 @@ func open_sheet(kind: String) -> void:
 	tt.position = Vector2(30 + 16, (hd_h - ts.y) * 0.5)
 	tt.size = ts
 	rule.position = Vector2(tt.position.x + ts.x + 16, (hd_h - 11) * 0.5)
-	rule.size = Vector2(iw - rule.position.x, 11)
-	x.position = Vector2(1000 - 22 - 34, 18)
+	rule.size = Vector2(iw - rule.position.x - 16, 11)
+	x.position = Vector2(1000 - 24 - 34, 22)
 	view.position = Vector2(pad.x, pad.y + hd_h + 18)
 	view.size = Vector2(iw + 10, card.size.y - view.position.y - ft_h - pad.w)
 	ft.position = Vector2(pad.x, card.size.y - pad.w - ft_h + 16)
@@ -230,24 +231,24 @@ func open_sheet(kind: String) -> void:
 	await w.done
 
 
-## the round close cross at the sheet's corner (web .mv-x)
+## the close cross at the sheet's corner: a round of paper, like the book's
 func _cross(parent: Control) -> Control:
 	var x := Control.new()
 	x.mouse_filter = Control.MOUSE_FILTER_STOP
 	x.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	x.size = Vector2(34, 34)
 	parent.add_child(x)
-	x.set_meta("hov", false)
-	x.mouse_entered.connect(func(): x.set_meta("hov", true); x.queue_redraw())
-	x.mouse_exited.connect(func(): x.set_meta("hov", false); x.queue_redraw())
-	x.draw.connect(func():
-		var hov: bool = x.get_meta("hov")
+	MvBox.make(x, "coin", Rect2(1, 1, 32, 32), {"out_a_c": T.a(T.INK2, 0.9)})
+	var pen := U.drawer(x, Rect2(0, 0, 34, 34), func(ci):
+		var hov: bool = ci.get_meta("hov", false)
+		var mid := Vector2(17, 17)
 		if hov:
-			x.draw_circle(Vector2(17, 17), 17, Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.12), true, -1.0, true)
-		var c := T.WINE if hov else T.INK2
-		var r := 7.0
-		x.draw_line(Vector2(17 - r, 17 - r), Vector2(17 + r, 17 + r), c, 1.6, true)
-		x.draw_line(Vector2(17 - r, 17 + r), Vector2(17 + r, 17 - r), c, 1.6, true))
+			D_.dab(ci, mid, 32, T.a(Color("#e6b45c"), 0.55), 1)
+		for dy in [-5.5, 5.5]:
+			var r := Vector2(5.5, dy)
+			D_.pen(ci, mid - r, mid + r, 2.1, T.WINE if hov else T.INK, 3.0))
+	x.mouse_entered.connect(func(): pen.set_meta("hov", true); pen.queue_redraw())
+	x.mouse_exited.connect(func(): pen.set_meta("hov", false); pen.queue_redraw())
 	return x
 
 
@@ -266,14 +267,14 @@ func confirm_box(o: Dictionary = {}) -> bool:
 		s.position = Vector2(260 - 18, -17)
 	var tt := U.label(card, str(o.get("title", "")), "display", 22, T.INK, 700, 0.14, false, 1.3)
 	tt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	U.wrap(tt, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(tt, TextServer.AUTOWRAP_WORD_SMART)
 	tt.position = Vector2(48, y)
 	tt.size = Vector2(iw, 10)
 	tt.size.y = tt.get_minimum_size().y
 	y += tt.size.y + 14.0
 	var tx := U.label(card, str(o.get("text", "")), "body", 15.5, T.INK2, 400, 0.04, false, 1.8)
 	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	U.wrap(tx, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(tx, TextServer.AUTOWRAP_WORD_SMART)
 	tx.position = Vector2(48, y)
 	tx.size = Vector2(iw, 10)
 	tx.size.y = tx.get_minimum_size().y

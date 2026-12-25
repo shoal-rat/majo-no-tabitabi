@@ -14,6 +14,7 @@ extends Node
 ##   begin_eclipse() -> bool      the eclipse over the trial lake (web beginEclipse; story.begin_eclipse forwards here)
 ##   weather_name() -> String     the weather's name (world.weather.showers | overcast | cloudy | clear)
 ##   force(fields | null)         pin the weather round the focus ({cover, rain, warmth, wind}; captures and tests)
+##   cell(fields | null, x, z, r) a storm that stands in one place for a while (systems/winds): its weather within r metres
 ##   follow_save                  true: the sky clock = the save's playTime + flags.journey_sun_offset (web advanceSky)
 ##   set_enabled(on) · stats() · shots()
 
@@ -26,10 +27,17 @@ const VEIL_SHADER := preload("res://systems/weather/cloud_veil.gdshader")
 const COLUMN_SHADER := preload("res://systems/weather/cloud_column.gdshader")
 const COLUMN_BLUR_SHADER := preload("res://systems/weather/cloud_column_blur.gdshader")
 const COLUMN_BLUR := 48
-const CLOUD_DEPTH := 66.0
+## The land that rises over the foot of a grey day's clouds, some of it over that of a fair day's: from there to over the
+## trees on its tops. The crater's rim, the mountain west of the city, the Frostwatch, the tepui, the bay's two tallest
+## pillars. tests/test_weather.gd holds the boxes against the ground.
+const SUMMITS: Array[AABB] = [
+	AABB(Vector3(-1880, 200, -1404), Vector3(396, 100, 336)), AABB(Vector3(-2300, 200, -1080), Vector3(186, 95, 104)),
+	AABB(Vector3(-338, 200, -1178), Vector3(788, 890, 478)), AABB(Vector3(884, 200, -752), Vector3(576, 495, 358)),
+	AABB(Vector3(860, 200, -1080), Vector3(90, 175, 90)), AABB(Vector3(757, 200, -1018), Vector3(66, 70, 66))]
 
 var enabled := true
 var follow_save := true
+var day_runs := false      # the clock goes on during the story's `lake` step too (byways: somebody waits for the evening)
 var state := {"cover": 0.36, "rain": 0.0, "warmth": 0.32, "wind": 1.0, "night": 0.0, "sunlight": 1.0, "eclipse": 0.0,
 	"eclipse_age": null, "sheltered": false, "wet": 0.0, "rain_here": 0.0, "lake_scene": false, "stage": ""}
 
@@ -48,14 +56,19 @@ var _rings := 0.0
 var _rings_target := 0.0
 var _rings_t := 0.0
 var _wq := Vector4(-1, -1, 0, 0)
+var _woods: Image            # the floor under the crowns (R8, the whole island)
+var _deep := 0.0             # how deep in a wood the camera stands 0..1
+var _deep_target := 0.0
+var _deep_from := Vector3.INF
 var _tier := 1.0
 var _ray: PhysicsRayQueryParameters3D
 var _rain_mi: MeshInstance3D
 var _rain_mat: ShaderMaterial
 var _veil_mi: MeshInstance3D
+var _veil_tops: Array[MeshInstance3D] = []   # the veil over the SUMMITS alone
 var _veil_mat: ShaderMaterial
+var _shower := 0.0         # how hard it rains here 0..1, as the veil draws it
 var _veil_src = null       # the sky material the veil copies
-var _veil_below := false   # what the sky material's veil_below last got (the deck draws every downward ray's clouds)
 # the sun-column survey under the deck (web cloud-shafts.js column map): texels, span (m), march steps per column
 var _col_vp: SubViewport
 var _col_mat: ShaderMaterial
@@ -76,6 +89,7 @@ func setup() -> void:
 	_tier = _quality_tier()
 	_ray = PhysicsRayQueryParameters3D.new()
 	_ray.collide_with_areas = false
+	_woods = preload("res://systems/world/woods.gd").floor_image()
 	G.on("game:start", func(_e = null): _resync())
 
 
@@ -89,9 +103,8 @@ func set_enabled(on: bool) -> void:
 	if not on:
 		if _rain_mi:
 			_rain_mi.visible = false
-		if _veil_mi:
-			_veil_mi.visible = false
-		_send_globals(0.0, 0.0)
+		_show_veil(false, INF)
+		_send_globals(0.0, 0.0, 0.0)
 		_set_column_box(Vector4(_col_box.x, _col_box.y, _col_box.z, 0.0))
 
 
@@ -267,7 +280,7 @@ func _process(dt: float) -> void:
 		_stage_t = 0.25
 		_prepare(sky, P)
 	var f := _flags()
-	state.lake_scene = state.stage == "lake" or bool(f.get("journey_eclipse_running", false))
+	state.lake_scene = (state.stage == "lake" and not day_runs) or bool(f.get("journey_eclipse_running", false))
 	sky.lake_scene = state.lake_scene
 	var p := _focus(P)
 	sky.clearing = lake_clearing(p.x, p.z) if state.lake_scene else 0.0
@@ -349,6 +362,20 @@ func _prepare(sky, _P) -> void:
 	sky.set_cue(c[0], _cue_x, _cue_z, _cue_r)
 
 
+## A passing cell: what lies under it has its own cover, rain and wind, blended over the outer 40 % of r. One at a time, and
+## the story's own cue comes back with the next step or when the cell is taken away (null).
+func cell(fields, x := 0.0, z := 0.0, r := 1.0) -> void:
+	var sky = G.sys("sky")
+	if fields == null or sky == null:
+		_stage = "~"
+		return
+	_cue = fields
+	_cue_x = x
+	_cue_z = z
+	_cue_r = r
+	sky.set_cue(fields, x, z, r)
+
+
 static func _cue_for(id: String) -> Array:
 	match id:
 		"book", "refusal":
@@ -396,18 +423,35 @@ func _wet(dt: float, here: float) -> void:
 		var cam := get_viewport().get_camera_3d() if get_viewport() else null
 		var c: Vector3 = cam.global_position if cam else _focus(G.sys("player"))
 		_rings_target = 1.0 if (_tier > 0.4 and rain_at(c.x, c.z) >= 0.34) else 0.0
+		_deep_target = _wood_at(c)
+		if c.distance_squared_to(_deep_from) > 900.0:      # a cut
+			_deep = _deep_target
+		_deep_from = c
 	_rings += (_rings_target - _rings) * minf(1.0, dt * 0.8)
+	_deep = move_toward(_deep, _deep_target, dt * 0.6)
 	var soak := clampf((here - 0.2) / 0.4, 0.0, 1.0)
 	var w: float = state.wet
 	w = move_toward(w, soak, dt / 40.0) if soak > w else move_toward(w, soak, dt / 150.0)
 	state.wet = w
-	_send_globals(_rings, w)
+	_send_globals(_rings, w, _deep)
 
 
-func _send_globals(rings: float, wet: float) -> void:
-	if absf(rings - _wq.x) < 0.002 and absf(wet - _wq.y) < 0.002:
+## How deep in a wood a point lies, 0..1: the floor under the crowns, and nothing above them.
+func _wood_at(p: Vector3) -> float:
+	var W = G.sys("world") if G.has_sys("world") else null
+	if _woods == null or W == null:
+		return 0.0
+	var n := _woods.get_width()
+	var at := (Vector2(p.x, p.z) / 5120.0 + Vector2(0.5, 0.5)) * n
+	if at.x < 1.0 or at.y < 1.0 or at.x >= n - 1.0 or at.y >= n - 1.0:
+		return 0.0
+	return smoothstep(0.45, 0.9, _woods.get_pixelv(Vector2i(at)).r) * (1.0 - smoothstep(9.0, 20.0, p.y - W.height_at(p.x, p.z)))
+
+
+func _send_globals(rings: float, wet: float, deep: float) -> void:
+	if absf(rings - _wq.x) < 0.002 and absf(wet - _wq.y) < 0.002 and absf(deep - _wq.z) < 0.004 and (deep > 0.0 or _wq.z == 0.0):
 		return
-	_wq = Vector4(rings, wet, 0.0, 0.0)
+	_wq = Vector4(rings, wet, deep, 0.0)
 	RenderingServer.global_shader_parameter_set("mv_weather", _wq)
 
 
@@ -463,12 +507,18 @@ func _draw_rain(sky, _here: float) -> void:
 		return
 	var c := cam.global_position
 	var base: float = _deck_base(sky)
-	var cloud_rain := 1.0 - smoothstep(base + 8.0, base + CLOUD_DEPTH - 5.0, c.y)
+	var cloud_rain := 1.0 - smoothstep(base + 8.0, base + _deck_depth(sky) - 5.0, c.y)
 	var amount: float = float(state.rain) * cloud_rain
 	# the story's winter (systems/look/seasons.gd): rain falls as snow there, and a heavy grey sky lets a few flakes down
 	var snow := _snow_at(c.x, c.z)
 	if snow > 0.0:
 		amount = maxf(amount, snow * smoothstep(0.68, 0.9, float(state.cover)) * 0.35 * cloud_rain)
+	var E = G.sys("elements")
+	var bz: Vector3 = E.weather.breeze if E and "weather" in E and E.weather else Vector3.ZERO
+	if _veil_mat:
+		_shower = amount if amount > 0.035 and snow < 0.5 else 0.0
+		_veil_mat.set_shader_parameter("shower", _shower)
+		_veil_mat.set_shader_parameter("breeze", Vector2(bz.x, bz.z))
 	var show: bool = G.sys("save") != null and G.sys("save").started and amount > 0.035 and not state.sheltered
 	if not show:
 		if _rain_mi:
@@ -479,8 +529,6 @@ func _draw_rain(sky, _here: float) -> void:
 	_rain_mi.visible = true
 	var W = G.sys("world")
 	var gy := maxf(0.0, W.height_at(c.x, c.z) if W else 0.0)
-	var E = G.sys("elements")
-	var bz: Vector3 = E.weather.breeze if E and "weather" in E and E.weather else Vector3.ZERO
 	_rain_mat.set_shader_parameter("u_top", c.y + 13.0)
 	_rain_mat.set_shader_parameter("u_bottom", minf(c.y + 11.0, maxf(gy + 0.03, c.y - 13.0)))
 	_rain_mat.set_shader_parameter("u_center", Vector2(c.x, c.z))
@@ -491,8 +539,11 @@ func _draw_rain(sky, _here: float) -> void:
 
 
 static func _deck_base(sky) -> float:
-	var info: Dictionary = sky.info
-	return 112.0 - 34.0 * float(info.get("overcast", 0.0))
+	return sky.cloud_deck(float(sky.info.get("overcast", 0.0)))
+
+
+static func _deck_depth(sky) -> float:
+	return sky.cloud_depth(float(sky.info.get("overcast", 0.0)))
 
 
 # ---- the cloud deck over the world, sunbeams through the gaps --------------------------------------------------------
@@ -505,15 +556,19 @@ func _build_veil(sky) -> void:
 	q.size = Vector2(1, 1)
 	q.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
 	q.material = _veil_mat
-	_veil_mi = MeshInstance3D.new()
-	_veil_mi.name = "cloud_veil"
-	_veil_mi.mesh = q
-	_veil_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_veil_mi = _veil_part(q, "cloud_veil")
 	_veil_mi.extra_cull_margin = 16384.0
-	(G.world_root if G.world_root else self).add_child(_veil_mi)
+	var box := BoxMesh.new()   # 1 m each way
+	box.material = _veil_mat
+	for b in SUMMITS:
+		var mi := _veil_part(box, "cloud_veil_summit")
+		mi.position = b.get_center()
+		mi.scale = b.size
+		_veil_tops.append(mi)
 	_veil_src = sky.sky_mat
-	for k in ["noise4", "cloud3d"]:
+	for k in ["cloud_view", "cloud_view_b"]:
 		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
+	_veil_mat.set_shader_parameter("noise4", _veil_src.get_shader_parameter("noise4"))
 	var P = G.sys("player")
 	if P and P.has_method("sea_level"):
 		_veil_mat.set_shader_parameter("sea_level", float(P.sea_level()))
@@ -521,6 +576,24 @@ func _build_veil(sky) -> void:
 	_veil_mat.set_shader_parameter("air_taps", _air_taps())
 	_veil_mat.set_shader_parameter("air_tests", _air_tests())
 	_build_column()
+
+
+func _veil_part(mesh: Mesh, nm: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	(G.world_root if G.world_root else self).add_child(mi)
+	return mi
+
+
+## The veil over the whole screen, or over the summits that rise above `foot`.
+func _show_veil(whole: bool, foot: float) -> void:
+	if _veil_mi:
+		_veil_mi.visible = whole
+	for i in _veil_tops.size():
+		_veil_tops[i].visible = not whole and SUMMITS[i].end.y > foot
 
 
 ## beam steps along each pixel's ray (web BEAM_STEPS 15 / 21 / 29 at 1/8, 1/5, 1/4 of the resolution; here every
@@ -561,8 +634,8 @@ func _build_column() -> void:
 	_col_mat.shader = COLUMN_SHADER
 	_col_mat.set_shader_parameter("cell_m", Vector2(_col_span / _col_size, _col_span / (4.0 * _col_size)))
 	_col_mat.set_shader_parameter("steps", 5 if _tier < 0.5 else 7 if _tier < 0.9 else 9)
-	for k in ["noise4", "cloud3d"]:
-		_col_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
+	for map: String in ["cloud_solid", "cloud_plan"]:
+		_col_mat.set_shader_parameter(map, G.sys("sky").clouds.get_param(map))
 	_col_vp = _survey_viewport("cloud_column", _col_size, _col_mat)
 	var blur := ShaderMaterial.new()
 	blur.shader = COLUMN_BLUR_SHADER
@@ -605,6 +678,8 @@ func _update_column(sky, cam: Camera3D, base: float) -> void:
 		_col_blur_next = false
 		_blur_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var sun: Vector3 = sky.sun_dir
+	if sun.y < 0.025 and float(sky.moon_k) > 0.001:
+		sun = sky.moon_dir   # by night the clouds' shadows lie along the moonlight
 	if sun.y < 0.025:
 		if _col_box.w > 0.0:
 			_set_column_box(Vector4(_col_box.x, _col_box.y, _col_box.z, 0.0))
@@ -615,7 +690,7 @@ func _update_column(sky, cam: Camera3D, base: float) -> void:
 	var x := roundf((p.x + sun.x * offset) / snap) * snap - _col_span * 0.5
 	var z := roundf((p.z + sun.z * offset) / snap) * snap - _col_span * 0.5
 	var t: float = sky.time
-	var shape: Vector4 = _veil_src.get_shader_parameter("cloud_shape")
+	var shape: Vector4 = sky.clouds.get_param("cloud_shape")
 	if _col_box.w > 0.0 and _col_x == x and _col_z == z and absf(t - _col_t) < 0.18 \
 			and absf(shape.x - _col_last.x) < 0.009 and absf(sun.y - _col_last.y) < 0.003:
 		return
@@ -643,30 +718,28 @@ func _draw_veil(sky) -> void:
 	var overcast := float(sky.info.get("overcast", 0.0))
 	var base := _deck_base(sky)
 	var y := cam.global_position.y
-	# web sky.js shaftK: look.shafts x sun x day x (1 - overcast .91) x under the deck x sun above the horizon x warmth
+	# look.shafts x sun x day x (1 - overcast .91) x under the deck x a low sun x warmth. A high sun's beams cannot be told
+	# from none (under 3 of 255) and cost 2 ms at 1080 lines, so they are drawn from sunrise to ~9 h and from ~15 h on
 	var look: Dictionary = sky.LOOKS.get(sky.look_name, {})
 	var sun_y: float = sky.sun_dir.y
 	var shafts := minf(1.0, float(look.get("shafts", 1.0)) * (1.0 - float(state.eclipse)) * (1.0 - float(state.night)) * (1.0 - overcast * 0.91)
-		* (1.0 - smoothstep(base - 2.0, base + 19.0, y)) * smoothstep(0.025, 0.14, sun_y) * (1.0 + float(state.warmth) * 0.19))
-	var deck := y > base - 160.0
+		* (1.0 - smoothstep(base - 2.0, base + 19.0, y)) * smoothstep(0.025, 0.14, sun_y) * (1.0 - smoothstep(0.28, 0.38, sun_y)) * (1.0 + float(state.warmth) * 0.19))
 	# the survey also casts the land's cloud shadows: drawn whenever the sun is up (web sky.js updateMap every frame)
 	var q = G.quality if "quality" in G else {}
 	if shafts > 0.001 or not (q is Dictionary) or bool(q.get("cloud_shadows", true)):
 		_update_column(sky, cam, base)
-	_veil_mi.visible = deck or shafts > 0.001
-	# the deck marches every downward ray, so the dome leaves those clouds to it (render/sky.gdshader veil_below)
-	if deck != _veil_below:
-		_veil_below = deck
-		_veil_src.set_shader_parameter("veil_below", deck)
-	if not _veil_mi.visible:
-		return
-	_veil_mat.set_shader_parameter("deck", deck)
 	_veil_mat.set_shader_parameter("shaft_k", shafts)
 	if shafts > 0.001:
 		_veil_mat.set_shader_parameter("air_box", _air_box(cam))
-	var warmth: float = state.warmth
-	_veil_mat.set_shader_parameter("shaft_col", Vector3(1.0, 0.93 - warmth * 0.10, 0.82 - warmth * 0.24))
-	for k in ["cloud_shape", "cloud_lit", "cloud_sh", "hor_col", "sun_vis", "cloud_steps"]:
+	var low := 1.0 - smoothstep(0.10, 0.34, sun_y)   # gold only while the sun is low
+	_veil_mat.set_shader_parameter("shaft_col", Vector3(1.0, 0.96 - low * 0.13, 0.90 - low * 0.32))
+	# a rainbow while the land still drips and the sun is out again (render/sky.gdshader, cloud_veil.gdshader)
+	var bow := (smoothstep(0.10, 0.45, float(state.wet)) * (1.0 - smoothstep(0.25, 0.60, float(state.rain)))
+		* (1.0 - smoothstep(0.45, 0.78, float(state.cover))) * float(state.sunlight) * smoothstep(0.02, 0.10, sun_y))
+	_veil_src.set_shader_parameter("bow", bow)
+	# from under the clouds, on most of the ride, they can only stand before the summits: no pass over the whole screen then
+	_show_veil(y > base - 2.0 or shafts > 0.001 or bow > 0.0 or _shower > 0.0, base)
+	for k in ["cloud_lit", "cloud_mid", "cloud_sh", "cloud_belly", "cloud_rim", "sun_vis", "bow"]:
 		_veil_mat.set_shader_parameter(k, _veil_src.get_shader_parameter(k))
 
 

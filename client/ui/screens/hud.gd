@@ -1,5 +1,5 @@
 extends Control
-## The in-play HUD (web `src/ui/hud.js`): vitals crest, compass ribbon + markers, the purse coin and the objective card,
+## The in-play HUD (web `src/ui/hud.js`): vitals crest, compass strip + markers, the purse and the objective card,
 ## crosshair + charge ring, lock-on, boss / duel / shade bar, the 对波 struggle bar, the interact prompt, key hints and
 ## the spell dial. It reads live state every frame through ui.model (safe while other systems are absent) and only
 ## touches nodes when a value changed. The pieces live in ui/screens/hud/*.gd; this file owns the layout, the API
@@ -19,13 +19,15 @@ const Aim = preload("res://ui/screens/hud/aim.gd")
 const Bars = preload("res://ui/screens/hud/bars.gd")
 const Dial = preload("res://ui/screens/hud/dial.gd")
 const Pins = preload("res://ui/screens/hud/pins.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 
 var finger_cursor := preload("res://ui/widgets/finger_cursor.gd").new()
 var hand_indicator := preload("res://ui/widgets/hand_guide.gd").new()
 const TR_W := 310.0
+const HINT_LH := 28.0
 const TR_IN := TR_W - 36.0
 const RAD2DEG := 180.0 / PI
-const AIM_DEF := Color("#ffe2a0")
+const AIM_DEF := Color("#ffd27a")
 ## property-name lists for ui.model.prop (consts: no array built per frame)
 const P_AIM := ["aim"]
 const P_TARGET := ["target"]
@@ -39,6 +41,7 @@ const P_HEIGHT := ["height"]
 const P_RADIUS := ["radius"]
 const P_HP := ["hp"]
 const P_MAXHP := ["max_hp", "maxHp"]
+const HELD_ARTS := [["summon", "shikigami"], ["ultimate", "kinkan"]]   # the keys that call something when held
 
 var ui
 var cg: Control
@@ -65,6 +68,7 @@ var tr_title: Label
 var tr_obj: Label
 var tr_prog: Label
 var tr_bar: Control
+var tr_wash: Control
 var tr_data := {}
 var tr_key := ""
 var tr_frac := -1.0
@@ -83,6 +87,7 @@ var pr_tx: Label
 var pr_text := ""
 var pr_on := false
 var pr_k := 0.0
+var pr_band := Vector2.ZERO
 var _pr_re := RegEx.create_from_string("^(\\S{1,6})\\s{2,}(.+)$")
 # hints
 var hints: Control
@@ -157,6 +162,9 @@ func _layout() -> void:
 	_layout_prompt()
 	_layout_hints()
 	dial.position = Vector2(s.x - 30.0, s.y - 24.0)
+	if G.quality.get("web_touch", false):     # the page lays its own buttons into this corner (tools/web/shell.css .actions)
+		dial.position.x -= s.x * 0.03 + s.y * 0.355
+		hints.visible = false
 
 
 func input_changed() -> void:
@@ -193,18 +201,19 @@ func relabel() -> void:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# purse (.hud-count): a glass pill, the stardust coin, the count rolling toward the real number
+# purse (.hud-count): a scrap of paper, the stardust on a dab of ochre, the count rolling toward the real number
 
 func _build_purse() -> void:
 	dust = Control.new()
 	dust.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cg.add_child(dust)
 	dust_box = MvBox.make(dust, "glass_chip", Rect2())
-	var coin := MvBox.make(dust, "", Rect2(5, 4, 20, 20), {"radius": Vector4.ONE * 10.0, "fill_kind": 2, "fill0": Color("#fff3cf"),
-		"fill1": T.BRASS, "fill2": T.BRASS, "fill_mid": 0.7, "rad_center": Vector2(0.4, 0.34), "rad_size": Vector2(0.5, 0.5)})
-	var ic := U.icon(coin, "stardust", 14, Color("#2a1f12"))
-	ic.position = Vector2(3, 3)
-	dust_num = U.label(dust, "0", "display", 14.5, T.STAR, 700, 0.02, false, 1.0)
+	var coin := U.drawer(dust, Rect2(5, 3, 22, 22), func(ci):
+		D_.dab(ci, ci.size * 0.5, 23, Color("#d9962f"), 1)
+		D_.dab(ci, ci.size * 0.5, 23, Color("#eab04c", 0.6), 0))
+	var ic := U.icon(coin, "stardust", 14, T.INK)
+	ic.position = Vector2(4, 4)
+	dust_num = U.label(dust, "0", "display", 15.5, T.INK, 700, 0.02, false, 1.0)
 
 
 func _layout_purse() -> void:
@@ -240,7 +249,7 @@ func _update_purse(rdt: float) -> void:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# objective card (.hud-tracker): a night-blue slip, folded to the heading when quiet or fighting
+# objective card (.hud-tracker): a page torn from the notebook, folded to the heading when quiet or fighting
 
 func _build_tracker() -> void:
 	tracker = Control.new()
@@ -250,33 +259,24 @@ func _build_tracker() -> void:
 	tracker.modulate.a = 0.0
 	tracker.visible = false
 	add_child(tracker)
-	tr_box = MvBox.make(tracker, "", Rect2(0, 0, TR_W, 80), {
-		"radius": Vector4.ONE * 9.0, "fill_kind": 1, "fill_angle": 90.0,
-		"fill0": Color("#0c1a31ec"), "fill1": Color("#1c3547da"),
-		"out_a": Vector2(0, 2), "out_a_c": Color.TRANSPARENT,
-		"ring_a": Vector2(0, 1), "ring_a_c": T.a(T.BRASS2, 0.6),
-		"sh_blur": 12.0, "sh_off": Vector2(0, 4), "sh_c": Color(0, 0, 0, 0.24)})
-	var accent := U.drawer(tracker, Rect2(), func(ci):
-		var mid: float = minf(23.0, ci.size.y * 0.5)
-		ci.draw_rect(Rect2(0, 10, 2, maxf(0, ci.size.y - 20)), T.BRASS)
-		U.star(ci, Vector2(1, mid), 14, T.BRASS2))
-	accent.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tr_open = U.keycap(tracker, "", true)
-	tr_book = U.icon(tracker, "journal", 20, T.BRASS2)
+	tr_box = MvBox.make(tracker, "tracker", Rect2(0, 0, TR_W, 80))
+	# news: a wash is pulled under the title and dries away
+	tr_wash = U.drawer(tracker, Rect2(8, 8, TR_W - 52, 28), func(ci): D_.swash(ci, Rect2(Vector2.ZERO, ci.size), Color("#efb451"), 2))
+	tr_wash.visible = false
+	U.drawer(tracker, Rect2(4, 16, 14, 14), func(ci): D_.star(ci, ci.size * 0.5, 13, T.WINE, 0.15))
+	tr_open = U.keycap(tracker, "", true, true)
+	tr_book = U.icon(tracker, "journal", 20, T.INK2)
 	tr_book.position = Vector2(TR_W - 32, 13)
-	tr_title = U.label(tracker, "", "display", 17, T.BRASS2, 700, 0.04, false, 1.35)
+	tr_title = U.label(tracker, "", "display", 17, T.INK, 700, 0.04, false, 1.35)
 	U.wrap(tr_title, TextServer.AUTOWRAP_WORD_SMART)
-	tr_obj = U.label(tracker, "", "body", 16, T.STAR, 400, 0.03, false, 1.5)
+	tr_obj = U.label(tracker, "", "body", 16, T.INK, 400, 0.03, false, 1.5)
 	U.wrap(tr_obj, TextServer.AUTOWRAP_WORD_SMART)
-	tr_prog = U.label(tracker, "", "display", 14, Color("#a6ecdc"), 700, 0.04, false, 1.3)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = T.a(T.MOON, 0.20)
-	sb.set_corner_radius_all(2)
+	tr_prog = U.label(tracker, "", "display", 14, T.INK2, 700, 0.04, false, 1.3)
 	tr_bar = U.drawer(tracker, Rect2(18, 0, TR_IN, 4), func(ci):
-		var r := Rect2(Vector2.ZERO, ci.size)
-		ci.draw_style_box(sb, r)
+		D_.pen(ci, Vector2(0, 2.6), Vector2(ci.size.x, 2.6), 1.1, T.a(T.INK3, 0.85), 8.0, 0.5)
 		if tr_frac > 0.0:
-			U.hgrad(ci, Rect2(0, 0, r.size.x * tr_frac, r.size.y), Color("#52c5b8"), Color("#b7f4df")))
+			HK.brush(ci, Rect2(-1, -2.0, ci.size.x + 2, 8.5), tr_frac, Color("#cf8a2a"), 1)
+			HK.brush(ci, Rect2(-1, -2.0, ci.size.x + 2, 8.5), tr_frac, Color("#b96f1c", 0.55), 0))
 
 
 static func _lines(l: Label, w: float) -> int:
@@ -345,7 +345,7 @@ func set_tracker(d: Dictionary = {}) -> void:
 	rest.tr = 0.0
 	var first := tr_key == ""
 	tr_key = k
-	tr_title.text = str(d.get("title", ""))
+	U.write(tr_title, str(d.get("title", "")))
 	tr_obj.text = str(d.get("objective", ""))
 	tr_obj.visible = tr_obj.text != ""
 	tr_prog.text = pg
@@ -377,13 +377,15 @@ func _update_tracker(rdt: float, fight: bool, lb: bool) -> void:
 		tracker.position.x = size.x - (123.0 if ui.touch != null else 22.0) - TR_W + 12.0 * (1.0 - e)
 		tracker.visible = ok > 0.0
 	if tr_flash < 1.0:
-		tr_flash = minf(1.0, tr_flash + rdt)
-		tr_box.set_param("out_a_c", T.rgba(236, 217, 164, 0.8 * (1.0 - HK.ease(tr_flash))))
+		tr_flash = minf(1.0, tr_flash + rdt * 0.7)
+		tr_wash.visible = tr_flash < 1.0
+		tr_wash.scale.x = HK.ease_out(tr_flash * 2.6)
+		tr_wash.modulate.a = 0.75 * (1.0 - HK.ease(tr_flash * 1.6 - 0.6))
 	tr_rect = Rect2(tracker.position, tracker.size) if (on and tracker.modulate.a > 0.05) else Rect2()
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# prompt (.hud-prompt): a parchment pill, the key in a night medallion
+# prompt (.hud-prompt): a strip of paper, the key on a dab of indigo
 
 func _build_prompt() -> void:
 	prompt_n = Control.new()
@@ -393,7 +395,7 @@ func _build_prompt() -> void:
 	add_child(prompt_n)
 	pr_box = MvBox.make(prompt_n, "parch_pill", Rect2(0, 0, 100, 42))
 	pr_key = MvBox.make(prompt_n, "medal_key", Rect2(5, 5, 32, 32))
-	pr_key_lb = U.label(pr_key, "", "display", 13, T.BRASS2, 600, 0.02, false, 1.0)
+	pr_key_lb = U.label(pr_key, "", "display", 13, T.STAR, 600, 0.02, false, 1.0)
 	pr_tx = U.label(prompt_n, "", "display", 15.5, T.INK, 700, 0.06, false, 1.4)
 
 
@@ -411,7 +413,7 @@ func prompt(text: String, force := false) -> void:
 	if m:
 		pr_key_lb.text = m.get_string(1)
 		tx = m.get_string(2)
-	pr_tx.text = tx
+	U.write(pr_tx, tx)
 	prompt_n.visible = true
 	_layout_prompt()
 
@@ -428,10 +430,17 @@ func _layout_prompt() -> void:
 	var w := x + tw + 22.0
 	pr_box.size = Vector2(w, 42)
 	prompt_n.size = Vector2(w, 42)
-	prompt_n.position = Vector2(roundf(size.x * 0.5 - w * 0.5), size.y - 150.0 - 42.0 + 8.0 * (1.0 - HK.ease(pr_k)))
+	var at := roundf(size.x * 0.5 - w * 0.5)
+	if ui.touch != null:                # out from under the thumb buttons
+		pr_band = ui.touch.prompt_band
+		if pr_band.y > 0.0:
+			at = maxf(pr_band.x, minf(at, pr_band.y - w))
+	prompt_n.position = Vector2(at, size.y - 150.0 - 42.0 + 8.0 * (1.0 - HK.ease(pr_k)))
 
 
 func _update_prompt(rdt: float) -> void:
+	if ui.touch != null and ui.touch.prompt_band != pr_band:
+		_layout_prompt()
 	var k := HK.tw(pr_k, 1.0 if pr_on else 0.0, 0.18, rdt)
 	if k != pr_k:
 		pr_k = k
@@ -451,14 +460,11 @@ func _build_hints() -> void:
 	ride.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ride.visible = false
 	hints.add_child(ride)
-	ride_box = MvBox.make(ride, "glass_chip2", Rect2(), {"radius": Vector4.ONE * 13.0})
-	ride_ic = U.icon(ride, "broom", 15, T.BRASS2)
+	ride_box = MvBox.make(ride, "glass_chip2", Rect2())
+	ride_ic = U.icon(ride, "broom", 15, T.INK2)
 	ride_ic.position = Vector2(9, 5.5)
-	ride_lb = U.label(ride, "", "display", 12.5, T.BRASS2, 600, 0.14, false, 1.0)
-	hint_back = MvBox.make(hints, "", Rect2(), {
-		"radius": Vector4.ONE * 9, "fill_kind": 1, "fill_angle": 90.0,
-		"fill0": Color("#0a142fd8"), "fill1": Color("#102336b2"),
-		"ring_a": Vector2(0, 1), "ring_a_c": T.a(T.BRASS2, 0.33)})
+	ride_lb = U.label(ride, "", "display", 13, T.INK, 600, 0.14, false, 1.0)
+	hint_back = MvBox.make(hints, "scrap", Rect2(), {"fill0": Color(252 / 255.0, 245 / 255.0, 230 / 255.0, 0.95), "fill1": Color(243 / 255.0, 231 / 255.0, 205 / 255.0, 0.93)})
 	hint_rows = Control.new()
 	hint_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hints.add_child(hint_rows)
@@ -475,7 +481,7 @@ func _layout_hints() -> void:
 			left = maxf(left, rows[i].size.x)
 		else:
 			right = maxf(right, rows[i].size.x)
-	var h := line_count * 31.0 + 13.0
+	var h := line_count * HINT_LH + 15.0
 	var top := 34.0 if ride.visible and line_count else 0.0
 	hints.position = Vector2(22, size.y - 22.0 - top - (h if line_count else 26.0))
 	ride.position = Vector2(0, 0)
@@ -484,15 +490,15 @@ func _layout_hints() -> void:
 	hint_back.visible = line_count > 0
 	hint_back.size = Vector2(left + right + (22 if columns > 1 else 0) + 32, h)
 	for i in rows.size():
-		rows[i].position = Vector2(0 if i % columns == 0 else left + 22, floorf(float(i) / columns) * 31.0)
+		rows[i].position = Vector2(0 if i % columns == 0 else left + 22, floorf(float(i) / columns) * HINT_LH)
 
 
 func _hint_row(action: String, text_key: String) -> void:
 	var row := Control.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_rows.add_child(row)
-	var kc := U.keycap(row, ui.input.key_label(action))
-	var l := U.tlabel(row, "ui.hint." + text_key, {}, "body", 15, T.STAR, 500, 0.04, false, 1.0)
+	var kc := U.keycap(row, ui.input.key_label(action), false, true)
+	var l := U.tlabel(row, "ui.hint." + text_key, {}, "body", 15, T.INK, 500, 0.04, false, 1.0)
 	HK.place(l, kc.size.x + 9.0, 0, 22)
 	row.size = Vector2(kc.size.x + 9.0 + HK.text_w(l), 22)
 
@@ -560,7 +566,7 @@ func _update_ride(v: Dictionary) -> void:
 	ride_key = rk
 	ride.visible = rk != ""
 	if rk != "":
-		ride_ic.set_icon("wind" if v.wind_landing else ("broom" if rk == "broom" else "wings"), T.BRASS2)
+		ride_ic.set_icon("wind" if v.wind_landing else ("broom" if rk == "broom" else "wings"), T.INK2)
 		ride_lb.text = U.t("ui.hud." + rk)
 		var tw := HK.place(ride_lb, 9 + 15 + 7, 0, 26)
 		ride.size = Vector2(31 + tw + 12, 26)
@@ -647,7 +653,15 @@ func update(rdt: float) -> void:
 	var player = model.sys("player")
 	var aim_o = model.prop(player, P_AIM)
 	var hot: bool = gallery_aim or (aim_o != null and model.prop(aim_o, P_TARGET) != null)
-	aim.update_cross(hot, ch, s.get("color", AIM_DEF), rdt)
+	var tint: Color = s.get("color", AIM_DEF)
+	if inp and ch <= 0.0:
+		# a shared key held down: the ring fills until its second art answers
+		for a in HELD_ARTS:
+			var k: float = inp.split.progress(a[0])
+			if k > 0.25:
+				ch = k
+				tint = G.sys("spells").Book.color(a[1])
+	aim.update_cross(hot, ch, tint, rdt)
 	bars.update(rdt, keys.get("attack", ""))
 	_late(rdt, player, fight or ch > 0.02)
 

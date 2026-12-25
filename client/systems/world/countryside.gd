@@ -61,33 +61,51 @@ func setup(world) -> void:
 		sites[key].append(row)
 
 
-func attach(parent: Node3D, key: String, height: Callable, material: Material) -> void:
+static func _place(row: Dictionary, height: Callable) -> Transform3D:
+	var yaw := float(row.angle)
+	match row.kind:
+		"pier": yaw = 5.0 * PI / 16.0
+		"bridgeRuin": yaw -= PI * 0.5
+		"cragFalls": yaw = 0.06981317
+		"boathouse": yaw = 0.0
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(row.x, height.call(row.x, row.z), row.z))
+
+
+func _kit(row: Dictionary, height: Callable, low: bool):
+	var builder := Relief.new()
+	builder.frame_world = _place(row, height)
+	builder.trunk = trunk
+	builder.variant = absi(hash(str(row.id))) % 127
+	builder.height = height
+	builder.low = low
+	builder.call(FORMS[row.kind])
+	return builder
+
+
+## The sites of a chunk whose meshes are not made yet (main thread) …
+func missing(key: String) -> Array:
+	return sites.get(key, []).filter(func(row): return not cache.has(str(row.id)))
+
+
+## … and their kits, filled on any thread. attach() makes the meshes.
+func fill(rows: Array, height: Callable, low: bool) -> Dictionary:
+	var out := {}
+	for row in rows:
+		out[str(row.id)] = _kit(row, height, low)
+	return out
+
+
+func attach(parent: Node3D, key: String, height: Callable, material: Material, kits := {}) -> void:
 	if not sites.has(key):
 		return
 	var holder := parent.get_node_or_null("chunk_" + key) as Node3D
 	if not holder:
 		return
 	for row in sites[key]:
-		var yaw := float(row.angle)
-		if row.kind == "pier":
-			yaw = 5.0 * PI / 16.0
-		if row.kind == "bridgeRuin":
-			yaw -= PI * 0.5
-		if row.kind == "cragFalls":
-			yaw = 0.06981317
-		if row.kind == "boathouse":
-			yaw = 0.0
-		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(row.x, height.call(row.x, row.z), row.z))
+		var xf := _place(row, height)
 		var id := str(row.id)
 		if not cache.has(id):
-			var builder := Relief.new()
-			builder.frame_world = xf
-			builder.trunk = trunk
-			builder.variant = absi(hash(id)) % 127
-			builder.height = height
-			builder.low = G.quality.get("name") == "low"
-			builder.call(FORMS[row.kind])
-			cache[id] = builder.build()
+			cache[id] = (kits[id] if kits.has(id) else _kit(row, height, G.quality.get("name") == "low")).build()
 		if not cache[id]:
 			continue
 		var node := MeshInstance3D.new()

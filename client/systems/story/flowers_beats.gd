@@ -18,6 +18,11 @@ const PLAYED := ["girl", "stopped", "contraband", "inn", "dawnGate", "field", "p
 const GREY_TINT := ["grey", "field", "rain"]
 const BOUQUET_STEPS := ["crown", "stopped", "contraband"]
 const FlowerSea = preload("res://systems/look/flower_sea.gd")
+const Posy := preload("res://systems/story/kit/posy.gd")
+const Bloom := preload("res://systems/story/kit/bloom.gd")
+const Bookstall := preload("res://systems/story/kit/bookstall.gd")
+const Bunch = preload("res://systems/story/kit/bunch.gd")
+const Lens = preload("res://systems/camera/conversation.gd")
 const SEA_HEADS := "flowerSea:heads"
 const SEA_STEMS := "flowerSea:stems"
 const BLACK := Color(0, 0, 0)
@@ -26,9 +31,6 @@ const BONE := {"head": "J_Bip_C_Head", "neck": "J_Bip_C_Neck", "chest": "J_Bip_C
 	"hips": "J_Bip_C_Hips", "armL": "J_Bip_L_UpperArm", "armR": "J_Bip_R_UpperArm", "foreL": "J_Bip_L_LowerArm",
 	"foreR": "J_Bip_R_LowerArm", "thighL": "J_Bip_L_UpperLeg", "thighR": "J_Bip_R_UpperLeg", "kneeL": "J_Bip_L_LowerLeg",
 	"kneeR": "J_Bip_R_LowerLeg"}
-## in her arms, against the chest (the upper chest's frame is the body's: +y up, +z forward); the walker's bunch
-static var BOUQUET_XF := Transform3D(Basis.from_euler(Vector3(0.35, 0.0, -0.2), EULER_ORDER_XYZ), Vector3(0.04, -0.12, 0.2))
-static var BUNCH_XF := Transform3D(Basis.from_euler(Vector3(0.5, 0.0, 0.0), EULER_ORDER_XYZ), Vector3(0.0, -0.1, 0.24))
 
 var S   # the story system
 var guard_left := false
@@ -66,7 +68,7 @@ var _told := {}
 var _fixed := {}
 var _faces := {}
 var _held_who = null          # who holds the bouquet
-var _bones := {}              # skeleton instance id → upper chest / chest bone index
+var _arms := {}               # the bouquet, the walker's bunch → the arms that carry it (kit/bunch.gd)
 var _leaving := {"t": -1.0, "from": Vector3.ZERO, "to": Vector3.ZERO}
 var _walker := {"t": -1.0, "from": Vector3.ZERO, "dir": Vector3.ZERO, "yaw": 0.0}
 var _grey_k := 0.0
@@ -81,18 +83,8 @@ var _branch: Node3D
 var _sway: Node3D
 var _petals: CPUParticles3D
 var _stall: Node3D
-var _vines := {}
-var _bloom: Node3D
 var _mats := {}
 var _sphere: SphereMesh
-var _cyl: CylinderMesh
-var _box: BoxMesh
-
-
-func _notification(what: int) -> void:
-	# Only duplicates of the flower cup ever enter the scene tree.
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(_bloom):
-		_bloom.free()
 
 
 func _init(story) -> void:
@@ -113,7 +105,7 @@ func _init(story) -> void:
 			C.gesture("youngGuard", "point"))
 	# the hook fires as the scene closes, and the close resets her pose: draw the wand a moment after
 	d.hook("wand", func(_a, _c):
-		(Engine.get_main_loop() as SceneTree).create_timer(0.1).timeout.connect(_act.bind("cast_raise", _npc_pos("youngGuard"))))
+		(Engine.get_main_loop() as SceneTree).create_timer(0.1, false).timeout.connect(_act.bind("cast_raise", _npc_pos("youngGuard"))))
 	d.hook("senior", func(_a, _c):
 		_hold("seniorGuard")
 		_act("stop", null))
@@ -478,7 +470,7 @@ func enter_wood() -> void:
 		await _wait(0.52)
 		if ses != S.session:
 			return
-		P.teleport(Vector3(x, gy + (3.2 if P.on_broom else 0.05), z), not P.on_broom)
+		P.put(Vector3(x, gy + (3.2 if P.on_broom else 0.05), z), not P.on_broom)
 		P.yaw = yaw
 		if P.on_broom and P.broom:
 			P.broom.heading = yaw
@@ -727,15 +719,20 @@ func _tour_stop(s: Dictionary) -> void:
 
 
 ## The inn: lying on the bed, counting the boards of the ceiling until the morning.
-func _rest() -> void:
+func _rest(ok: Callable) -> void:
 	var b: Vector3 = S.anchor("crownBed")
 	_fade_ui(1.0, 0.4)
 	await _wait(0.45)
+	if not ok.call():
+		_fade_ui(0.0, 0.4)
+		return
 	var cam = _cam()
 	if cam:
-		cam.cinematic(Vector3(b.x, b.y + 0.8, b.z), Vector3(b.x + 0.5, b.y + 6.0, b.z + 1.4), 0.0)
+		cam.cinematic(Vector3(b.x, b.y + 0.8, b.z), Vector3(b.x + 0.5, b.y + 6.0, b.z + 1.4), 0.0, "inOut", true)
 	_fade_ui(0.0, 0.9)
 	await S.dialogue.play("inn", {"cam": false, "keep_cam": true})
+	if not ok.call():
+		return
 	if S.beats:
 		S.beats.hour("dawn", true)
 	await _wait(0.5)
@@ -840,8 +837,10 @@ func _pass_walker(n) -> void:
 	var d: Vector3 = _walker.dir
 	var cam = _cam()
 	if cam:
-		await cam.cinematic(Vector3(w.x + d.x * 6.0 - d.z * 3.0, w.y + 1.3, w.z + d.z * 6.0 + d.x * 3.0),
-			Vector3(w.x + d.x * 2.5, w.y + 1.0, w.z + d.z * 2.5), 1.3)
+		# over the tall grass of the slope before him
+		var lens := Vector3(w.x + d.x * 6.0 - d.z * 3.0, w.y + 1.3, w.z + d.z * 6.0 + d.x * 3.0)
+		lens.y = maxf(lens.y, _height(lens.x, lens.z) + 2.0)
+		await cam.cinematic(lens, Vector3(w.x + d.x * 2.5, w.y + 1.0, w.z + d.z * 2.5), 1.3)
 	if ses != S.session:
 		return
 	await S.dialogue.play("walker", {"cam": false, "keep_cam": true})
@@ -877,7 +876,7 @@ func _half_year(restore: bool) -> void:
 	if P:
 		if P.on_broom:
 			P.dismount_broom("ground")
-		P.teleport(Vector3(a.x + sin(f) * 7.5, a.y, a.z + cos(f) * 7.5), true)
+		P.put(Vector3(a.x + sin(f) * 7.5, a.y, a.z + cos(f) * 7.5), true)
 		P.yaw = f + PI
 	if S.beats:
 		S.beats.hour("afternoon", false)
@@ -886,7 +885,7 @@ func _half_year(restore: bool) -> void:
 		cam.snap()
 	var ui = G.sys("ui")
 	if ui:
-		ui.banner(G.t("story.ui.halfYear"), "")
+		ui.banner(G.t("story.ui.halfYear"), "", {"now": true})
 	await _wait(1.4)
 	if ses != S.session:
 		return
@@ -903,7 +902,7 @@ func play(step: Dictionary, ok: Callable) -> void:
 	var id := str(step.id)
 	var P = G.sys("player")
 	if id == "inn":
-		await _rest()
+		await _rest(ok)
 		return
 	if id == "field":
 		if P:
@@ -952,13 +951,12 @@ func dress(n, recolor: Callable) -> void:
 		rig.fidgets = false
 		rig.set_expression("surprised", 0.18)
 		recolor.call("^(Face|Body)$", 0xd3dcbf)
-		_build_vines()
-		_vine(rig, "upperChest", "chest", "y", 0.15, 6)
-		_vine(rig, "neck", "neck", "y", 0.065, 2)
+		_vine(rig, "upperChest", "chest")
+		_vine(rig, "neck", "neck")
 		for side in ["L", "R"]:
-			_vine(rig, "arm" + side, "upper", "x", 0.06, 4)
-			_vine(rig, "fore" + side, "arm", "x", 0.048, 4)
-			_vine(rig, "thigh" + side, "thigh", "-y", 0.085, 4)
+			_vine(rig, "arm" + side, "upper")
+			_vine(rig, "fore" + side, "arm")
+			_vine(rig, "thigh" + side, "thigh")
 		# faint spots: cheeks, throat, the backs of the hands
 		for s in [["head", Vector3(0.045, 0.045, 0.075), 0.022], ["head", Vector3(-0.05, 0.03, 0.07), 0.017],
 				["head", Vector3(0.0, 0.11, 0.08), 0.015], ["neck", Vector3(0.02, 0.04, 0.045), 0.018],
@@ -969,12 +967,11 @@ func dress(n, recolor: Callable) -> void:
 			d.scale = Vector3(s[2], s[2] * 0.8, s[2] * 0.35)
 			d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_on_bone(rig, d, s[0], s[1])
-		_on_bone(rig, _bloom.duplicate(), "hips", Vector3(0, -0.05, 0.08))
+		_on_bone(rig, Bloom.stand(null, Bloom.cup(), "bloom"), "hips", Vector3(0, -0.05, 0.08))
 	elif n.id == "brother":
 		n.still = true
-		_build_vines()
-		for b in [["thighL", "thigh", 0.085], ["thighR", "thigh", 0.085], ["kneeL", "shin", 0.06], ["kneeR", "shin", 0.06]]:
-			_vine(rig, b[0], b[1], "-y", b[2], 4)
+		for b in [["thighL", "thigh"], ["thighR", "thigh"], ["kneeL", "shin"], ["kneeR", "shin"]]:
+			_vine(rig, b[0], b[1])
 
 
 func _on_bone(rig, node: Node3D, key: String, pos := Vector3.ZERO) -> bool:
@@ -986,25 +983,8 @@ func _on_bone(rig, node: Node3D, key: String, pos := Vector3.ZERO) -> bool:
 	return true
 
 
-func _vine(rig, bone: String, kind: String, axis: String, r: float, leaves: int) -> void:
-	var o := MeshInstance3D.new()
-	o.mesh = _vines[kind]
-	o.material_override = _mat(0x46683a, "paint")
-	for k in leaves:
-		var u := (float(k) / float(leaves - 1) - 0.5) * 0.3
-		var a := k * 2.1
-		var l := MeshInstance3D.new()
-		l.mesh = _sphere
-		l.material_override = o.material_override
-		l.scale = Vector3(0.032, 0.007, 0.02)
-		var rr := r + 0.01
-		if axis == "x":
-			l.position = Vector3(u, cos(a) * rr, sin(a) * rr)
-		else:
-			l.position = Vector3(cos(a) * rr, -u if axis == "-y" else u, sin(a) * rr)
-		l.rotation = Vector3(a, a * 0.7, 0.4)
-		o.add_child(l)
-	_on_bone(rig, o, bone)
+func _vine(rig, bone: String, limb: String) -> void:
+	_on_bone(rig, Bloom.stand(null, Bloom.shoot(limb), "shoot"), bone)
 
 
 # ---- props ------------------------------------------------------------------------------------------------------------
@@ -1040,7 +1020,7 @@ func _mesh(parent: Node3D, mesh: Mesh, m: Material, pos := Vector3.ZERO, sc := V
 func _burst(p: Vector3, color: Color, k: float) -> void:
 	var fx = G.sys("fx")
 	if fx and fx.has_method("burst"):
-		fx.burst("summon", p, {"color": color, "scale": k})
+		fx.burst("find", p, {"color": color, "scale": k})
 
 
 func _build() -> void:
@@ -1055,13 +1035,6 @@ func _build() -> void:
 	_sphere.height = 2.0
 	_sphere.radial_segments = 10
 	_sphere.rings = 7
-	_cyl = CylinderMesh.new()
-	_cyl.top_radius = 1.0
-	_cyl.bottom_radius = 1.0
-	_cyl.height = 1.0
-	_cyl.radial_segments = 7
-	_cyl.rings = 1
-	_box = BoxMesh.new()
 	_bouquet = _make_bouquet()
 	_bunch = _make_bouquet()
 	_build_branch()
@@ -1071,61 +1044,16 @@ func _build() -> void:
 
 ## Her flowers wrapped in the girl's shawl, knotted at the stems (held against the chest).
 func _make_bouquet() -> Node3D:
-	var g := Node3D.new()
-	g.name = "bouquet"
-	var shawl := CylinderMesh.new()
-	shawl.top_radius = 0.15
-	shawl.bottom_radius = 0.06
-	shawl.height = 0.34
-	shawl.radial_segments = 10
-	shawl.rings = 1
-	_mesh(g, shawl, _mat(0xeae4d0, "cloth"))
-	_mesh(g, _sphere, _mat(0xc85a5e, "cloth"), Vector3(0, -0.16, 0), Vector3(0.07, 0.05, 0.07))
-	var petal := [0xd8303a, 0x4f6fd0, 0xf0c43a]
-	for i in 17:
-		var a := i * 2.39996
-		var r := 0.04 + 0.1 * sqrt(i / 17.0)
-		var x := cos(a) * r
-		var z := sin(a) * r
-		var y := 0.2 + 0.07 * (1.0 - r / 0.14)
-		_mesh(g, _cyl, _mat(0x5d8a3e, "paint"), Vector3(x * 0.8, y - 0.06, z * 0.8), Vector3(0.007, 0.12, 0.007))
-		_mesh(g, _sphere, _mat(petal[i % 3], "paint"), Vector3(x, y, z), Vector3(0.045, 0.028, 0.045))
+	var g := Posy.stand(_root, Posy.bouquet(), "bouquet")
 	g.visible = false
-	_root.add_child(g)
 	return g
 
 
-## The branch that hooks her hat: a bough with four twigs, leaves along both (its base at the node, its tip up +y).
+## The branch that hooks her hat: its base at the node, its tip up +y, 2.8 m long.
 func _build_branch() -> void:
 	_branch = Node3D.new()
 	_branch.name = "snag_branch"
-	_sway = Node3D.new()
-	_branch.add_child(_sway)
-	var wood := _mat(0x5b4532, "wood")
-	var leaf := _mat(0x4f7a3a, "paint")
-	var L := 2.8
-	var bough := CylinderMesh.new()
-	bough.top_radius = 0.018
-	bough.bottom_radius = 0.055
-	bough.height = L
-	bough.radial_segments = 7
-	_mesh(_sway, bough, wood, Vector3(0, L / 2.0, 0))
-	for t in [[0.9, 0.9, 0.7], [1.6, -1.1, 0.55], [2.2, 0.7, 0.45], [2.6, -0.5, 0.3]]:
-		var tw := Node3D.new()
-		tw.position.y = t[0]
-		tw.rotation.z = t[1]
-		_sway.add_child(tw)
-		var twig := CylinderMesh.new()
-		twig.top_radius = 0.008
-		twig.bottom_radius = 0.018
-		twig.height = t[2]
-		twig.radial_segments = 5
-		_mesh(tw, twig, wood, Vector3(0, t[2] / 2.0, 0))
-		for k in 4:
-			var o := _mesh(tw, _sphere, leaf, Vector3(0.05 if k % 2 else -0.05, t[2] * (0.35 + k * 0.18), 0.02), Vector3(0.07, 0.012, 0.045))
-			o.rotation.z = 0.6 if k % 2 else -0.6
-	for k in 6:
-		_mesh(_sway, _sphere, leaf, Vector3(0.06 if k % 2 else -0.06, 1.2 + k * 0.26, 0), Vector3(0.08, 0.012, 0.05))
+	_sway = Bloom.stand(_branch, Bloom.bough(), "bough")
 	_branch.visible = false
 	_root.add_child(_branch)
 
@@ -1214,8 +1142,8 @@ func _build_petals() -> void:
 	_root.add_child(_petals)
 
 
-## The bouquet against the chest of whoever holds it, the walker's bunch on his: placed on the bone each frame (the cast
-## frees its rigs when they leave the range, the props stay).
+## The bouquet in the arm of whoever holds it, the walker's bunch in his (the cast frees its rigs when they leave the range, the
+## props stay).
 func _follow() -> void:
 	var who = _held_who
 	var rig = null
@@ -1226,33 +1154,19 @@ func _follow() -> void:
 		else:
 			var C = G.sys("cast")
 			rig = C.actor(who) if C else null
-	_place_on(_bouquet, rig, BOUQUET_XF)
-	if _like == "rain":   # the rain step and the client steps that share its state (c_e3_flyon): the walker keeps his bunch
-		var C = G.sys("cast")
-		_place_on(_bunch, C.actor("walker") if C else null, BUNCH_XF)
-	elif _bunch.visible:
-		_bunch.visible = false
+	_place_on(_bouquet, rig)
+	# the rain step and the client steps that share its state (c_e3_flyon): the walker keeps his bunch
+	var C = G.sys("cast") if _like == "rain" else null
+	_place_on(_bunch, C.actor("walker") if C else null)
 
 
-func _place_on(node: Node3D, rig, xf: Transform3D) -> void:
-	if rig == null or not is_instance_valid(rig) or rig.skeleton == null or not rig.is_inside_tree():
-		if node.visible:
-			node.visible = false
-		return
-	var sk: Skeleton3D = rig.skeleton
-	var id := sk.get_instance_id()
-	if not _bones.has(id):
-		var b := sk.find_bone(BONE.upperChest)
-		_bones[id] = b if b >= 0 else sk.find_bone(BONE.chest)
-	var bi: int = _bones[id]
-	if bi < 0:
-		node.visible = false
-		return
-	node.global_transform = sk.global_transform * sk.get_bone_global_pose(bi) * xf
-	node.visible = true
+func _place_on(node: Node3D, rig) -> void:
+	if not _arms.has(node):
+		_arms[node] = Bunch.new(node)
+	_arms[node].tick(rig, get_process_delta_time())
 
 
-## The bookstall (half a year on): a trestle under a striped awning, books in stacks and rows, the paper under a stone.
+## The bookstall (half a year on): systems/story/kit/bookstall.gd, 1.1 m before the place she stops at.
 func _build_stall() -> void:
 	if _stall or G.sys("world") == null:
 		return
@@ -1267,93 +1181,8 @@ func _build_stall() -> void:
 	var z := a.z + cos(f) * 1.1
 	_stall.global_position = Vector3(x, _height(x, z), z)
 	_stall.rotation.y = f
-	var plank := _mat(0x7a5a3c, "wood")
-	var cloth := _mat(0x8a5a7a, "cloth")
-	var cloth2 := _mat(0xefe6d6, "cloth")
-	var paper := _mat(0xf1ead8, "paper")
-	_mesh(_stall, _box, plank, Vector3(0, 0.86, 0), Vector3(2.2, 0.08, 0.85))
-	for lx in [-1.0, 1.0]:
-		for lz in [-0.35, 0.35]:
-			_mesh(_stall, _box, plank, Vector3(lx, 0.43, lz), Vector3(0.07, 0.86, 0.07))
+	Bookstall.stand(_stall, Bookstall.model(), "stall")
 	for px in [-1.12, 1.12]:
 		for pz in [-0.42, 0.42]:
-			_mesh(_stall, _box, plank, Vector3(px, 1.12, pz), Vector3(0.05, 2.25, 0.05))
-	_mesh(_stall, _box, cloth, Vector3(0, 2.3, 0.08), Vector3(2.5, 0.04, 1.2)).rotation.x = -0.18
-	for i in 5:
-		_mesh(_stall, _box, cloth2 if i % 2 else cloth, Vector3(-1.0 + i * 0.5, 2.31, 0.08), Vector3(0.5, 0.045, 1.21)).rotation.x = -0.18
-	var spines := [0x6a3a2e, 0x2e4a6a, 0x5a6a3a, 0x8a6a3a, 0x4a3a5a, 0x7a2e3a]
-	for i in 9:
-		_mesh(_stall, _box, _mat(spines[i % 6], "cloth"), Vector3(-0.95 + i * 0.075, 1.02 + (i % 2) * 0.025, -0.18),
-			Vector3(0.05 + (i % 3) * 0.012, 0.24 + (i % 2) * 0.05, 0.17))
-	for i in 4:
-		_mesh(_stall, _box, _mat(spines[(i + 2) % 6], "cloth"), Vector3(0.0, 0.925 + i * 0.05, -0.12), Vector3(0.24, 0.05, 0.18)).rotation.y = i * 0.2
-	for i in 6:
-		_mesh(_stall, _box, paper, Vector3(0.62, 0.91 + i * 0.012, 0.12), Vector3(0.42, 0.012, 0.3)).rotation.y = 0.04 if i % 2 else -0.05
-	_mesh(_stall, _sphere, _mat(0x9a9488, "stone"), Vector3(0.62, 0.99, 0.12), Vector3(0.07, 0.045, 0.06))
+			Lens.keep_off(_stall, Vector3(px, 1.28, pz))
 	_stall.visible = false
-
-
-## The vines (helix tubes round a limb) and the great red bloom, built once and shared by every dressing.
-func _build_vines() -> void:
-	if not _vines.is_empty():
-		return
-	if not _built:
-		_build()
-	_vines = {"chest": _helix(0.42, 0.15, 2.3, "y", 0.0), "neck": _helix(0.12, 0.065, 1.5, "y", 1.0),
-		"arm": _helix(0.26, 0.048, 2.6, "x", 0.0), "upper": _helix(0.26, 0.06, 2.0, "x", 2.0),
-		"thigh": _helix(0.38, 0.085, 2.4, "-y", 0.0), "shin": _helix(0.36, 0.06, 2.6, "-y", 1.4)}
-	# a cup of petals too big for any flower: outer ring spread wide, inner ring standing up round her waist
-	_bloom = Node3D.new()
-	_bloom.name = "bloom"
-	var red := _mat(0xb3172b, "paint")
-	var deep := _mat(0x7e0f22, "paint")
-	for i in 13:
-		var p := Node3D.new()
-		p.rotation.y = TAU * i / 13.0
-		_bloom.add_child(p)
-		_mesh(p, _sphere, red, Vector3(0, 0.12, 0.6), Vector3(0.3, 0.05, 0.5)).rotation.x = -0.55
-	for i in 9:
-		var p := Node3D.new()
-		p.rotation.y = TAU * (i + 0.5) / 9.0
-		_bloom.add_child(p)
-		_mesh(p, _sphere, deep if i % 2 else red, Vector3(0, 0.26, 0.3), Vector3(0.2, 0.04, 0.34)).rotation.x = -1.1
-	_mesh(_bloom, _sphere, _mat(0x6a7a3a, "paint"), Vector3(0, -0.02, 0), Vector3(0.36, 0.08, 0.36))
-
-
-func _helix(length: float, r: float, turns: float, axis: String, phase: float) -> ArrayMesh:
-	var pts := PackedVector3Array()
-	for i in 29:
-		var k := i / 28.0
-		var a := phase + k * turns * TAU
-		var u := (k - 0.5) * length
-		var c := cos(a) * r
-		var s := sin(a) * r
-		pts.append(Vector3(u, c, s) if axis == "x" else (Vector3(c, -u, s) if axis == "-y" else Vector3(c, u, s)))
-	return _tube(pts, 0.011, 5)
-
-
-## A thin tube along the points (outward faces wound clockwise, Godot's front).
-static func _tube(pts: PackedVector3Array, r: float, sides: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := pts.size()
-	for i in n:
-		var t := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
-		var nx := t.cross(Vector3.UP if absf(t.y) < 0.9 else Vector3.RIGHT).normalized()
-		var ny := t.cross(nx)
-		for j in sides:
-			var a := TAU * j / sides
-			var d := nx * cos(a) + ny * sin(a)
-			st.set_normal(d)
-			st.add_vertex(pts[i] + d * r)
-	for i in n - 1:
-		for j in sides:
-			var a := i * sides + j
-			var b := i * sides + (j + 1) % sides
-			st.add_index(a)
-			st.add_index(a + sides)
-			st.add_index(b)
-			st.add_index(b)
-			st.add_index(a + sides)
-			st.add_index(b + sides)
-	return st.commit()

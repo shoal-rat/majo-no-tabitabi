@@ -13,9 +13,11 @@ extends RefCounted
 
 const X = preload("res://systems/story/client/ep2_lib.gd")
 
-const TRAYS := {"c_e2_tray1": ["c_e2_scribe", "e2Scribe", "c_e2_tray1_a"],
-	"c_e2_tray2": ["c_e2_laundry", "e2Laundry", "c_e2_tray2_a"],
-	"c_e2_tray3": ["c_e2_terrace", "e2Guest", "c_e2_tray3_a"]}
+## step → where the tray goes, who takes it, their words, their seat, how far beside their front she draws up (rad: the
+## laundry's lines run straight out from its balcony)
+const TRAYS := {"c_e2_tray1": ["c_e2_scribe", "e2Scribe", "c_e2_tray1_a", "c_e2_scribeSeat", 0.0],
+	"c_e2_tray2": ["c_e2_laundry", "e2Laundry", "c_e2_tray2_a", "c_e2_laundrySeat", 0.6],
+	"c_e2_tray3": ["c_e2_terrace", "e2Guest", "c_e2_tray3_a", "c_e2_guestSeat", 0.0]}
 const RIM := 0.3            # m from the tray's centre
 const HANG := 2.1           # m below her
 const GRIP := 4.6           # m/s² of tray acceleration the cups hold against (static)
@@ -50,11 +52,7 @@ static func _deliver(S, id: String, ok: Callable) -> void:
 	var row: Array = TRAYS[id]
 	var to: Vector3 = S.anchor(row[0])
 	var T := _tray()
-	var st := {"cups": [], "fell": int(X.lget("cups", 0)), "prev": Vector3.INF, "acc": Vector3.ZERO, "tp": Vector3.INF,
-		"tv": Vector3.ZERO, "slid": 0.0, "given": false}
-	for k in CUPS:
-		var a := TAU * k / CUPS + 0.5
-		st.cups.append({"o": Vector2(cos(a), sin(a)) * 0.15, "v": Vector2.ZERO, "on": true, "node": T.cups[k]})
+	var st := _laid(T, int(X.lget("cups", 0)))
 	if stg:
 		stg.tray_target(to)
 	X.coach("tray.cups", {"n": CUPS, "of": CUPS}, 3.0)
@@ -63,8 +61,8 @@ static func _deliver(S, id: String, ok: Callable) -> void:
 		var dt := maxf(G.get_process_delta_time(), 1.0 / 240.0)
 		var P = X.player()
 		if P:
-			_tick(st, T, P, dt)
-		await G.get_tree().process_frame
+			_swing(st, T, P.pos + Vector3(0, 0.9, 0), dt)
+		await G.frame
 	X.unhot(hot)
 	if stg:
 		stg.tray_target(null)
@@ -74,6 +72,9 @@ static func _deliver(S, id: String, ok: Callable) -> void:
 			left += 1
 	X.lset("cups", int(st.fell))
 	T.root.queue_free()
+	if not ok.call():
+		return
+	await X.draw_up(ok, row[1], row[3], row[4])
 	if not ok.call():
 		return
 	await X.say(row[2], {"npc": row[1]})
@@ -93,10 +94,35 @@ static func _deliver(S, id: String, ok: Callable) -> void:
 	await X.say("c_e2_tray_end", {"npc": "innkeeper"})
 
 
-## One frame of the tray: it swings under her (a damped spring), its acceleration slides the cups; a cup past the rim
-## falls (or, after five, stops there).
-static func _tick(st: Dictionary, T: Dictionary, P, dt: float) -> void:
-	var hand: Vector3 = P.pos + Vector3(0, 0.9, 0)
+## The tray laid: three cups on it, `fell` of them lost on the trips before.
+static func _laid(T: Dictionary, fell: int) -> Dictionary:
+	var st := {"cups": [], "fell": fell, "prev": Vector3.INF, "acc": Vector3.ZERO, "tp": Vector3.INF, "tv": Vector3.ZERO,
+		"slid": 0.0, "given": false}
+	for k in CUPS:
+		var a := TAU * k / CUPS + 0.5
+		st.cups.append({"o": Vector2(cos(a), sin(a)) * 0.15, "v": Vector2.ZERO, "on": true, "node": T.cups[k]})
+	return st
+
+
+## One frame of the tray, in steps of 1/60 s along the way her hand has come: a frame that takes long (a street that comes in)
+## throws no cup off, and when she is put somewhere else the tray goes with her. `gust`: what the wind pulls at it (m/s²).
+static func _swing(st: Dictionary, T: Dictionary, hand: Vector3, dt: float, gust := Vector3.ZERO) -> void:
+	var from: Vector3 = st.get("hand", hand)
+	st["hand"] = hand
+	if from.distance_to(hand) > 4.0 + 60.0 * dt:
+		for k in ["tp", "prev"]:
+			if st[k] != Vector3.INF:
+				st[k] += hand - from
+		from = hand
+	var n := clampi(ceili(dt * 60.0 - 0.01), 1, 30)
+	for i in n:
+		st.tv = (st.tv as Vector3) + gust * (dt / n)
+		_tick(st, T, from.lerp(hand, float(i + 1) / n), dt / n)
+
+
+## It swings under her (a damped spring), its acceleration slides the cups; a cup past the rim falls (or, after five, stops
+## there).
+static func _tick(st: Dictionary, T: Dictionary, hand: Vector3, dt: float) -> void:
 	var want := hand - Vector3(0, HANG, 0)
 	if st.tp == Vector3.INF:
 		st.tp = want

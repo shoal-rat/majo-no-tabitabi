@@ -58,6 +58,7 @@ func run(t) -> void:
 		var y := _top(x + 1.0, -663.18)
 		t.ok(y > 116.0 and y < 131.0, "octagonal spire on both bell towers %.2f" % y)
 	t.ok(_top(-2159, DOME.z) > 112.0, "lantern rises above the dome")
+	_in_pieces(t, w)
 	t.ok(_top(-2137.4, -572) > 84.0, "spire above the clock")
 	t.ok(_top(-2164, -700.7) > 75.0, "conical roof of the apse")
 	t.ok(_top(-2145, -681) < 71.0, "no invisible platform over the side aisle")
@@ -65,12 +66,12 @@ func run(t) -> void:
 	t.ok(_hit(Vector3(-2160, 32, -439), Vector3(-2160, 32, -480)).is_empty(), "gate remains open")
 	t.ok(_hit(Vector3(-2119, 31.3, -502.5), Vector3(-2119, 31.3, -506.5)).is_empty(), "inn doorway remains open")
 	var desk := Vector3(-2114, 36, -521.2)
-	var floor_hit := _hit(desk, desk - U * 7.0)
-	t.ok(not floor_hit.is_empty() and absf(floor_hit.position.y - 30.0) < 0.2,
-		"night board interaction resolves to the inn floor")
+	for row: Array in [[desk, 30.9, "the desk of the night board is solid"], [desk + Vector3(0.6, 0, 0), 30.0, "night board interaction resolves to the inn floor"]]:
+		var hit := _hit(row[0], row[0] - U * 7.0)
+		t.ok(not hit.is_empty() and absf(hit.position.y - row[1]) < 0.2, row[2])
 	_tight_space(t, cam, p)
 	_extensions(t, w.districts)
-	await _baked(t, w)
+	await _baked(t, w, p)
 	p.teleport(start, false)
 	w.settle(start)
 	await t.frames(12)
@@ -142,7 +143,50 @@ func _extensions(t, districts) -> void:
 	t.eq(missing.size(), 0, "exposed district features %s" % str(missing.slice(0, 5)))
 
 
-func _baked(t, w) -> void:
+## Go there: what settle() loads is only held for a moment, and the ground stays loaded where she is.
+func _visit(t, w, p, at: Vector3, frames: int) -> void:
+	p.teleport(at, false)
+	w.settle(at)
+	await t.frames(frames)
+
+
+## A town's shell goes up in pieces: nothing of it is lost, no surface is cut in two, and a frame that has no time left
+## does one short step. Until all of it stands, the ground there does not count as ready.
+func _in_pieces(t, w) -> void:
+	var key := "1_7"
+	var data: Dictionary = w._parse_cols(key, w._col_path(key))
+	var corners := 0
+	var most := 0
+	var torn := 0
+	var home := {}
+	for i in data.shell.size():
+		corners += data.shell[i].size()
+		most = maxi(most, data.shell[i].size() / 3)
+		for at: Vector3 in data.shell[i]:
+			torn += int(home.get_or_add(at, i) != i)
+	t.eq(corners, data.contacts.size(), "the pieces hold every triangle of the shell")
+	t.eq(torn, 0, "no surface is cut between two pieces")
+	t.ok(most < w.SHELL + 300, "no piece is much larger than it should be (%d triangles)" % most)
+	var shapes: int = data.slabs.size() + data.cyls.size()
+	var pieces: int = data.shell.size()
+	w._drop_body(key)
+	w._build_colliders(key, data)
+	var steps := 0
+	var worst := 0
+	var early := 0
+	while not w._raising.is_empty():
+		early += int(w.is_loaded("colliders", key))
+		var t0 := Time.get_ticks_usec()
+		w._raise(t0 + 1)
+		worst = maxi(worst, Time.get_ticks_usec() - t0)
+		steps += 1
+	print("[contacts] %d shapes and %d pieces went up in %d steps, the longest %.1f ms" % [shapes, pieces, steps, worst / 1000.0])
+	t.ok(steps >= pieces + shapes / 32, "a town goes up step by step (%d)" % steps)
+	t.eq(early, 0, "not ready before it stands")
+	t.ok(w.is_loaded("colliders", key) and w._city_shells[key].size() == pieces, "then all of it is there")
+
+
+func _baked(t, w, p) -> void:
 	# Test through the actual streamed broadphase on both sides of tile seams.
 	# Each old roof strip contributes an independent vertical landing probe.
 	var checked := 0
@@ -151,19 +195,17 @@ func _baked(t, w) -> void:
 	var tested := {}
 	for point: Vector3 in [Vector3(-2230, 85, -610), Vector3(-1970, 76, -583),
 			Vector3(-1250, 72, 434), Vector3(2210, 40, 45)]:
-		w.settle(point)
-		await t.frames(2)
+		await _visit(t, w, p, point, 2)
 		if point.x < -2200:
 			_stack(t, -2119, -515, 8, 10.5, 50.175)
 		elif point.x == -1250:
 			_stack(t, -1266, 459, 8, 10.5, 70.175)
 		elif point.x == 2210:
 			_stack(t, 2220, 48, 7.75, 8, 29.375)
-			w.settle(Vector3(2055, 36, -35))
-			await t.frames(2)
+			await _visit(t, w, p, Vector3(2055, 36, -35), 2)
 			_stack(t, 2055, -35, 7.7, 8, 37.525)
 		for key in w._city_shells:
-			if not tested.has(key):
+			if not tested.has(key) and FileAccess.file_exists(_contacts(w._col_path(key))):     # (the country's shells have no strips)
 				tested[key] = true
 				checked += _check_strips(w._col_path(key), missed)
 	print("[contacts] old strip probes: ", checked, " misses: ", missed.size(), " ", missed.slice(0, 6))
@@ -172,9 +214,8 @@ func _baked(t, w) -> void:
 	t.eq(missed.size(), 0, "landings above former strips")
 	# Inspect the actual restored save point. A ray at the centre of
 	# a deleted cylinder can fall between two halves of a split rock.
-	w.settle(Vector3(2103,26,-85))
-	await t.frames(3)
-	var rider = t.root.get_node("G").sys("player")
+	await _visit(t, w, p, Vector3(2103, 26, -85), 3)
+	var rider = p
 	for cap in _rocks:
 		var safe: Vector3 = w.clear_room_spawn(rider,cap)
 		var surface := _hit(safe+U*0.12,safe-U*0.19)
@@ -185,10 +226,9 @@ func _baked(t, w) -> void:
 		t.ok(safe.distance_to(cap)<2.3 and w.clear_room_spawn(rider,safe).distance_to(safe)<0.026,"nearby save remains stable")
 	var east := "18_10"
 	for flooded in [true, false]:
-		var previous: RID = w._city_shells.get(east, RID())
+		var previous: Array = w._city_shells.get(east, [])
 		w.set_flooded(flooded)
-		w.settle(Vector3(2210, 40, 45))
-		await t.frames(2)
+		await _visit(t, w, p, Vector3(2210, 40, 45), 2)
 		t.ok(w._city_shells.has(east) and previous != w._city_shells[east], "replace shell with water variant")
 		var path: String = w._col_path(east)
 		t.eq(path.contains("/flooded/"), flooded, "use the matching contact file")
@@ -206,10 +246,14 @@ func _stack(t, x: float, z: float, width: float, depth: float, height: float) ->
 var _rocks: Array[Vector3] = []
 
 
+static func _contacts(path: String) -> String:
+	return path.replace("/colliders/", "/contacts/").get_basename() + ".bin"
+
+
 func _check_strips(path: String, missed: Array) -> int:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var rows: Array = data.plats
-	var file := FileAccess.open(path.replace("/colliders/", "/contacts/").get_basename() + ".bin", FileAccess.READ)
+	var file := FileAccess.open(_contacts(path), FileAccess.READ)
 	var n := file.get_32()
 	var strips := 0
 	# Signed complement indices replace cylinders, independently of

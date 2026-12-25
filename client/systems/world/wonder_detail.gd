@@ -39,7 +39,7 @@ func attach(root: Node3D, body: StaticBody3D, rock: Material, noise: Texture2D, 
 		if g._tri.is_empty() and g.bed._tri.is_empty():
 			continue
 		_solid(body, g.footings, "ford_" + key)
-		_solid(body, g.ribs, "rib_" + key)
+		_solid(body, g.rocks, "rocks_" + key)
 		var m := MeshInstance3D.new()
 		m.name = "wonder_" + key
 		m.mesh = g.compose(mat,rock)
@@ -319,42 +319,31 @@ func _shingle(g: Batch, rows: Array, c: Vector3) -> void:
 			g.mass(p + out * 0.94, g.jitter(0.35,0.97), 0.43, CHALK, false, out)
 
 
-## Take the actual cross-sections of the arch, including its open throat.
-## Moss follows the crest, discontinuous hard beds project from its sides.
+## Take the actual cross-sections of the arch, 20 points each (landforms.gd
+## _on_arch). Its crest is turf; cushions gather along the rims and hang over
+## them, vines hang from there, and boulders lie round the feet in the sea.
 func arch(rows: Array) -> void:
 	var g := _batch("chalk", rows[0][0])
 	var fine := _batch("chalk", rows[0][0], true)
 	for i in range(1, rows.size()):
 		var ring: PackedVector3Array = rows[i]
-		var n := ring.size()
-		var out := (ring[0] - ring[n/2]).normalized()
-		for k in [n/4 - 1, n/4, n/4 + 1]:
-			var p := ring[k]
-			g.mass(p, g.jitter(1.09,2.51), g.jitter(0.34,0.97), SEAGRASS.darkened(g.jitter(0.0,0.22)), true, out, 1.22)
+		var out := (ring[0] - ring[10]).normalized()
+		for k in [4, 5, 6]:
+			if g.jitter(0.0,1.0) > (0.14 if k == 5 else 0.55):
+				continue
+			var p: Vector3 = ring[k].lerp(rows[i-1][k], g.jitter(0.0,1.0)) + out * g.jitter(-0.5,0.5) - U * 0.12
+			g.mass(p, g.jitter(0.8,2.2), g.jitter(0.34,0.97), SEAGRASS.darkened(g.jitter(0.0,0.22)), true, out, 1.22)
 			if not low and (i + k) % 4 == 0:
 				fine.tuft(p + U * 0.45, fine.jitter(0.48,1.07), Batch.ROSE)
-		for side in 2:
-			var dir := out if not side else -out
-			var start: int = 0 if not side else n/2
-			for j in [-1,0,1,2,3]:
-				if sin(i * 0.49 + j * 7.7 + side) < -0.21:
-					continue
-				var p := ring[posmod(start + (j if not side else -j), n)]
-				if p.y < 2:
-					continue
-				var r := g.jitter(1.08,2.22)
-				g.shard(p,dir,r,r*g.jitter(0.16,0.41),r*0.5,0.64 if j%3 else 0.41)
-				if j == 3 and i % 3 == 0:
-					_trail(g, p, dir, g.jitter(1.2,3.8), false)
-				if j == 2 and (i+side) % 5 == 0:
-					g.mass(p + U * 0.41, r * 0.82, r * 0.34, FERN, true, dir)
-					if not low:
-						fine.tuft(p + U * 0.68 + dir * 0.31, 0.8, Batch.ROSE)
-			# Only the feet of the arch reach below sea level.
-			if ring[n*3/4].y < 0 and i % 2:
-				var p := ring[posmod(start + (-2 if not side else 2), n)]
+			if k != 5 and g.jitter(0.0,1.0) < 0.6:
+				var dir := out if k == 4 else -out
+				_trail(g, p + dir * 0.2, dir, g.jitter(1.4,4.6), false)
+		# Only the feet of the arch reach below sea level.
+		if ring[15].y < 0 and i % 2:
+			for side in 2:
+				var p := ring[18 if not side else 12]
 				p.y = -0.21
-				g.mass(p, g.jitter(1.0,2.4), g.jitter(0.5,1.7), FLINT, false, dir)
+				g.mass(p, g.jitter(1.0,2.4), g.jitter(0.5,1.7), FLINT, false, out if not side else -out)
 
 
 func _ground(w, point: Vector3) -> Vector3:
@@ -399,13 +388,6 @@ func _coast(w, path: Array) -> void:
 			g.mass(cap, s, s * 0.36, SEAGRASS.darkened(rng.randf()*0.22), true, out)
 			if k % 5 == 0:
 				g.pine(cap, out, s * 1.6, FERN, low)
-		for j in (2 if low else 5):
-			var p := _edge(w, land, sea, 7.2 + j * 7.4 + sin(k * 0.34) * 2.0)
-			if p.is_finite() and sin(k * 0.84 + j * 4.0) > -0.36:
-				var normal: Vector3 = w.ground_normal(p.x,p.z)
-				if normal.y < 0.37:
-					var face := (normal * Vector3(1,0,1)).normalized()
-					g.shard(p,face,s*1.34,s*0.39,s*0.41,0.74)
 		var foot := _edge(w, land, sea, 0.2)
 		if foot.is_finite():
 			for j in (2 if low else 6):
@@ -459,7 +441,6 @@ func _table(w, rise: float) -> void:
 			if not q.is_finite() or w.ground_normal(q.x,q.z).y > 0.26:
 				continue
 			var scale := r * g.jitter(0.45,0.78)
-			g.shard(q,d,scale*1.09,scale*g.jitter(1.44,2.95),scale*0.53,0.42)
 			if (k + j) % 4 == 0:
 				g.mass(q, scale * 1.41, scale * 0.57, FERN.darkened(0.19), true, d)
 				if not low:
@@ -512,8 +493,8 @@ func _apron(w, rng: RandomNumberGenerator) -> void:
 					_fronds(fine,b-U*0.08,g.jitter(0.53,1.48),true)
 
 
-## Snow lies on projecting shelves above the tree line. Dark cembra
-## clumps give way to ochre larches and little blue flowers by the tarn.
+## Dark cembra clumps give way to ochre larches and little blue flowers
+## by the tarn. (The wall's ledges and their snow: crags.gd.)
 func _frost(w, snow: Dictionary, lake: Dictionary) -> void:
 	var center := Vector3(snow.x,0,snow.z)
 	var pool := Vector3(lake.x,lake.level,lake.z)
@@ -526,12 +507,7 @@ func _frost(w, snow: Dictionary, lake: Dictionary) -> void:
 		var up: Vector3 = w.ground_normal(p.x,p.z)
 		var d := Vector3(up.x,0,up.z).normalized()
 		var s := rng.randf_range(1.33,4.52)
-		if p.y > float(snow.line) - 13.0 and up.y > 0.19 and up.y < 0.73:
-			var g := _batch("alpine",p)
-			g.shard(p,d,s,s*1.26,s*0.61,0.39)
-			if not low and up.y > 0.29:
-				g.shard(p+U*s*0.21+U.cross(d)*s*0.67,d,s*0.63,s*0.61,s*0.54,0.69)
-		elif p.y < 155.0 and up.y > 0.53 and d.z > -0.5 and j % 3:
+		if p.y < 155.0 and up.y > 0.53 and d.z > -0.5 and j % 3:
 			var g := _batch("alpine",p)
 			g.pine(p,d, s * 1.9, Batch.AMBER if sin(p.x*0.05 + p.z*0.08) > 0.15 else Batch.PINE,low)
 	_scree(w,center)
@@ -552,52 +528,6 @@ func _frost(w, snow: Dictionary, lake: Dictionary) -> void:
 			var at := _ground(w,p + out * fine.jitter(0.67,4.2) + U.cross(out) * fine.jitter(-1.6,1.6))
 			if at.y > pool.y:
 				fine.tuft(at, fine.jitter(0.2,0.66), AZURE if j % 2 else LILAC)
-
-
-## The upper walls are steep enough that a metre in plan can displace
-## a stone several storeys. Find each joint on its own height contour.
-## Keep a clear run from the final saddle to the actual high point.
-func _buttresses(w, center: Vector3, peak: Dictionary) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 38041
-	var crest := Vector3(peak.x,0,peak.z)
-	var along := [-1.0,-0.61,-0.17,0.22,0.74,1.0]
-	var spine := [-0.53,0.34,0.59,1.0,0.52,-0.64]
-	var tiers := [-0.57,-0.44,-0.17,0.29,0.41,0.47]
-	var relief := [-0.56,0.22,0.93,1.0,0.92,-0.62]
-	for k in 990:
-		var offset := Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1))
-		var p := _ground(w,crest + offset*18.0 if k < 174 else center + offset*125.0)
-		if p.y < 172.0 or p.y > float(peak.y)-9.0:
-			continue
-		var n: Vector3 = w.ground_normal(p.x,p.z)
-		if n.y < 0.052 or n.y > 0.46:
-			continue
-		var out := Vector3(n.x,0,n.z).normalized()
-		var right := U.cross(out)
-		var radius := rng.randf_range(1.0,2.77)
-		var h := radius * rng.randf_range(3.47,6.83)
-		var lean := rng.randf_range(-0.74,0.74)
-		var depth := radius * rng.randf_range(0.52,0.99)
-		var grid := PackedVector3Array()
-		for i in 6:
-			for j in 6:
-				var u := float(along[j])
-				var v := float(tiers[i])
-				var y := p.y + (v + u*0.047 + rng.randf_range(-0.016,0.016))*h
-				var q := p + right*(u+v*lean)*radius - out*(y-p.y)*n.y
-				var a := _edge(w,q-out*4.3,q+out*4.3,y)
-				if not a.is_finite():
-					break
-				a.y = y
-				var d := float(spine[j])*float(relief[i]) * depth
-				if i == 0 or i == 5 or j == 0 or j == 5:
-					d = -0.91
-				grid.append(a + out*d)
-			if grid.size() != (i+1)*6:
-				break
-		if grid.size() == 36:
-			_batch("alpine",p).buttress(grid)
 
 
 ## Freeze-thaw breaks the cliff into angular talus. Each tongue starts
@@ -685,8 +615,6 @@ func ground(w, data: Dictionary) -> void:
 		for lake: Dictionary in data.get("pools", []):
 			if lake.id == "frost_tarn":
 				_frost(w,sn,lake)
-				if data.has("summit"):
-					_buttresses(w,Vector3(sn.x,0,sn.z),data.summit)
 	for s: Dictionary in data.get("streams", []):
 		if s.id == "tepui_brook":
 			_table(w, float(s.get("rise", 0.0)))

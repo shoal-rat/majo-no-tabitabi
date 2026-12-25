@@ -25,43 +25,73 @@ const FABRIC := preload("res://render/ornament.gdshader")
 const PETAL := Color("fb7580")
 const IRIS := Color("bb92e8")
 const GLAZE := Color("3b9aaa")
+const FIELD := Color("a39b8a")       # a stone from the fields round about
+const BED := 7                       # .. painted as the country's rock is (render/country_rock.gdshaderinc)
+const NEARER := {"low": 0.5, "med": 0.76}        # the share of its range a landmark's detail keeps
 const VERTICAL := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
 var _cache := {}
+var _stops := {}           # like _cache: [feet, radius, height] of what stops a walker
 var _material: ShaderMaterial
 var _site: Transform3D
 var _height: Callable
+var _solids: Array = []
 
 
 func material() -> ShaderMaterial:
 	if not _material:
 		_material = ShaderMaterial.new()
 		_material.shader = FABRIC
+		_material.render_priority = 1      # after the walls: what they hide is then never painted (2 % of a frame in the towns)
 	return _material
 
 
-func attach(n: Node3D, chunk: Dictionary, height: Callable) -> void:
+static func _place(row: Array, height: Callable) -> Transform3D:
+	var y: float = row[4] if row.size() == 5 else height.call(row[1], row[2])
+	var xf := Transform3D(Basis(U, row[3]), Vector3(row[1], y, row[2]))
+	# The church alone uses the aerial model scale from the city bake.
+	if row[0] == "cathedral":
+		xf.basis = xf.basis.scaled(Vector3.ONE * 1.45)
+	return xf
+
+
+func _kit(row: Array, height: Callable):
+	var kit = new()
+	kit._site = _place(row, height)
+	kit._height = height
+	kit.call("_" + str(row[0]))
+	return kit
+
+
+## The landmarks of a chunk whose meshes are not made yet (main thread) …
+func missing(key: String) -> Array:
+	if G.quality.get("compact_world", false):
+		return []
+	return LAYOUT.get(key, []).filter(func(row): return not _cache.has(row[0] + key))
+
+
+## … and their kits, filled on any thread. attach() makes the meshes.
+func fill(rows: Array, key: String, height: Callable) -> Dictionary:
+	var out := {}
+	for row in rows:
+		out[row[0] + key] = _kit(row, height)
+	return out
+
+
+func attach(n: Node3D, chunk: Dictionary, height: Callable, kits := {}) -> void:
 	var key: String = chunk.get("key", "")
-	if not LAYOUT.has(key) or G.quality.get("name") == "low":
+	if not LAYOUT.has(key) or G.quality.get("compact_world", false):
 		return
 	var holder := n.get_node_or_null("chunk_" + key) as Node3D
 	if not holder:
 		return
 	for row in LAYOUT[key]:
 		var tag: String = row[0]
-		var x: float = row[1]
-		var z: float = row[2]
-		var y: float = row[4] if row.size() == 5 else height.call(x, z)
-		var xf := Transform3D(Basis(U, row[3]), Vector3(x, y, z))
-		# The church alone uses the aerial model scale from the city bake.
-		if tag == "cathedral":
-			xf.basis = xf.basis.scaled(Vector3.ONE * 1.45)
+		var xf := _place(row, height)
 		var id := tag + key
 		if not _cache.has(id):
-			var kit = new()
-			kit._site = xf
-			kit._height = height
-			kit.call("_" + tag)
+			var kit = kits[id] if kits.has(id) else _kit(row, height)
 			_cache[id] = kit.build()
+			_stops[id] = kit._solids
 		if not _cache[id]:
 			continue
 		var m := MeshInstance3D.new()
@@ -71,11 +101,35 @@ func attach(n: Node3D, chunk: Dictionary, height: Callable) -> void:
 		m.transform = holder.transform.affine_inverse() * xf
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var reach := 440.0 if tag in ["gate", "cathedral", "lighthouse", "mills", "crown"] else 172.0
-		m.visibility_range_end = reach * (0.76 if G.quality.get("name") == "med" else 1.0)
+		m.visibility_range_end = reach * float(NEARER.get(G.quality.get("name"), 1.0))
 		m.visibility_range_end_margin = 18.0
 		m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		m.extra_cull_margin = 0.55
 		holder.add_child(m)
+		if not _stops[id].is_empty():
+			var body := _body(_stops[id], xf)
+			body.transform = holder.transform.affine_inverse()
+			holder.add_child(body)
+
+
+## Posts and pots stop a walker where they are drawn (a scaled site scales them too, not the body).
+static func _body(rows: Array, xf: Transform3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var k := xf.basis.get_scale().x
+	for r: Array in rows:
+		var form := CylinderShape3D.new()
+		form.radius = r[1] * k
+		form.height = r[2] * k
+		var cs := CollisionShape3D.new()
+		cs.shape = form
+		cs.position = xf * (r[0] as Vector3) + U * form.height * 0.5
+		body.add_child(cs)
+	return body
+
+
+func pot(p: Vector3, s: float, seed: int, tint: Color) -> void:
+	super(p, s, seed, tint)
+	_solids.append([p, 0.25 * s, 0.75 * s])
 
 
 func _ground(x: float, z: float) -> Vector3:
@@ -277,14 +331,15 @@ func _standing(n: int, r: float) -> void:
 		for j in 3:
 			var d := radial(a + 0.8 + j * 1.7)
 			var q := _ground(p.x + d.x * 0.74, p.z + d.z * 0.74)
-			bead(q, 0.44 + 0.10 * j, 0.23 + 0.09 * j, MOSS if j % 2 else SLATE)
+			var k := 0.85 + 0.3 * fposmod(i * 0.618 + j * 0.37, 1.0)
+			bead(q, (0.44 + 0.10 * j) * k, (0.23 + 0.09 * j) * k, MOSS if j % 2 else FIELD, BASE if j % 2 else BED)
 			if not j:
 				flowers(q + U * 0.16, 1.85, i, IRIS)
 	# Small stones set in the ground, spaced like the outer ring.
 	for i in n * 3:
 		var a := TAU * i / (n * 3)
 		var p := _ground(sin(a) * r * 0.42, cos(a) * r * 0.42)
-		block(p, Vector3(0.67, 0.27, 0.52), SLATE if i % 2 else MOSS, Basis(U, a))
+		block(p, Vector3(0.67, 0.27, 0.52), FIELD if i % 2 else FIELD.lerp(MOSS, 0.4), Basis(U, a + 0.35 * sin(i * 2.4)), BED)
 		if i % 3 == 0:
 			flowers(p + U * 0.06, 1.63, i, CREAM)
 
@@ -405,7 +460,11 @@ func _fountain() -> void:
 			bead(end + radial(k * 2.4) * 0.18, 0.042, 0.07 + 0.047 * cos(k * 8.0), WATER, SPRAY, k * 0.21)
 		var spout := d * 1.44 + U * 2.93
 		bead(spout, 0.16, 0.15, GILT, BRASS)
-		if i % 2:
+		if i % 2:                              # a lantern on an iron crook that stands on the rim
+			var foot := d * 3.28 + U * 1.02
+			block(foot + U * 0.04, Vector3(0.21, 0.08, 0.21), GILT, rot, BRASS)
+			cord(PackedVector3Array([foot, foot + U * 0.7, foot + U * 1.24, foot + U * 1.45 + d * 0.06, foot + U * 1.53 + d * 0.19,
+				foot + U * 1.45 + d * 0.32, foot + U * 1.19 + d * 0.38]), 0.032, IRON, BASE, 6)
 			lamp(d * 3.66 + U * 1.83, 1.32)
 	hoop(U * 2.94, 1.595, 0.045, GILT, Basis.IDENTITY, 24)
 	hoop(U * 2.54, 0.87, 0.06, GILT)
@@ -415,6 +474,7 @@ func _fountain() -> void:
 
 func _standard(p: Vector3, yaw: float, color: Color) -> void:
 	var d := radial(yaw + PI * 0.5)
+	_solids.append_array([[p, 0.24, 0.56], [p, 0.1, 5.56]])
 	block(p + U * 0.28, Vector3(0.37, 0.56, 0.37), SLATE)
 	beam(p + U * 0.41, p + U * 5.56, 0.122, IRON)
 	for h in [0.58, 0.82, 3.54, 4.98, 5.52]:

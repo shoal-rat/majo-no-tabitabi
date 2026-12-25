@@ -135,6 +135,10 @@ func learn(art: String, silent := false) -> bool:
 var busy: bool:
 	get: return mode != "off" or (rewind != null and rewind.busy)
 
+## On her feet and in control: the thread and the back-light can be used at all (the shared keys ask, spells.key_arts).
+var hands_free: bool:
+	get: return _can_use()
+
 var holding: CraftPart:
 	get: return _hold.get("body") if _hold.has("body") else null
 
@@ -333,6 +337,13 @@ func set_aim(point: Vector3, body: CraftPart = null) -> void:
 	aim_pinned = true
 	aim.point = point
 	aim.body = body
+
+
+## Another end of the same thread, for whoever ties something else with it (systems/knots): one mesh, unit length along y.
+func thread_mesh() -> MeshInstance3D:
+	var m: MeshInstance3D = _beam.duplicate()
+	m.material_override = _beam_mat.duplicate()
+	return m
 
 
 func clear_aim() -> void:
@@ -878,8 +889,11 @@ func _process(dt: float) -> void:
 		else:
 			rewind.toggle(false)
 	if inp and inp.pressed("thread") and G.mode == "play":
+		var cords = G.sys("knots")
 		if not knows("thread"):
 			_toast("unknown")
+		elif mode == "off" and _can_use() and cords and cords.stitch():
+			pass                         # it ties one foe to the next (knot "stitch")
 		elif mode == "off":
 			if rewind and rewind.mode != "off":
 				rewind.toggle(false)
@@ -1086,6 +1100,10 @@ func trees_near(pos: Vector3, r: float) -> Array:
 
 func char_tree(pos: Vector3) -> bool:
 	return trees.char_at(pos) if trees else false
+
+
+func unchar_trees(pos: Vector3, r: float, dur: float) -> int:
+	return trees.unchar(pos, r, dur) if trees else 0
 
 
 func _toast(k: String, vars: Dictionary = {}, dur := 2.2) -> void:

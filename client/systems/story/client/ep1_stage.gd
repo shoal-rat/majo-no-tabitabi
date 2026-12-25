@@ -41,12 +41,12 @@ const POSES := {"c_e1_dinner": [["mother", "sit"], ["father", "sit"]], "c_e1_tea
 	"chores": [["fran", "sit"]],
 	"c_e1_logs": [["fran", "sit"]], "c_e1_geckos": [["fran", "sit"]],
 	"c_e1_day1": [["fran", "sit"]], "c_e1_day4": [["fran", "sit"]], "c_e1_day9": [["fran", "sit"]],
-	"c_e1_day15": [["fran", "sit"]], "c_e1_day22": [["fran", "sit"]],
+	"c_e1_day15": [["fran", "sit"]], "c_e1_greens": [["fran", "sit"]], "c_e1_day22": [["fran", "sit"]],
 	"c_e1_hearth": [["fran", "sit"]], "c_e1_weeds": [["fran", "sit"]],
 	"c_e1_cook": [["fran", "sit"]], "c_e1_kettle": [["fran", "sit"]], "c_e1_stove": [["fran", "sit"]], "c_e1_winter": [["fran", "sit"]],
 	"c_e1_theory1": [["fran", "sit"]], "c_e1_theory2": [["fran", "sit"]], "c_e1_theory3": [["fran", "sit"]],
 	"c_e1_theory4": [["fran", "sit"]], "c_e1_theory5": [["fran", "sit"]], "c_e1_theory6": [["fran", "sit"]],
-	"c_e1_eave": [["fran", "sit"]], "c_e1_night": [["fran", "sit"]], "c_e1_nightSky": [["fran", "sit_ground"]],
+	"c_e1_eave": [["fran", "sit"]], "c_e1_winterRime": [["fran", "sit"]], "c_e1_night": [["fran", "sit"]], "c_e1_nightSky": [["fran", "sit_ground"]],
 	"c_e1_home": [["mother", "sit"], ["father", "sit"]],
 	"c_e1_pack": [["mother", "sit"], ["father", "sit"]],
 	"c_e1_mirror": [["father", "sit"]]}
@@ -577,18 +577,19 @@ func fade_cut(dur := 0.6, hour_name := "", under_black := Callable()) -> void:
 		await wait(0.5)
 
 
-## A held shot toward a point (the camera eases there from behind her, holds, and lets go).
-func look_at(target: Vector3, sec := 2.5) -> void:
+## A held shot toward a point (the camera eases there from behind her, holds, and lets go). `from`: the lens goes there instead,
+## for what the houses hide from where she stands.
+func look_at(target: Vector3, sec := 2.5, from := Vector3.INF) -> void:
 	var cam = G.sys("camera")
 	var p = P()
 	if cam == null or p == null or not cam.has_method("cinematic"):
 		await wait(sec)
 		return
-	var from: Vector3 = p.pos + Vector3(0, 1.6, 0)
-	var d := target - from
-	d.y = 0.0
-	var back := -d.normalized() * 2.6 if d.length() > 0.1 else Vector3(0, 0, 2.6)
-	cam.cinematic(from + back + Vector3(0, 0.5, 0), target, 1.2)
+	if not from.is_finite():
+		var d: Vector3 = target - p.pos
+		d.y = 0.0
+		from = p.pos + Vector3(0, 2.1, 0) - (d.normalized() if d.length() > 0.1 else Vector3.FORWARD) * 2.6
+	cam.cinematic(from, target, 1.2)
 	await wait(sec)
 	if cam.has_method("release"):
 		cam.release()
@@ -780,7 +781,7 @@ func wait_interact(pos_fn: Callable, prompt_key: String, ok: Callable, r := 2.0)
 	var hit := {"on": false}
 	var h = hot(pos_fn, prompt_key, func(): hit.on = true, r)
 	while not hit.on:
-		await get_tree().process_frame
+		await G.frame
 		if not ok.call():
 			break
 	if h and h.has_method("remove"):

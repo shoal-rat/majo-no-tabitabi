@@ -10,7 +10,7 @@ const Updates = preload("res://ui/desktop_update.gd")
 const DEFAULTS := {
 	"master": 0.8, "music": 0.6, "sfx": 0.85, "sens": 1.0, "invertY": false, "quality": "high", "shake": true, "hints": true,
 	"lang": "zh-CN", "look": "soft", "cinematic": true, "keys": {}, "sprintMode": "hold",
-	"display": "window", "vsync": true, "vibration": true,
+	"display": "window", "vsync": true, "adaptive": true, "cap60": true, "vibration": true,
 }
 
 var _mem: Dictionary = {}
@@ -65,6 +65,14 @@ func all() -> Dictionary:
 	return out
 
 
+## Frames a second under the cap: 60 where the screen divides by it (a cooler machine on 120 Hz), else the screen's own
+## rate or a whole part of it, so that every frame stays on the screen equally long.
+static func steady_rate(hertz: float) -> int:
+	if hertz < 1.0:
+		return 60
+	return roundi(hertz / maxf(1.0, floorf(hertz / 60.0 + 0.02)))
+
+
 ## Apply the desktop rows that live in the engine (window mode, vsync). Audio, quality and look belong to their systems,
 ## which read `settings:changed`.
 func apply_window() -> void:
@@ -80,3 +88,4 @@ func apply_window() -> void:
 			if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
 				w.mode = Window.MODE_WINDOWED
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_value("vsync", true) else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = steady_rate(DisplayServer.screen_get_refresh_rate(w.current_screen)) if get_value("cap60", true) else 0

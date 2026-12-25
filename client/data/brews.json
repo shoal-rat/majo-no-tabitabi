@@ -1,0 +1,14 @@
+{
+ "note": "What two things in one kettle become (systems/campfire/brews.gd, docs/systems/campfire.md). pair: in either order; same: what cooks like something else; sec: seconds of play it stays with her; heal, mana: at once; tint: the steam and the ring on the HUD.",
+ "SEC": 600,
+ "same": {"roasted_apple": "apple", "grilled_fish": "fish"},
+ "BREWS": [
+  {"id": "lamp", "pair": ["mushroom", "glowshroom"], "tint": "#8ff0c8"},
+  {"id": "night", "pair": ["berry", "sunseed"], "mana": 20, "tint": "#ffd98a"},
+  {"id": "warm", "pair": ["fish", "rice"], "heal": 60, "tint": "#ffb98a"},
+  {"id": "road", "pair": ["pumpkin", "carrot"], "heal": 20, "tint": "#ff9d54"},
+  {"id": "soft", "pair": ["apple", "sunseed"], "tint": "#d9e8b0"},
+  {"id": "feed", "pair": ["rice", "berry"], "tint": "#d8a6c8"}
+ ],
+ "PLAIN": {"id": "plain", "heal": 20, "tint": "#efe6d2"}
+}

@@ -25,6 +25,7 @@ uniform float hi_roll = 0.65;
 uniform float vig = 0.06;
 uniform float sharp = 0.8;
 uniform float grade_on = 1.0;
+uniform float night_eye = 0.0;   // by night, out of doors: how far dim things lose their hue
 
 const vec3 WHITE_GAIN = vec3(0.995, 1.0, 1.02);   // r19: the gain on near-white, near-neutral pixels
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -46,22 +47,28 @@ vec3 agx(vec3 c) {
 	return clamp(c, 0.0, 1.0);
 }
 vec3 to_srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
-vec3 tm(vec2 uv) { return to_srgb(agx(mv_linear_input(texture(screen, uv).rgb))); }
+// a cheap curve of the tone map's shape: the sharpening weighs the neighbours on it, so only the pixel itself is graded
+vec3 quick(vec3 c) { return sqrt(c / (c + 0.42)); }
+vec3 near_by(vec2 uv) { return quick(max(mv_linear_input(texture(screen, uv).rgb), vec3(0.0))); }
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
-	vec3 c = tm(uv);
+	vec3 raw = max(mv_linear_input(texture(screen, uv).rgb), vec3(0.0));
 	if (sharp > 0.0) {
 		vec2 px = SCREEN_PIXEL_SIZE;
-		vec3 n = tm(uv + vec2(0.0, px.y)), s = tm(uv - vec2(0.0, px.y)), e = tm(uv + vec2(px.x, 0.0)), w = tm(uv - vec2(px.x, 0.0));
-		vec3 mn = min(c, min(min(n, s), min(e, w))), mx = max(c, max(max(n, s), max(e, w)));
+		vec3 q0 = quick(raw);
+		vec3 n = near_by(uv + vec2(0.0, px.y)), s = near_by(uv - vec2(0.0, px.y)), e = near_by(uv + vec2(px.x, 0.0)), w = near_by(uv - vec2(px.x, 0.0));
+		vec3 mn = min(q0, min(min(n, s), min(e, w))), mx = max(q0, max(max(n, s), max(e, w)));
 		vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-3)), 0.0, 1.0));
 		// Keep detail on soft edges. Pull back the high-pass on narrow ink lines
 		// and leaf silhouettes, where extra contrast made stair steps sparkle.
 		float edge = smoothstep(0.12, 0.42, lum(mx - mn));
 		vec3 k = -amp * sharp * mix(0.19, 0.065, edge);
-		c = clamp((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), mn, mx);
+		vec3 q1 = clamp((q0 + (n + s + e + w) * k) / (1.0 + 4.0 * k), mn, min(mx, vec3(0.995)));
+		q1 *= q1;
+		raw = 0.42 * q1 / (1.0 - q1);      // back from the quick curve
 	}
+	vec3 c = to_srgb(agx(raw));
 	if (grade_on > 0.5) {
 		// r19: near-white, near-neutral pixels (sunlit clouds, foam, snow, white cloth) stay a clean, faintly cool white:
 		// the warm gain and the vibrance passed them by (round 18's day clouds read cream)
@@ -90,6 +97,11 @@ void fragment() {
 		c *= 1.0 - hi_roll * 0.1 * smoothstep(0.58, 1.0, lum(c));
 		float shd = 1.0 - smoothstep(0.0, 0.45, l);
 		c *= mix(vec3(1.0), sh_tint, shd * shd);
+		// moonlight: dim things turn to a cool blue-grey, as the eye has them; lamps and what they light keep their colour
+		if (night_eye > 0.0) {
+			float lamp = max(smoothstep(0.30, 0.80, max(c.r, max(c.g, c.b))), smoothstep(0.12, 0.45, c.r - c.b));
+			c = mix(c, lum(c) * vec3(0.67, 1.02, 1.76), night_eye * (1.0 - lamp));
+		}
 		vec2 q = uv - 0.5;
 		float v = 1.0 - smoothstep(0.2, 0.85, length(q * vec2(1.25, 1.0)));
 		c = mix(c * vig_col, c, mix(1.0, v, vig));

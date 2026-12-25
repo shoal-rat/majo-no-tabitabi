@@ -1,5 +1,5 @@
 extends RefCounted
-## Small building blocks of the grimoire look and the helpers every screen uses (web `src/ui/dom.js` + the shared CSS of
+## Small building blocks of the sketchbook look and the helpers every screen uses (web `src/ui/dom.js` + the shared CSS of
 ## `style.js`): labels in the locale's faces, pictograms, key caps, rules, ornaments, wax seals, serif buttons.
 ## All sizes are design units (u). Screens: `const U = preload("res://ui/widgets/mv_ui.gd")`, then `U.label(...)`.
 
@@ -33,6 +33,11 @@ static func label(parent: Node, text: String, role := "body", size := 15.0, colo
 	if parent:
 		parent.add_child(l)
 	return l
+
+
+## Write a name or a heading into a label.
+static func write(l: Label, text: String) -> void:
+	l.text = text
 
 
 static func style_label(l: Control, role := "body", size := 15.0, color := T.STAR, weight := 400, spacing := 0.0,
@@ -155,7 +160,8 @@ class Icon extends Control:
 		if name_ == "" or (glyph and glyph.visible):
 			return
 		var s := minf(size.x, size.y)
-		draw_texture_rect(MvArt.icon(name_, s, Color.WHITE), Rect2((size - Vector2(s, s)) * 0.5, Vector2(s, s)), false, col)
+		draw_texture_rect(MvArt.icon(name_, s, Color.WHITE), Rect2((size - Vector2(s, s)) * 0.5, Vector2(s, s)), false,
+			Color(1, 1, 1, col.a) if MvArt.painted(name_) else col)
 
 
 static func icon(parent: Node, name: String, units := 16.0, col := Color.WHITE) -> Icon:
@@ -194,7 +200,7 @@ static func mask_node(parent: Node, orn: String, rect: Rect2, col := Color.WHITE
 	return m
 
 
-## `.rule`: a hairline fading at both ends with a four-point star in the middle (ink = the parchment colourway).
+## `.rule`: a pen line that lifts at both ends, broken by a small star in the middle (ink = on paper).
 class Rule extends Control:
 	var ink := false
 
@@ -205,12 +211,11 @@ class Rule extends Control:
 
 	func _draw() -> void:
 		var y := size.y * 0.5
-		if ink:
-			D.hline(self, 0, size.x, y - 0.5, 1.0, Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.6), 0.14)
-			D.star(self, Vector2(size.x * 0.5, y), 11, T.BRASS3)
-		else:
-			D.hline(self, 0, size.x, y - 0.5, 1.0, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.75), 0.2)
-			D.star(self, Vector2(size.x * 0.5, y), 11, T.BRASS2)
+		var m := size.x * 0.5
+		var line := T.a(T.INK2, 0.62) if ink else T.a(T.BRASS2, 0.75)
+		D.pen(self, Vector2(0, y), Vector2(m - 9, y), 1.1, line, 34.0)
+		D.pen(self, Vector2(m + 9, y), Vector2(size.x, y), 1.1, line, 34.0)
+		D.star(self, Vector2(m, y), 11, T.WINE if ink else T.BRASS2, 0.12)
 
 
 static func rule(parent: Node, on_paper := false) -> Rule:
@@ -220,7 +225,7 @@ static func rule(parent: Node, on_paper := false) -> Rule:
 	return r
 
 
-## `.keycap`: a small night-glass key with a brass hairline (ivory with an ink rim on parchment).
+## `.keycap`: a small key painted in indigo (on paper: a box drawn round the letter with the pen).
 class Keycap extends Control:
 	var box: Control
 	var lab: Label
@@ -239,6 +244,8 @@ class Keycap extends Control:
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var fs := 10.5 if small else 11.5
 		D.style_label(lab, "display", fs, T.INK if paper else T.STAR, 600, 0.02)
+		# it follows the cap: out of the tree a label is as big as the default face wants it, and its words sit askew
+		lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(lab)
 		set_text(text)
 
@@ -253,8 +260,6 @@ class Keycap extends Control:
 		custom_minimum_size = Vector2(w, h)
 		size = Vector2(w, h)
 		box.size = size
-		lab.position = Vector2.ZERO
-		lab.size = size
 
 
 static func keycap(parent: Node, text: String, small := false, on_paper := false) -> Keycap:
@@ -279,12 +284,7 @@ class Seal extends Control:
 		var dash := Control.new()
 		dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dash.size = size
-		dash.draw.connect(func():
-			var r := d * 0.5 - 3.5
-			var n := 18
-			for i in n:
-				var a0 := TAU * i / n
-				dash.draw_arc(size * 0.5, r, a0, a0 + TAU / n * 0.5, 4, Color(1, 226 / 255.0, 206 / 255.0, 0.42), 1.0, true))
+		dash.draw.connect(func(): D.arc(dash, size * 0.5, d * 0.5 - d * 0.13, 0.4, 0.4 + TAU, maxf(0.9, d * 0.03), Color(1.0, 0.87, 0.80, 0.42), false))
 		add_child(dash)
 		lab = Label.new()
 		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -293,7 +293,7 @@ class Seal extends Control:
 		D.style_label(lab, "display", d * 0.47, Color("#fbe7d6"), 700)
 		lab.add_theme_color_override("font_shadow_color", Color(40 / 255.0, 6 / 255.0, 14 / 255.0, 0.55))
 		lab.add_theme_constant_override("shadow_offset_y", -1)
-		lab.size = size
+		lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		lab.text = text
 		add_child(lab)
 		pivot_offset = size * 0.5
@@ -307,7 +307,7 @@ static func seal(parent: Node, text: String, d := 30.0) -> Seal:
 	return s
 
 
-## `.btn`: a serif label; a brass underline grows from the centre and a star marks the choice. night = ivory colourway.
+## `.btn`: a word; when it is the choice a wash is brushed under it and the pen underlines it. night = on indigo.
 class Btn extends Control:
 	signal picked
 	var lab: Label
@@ -319,7 +319,9 @@ class Btn extends Control:
 	var _k := 0.0          # 0..1 selection animation
 	var font_size := 15.0
 	var pad := Vector4(20, 7, 18, 8)   # l t r b
-	var style := "btn"      # "btn" | "title" (the title menu's left-aligned variant)
+	var style := "btn"      # "btn" | "title" (the title menu: a strip of paper torn off at the right)
+	var slip: Control       # that strip
+	var short := 0.0        # it is torn off so much before the end
 	var halo := false       # the dark text halo (on pictures)
 
 	func _init(text := "", icon_name := "", on_night := false, is_red := false, fs := 15.0) -> void:
@@ -346,6 +348,14 @@ class Btn extends Control:
 		_restyle()
 
 	func _restyle() -> void:
+		if style == "title" and slip == null:
+			slip = MvBox.new("entry")
+			slip.show_behind_parent = true
+			add_child(slip)
+			move_child(slip, 0)
+			if ic:
+				ic.units = 18.0
+				ic.size = Vector2(18, 18)
 		var c := _color()
 		D.style_label(lab, "display", font_size, c, 600, 0.12 if style == "btn" else 0.14, halo)
 		_layout()
@@ -354,7 +364,7 @@ class Btn extends Control:
 		if night:
 			if sel and red:
 				return Color("#ffc9c4")
-			return Color("#fffaf0") if sel else (T.STAR if style == "btn" else Color(1, 247 / 255.0, 232 / 255.0, 0.86))
+			return Color("#fffaf0") if sel else T.STAR
 		return T.WINE if (sel and red) else T.INK
 
 	func _layout() -> void:
@@ -366,10 +376,13 @@ class Btn extends Control:
 		var mid := (h + (pad.y - pad.w if style == "title" else 0.0)) * 0.5
 		if ic:
 			ic.position = Vector2(x, mid - ic.size.y * 0.5)
-			x += ic.size.x + 8.0
+			x += ic.size.x + (8.0 if style == "btn" else 7.0)
 		lab.position = Vector2(x, mid - ls.y * 0.5)
 		lab.size = ls
 		var w := maxf(custom_minimum_size.x, x + ls.x + pad.z)
+		if slip:
+			slip.position = Vector2(0, 3)
+			slip.size = Vector2(w - short, h - 6)
 		_nat = Vector2(w, h)
 		size = _nat
 		update_minimum_size()      # containers (HBox rows) size it like any control
@@ -407,29 +420,24 @@ class Btn extends Control:
 	func _draw() -> void:
 		var k := _k
 		if style == "title":
-			# Slim night leaves, open at the right so the illustration shows through.
-			var face := Rect2(0, 2, size.x, size.y - 4)
-			D.hgrad(self, face, Color("#0a1934a9").lerp(Color("#1b5058fa"), k), Color("#0c193300"))
-			var mid := Vector2(18, size.y * 0.5)
-			draw_rect(Rect2(0, 2, 2, size.y - 4), T.a(T.BRASS2, 0.24 + 0.76 * k))
+			# the chosen strip is gone over with ochre, its picture inked in, the word underlined
+			slip.set_param("fill0", Color("#fdf6e6").lerp(Color("#fbe3a8"), k))
+			slip.set_param("fill1", Color("#f4e6ca").lerp(Color("#f0c97f"), k))
+			slip.set_param("wash", 0.5 * k)
+			if ic:
+				ic.set_color(T.WINE)
+				ic.modulate.a = 0.62 + 0.38 * k
 			if k > 0.001:
-				var gleam := T.a(T.BRASS2, k)
-				D.hgrad(self, Rect2(0, 2, size.x * k, 1), gleam, Color.TRANSPARENT)
-				D.hgrad(self, Rect2(0, size.y - 3, size.x * k, 1), gleam, Color.TRANSPARENT)
-				D.star(self, mid, 14 * k, gleam)
+				var y := lab.position.y + lab.size.y - 1.0
+				D.pen(self, Vector2(lab.position.x - 3, y + 0.8), Vector2(lab.position.x - 3 + (lab.size.x + 6) * k, y), 1.7, T.a(T.WINE, 0.92 * k), 14.0, 0.8)
 			return
 		if k <= 0.001:
 			return
-		var bg := Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.1) if night else Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.1)
-		draw_rect(Rect2(Vector2.ZERO, size), T.a(bg, bg.a * k))
-		var lc := (Color("#e08490") if night else T.WINE2) if red else (T.BRASS2 if night else T.BRASS3)
-		var x0 := 16.0
-		var x1 := size.x - 14.0
-		var mid := (x0 + x1) * 0.5
-		var half := (x1 - x0) * 0.5 * k
-		D.hline(self, mid - half, mid + half, size.y - 4.5, 1.5, lc, 0.25)
-		var sc := (Color("#e08490") if night else T.WINE) if red else (T.BRASS2 if night else T.BRASS3)
-		D.star(self, Vector2(4 + 5 - 3 * (1.0 - k), size.y * 0.5), 10 * (0.5 + 0.5 * k), T.a(sc, k))
+		var paint := (Color("#e88c86") if red else T.BRASS2) if night else (Color("#dd8078") if red else Color("#e6b45c"))
+		D.swash(self, Rect2(2, 1, (size.x - 4) * (0.55 + 0.45 * k), size.y - 2), T.a(paint, (0.30 if night else 0.42) * k), 2)
+		var lc := (Color("#f0a09c") if night else T.WINE2) if red else (T.BRASS2 if night else T.WINE)
+		D.pen(self, Vector2(16, size.y - 4.5), Vector2(16 + (size.x - 30) * k, size.y - 3.8), 1.4, T.a(lc, 0.9), 10.0, 0.7)
+		D.star(self, Vector2(4 + 5 - 3 * (1.0 - k), size.y * 0.5), 10 * (0.5 + 0.5 * k), T.a(lc, k), 0.15)
 
 
 static func button(parent: Node, text: String, icon_name := "", night := false, red := false, fs := 15.0) -> Btn:
@@ -437,6 +445,17 @@ static func button(parent: Node, text: String, icon_name := "", night := false, 
 	if parent:
 		parent.add_child(b)
 	return b
+
+
+## The same button for a thumb: at least `least` large, with a rim that shows where to press.
+static func thumb(b: Btn, least: Vector2) -> void:
+	b.custom_minimum_size = b.size.max(least)
+	b.pad.x = (b.custom_minimum_size.x - b.lab.get_minimum_size().x) * 0.5
+	b.set_text(b.lab.text)
+	var rim := drawer(b, Rect2(Vector2.ZERO, b.size), func(ci: CanvasItem):
+		ci.draw_rect(Rect2(Vector2.ZERO, b.size), T.a(T.BRASS, 0.12))
+		D.pen_frame(ci, Rect2(Vector2.ZERO, b.size), T.a(T.INK2, 0.7), 1.1, 4.0, 0.0))
+	rim.show_behind_parent = true
 
 
 ## A Control that calls `fn(ci)` to draw itself (one-off ornaments).
@@ -558,6 +577,7 @@ static func reveal(scroll, row) -> void:
 
 ## Turn wrapping on for a label that already holds its text. Label keeps its cached one-line minimum width when only
 ## autowrap_mode changes, so a later `size = …` would be clamped back to the unwrapped width: refresh it here.
-static func wrap(l: Control, mode := TextServer.AUTOWRAP_ARBITRARY) -> void:   # Label | RichTextLabel
+## The mode that knows where a line may end: no full stop, question mark or closing bracket stands alone on the next one.
+static func wrap(l: Control, mode := TextServer.AUTOWRAP_WORD_SMART) -> void:   # Label | RichTextLabel
 	l.autowrap_mode = mode
 	l.update_minimum_size()

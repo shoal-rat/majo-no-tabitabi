@@ -3,6 +3,7 @@ shader_type spatial;
 // A contracting blue clasp denotes a possible joint. A gold ring opens
 // on release and leaves a much smaller glint on the actual knot.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://render/additive.gdshaderinc"
 
 varying vec3 cue;
 
@@ -27,6 +28,5 @@ void fragment() {
 	float ring = 1.0 - smoothstep(0.007, 0.078, abs(r - radius));
 	float cuts = smoothstep(0.17, 0.54, abs(sin(a * 2.0)));
 	vec3 hue = mix(vec3(1.0, 0.52, 0.11), vec3(0.11, 0.91, 0.95), cue.y);
-	ALBEDO = vec3(1.0, 0.95, 0.73) * star * cue.x +
-			hue * (haze * 0.6 * cue.x + ring * (0.90 * alive + 0.92 * cuts * cue.y));
+	MV_ADD(vec3(1.0, 0.95, 0.73) * star * cue.x + hue * (haze * 0.6 * cue.x + ring * (0.90 * alive + 0.92 * cuts * cue.y)))
 }

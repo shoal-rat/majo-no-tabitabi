@@ -16,6 +16,7 @@ extends Node
 ## The two afternoon steps mark the trial's tour stops they replace, so `tour` ends as soon as it starts. Part of the
 ## chapter stage (ep3_stage.gd).
 
+const Wares := preload("res://systems/story/kit/wares.gd")
 ## overheard steps: lines, the var counting heard lines, the save flag, the hush lines
 const LISTEN := {
 	"c_e3_well": ["tour_well", "e3_heard", "e3_well", "c_e3_wellHush"],
@@ -192,18 +193,11 @@ func _build() -> void:
 	box.position = Vector3(s.x, X.height(s.x, s.z), s.z)
 	box.rotation.y = X.face("c_e3_sill")
 	g.add_child(box)
-	_herbs = Node3D.new()
-	box.add_child(_herbs)
-	var leaf = Pr.mat(0x6fa648, "paint")
-	for i in 6:
-		Pr.mesh(_herbs, Pr.sphere, leaf, Vector3(-0.36 + i * 0.14, 1.24 + 0.03 * (i % 2), 0.2), Vector3(0.08, 0.12, 0.08))
+	_herbs = Wares.stand(box, Wares.herbs(true), "herbs")
+	_herbs.position = Wares.SOIL
 	_herbs.visible = false
-	_bud = Node3D.new()
-	_bud.position = Vector3(0.06, 1.3, 0.2)
-	box.add_child(_bud)
-	Pr.mesh(_bud, Pr.cyl, leaf, Vector3(0, 0.04, 0), Vector3(0.01, 0.1, 0.01))
-	for i in 4:
-		Pr.mesh(_bud, Pr.sphere, Pr.mat(0xe8dcf0, "paint"), Vector3(0, 0.07 + i * 0.025, 0), Vector3.ONE * (0.028 - i * 0.004))
+	_bud = Wares.stand(box, Wares.herb_bud(), "bud")
+	_bud.position = Wares.SOIL + Vector3(0.06, 0.15, 0.24)
 	_bud.visible = false
 
 
@@ -451,9 +445,15 @@ func _found() -> void:
 	var top: Vector3 = X.anchor("c_e3_belfry")
 	var sp := _speck()
 	var out := Vector3(sp.x - top.x, 0.0, sp.z - top.z).normalized()
+	var at := Vector3(top.x, top.y - 1.0, top.z) + out * 3.0
+	if P:
+		# hovering there herself (it is the best place to look from), or in the way: then as she sees it, past her brim
+		var face: Vector3 = P.visual_pos + Vector3.UP * 1.2
+		if face.distance_to(Geometry3D.get_closest_point_to_segment(face, at - out, sp)) < 1.9:
+			at = face + out * 1.5 + Vector3.UP * 0.2
 	var cam = G.sys("camera")
 	if cam:
-		await cam.cinematic(Vector3(top.x, top.y - 1.0, top.z) + out * 3.0, sp, 1.6)
+		await cam.cinematic(at, sp, 1.6)
 	if ses != X.S.session:
 		return
 	await X.S.dialogue.play("tour_belfry", {"cam": false, "keep_cam": true})
@@ -506,8 +506,8 @@ func _water_at(pos: Vector3, r: float) -> void:
 		_bud.scale = Vector3.ONE * 0.1
 		create_tween().tween_property(_bud, "scale", Vector3.ONE, 1.0).set_delay(0.5)
 	X.fx("hit_water", b, {"count": 8, "power": 0.4})
-	await X.wait(1.4)
-	await X.say("c_e3_herbs", {"npc": "e3Child", "still": true})
+	if not await X.wait(1.4) or not await X.say("c_e3_herbs", {"npc": "e3Child", "still": true}):
+		return
 	_herbing = false
 	X.S.save()
 

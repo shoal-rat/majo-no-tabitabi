@@ -2,16 +2,21 @@ extends Control
 ## Screen-wide dressing that is not the HUD proper (web `src/ui/stage.js`): damage / heal / low-life vignettes,
 ## cinematic bars, the fade veil, the place-name card (a journal entry heading with an ink entry stamp), the foe banner
 ## (combat type round), toasts as parchment slips with an ink stamp, and the little "saved" mark.
-## Animations follow the web keyframes on the real clock, so they also run while the world is paused.
+## Animations follow the web keyframes on the real clock, so they also run while the world is paused (the fade veil of a
+## story cut waits with the world).
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
+const FX = preload("res://ui/screens/foes.gd")
 const MvFonts = preload("res://ui/theme/mv_fonts.gd")
+const Stamps = preload("res://ui/screens/menu/stamps.gd")
 
 const MAX_TOASTS := 4
 const BANNER_T := 4.6
 const FOE_T := 4.4
+const TICKET := Vector2(104, 76)
 
 var ui
 var vig_low: Control
@@ -25,16 +30,24 @@ var lb_on := false
 var fade_rect: ColorRect
 var fade_alpha := 0.0
 var _fade := {"from": 0.0, "to": 0.0, "t": 0.0, "dur": 0.0}
+var _fade_page := false      # asked for by a page over the paused world (quit), not by the world itself
 signal _faded
+const DIP_IN := 0.35         # s to go dark, and to come back
+const DIP_OUT := 0.6
+var _dip := false            # she is being carried back (player.gd): dark for a moment, beside any story fade
+var _dip_k := 0.0
 
 # place card
 var ban: Control
 var ban_t := -1.0
+var _ban_said: Array = ["", "", {}]
+var _ban_late: Array = []    # the card waiting for the end of a talk
 var b_ep: Label
 var b_rule: Control
 var b_title: Label
 var b_stamp: Control
 var b_stamp_nm: Label
+var b_ticket: Control        # a country's own stamp, printed on a slip of parchment
 var b_sub: Label
 var b_wash: Control
 var _b_title_text := ""
@@ -46,8 +59,8 @@ var f_title: HBoxContainer
 var f_ep: Label
 var f_name: Label
 var f_sub: Label
-var f_rule_top: Control
-var f_rule_bot: Control
+var f_slip: Control          # the strip of paper under it
+var _band_k := -1.0
 # toasts
 var toasts: VBoxContainer
 var live: Array = []
@@ -113,7 +126,9 @@ func setup(u) -> void:
 	resized.connect(_layout)
 	G.mode_changed.connect(func(m):
 		if m == "title":
-			_clear_toasts())
+			_clear_toasts()
+			_ban_late = []
+		_apply_fade())
 	G.on("game:start", _clear_toasts)
 	_layout()
 
@@ -170,40 +185,60 @@ func _build_banner() -> void:
 	ban.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ban.visible = false
 	add_child(ban)
-	b_wash = MvBox.make(ban, "", Rect2(), {"fill_kind": 2, "fill0": Color(8 / 255.0, 12 / 255.0, 28 / 255.0, 0.4),
-		"fill1": Color(8 / 255.0, 12 / 255.0, 28 / 255.0, 0.2), "fill2": Color(8 / 255.0, 12 / 255.0, 28 / 255.0, 0.0), "fill_mid": 0.55,
+	b_wash = MvBox.make(ban, "", Rect2(), {"fill_kind": 2, "fill0": T.a(T.NIGHT, 0.5),
+		"fill1": T.a(T.NIGHT, 0.26), "fill2": T.a(T.NIGHT, 0.0), "fill_mid": 0.55,
 		"rad_center": Vector2(0.5, 0.5), "rad_size": Vector2(0.5, 0.5)})
-	b_ep = U.label(ban, "", "display", 13, T.BRASS2, 600, 0.3, true)
+	b_ep = U.label(ban, "", "display", 14, T.STAR, 600, 0.26, true)
 	b_rule = U.drawer(ban, Rect2(0, 0, 380, 14), func(ci): _draw_ban_rule(ci))
-	b_title = U.label(ban, "", "display", 54, Color("#fffaf0"), 600, 0.14, false, 1.2)
-	b_title.add_theme_color_override("font_shadow_color", Color(6 / 255.0, 8 / 255.0, 18 / 255.0, 0.72))
+	b_rule.pivot_offset = Vector2(190, 7)
+	b_title = U.label(ban, "", "display", 54, FX.GOUACHE, 600, 0.14, false, 1.2)
+	b_title.add_theme_color_override("font_shadow_color", T.a(T.NIGHT0, 0.62))
 	b_title.add_theme_constant_override("shadow_offset_y", 2)
 	b_title.add_theme_constant_override("shadow_outline_size", 14)
 	b_stamp = U.drawer(ban, Rect2(0, 0, 62, 62), func(ci): _draw_stamp(ci))
 	b_stamp.pivot_offset = Vector2(31, 31)
-	b_stamp_nm = U.label(b_stamp, "", "display", 15, Color("#f27c77"), 700, 0.1, false, 1.1)
+	b_stamp_nm = U.label(b_stamp, "", "display", 15, T.PARCH, 700, 0.1, false, 1.1)
 	b_stamp_nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b_stamp_nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	b_stamp_nm.size = Vector2(62, 62)
-	b_sub = U.label(ban, "", "body", 20, Color("#fff4e0"), 400, 0.18, true)
+	b_ticket = MvBox.make(ban, "scrap", Rect2(Vector2.ZERO, TICKET), {"torn": Vector4(1.6, 1.6, 1.6, 3.2)})
+	b_ticket.pivot_offset = TICKET * 0.5
+	b_ticket.visible = false
+	b_sub = U.label(ban, "", "body", 20, T.STAR, 400, 0.18, true)
 
 
+## The country's stamp on the slip, as in the passport on the map page; the slip lies at the stamp's tilt.
+func _print_ticket(country: Dictionary) -> void:
+	for c in b_ticket.get_children():
+		if c is Stamps.Stamp:
+			c.queue_free()
+	var s := Stamps.Stamp.new(country, true, false, G.t(str(country.name)))
+	b_ticket.rotation = deg_to_rad(float(s.a.tilt))
+	s.a = s.a.merged({"tilt": 0.0}, true)
+	b_ticket.add_child(s)
+	s.size = Vector2(TICKET.x * 0.88, TICKET.x * 0.88 / 1.4)
+	s.position = (TICKET - s.size) * 0.5
+
+
+## two strokes of the pen pulled outwards from a star; it is drawn once and opens by its scale
 func _draw_ban_rule(ci: Control) -> void:
-	# a hairline with a star; it draws out from the centre (ban-rule: 4 % → 24 %)
-	var k := _kf(ban_t / BANNER_T, [[0.0, 0.0], [0.04, 0.0], [0.24, 1.0]], true)
-	var w := ci.size.x
-	var half := w * 0.5 * k
-	U.hline(ci, w * 0.5 - half, w * 0.5 + half, 6.5, 1.0, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.85), 0.3 if k > 0.6 else 0.0)
-	if k > 0.02:
-		U.star(ci, Vector2(w * 0.5, 7), 14, T.BRASS2)
+	var m := ci.size.x * 0.5
+	for pass_i in 2:
+		var c := T.a(T.NIGHT0, 0.4) if pass_i == 0 else T.STAR
+		var w := 3.6 if pass_i == 0 else 1.7
+		D_.stroke(ci, PackedVector2Array([Vector2(m - 14, 7), Vector2(m * 0.5, 7.7), Vector2(0, 6.6)]), w, c, 3.0, 130.0)
+		D_.stroke(ci, PackedVector2Array([Vector2(m + 14, 7), Vector2(m * 1.5, 6.4), Vector2(m * 2.0, 7.4)]), w, c, 3.0, 130.0, 0.4)
+	U.star(ci, Vector2(m, 7.6), 17, T.a(T.NIGHT0, 0.4))
+	U.star(ci, Vector2(m, 7), 14, T.STAR)
 
 
+## The region's seal, pressed in crimson ink with its name left pale.
 func _draw_stamp(ci: Control) -> void:
 	var c := ci.size * 0.5
-	var col := Color("#f27c77")
-	ci.draw_arc(c, 31 - 1.3, 0, TAU, 64, col, 2.6, true)
-	ci.draw_arc(c, 31 - 5.5 - 0.65, 0, TAU, 64, T.a(col, 0.9), 1.3, true)
-	U.star(ci, Vector2(c.x, 12), 8, col)
+	ci.draw_circle(c, 28.5, T.a(T.WINE, 0.9), true, -1.0, true)
+	D_.dab(ci, c, 62.0, T.WINE2)
+	D_.arc(ci, c, 24.5, 0.3, TAU + 0.2, 1.3, T.PARCH)
+	U.star(ci, Vector2(c.x, 12.5), 8, T.PARCH)
 
 
 func _layout_banner() -> void:
@@ -222,6 +257,7 @@ func _layout_banner() -> void:
 	b_title.position = Vector2((w - ts.x) * 0.5, y)
 	b_title.size = ts
 	b_stamp.position = Vector2(b_title.position.x + ts.x + 14, y + ts.y * 0.5 - 34)
+	b_ticket.position = Vector2(b_title.position.x + ts.x + 20, y + ts.y * 0.5 - 59)
 	y += ts.y + 8
 	var ss := b_sub.get_minimum_size()
 	b_sub.position = Vector2((w - ss.x) * 0.5, y)
@@ -229,8 +265,10 @@ func _layout_banner() -> void:
 
 
 ## banner(title, sub, opts): opts.foe = the foe banner; opts.seal = the region's major name as an ink stamp;
-## opts.episode = the kicker over the rule; opts.country = {name} (stamped with its name).
+## opts.episode = the kicker over the rule; opts.country = a row of data/gen/episodes.json: its passport stamp on a slip.
+## A talk has the middle of the picture for its faces: a card that comes up in one is shown at its end (opts.now: at once).
 func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
+	_ban_late = []
 	if title == "":
 		ban_t = -1.0
 		foe_t = -1.0
@@ -241,26 +279,30 @@ func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 		var ep := str(opts.get("epithet", ""))
 		f_ep.text = ep
 		f_ep.visible = ep != ""
-		f_name.text = title
+		U.write(f_name, title)
 		f_sub.text = sub
-		f_sub.visible = sub != ""
 		ban_t = -1.0
 		ban.visible = false
 		foe_t = 0.0
 		foe.visible = true
 		_layout_foe()
 		return
+	if G.mode == "talk" and not opts.get("now", false):
+		_ban_late = [title, sub, opts]
+		return
+	_ban_said = [title, sub, opts]
 	foe_t = -1.0
 	foe.visible = false
 	_b_title_text = title
-	b_title.text = title
+	U.write(b_title, title)
 	b_sub.text = sub
 	b_sub.visible = sub != ""
-	var seal := str(opts.get("seal", ""))
 	var country = opts.get("country")
-	if country is Dictionary and country.has("name"):
-		seal = G.t(str(country.name))
-	b_stamp.visible = seal != ""
+	b_ticket.visible = country is Dictionary
+	if b_ticket.visible:
+		_print_ticket(country)
+	var seal := str(opts.get("seal", ""))
+	b_stamp.visible = seal != "" and not b_ticket.visible
 	b_stamp_nm.text = seal
 	var ep := str(opts.get("episode", ""))
 	b_ep.text = ep
@@ -270,9 +312,22 @@ func banner(title: String, sub: String = "", opts: Dictionary = {}) -> void:
 	_layout_banner()
 
 
+## A page opens over the picture: the name that still stands there fades out now.
+func leave_banner() -> void:
+	if ban_t >= 0.0:
+		ban_t = maxf(ban_t, BANNER_T * 0.8)
+
+
 func _update_banner(rdt: float) -> void:
 	if ban_t < 0.0:
+		if not _ban_late.is_empty() and G.mode == "play":
+			banner.callv(_ban_late)
 		return
+	if G.mode == "talk" and not _ban_said[2].get("now", false) and ban_t < BANNER_T * 0.8:
+		# a talk begins under it: it goes, and comes back at the end if it was hardly read
+		if ban_t < BANNER_T * 0.5:
+			_ban_late = _ban_said
+		ban_t = BANNER_T * 0.8
 	ban_t += rdt
 	var p := ban_t / BANNER_T
 	if p >= 1.0:
@@ -295,7 +350,9 @@ func _update_banner(rdt: float) -> void:
 	b_stamp.modulate.a = st
 	b_stamp.scale = Vector2.ONE * _kf(p, [[0.0, 1.9], [0.2, 1.9], [0.25, 0.93], [0.29, 1.0]])
 	b_stamp.rotation = deg_to_rad(_kf(p, [[0.0, -4.0], [0.2, -4.0], [0.25, -14.0], [0.29, -12.0]]))
-	b_rule.queue_redraw()
+	b_ticket.modulate.a = _kf(p, [[0.0, 0.0], [0.2, 0.0], [0.26, 1.0]])
+	b_ticket.scale = Vector2.ONE * _kf(p, [[0.0, 1.3], [0.2, 1.3], [0.26, 0.96], [0.3, 1.0]])
+	b_rule.scale.x = maxf(0.001, _kf(p, [[0.0, 0.0], [0.04, 0.0], [0.24, 1.0]], true))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -307,76 +364,46 @@ func _build_foe() -> void:
 	foe.visible = false
 	add_child(foe)
 	f_band = U.drawer(foe, Rect2(), func(ci): _draw_band(ci))
-	f_rule_top = U.drawer(foe, Rect2(0, 0, 460, 13), func(ci): _draw_foe_rule(ci, true))
-	f_rule_bot = U.drawer(foe, Rect2(0, 0, 460, 13), func(ci): _draw_foe_rule(ci, false))
 	f_title = HBoxContainer.new()
 	f_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	f_title.alignment = BoxContainer.ALIGNMENT_CENTER
 	f_title.add_theme_constant_override("separation", 12)
 	foe.add_child(f_title)
-	f_ep = U.label(f_title, "", "display", 44 * 0.56, T.BRASS2, 600, 0.06, true)
-	f_name = U.label(f_title, "", "display", 44, Color("#fff8ea"), 700, 0.12, false, 1.2)
-	f_name.add_theme_color_override("font_shadow_color", Color(4 / 255.0, 6 / 255.0, 14 / 255.0, 0.85))
-	f_name.add_theme_constant_override("shadow_offset_y", 2)
-	f_name.add_theme_constant_override("shadow_outline_size", 12)
-	f_sub = U.label(foe, "", "display", 13, T.BRASS2, 600, 0.42, true)
+	f_ep = U.label(f_title, "", "display", 44 * 0.56, T.BRASS2, 700, 0.06, false)
+	f_name = U.label(f_title, "", "display", 44, FX.GOUACHE, 800, 0.12, false, 1.2)
+	f_slip = MvBox.make(foe, "strip", Rect2(0, 0, 200, 27))
+	f_slip.rotation = deg_to_rad(0.6)
+	f_sub = U.label(f_slip, "", "display", 14, T.INK, 600, 0.2, false)
+	for l: Label in [f_ep, f_name]:
+		FX.gouache(l, 0.1)
 
 
+## The name on one broad stroke of crimson, what is known of it below the stroke.
 func _layout_foe() -> void:
 	var w := size.x
-	var bw := minf(780.0, w)
-	f_band.position = Vector2((w - bw) * 0.5, 0)
-	var y := 12.0
-	f_rule_top.position = Vector2(w * 0.5 - 230, y)
-	y += 13 + 4
 	var ts := f_title.get_combined_minimum_size()
-	f_title.position = Vector2((w - ts.x) * 0.5, y)
+	var bw := minf(w * 0.94, 780.0)
+	f_band.position = Vector2((w - bw) * 0.5 + 30.0, 4)      # the dry end weighs less
+	f_band.size = Vector2(bw, 88)
+	f_band.pivot_offset = f_band.size * 0.5
+	f_band.rotation = deg_to_rad(-1.2)
+	f_title.position = Vector2((w - ts.x) * 0.5, 48.0 - ts.y * 0.5)
 	f_title.size = ts
-	y += ts.y + 2
-	if f_sub.visible:
-		var ss := f_sub.get_minimum_size()
-		f_sub.position = Vector2((w - ss.x) * 0.5, y)
-		f_sub.size = ss
-		y += ss.y + 3
-	f_rule_bot.position = Vector2(w * 0.5 - 230, y)
-	y += 13 + 11
-	f_band.size = Vector2(bw, y)
+	f_slip.visible = f_sub.text != ""
+	var ss := f_sub.get_minimum_size()
+	f_slip.size = Vector2(ss.x + 40.0, 27)
+	f_slip.position = Vector2((w - f_slip.size.x) * 0.5, 88)
+	f_sub.size = ss
+	f_sub.position = (f_slip.size - ss) * 0.5
 
 
 func _draw_band(ci: Control) -> void:
-	# a dark band fading out at both sides; it opens from the middle (clip 30 % → 0 over 18 %)
-	var k := _kf(foe_t / FOE_T, [[0.0, 0.0], [0.18, 1.0]], true)
-	var w := ci.size.x
-	var cut := w * 0.3 * (1.0 - k)
-	var col := Color(7 / 255.0, 9 / 255.0, 22 / 255.0, 0.64)
-	var r := Rect2(cut, 0, w - cut * 2.0, ci.size.y)
-	var x0 := r.position.x
-	var x1 := r.end.x
-	var xs := [x0, maxf(x0, w * 0.23), minf(x1, w * 0.77), x1]
-	var cs := [T.a(col, col.a * clampf(x0 / (w * 0.23), 0, 1)), col, col, T.a(col, col.a * clampf((w - x1) / (w * 0.23), 0, 1))]
-	for i in 3:
-		if xs[i + 1] - xs[i] > 0.5:
-			U.hgrad(ci, Rect2(xs[i], 0, xs[i + 1] - xs[i], ci.size.y), cs[i], cs[i + 1])
-
-
-func _draw_foe_rule(ci: Control, top: bool) -> void:
-	var p := foe_t / FOE_T
-	var k := _kf(p, [[0.0, 0.0], [0.04, 0.0], [0.26, 1.0]], true)
-	var w := ci.size.x
-	var half := w * 0.5 * k
-	U.hline(ci, w * 0.5 - half, w * 0.5 + half, 6.0, 1.0, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.92), 0.24)
-	var c := Vector2(w * 0.5, 6.5)
-	if top:
-		var o := _kf(p, [[0.0, 0.0], [0.06, 0.0], [0.16, 1.0]])
-		var s := _kf(p, [[0.0, 0.2], [0.06, 0.2], [0.16, 1.3], [0.22, 1.0]])
-		var r := deg_to_rad(_kf(p, [[0.0, -90.0], [0.06, -90.0], [0.16, 0.0]]))
-		U.star(ci, c, 13 * s, T.a(T.BRASS2, o), r)
-	else:
-		var o := _kf(p, [[0.0, 0.0], [0.08, 0.0], [0.18, 1.0]])
-		var s := _kf(p, [[0.0, 0.2], [0.08, 0.2], [0.18, 1.4], [0.24, 1.0]])
-		U.diamond(ci, c, 7 * s + 4, Color(7 / 255.0, 9 / 255.0, 22 / 255.0, 0.9 * o), Color(7 / 255.0, 9 / 255.0, 22 / 255.0, 0.9 * o))
-		U.diamond(ci, c, 7 * s + 2, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.55 * o), Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.55 * o))
-		U.diamond(ci, c, 7 * s, T.a(T.BRASS2, o), T.a(T.BRASS, o))
+	var r := Rect2(Vector2.ZERO, ci.size)
+	D_.brush(ci, r, T.WINE.darkened(0.12), T.WINE, 0.9, maxf(0.001, _band_k), 5)
+	if _band_k > 0.96:
+		# where the brush was lifted it spat
+		for f: Vector3 in [Vector3(0.965, 0.30, 7.0), Vector3(0.985, 0.62, 4.5), Vector3(1.004, 0.44, 3.0), Vector3(0.94, 0.84, 5.0), Vector3(0.012, 0.86, 5.5)]:
+			D_.dab(ci, Vector2(f.x, f.y) * ci.size, f.z, T.WINE)
 
 
 func _update_foe(rdt: float) -> void:
@@ -389,17 +416,19 @@ func _update_foe(rdt: float) -> void:
 		foe.visible = false
 		return
 	foe.modulate.a = _kf(p, [[0.0, 0.0], [0.05, 1.0], [0.84, 1.0], [1.0, 0.0]])
-	# the name un-blurs as its letter-spacing settles (.34em → .12em by 32 %)
-	var k := _kf(p, [[0.0, 0.0], [0.06, 0.0], [0.32, 1.0]], true)
+	# the name un-blurs as its letter-spacing settles (.34em → .12em by 24 %)
+	var k := _kf(p, [[0.0, 0.0], [0.05, 0.0], [0.24, 1.0]], true)
 	f_title.modulate.a = k
 	var f := MvFonts.display(700, snappedf(lerpf(0.34, 0.12, k), 0.01), 44)
 	if f_name.get_theme_font("font") != f:
 		f_name.add_theme_font_override("font", f)
 		_layout_foe()
-	f_sub.modulate.a = _kf(p, [[0.0, 0.0], [0.24, 0.0], [0.4, 0.96]])
-	f_band.queue_redraw()
-	f_rule_top.queue_redraw()
-	f_rule_bot.queue_redraw()
+	f_slip.modulate.a = _kf(p, [[0.0, 0.0], [0.2, 0.0], [0.3, 1.0]])
+	# the brush crosses in the first eighth; after that the stroke lies still
+	var bk := _kf(p, [[0.0, 0.0], [0.13, 1.0]], true)
+	if bk != _band_k:
+		_band_k = bk
+		f_band.queue_redraw()
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -467,7 +496,9 @@ func _push_toast(text: String, opts: Dictionary) -> void:
 	var ic := str(opts.get("icon", ""))
 	if ic != "":
 		var tint: Color = opts.get("color", T.WINE)
-		var ink := tint.lerp(Color("#3a2a20"), 0.38)
+		var ink := tint.lerp(T.INK, 0.3)
+		if ink.get_luminance() > 0.24:       # a pale element would be lost on the paper
+			ink = ink.darkened(1.0 - 0.24 / ink.get_luminance())
 		stamp = U.drawer(row, Rect2(0, 0, 28, 28), func(ci):
 			var c: Vector2 = ci.size * 0.5
 			ci.draw_arc(c, 14 - 0.8, 0, TAU, 48, ink, 1.6, true)
@@ -477,8 +508,8 @@ func _push_toast(text: String, opts: Dictionary) -> void:
 				ci.draw_arc(c, 14 - 3.5 - 0.4, a0, a0 + TAU / n * 0.5, 4, T.a(ink, 0.8), 0.8, true))
 		stamp.custom_minimum_size = Vector2(28, 28)
 		stamp.pivot_offset = Vector2(14, 14)
-		var icn := U.icon(stamp, ic if (ic.length() <= 2 or U.MvArt.has_icon(ic)) else "star", 14, ink)
-		icn.position = Vector2(7, 7)
+		var icn := U.icon(stamp, ic if (ic.length() <= 2 or U.MvArt.has_icon(ic)) else "star", 16, ink)
+		icn.position = Vector2(6, 6)
 	var l := U.label(row, text, "body", 14.5, T.INK, 400, 0.03, false, 1.45)
 	U.wrap(l, TextServer.AUTOWRAP_WORD_SMART)
 	var cw := minf(l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2, 400.0 - 70.0)
@@ -563,6 +594,7 @@ func fade(alpha: float, dur: float = 0.5, color = null) -> void:
 	elif alpha > 0.0 and fade_alpha <= 0.001:
 		fade_rect.color = Color("#05060d")
 	_fade = {"from": fade_alpha, "to": clampf(alpha, 0.0, 1.0), "t": 0.0, "dur": maxf(0.0, dur)}
+	_fade_page = G.mode == "menu"
 	if _fade.dur == 0.0 or is_equal_approx(fade_alpha, _fade.to):
 		fade_alpha = _fade.to
 		_fade.dur = 0.0
@@ -571,10 +603,21 @@ func fade(alpha: float, dur: float = 0.5, color = null) -> void:
 	await _faded
 
 
+## A short dark moment of the world itself, apart from the fades the story and the pages ask for: neither ends the other.
+func dip(on: bool) -> void:
+	_dip = on
+	if fade_alpha <= 0.001:
+		fade_rect.color = Color("#05060d")
+
+
+# The veil lies over the pages too. A story cut caught by a menu waits with the world, and its black stays off the page.
 func _apply_fade() -> void:
-	fade_rect.modulate.a = fade_alpha
-	fade_rect.visible = fade_alpha > 0.001
-	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP if fade_alpha > 0.98 else Control.MOUSE_FILTER_IGNORE
+	var a := maxf(fade_alpha, smoothstep(0.0, 1.0, _dip_k))
+	if G.mode == "menu" and not _fade_page:
+		a = 0.0
+	fade_rect.modulate.a = a
+	fade_rect.visible = a > 0.001
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP if a > 0.98 else Control.MOUSE_FILTER_IGNORE
 
 
 func hurt(k: float = 0.6) -> void:
@@ -589,7 +632,7 @@ func update(rdt: float) -> void:
 	# fade tween (smoothstep), real time
 	# A smoothstep can already round to the target on the penultimate frame.
 	# Finish on elapsed time so an awaiting title or scene always resumes.
-	if _fade.dur > 0.0:
+	if _fade.dur > 0.0 and (_fade_page or G.mode != "menu"):
 		_fade.t += rdt
 		var k := clampf(_fade.t / _fade.dur, 0.0, 1.0)
 		fade_alpha = lerpf(_fade.from, _fade.to, k * k * (3.0 - 2.0 * k))
@@ -599,6 +642,9 @@ func update(rdt: float) -> void:
 		_apply_fade()
 		if k >= 1.0:
 			_faded.emit()
+	if _dip_k != float(_dip) and G.mode != "menu":
+		_dip_k = move_toward(_dip_k, float(_dip), rdt / (DIP_IN if _dip else DIP_OUT))
+		_apply_fade()
 	# vignettes follow the life total
 	var mode: String = G.mode
 	var active := mode == "play" or mode == "talk" or mode == "cutscene"

@@ -106,6 +106,8 @@ No new save fields. `test_yard_table.gd` follows the reload, walking, dinner and
 
 At an oblique angle, frame a seated answer against the speaker's expected gaze. Candidate views
 test both listeners, the foreground and the edges of the picture, once per speaker change.
+A listener nearer to the lens than the seated speaker and within 0.6 m of the picture's edge makes a view dearer (`depth < span`):
+no hand of theirs hangs into the corner.
 A wall can shorten the distance or prevent the shot. The conversation never rotates the seat.
 
 ### A sheet beside the line
@@ -221,6 +223,7 @@ at least 5 m is called out immediately. After at least 26 more seconds of
 unsuccessful searching the card gives a measured bearing and highlights
 the relevant coin. Further cues wait 90 s.
 
+A followed byway speaks for itself, and gives nothing away where it asks her to look around.
 Use the current wind route, ferry state, personal bearing and tracked
 errand before looking up the remaining story targets. The opening arch
 keeps its name and precise location hidden. The collection errand only
@@ -285,11 +288,17 @@ The story system's `_process` (only while `save.started`): `cast.tick` → `scen
   sweep, alternate sides and foreground clearance. At each new cut, nearby non-participating actors
   also contribute their actual eye positions. A head immediately behind a portrait steers composition
   to a cleaner bearing if one is free. A crowd cannot suppress the last safe angle.
+  The listener is wholly in the picture or out of it: a shot whose edge runs through her face, or that shows her body
+  with the eyes over its upper edge, costs more than a nearer one or one from higher up (beside somebody on a seat the
+  lens stands back and rises until both heads fit). Whoever hangs in the air on a broom counts with skirts and boots.
+  A shot goes along with the one it films once she is 0.12 m from her mark: down with a landing, and never more than
+  0.3 m behind a rider who still has way on her.
   A non-solid prop can register a marker at face height in
   `dialogue_foreground`. Checked shots hold through consecutive lines. Cuts and the return to play do not
   interpolate through walls or change the player's orbit. The opening narration has a shot of the atlas.
   A first-line `insert` ({eye, aim, fov}) can frame a prop. The normal conversation takes over if the lens
   would intersect the world or the player's head. For example, both pinwheel scenes cut to the child's hand.
+  In the canteen the narrator's words show the small table from the side (`X.TABLE_VIEW`).
   A narrator's cut to a stationary object (`object_only`) can exclude the rider layer
   from that camera, for example when reading the plate above the lighthouse knocker at arm's length.
   The world sweep stays active. On the next shot, release, cancellation or skip, the original layer
@@ -336,9 +345,9 @@ weather cues and journal notes, as data, with the text in `data/locales_client.j
 
 A step: `{id, kind, anchor?, npc?, prompt?, dlg?, scene?, r?, broom?, points?, flag?, hour?, travel?, grant?}`.
 Kinds: `talk` (interact by `npc` at `anchor` → dialogue `story.dlg.client.<dlg | id>` or `scene`), `object` (interact
-at `anchor`, prompt `story.prompt.<prompt>`), `reach` (within `r` m, default 12; `broom: true` = on the broom), `visit`
-(within `r` m of each of `points`, counted), `flag` (a save flag set elsewhere); the story kit adds nine more
-(`cast_at`, `carry_to`, `tie`, `rewind`, `choose`, `lead`, `follow_trail`, `listen`, `deduce`: "Story kit" below).
+at `anchor`, prompt `story.prompt.<prompt>`), `reach` (within `r` m, default 12, and with `dy` no more than that far above or below: an arrival on foot; `broom: true` = on the broom), `visit`
+(within `r` m of each of `points`, counted), `flag` (a save flag set elsewhere); the story kit adds ten more
+(`cast_at`, `combo`, `carry_to`, `tie`, `rewind`, `choose`, `lead`, `follow_trail`, `listen`, `deduce`: "Story kit" below).
 `scene`: `res://…gd` or a name under `res://systems/story/client/`, a script with `static func play(S, step, ok) -> void`. `requires`: `param:<name>`
 (`--<name>` on the command line, or `layer.force[name] = true` in tests) or `flag:<name>`. Client step ids start with
 `c_` (never a web id); the objective is `story.quests.<quest>.steps.<id>`.
@@ -390,7 +399,7 @@ The return bell on East Post Hill is part of the second chapter's journey from t
 
 ## Story kit — `S.layer.kit` (`systems/story/kit/`, EXPANSION §3 K1–K4, K6, K7)
 
-The shared pieces the expansion's scenes are written with, so a scene is data and words: nine more step kinds (K1),
+The shared pieces the expansion's scenes are written with, so a scene is data and words: ten more step kinds (K1),
 the precision prop (K2), the thinking board (K3), the broom companion (K4), the choice ledger (K6) and story time (K7).
 K5 (the flower sea's states) is episode three's own. Nothing in the kit names a chapter's ids or text; chapters add
 content only in their own folders (`data/story/<epN>/`, `data/locales_client/story_<epN>.json`). This contract is
@@ -431,12 +440,13 @@ stays where it was left while it is still `during`.
 | kind | fields (defaults) | done when | a miss | widened |
 |---|---|---|---|---|
 | `cast_at` | `anchor` \| `prop`, `element` (any) \| [..], `r` 1.5 m, `times` 1, `range` 40 m, `want` "hit" (a precision prop: "rattled") | `times` hits: her cast of a listed element passes within `r` of the target (the line from her hand) or lands within `r` (`element:applied`, its radius added); with a precision prop, its `want` event | a cast of hers within `range` that has not hit 1.5 s later; the prop's other event (`toppled` when `rattled` is wanted) | `r` × widen; the prop's tolerance (K2) |
+| `combo` | `anchor`, `element: [a, b, …]` (in the order she sends them), `lies: [field, r]` (one half lies there already: `icesheet`), `ids: [combo]` (names of `systems/elements/consts.gd`), `hint_card` (key after `story.kit.hint.`), `r` 8 m, `range` 40 m | her elements meet within `r` of the anchor as one of `ids` (`element:combo`) | 7 s after one of them nothing has met it, or another element is sent there | one of them, sent toward the spot, is enough |
 | `carry_to` | `prop` (a part), `anchor`, `r` 2 m | the prop (or its tied assembly) rests, let go, within `r` (horizontal, \|dy\| ≤ 2.5 m) | a let-go of it outside `r` | `r` × widen |
 | `tie` | `props: [a, b]` (parts) | a and b are one assembly (`craft.assembly_of`) | a let-go holding a or b that ties nothing between them | a let-go with a within 1.5 m × widen of b ties them |
 | `rewind` | `prop` \| `anchor`, `r` 3 m; `offer` (true \| a kind), `npc`, `offer_r` 0.8 m, `offer_h` 1.7 m | 「溯光」 restores something within `r` (`craft:restored`); with `offer` or no prop: its own target (craft `rewind.offer`, at the npc or the anchor, withdrawn when the step ends), only that one | a rewind run whose target is elsewhere | `r` × widen |
 | `choose` | `npc`?, `anchor`, `prompt`?, `dlg`, `var`, `values`? | interact (a talk with `npc`, else an object) → the script; the choice taken last writes `values[choice]` to `var` (a `do: "set:…"` in the script does the same) | — (a choice is never wrong) | — |
 | `lead` | `npc`, `anchor`, `r` 6 m, `broom` false, `points`? [anchor], `delay` 2.5 s, `gap` 2.5 m, `bumps`? [anchor], `bump_r` 1.6 m | she passed each of `points` (in order, `r`) and she and the npc are within `r` of `anchor` | a bump (her line within `bump_r` of a `bumps` anchor: the follower bumps there) | `bump_r` ÷ widen |
-| `follow_trail` | `points` [anchor \| {at, stop?: s, speed?: m/s}], `r` 4 m, `npc`? id \| [ids], `broom` false, `trail` "steps" \| "glints" \| "none", `lost` 30 m, `wait` 22 m, `race` false, `var`? | she reaches the last point (reaching a later point counts the ones before it) | going `lost` m from the next point (once per excursion) | `r`, `lost` × widen |
+| `follow_trail` | `points` [anchor \| {at, stop?: s, speed?: m/s}], `r` 4 m, `npc`? id \| [ids], `broom` false, `trail` "steps" \| "glints" \| "none", `lost` 30 m, `wait` 22 m, `race` false, `var`? | she reaches the last point (reaching a later point counts the ones before it; a point at a place the way has been before, within 2 `r`, counts in its turn or once the leader has passed it) | going `lost` m from the next point (once per excursion) | `r`, `lost` × widen |
 | `listen` | `anchor` \| `npcs: [a, b]`, `r` 7 m, `dlg` | every line of the script was heard | interrupting them (a cast, landing the broom, or running within 2 m of a speaker) | `r` × widen; interrupts only pause |
 | `deduce` | `board`, `anchor`?, `prompt`? | every slot of the board holds its card | a wrong card | the right card for the chosen slot is marked; the slot's hint shows from `hint_after` |
 
@@ -502,9 +512,11 @@ A board: `{slots: [{id, card, doubt?: dlg}], doubt?: dlg, done?: dlg}`. Text: `s
   `delay` s later, 1.4 m to the side, and catches up at up to 1.4 × her speed when she falls further behind. Where
   Elaina's line passed within `bump_r` of a `bumps` anchor (an awning), the follower bumps there: a 0.9 s stop with a
   wobble, `kit:bump {npc, at}`, `lines.bump`, vars `bumps`.
-- An npc staged more than 60 m from her joins beside her (6 m ahead of a leader, 3 m behind a follower). A broom
-  leader flies 2.2 m over ground points (a point's `y` sets its own). With an npc leading there are no marks unless
-  the step's `trail` asks. Built as `systems/story/kit/companions.gd`.
+- An npc staged more than 60 m from her joins beside her (6 m ahead of a leader, 3 m behind a follower). When she is
+  more than 150 m from the first point as the step begins (a journey continued in another country), a leader waits for
+  her at that point instead, several side by side; a race does not wait. A broom leader flies 2.2 m over ground points
+  (a point's `y` sets its own). With an npc leading there are no marks unless the step's `trail` asks. Built as
+  `systems/story/kit/companions.gd`.
 - API for scene scripts: `kit.companions.leader(npc, points, {broom, wait, speed, race})` · `follower(npc, {broom, delay,
   gap, bumps, bump_r})` · `stop(npc)` · `state(npc)` → {mode, waiting, done, bumps}. The kit moves the npc through
   `cast.air_pose` / `walk_pose` (a ring buffer of her path; nothing allocated per frame).
@@ -535,6 +547,36 @@ A board: `{slots: [{id, card, doubt?: dlg}], doubt?: dlg, done?: dlg}`. Text: `s
   winter or autumn while quest `apprentice` is active (the look's seasons: docs/systems/look.md §Seasons; a 3 s fade,
   at once on a load).
 - Hours stay the layer's `hour` field (`S.beats.hour`: dusk, night, morning, afternoon, dawn).
+
+### Handmade things — `systems/story/kit/handwork.gd` and the files on top of it
+
+What a story camera holds close is modelled in code, no image and no file of its own: one `ArrayMesh` a piece, built once
+on the main thread at its first use and shared (`posy.gd` `_once`), 0.2–6.5 k triangles, 1–25 ms. One piece = one draw
+in the atelier's paint material + one for its ink line (`render/prop_ink.gdshader`, [look.md](look.md)).
+
+- `handwork.gd` extends the atelier's shapes (`systems/world/atelier_mesh.gd`) by `sheet(rows, tones, kind, closed)` (a
+  curved sheet, soft normals: petals, cloth, paper), `turn(at, profile, tone, sides)` (a turned piece), `board(at, size,
+  tone, basis, bevel)` (planed edges), `plate(…)` (a board let into a wall: no back), `cord(points, r, tone)`; `shade(from, fn)` paints the shade of the corners into the
+  vertex colours, `place(from, xf)` moves what was made since point `from`, `unlined(from)` keeps the ink off it.
+  `build()` → mesh · `stand(parent | null, mesh, name, inked)` → `MeshInstance3D` (null parent: for `Actor.attach`).
+- `posy.gd`: the flower sea's flowers one by one (poppy, cornflower, marigold, buttercup, buds, ears, fern) ·
+  `bouquet()` (in the girl's embroidered shawl) · `ring(…)` (the wreath, the crown).
+- `wares.gd`: the town of 塔冠之国: `brazier` on its flagstones, `pyre` (the day's flowers in it at dusk), `basket`,
+  `gate_table`, `stall`, `window` (`herbs`, `herb_bud`, `ice_flower`, `pane`), `notice`, `desk`, `bag`, lamps, `helmet`.
+- `bloom.gd`: the grey field: the red flower (`cup`), the shoots on its people (`shoot(limb)`), the snagging `bough` ·
+  the grey lane's walls of vines (`vines(sag)`, strung on a `trunk`), a thicket's thorny `canes` ·
+  `thicket.gd`: thickets and hanging boughs in the leaves of the streamed woods (`clumps`, MultiMesh of `tree_kit.gd`'s
+  bushes) ·
+  `bookstall.gd` `model()` · `keepsakes.gd`: chapter one's last morning and the camp (`newspaper`, `mirror`, `purse`,
+  `bakery`, `row_box`, `row_flower(k)`, `bedroll`, `hat`) · `counter.gd`: the jeweller's `cabinet`, his balance in parts
+  (`foot`, `arm`, `pan`: `ep2_hands.gd` swings them), the canteen's `price_board`, the inn's kitchen `hatch` · `shed.gd`:
+  the wind lesson's shed, the `bottle` on its ridge ·
+  `roof_patch.gd`: the roof of chapter two's accident (`scenes.gd` `_roof`): `open()` boards, battens and a torn rim from the
+  crash until it is mended, `whole(chunk, at)` the tiles before and after, cut out of the same roof four courses further
+  north and painted as they were there (`paint_from` of `render/toon.gdshader`); the bake's own shards are cut away
+  (`data/world_fixes.json` `cuts`).
+
+The stages place them; a model's origin is where the box it replaced had its own, so words, steps and cameras stay.
 
 ### Save fields (all new, all defaulted; old saves load unchanged)
 
@@ -599,8 +641,10 @@ checks (`questdefs.gd` `mages.*`). The flight course is the five rings from data
 
 API: `reset(id, restore)` · `tick(dt)` · `targets(c)` → points or null · `count(map)` · `await heal()` · `await
 ladder()` · `hour(name, fade)` → false when it is that hour already (dusk, night, morning, afternoon, dawn; sets the
-flag `journey_sun_offset` and `sky.clock_offset`) · `stop_ring()` · `bottle()` · `built` · `plaques` · `glints` ·
-`lesson`. Dialogue hooks: `coin`, `glow:who`, `pose:who=clip`. Numbers come from `data/gen/story.mages-beats.json`
+flag `journey_sun_offset` and `sky.clock_offset`) · `await relight()` when a scene begins (story.gd `interact()`, ep3's
+`say` with `still` or `opens`): she has slept by a fire or been about since the step began and the light is plainly another one (`FITS`) →
+the story's hour again under a black cut, as after a load; an evening two hours on goes on · `stop_ring()` · `bottle()` ·
+`built` · `plaques` · `glints` · `lesson`. Dialogue hooks: `coin`, `glow:who`, `pose:who=clip`. Numbers come from `data/gen/story.mages-beats.json`
 (`ROOF_SIGNS`, `SEARCH_SPOTS`, `RESIDENTS`, `STOP_RING`, `LETGO_MIN`, `HOURS`), with the web's values as fallback.
 One hour differs from the web on purpose: `dusk` (`DUSK` in `mages_beats.gd`, at 3.05, band 2.98-3.27 on the journey
 angle). The web's 2.9 stands the sun 6.5 degrees up at 17.1 h (sky.gd's arc: (cos a, .5 sin a, .42)), so every dusk
@@ -633,6 +677,13 @@ Normal saves capture each change, with explicit writes at lap starts, the high-l
 restores this lesson on the first play frame. An older save without counters uses the original
 conversation. The subsequent timed `course` uses a different set of hoops and rules.
 
+The words before the third lesson (`letGo`) fall in the air, right after the second one: `scenes.gd` keeps Saya on her
+broom beside her, facing her, until the talk is over. At dinner and breakfast in the canteen `ep2_lib.gd` `seated(ok,
+seat, play)` sits the heroine on a stool of the stage while the words run and gets her up behind a blink (a route has to
+wait for that before it walks on); Saya's breakfast stool stands opposite hers. On the tray errands `draw_up(ok, who, seat,
+turn)` glides her on her broom to a free place two metres before whoever takes the tray, eye to eye, over a parapet if it
+must be. The roof children gather beside their leader while she is still coming up.
+
 ## Episode three — `S.flowers` (`systems/story/flowers_beats.gd`, web `flowers-beats.js`)
 
 Quest `flowers`, 15 steps (woods, canopy, snag, meadow, girl, crown, stopped, contraband, tour, inn, dawnGate, grey,
@@ -647,7 +698,8 @@ choice back after it (`story_outfit` / `ownOutfit`).
 API: `PLAYED` (the talk / look steps `play()` handles) · `guard_left` · `grey` (0..1, the grey grade) · `fade` (-1
 unset, 0 bright, 1 faded) · `glints` · `tour` · `snag` · `wake` · `reset(id, restore)` · `tick(dt)` · `targets(c)` ·
 `handles(id)` · `await play(step, ok)` · `enter_wood()` · `dress(npc, recolor)` (the cast calls it per spawn) ·
-`bouquet()` (who holds it) · dialogue hooks `pick`, `give`, `snatch`, `wand`, `senior`, `leave`, `return`, `handover`,
+`bouquet()` (who holds it: in the crook of the left arm, the other hand at its paper, standing, walking and on the broom;
+measures in `kit/bunch.gd`; a gesture of the free hand leaves it lying there) · dialogue hooks `pick`, `give`, `snatch`, `wand`, `senior`, `leave`, `return`, `handover`,
 `paperCoin`.
 World and sky hooks it added: `world.set_fade(source, k, how)` / `fade_of(source)` (the baked flower-sea heads and
 stems dulled and drooped, rewritten once per change and on chunk load, never per frame) and `sky.set_custom_grade(grade,
@@ -667,7 +719,7 @@ not from the broom unless `broom`. The HUD prompt reads `"<key>  <verb>"`. Runs 
 `pos_of(id)`, `name_of(id)` (roadside travellers via `errands`), `stage(force)`, `air_pose(id, pos, yaw, airborne)`,
 `stand_point(id, anchor)`, `gesture(id, state)`, `accessories()`, `homes(step)`; static `set_accessory(actor,
 joint, on)` / `accessory_scale(actor, joint)`; round 4: `walk_pose(id, pos, yaw)` (moved by a beat, faces where it
-walks), `set_pose(id, pose)` (a full-body loop: sit, sit_ground, carry, kneel …), `respawn(id)`, `saya_hat()`,
+walks; the legs go with it only while the row's `pose` is `walk`: `set_pose(id, "walk")` for the way, null at its end), `set_pose(id, pose)` (a full-body loop: sit, sit_ground, carry, kneel …), `respawn(id)`, `saya_hat()`,
 `end_talk()`, static `set_colour(actor, material_regex, hex)` (per-actor material copies). The roster is the web's
 `journey-cast` (CAST_ASSETS, CAST_TINT multiply, CAST_HAIR / CAST_SET set outright, CAST_FLYERS on brooms) plus
 `data/story/cast.json`: episode one's family, Fran and the examiner; episode two's Saya, the guards, the clerk, the
@@ -683,6 +735,9 @@ flag `majo_saya_hat`), scaled to 1 or 1e-5.
 `step_id`, `step_index`, `passed`, `at`, `tracked_id()`, `tracker()`, `targets(id)`, `journal()`, `refresh()`,
 `restore_all()`, `debug_skip_to(id, step)`, `defs`, `rebuild()`, `index_of(id, step_id)`, `remap_steps()`.
 State: `state.quests[id] = {state, step, sid, vars}` (`sid` = the step's id, round 4; saves without it load).
+The tracker card and the pins are drawn here for everybody, in this order: a lesson, a followed [byway](byways.md)
+(`byways.pinned()`; the main quest's pins turn pale meanwhile), a wind bell's detour, an errand near by or followed, the
+main quest. `tracked_id()` speaks of quests only and does not change while something else is followed.
 Events `quest:started`, `quest:updated`, `quest:completed`. A step's logic (questdefs.gd) may have `check(c)`,
 `progress(c) -> [n, max]`, `target(c)`, `done(c)`, `enter(c)`, `exit(c)`, `after()`, `on {event: fn(payload, c)}`.
 
@@ -690,9 +745,19 @@ Events `quest:started`, `quest:updated`, `quest:completed`. A step's logic (ques
 
 The web's beats (sprint, broom call / climb / boost / dive / land, heal, respawn, wheel, element tips, map, journal,
 pages, rings, shop, wardrobe, touch look), one card at a time, ≥ 20 s apart (`--tipGap=`), never while busy (story
-beat, dialogue, menu, lessons, duel). Done flags `tip_<id>`. Other systems queue their own:
+beat, dialogue, menu, lessons, duel, the card of a new [knot](knots.md)); a card that was cut short comes back for the
+rest of its time (at least 4 s); the words about steering the broom go when she gets off it. When
+somebody else speaks on the card (a call in a chase, a task) the note and its key give way and wait. Done flags `tip_<id>`. Other systems queue their own:
 `add({id, ctx(s), check?(s), ev?: "name" | ["name", filter], max, after?, shown_only?, calm?, key?, flag?})`.
 Event `onboarding:tip {id, how}`. The settings key `hints = false` turns them off.
+
+**The page 补记** (`systems/onboarding/addenda.gd`, `ui/screens/menu/addenda.gd`, words `addenda.*`). A journal from before
+the land grew opens by itself, once, 4 s into the first quiet moment after a load: not in a talk, a scene, a fight, near
+danger, while a card is up, or before she has left home. It says what is new in seven entries: the nine lands, the wind on
+the slopes, the birds' columns, the wayside fires, the knots, the two boards with small jobs, the camps. Each entry has a
+pen drawing and names the place of its kind that is nearest to her now (the lands she has not seen, the knot she has not
+got, a camp that is not quiet); Enter or the button rings it on the map. The page stays the first of 手记 → 见闻.
+`flags.addenda`: absent = an older journal, not shown yet; 1 = shown; -1 = the journey began with all of it there, no page.
 
 ## Events the story emits / listens to
 
@@ -735,12 +800,19 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
   the calendar cards and seasons), fail-forward hints and widening, a save and continue mid-step, the chapter-module hook
   on `systems/story/client/kit_sample_stage.gd`; then the route driver: `c_kitWays` and the whole sample again from a new
   journey, every step by `tests/story/kit_route.gd` alone, no misses. `user://test_story_kit/`.
+- `tests/test_story_hands.gd` — what no route does: a scene left in the middle and gone on with (a breakfast, the crown, the
+  brazier, the girl's favourite, the flower of ice, the night at the inn), an hour away from the lesson, the way of a flight
+  that leads back over its own marks, a gust that arrives twice, a flower brought on the broom, ice before anybody has asked
+  for it, a branch flung down the road, a tray of cups through a frame that takes long, hours slept away before a scene of
+  the night, bodies of what is hidden. Nothing is written.
 - `tests/test_story_clock.gd` — counts in play, not idle / menus / credits / paused / title; chapter ends; saved.
 - `tests/test_story_assets.gd` — every speaker's portrait and name, cast models, `do` hooks, gestures, step places,
   client places, weather cues, sound ids and scene scripts named by the story resolve.
 - `tests/test_story_route.gd` — the route mode's autopilot (one flown leg in CI); with `--story_route` the route
   baseline of the three chapters (`docs/story/BASELINE-route.md`).
 - `tests/test_interact.gd` — reach, priority, height, enabled, prompt text, the key fires once, removal, play only.
+- `tests/test_addenda.gd` — the page 补记 on the old journals of `tests/fixtures/story/`: opens once, waits for quiet, its
+  places and the ring on the map; none in a new journey.
 - `tests/test_onboarding.gd` — a journey of its own (`user://test_onboarding/`, nothing written headless): when a card
   shows, busy hides it, done / skip / known, the gap between cards, `after`, `hints = false`. Resets the save state after.
 - `tests/test_save.gd` — see `docs/systems/save.md`.
@@ -748,4 +820,3 @@ Weather: `begin_eclipse()` and the `journey_eclipse_*` flags (then `eclipse.gd` 
 ## Not yet
 
 - Fran's spar visuals beyond the chalk ring and the stand-in bolts (combat's).
-- The accident roof's own repaired mesh (`structures` in the web): the tiles gather, the roof does not change.

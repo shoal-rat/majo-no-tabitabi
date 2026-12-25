@@ -2,17 +2,25 @@ extends Control
 ## Native, multi-pointer input. Every finger has exactly one owner until up/cancel.
 ## Gameplay sends named actions to the existing fixed-tick input source. A modal
 ## instead gets one local pointer, so pressing a menu never fires a spell.
+## They look like rounds of paper with a sign in ink, thin enough to see the picture through until they are pressed.
 
 const Art = preload("res://ui/theme/mv_art.gd")
 const Fonts = preload("res://ui/theme/mv_fonts.gd")
-const INK := Color("#122139")
-const GOLD := Color("#f6d599")
-const IVORY := Color("#fff6dd")
+const T = preload("res://ui/theme/mv_tok.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
+const HK = preload("res://ui/screens/hud/hk.gd")
+const INK := T.INK
+const PAPER := Color("#fbf3e0")
+const OCHRE := Color("#e2a23a")
+const RED := Color("#c23630")
 const STICK := 76.0
 const HOLD_WHEEL := 0.26
 const HOLD_SKIP := 0.75
+const Split := preload("res://systems/input/split.gd")
 # Distance from right/bottom edges, radius, glyph. Modes sharing a site
-# (jump / climb, dodge / sink, craft / battle) never overlap.
+# (jump / climb, dodge / sink, craft / battle) never overlap. The thread and
+# the time light carry the birds and the pillar of light as a second art:
+# hold the button, as with the keys; a small medal on the rim shows it.
 const KEYS := {
 	"attack": [114, 109, 61, "star"],
 	"cast": [253, 90, 52, "charm"],
@@ -28,8 +36,8 @@ const KEYS := {
 	"interact": [346, 312, 43, "check"],
 	"summon": [587, 74, 35, "shikigami"],
 	"ultimate": [559, 180, 38, "kinkan"],
-	"thread": [587, 74, 35, "stardust"],
-	"rewind": [559, 180, 38, "moon"],
+	"thread": [587, 74, 35, "thread"],
+	"rewind": [559, 180, 38, "rewind"],
 	"craftTurn": [559, 180, 34, "arrow"],
 	"craftTilt": [659, 180, 34, "pin"],
 	"craftNear": [659, 281, 34, "down"],
@@ -45,9 +53,10 @@ var ui
 var inp
 var fingers := {}
 var buttons := {}           # visible id -> centre
-# Left and right limits for the bottom caption, updated only when
-# thumb controls change. Both are in the same canvas units as the HUD.
+# Left and right limits for the bottom caption and for the interact prompt,
+# updated only when thumb controls change. In the same canvas units as the HUD.
 var caption_band := Vector2.ZERO
+var prompt_band := Vector2.ZERO
 var owners := {}            # id -> pointer index
 var captions := {}
 var _stick_origin := Vector2.ZERO
@@ -63,11 +72,14 @@ var _cool := 0.0
 var _charge := 0.0
 var _gauge := 0.0
 var _bread := 0
+var _food := "dango"        # the picture of the next bite
 var _element := ""
-var _tint := IVORY
+var _tint := T.INK2
 var _verb := ""
 var _mask := -1
 var _skip := 0.0
+var _hold := 0.0            # 0..1: a finger resting on a shared button is calling its second art
+var _birds := 0             # 1 out, 2 resting, 4 known
 var _mouse := -1
 var _pinch := -1
 var _mouse_at := Vector2.ZERO
@@ -170,10 +182,10 @@ func _allow(id: String, known: int, held: bool, fight: bool) -> bool:
 		"broom": return _riding or (p and p.ability("broom"))
 		"guard": return ui.model.ability("guard") or held
 		"lock": return fight
-		"summon": return ui.model.ability("shikigami") and not held
-		"ultimate": return ui.model.ability("kinkan") and not held
-		"thread": return not _riding and craft and craft.knows("thread") and (held or not ui.model.ability("shikigami"))
-		"rewind": return not _riding and not held and craft and craft.knows("rewind") and not ui.model.ability("kinkan")
+		"thread": return not _riding and craft and craft.knows("thread")
+		"rewind": return not _riding and not held and craft and craft.knows("rewind")
+		"summon": return ui.model.ability("shikigami") and not held and (_riding or not craft.knows("thread"))
+		"ultimate": return ui.model.ability("kinkan") and not held and (_riding or not craft.knows("rewind"))
 	return held and id in CRAFT
 
 
@@ -205,6 +217,15 @@ func update(dt: float) -> void:
 			else:
 				s.dialogue.skip()
 			release_all()
+	_hold = 0.0
+	for tap: String in Split.PAIRS:
+		if owners.has(tap) and fingers[owners[tap]].get("wait", false):
+			var f: Dictionary = fingers[owners[tap]]
+			_hold = minf(1.0, (_clock - float(f.time)) / Split.TIME)
+			queue_redraw()
+			if _hold >= 1.0:
+				f.wait = false
+				inp.sim_tap(Split.PAIRS[tap])
 	visible = not modal and not ui.wheel_open and G.mode in ["play", "talk", "cutscene"]
 	if not visible:
 		return
@@ -226,17 +247,22 @@ func update(dt: float) -> void:
 				known += 1
 				if slot.id == selected:
 					cd = ui.model.cooldown_left(slot)
-					_tint = slot.color
+					_tint = T.EL_WASH.get(slot.id, T.INK2)
 		var charge: float = ui.model.charge()
 		var gauge: float = ui.model.gauge()
-		var bread: int = ui.model.inv("dango")
+		var bite: Dictionary = ui.model.food()
+		var bread: int = bite.n
 		var verb: String = hud.pr_tx.text if hud.pr_on else ""
-		if selected != _element or cd != _cool or charge != _charge or gauge != _gauge or bread != _bread or verb != _verb:
+		var bd: Dictionary = ui.model.birds()
+		var birds := (1 if bd.out > 0.0 else 0) + (2 if bd.wait > 0.0 else 0) + (4 if bd.known else 0)
+		if selected != _element or cd != _cool or charge != _charge or gauge != _gauge or bread != _bread or bite.icon != _food or verb != _verb or birds != _birds:
+			_birds = birds
 			_element = selected
 			_cool = cd
 			_charge = charge
 			_gauge = gauge
 			_bread = bread
+			_food = bite.icon
 			_verb = verb
 			queue_redraw()
 	var mask := 0
@@ -251,21 +277,29 @@ func update(dt: float) -> void:
 	_layout_dirty = false
 	_mask = mask
 	buttons.clear()
-	caption_band = Vector2(156.0 + STICK * _scale + 24.0, size.x - 26.0)
 	bit = 1
 	for id in KEYS:
 		if mask & bit:
 			var site: Array = KEYS[id]
 			var k := _scale if site[1] > 0 else 1.0
-			var p := Vector2(size.x - site[0] * k, size.y - site[1] * k if site[1] > 0 else -site[1])
-			buttons[id] = p
-			var radius := _radius(id)
-			if p.y + radius >= size.y - 176.0:
-				caption_band.y = minf(caption_band.y, p.x - radius - 18.0)
+			buttons[id] = Vector2(size.x - site[0] * k, size.y - site[1] * k if site[1] > 0 else -site[1])
 		elif owners.has(id):
 			_finish(owners[id], true)
 		bit <<= 1
+	caption_band = _band(176.0, 0.0)
+	prompt_band = _band(192.0, 142.0)
 	queue_redraw()
+
+
+## What the stick and the thumb buttons leave free, left to right, of the strip from `top` to `low` above the bottom edge.
+func _band(top: float, low: float) -> Vector2:
+	var b := Vector2(156.0 + STICK * _scale + 24.0, size.x - 26.0)
+	for id in buttons:
+		var r := _radius(id)
+		var p: Vector2 = buttons[id]
+		if p.y + r >= size.y - top and p.y - r <= size.y - low:
+			b.y = minf(b.y, p.x - r - 18.0)
+	return b
 
 
 func _radius(id: String) -> float:
@@ -345,6 +379,9 @@ func _begin(id: String, at: Vector2) -> void:
 		_:
 			if id == "jump":
 				_jump_until = 0.0
+			if Split.PAIRS.has(id) and inp.split.shared(id):
+				fingers[owners[id]].wait = true
+				return
 			inp.sim_down(id)
 
 
@@ -407,7 +444,10 @@ func _finish(index: int, cancelled: bool) -> void:
 			elif not cancelled:
 				G.sys("spells").cycle(1)
 		_:
-			if cancelled:
+			if f.has("wait"):
+				if f.wait and not cancelled:
+					inp.sim_tap(id)
+			elif cancelled:
 				inp.cancel_touch(id)
 				if id == "cast" and G.has_sys("spells"):
 					G.sys("spells").cancel_charge()
@@ -483,49 +523,75 @@ func _motion(at: Vector2, delta: Vector2, held: bool) -> void:
 
 func _draw() -> void:
 	if G.mode == "play":
-		var origin := _stick_origin if owners.has("move") else Vector2(156, size.y - 148)
+		var held := owners.has("move")
+		var origin := _stick_origin if held else Vector2(156, size.y - 148)
 		var rr := STICK * _scale
-		var fade := 0.94 if owners.has("move") else 0.48
-		draw_circle(origin, rr, Color(INK, 0.47 * fade * _opacity), true, -1.0, true)
-		draw_arc(origin, rr, 0, TAU, 72, Color(IVORY, fade * _opacity), 2.0, true)
+		var fade := (0.94 if held else 0.62) * _opacity
+		draw_circle(origin, rr, Color(PAPER, 0.34 * fade), true, -1.0, true)
+		draw_arc(origin, rr, 0, TAU, 72, Color(PAPER, 0.75 * fade), 4.0, true)
+		draw_arc(origin, rr, 0, TAU, 72, Color(INK, 0.85 * fade), 1.5, true)
 		for i in 4:
 			var axis := Vector2.RIGHT.rotated(i * PI * 0.5)
-			draw_line(origin + axis * rr * 0.84, origin + axis * rr, Color(GOLD, fade), 2.5, true)
-		var thumb := origin + _stick_value * rr
-		draw_circle(thumb, rr * 0.42, Color(IVORY, 0.67 * fade * _opacity), true, -1.0, true)
-		draw_arc(thumb, rr * 0.42, 0, TAU, 32, Color(GOLD, fade), 1.8, true)
+			HK.flick(self, origin + axis * rr * 0.97, origin + axis * rr * 0.78, 4.0, Color(INK, fade))
+		_paper(origin + _stick_value * rr, rr * 0.42, fade)
 	for id in buttons:
 		_disc(id, buttons[id])
+
+
+## A round of paper: its shadow, the sheet, a stain on it, the ink line round it.
+func _paper(c: Vector2, r: float, a: float, line := 1.5) -> void:
+	draw_circle(c + Vector2(0.5, 2.5), r + 1.5, Color(INK, 0.30 * a), true, -1.0, true)
+	draw_circle(c, r, Color(PAPER, 0.94 * a), true, -1.0, true)
+	D_.dab(self, c, r * 2.08, Color(0.79, 0.62, 0.38, 0.26 * a), int(r) % 3, r)
+	draw_arc(c, r - 2.6, 0, TAU, 60, Color(INK, 0.82 * a), line, true)
+
+
+## What a button is about, as a wash on its paper; the rest stay plain.
+func _wash(id: String) -> Color:
+	match id:
+		"attack": return RED
+		"cast": return _tint
+		"interact", "ultimate": return OCHRE
+		"sprint": return OCHRE if _sprint else Color.TRANSPARENT
+	return Color.TRANSPARENT
 
 
 func _disc(id: String, center: Vector2) -> void:
 	var r := _radius(id)
 	var active := owners.has(id) or (id == "sprint" and _sprint)
-	var accent := _tint if id == "cast" else (GOLD if id in ["interact", "attack", "ultimate"] else IVORY)
 	var alpha := 1.0 if active else _opacity
-	var ring := Color(accent, alpha)
 	var big := id in ["cast", "attack"]
-	var fill := INK.lerp(accent, 0.38 if active else (0.16 if big else 0.025))
 	if active:
-		draw_circle(center, r + 8.0, Color(accent, 0.18), true, -1.0, true)
+		draw_circle(center, r + 7.0, Color(PAPER, 0.35), true, -1.0, true)
 		r *= 0.94
-	draw_circle(center + Vector2(0, 3), r + 1.5, Color(INK, 0.28 * alpha), true, -1.0, true)
-	draw_circle(center, r, Color(fill, 0.94 * alpha), true, -1.0, true)
-	draw_arc(center, r, 0, TAU, 60, ring, 2.2 if big else 1.5, true)
-	if big or active:
-		draw_arc(center, r - 5.0, 0, TAU, 60, Color(accent, 0.5 * alpha), 1.0, true)
-	# Separate ready/cooling and held states without moving the hit regions.
-	if big:
-		var top := center + Vector2.UP * (r - 5)
-		draw_colored_polygon(PackedVector2Array([top + Vector2.UP * 5, top + Vector2.RIGHT * 4, top + Vector2.DOWN * 5, top + Vector2.LEFT * 4]), ring)
-	if id == "cast" and _cool > 0.0:
-		draw_arc(center, r * 0.5, -PI * 0.5, TAU * _cool - PI * 0.5, 44, Color(INK, 0.8), r - 4.0, true)
-	var arc := _charge if id == "cast" else (_gauge if id == "ultimate" else (_skip if id == "skip" else 0.0))
+	_paper(center, r, alpha, 1.9 if big else 1.4)
+	var wash := _wash(id)
+	if active and wash.a == 0.0:
+		wash = OCHRE
+	if wash.a > 0.0:
+		var k := (0.9 if active else (0.62 if big else 0.5)) * alpha
+		if id == "cast" and _element != "":
+			var cooling := _cool > 0.0
+			var tex := Art.painting("blot_" + _element)
+			draw_texture_rect(tex, Rect2(center - Vector2.ONE * (r - 3.0), Vector2.ONE * (r - 3.0) * 2.0), false, Color(1, 1, 1, alpha * (0.3 if cooling else 1.0)))
+			if cooling:                      # a pencil line runs round while the wash dries
+				draw_arc(center, r - 7.0, -PI * 0.5, TAU * (1.0 - _cool) - PI * 0.5, 44, Color(_tint, alpha), 4.5, true)
+		else:
+			D_.dab(self, center, (r - 3.0) * 2.0, Color(wash, k), 1)
+	var second: String = {"thread": "shikigami", "rewind": "kinkan"}.get(id, "")
+	if second != "" and not ui.model.ability(second):
+		second = ""
+	var arc := _charge if id == "cast" else (_gauge if id == "ultimate" or second == "kinkan" else (_skip if id == "skip" else 0.0))
+	if second != "" and active and _hold > 0.0:
+		arc = _hold
 	if arc > 0.0:
-		draw_arc(center, r + 3.0, -PI * 0.5, arc * TAU - PI * 0.5, 44, Color("#9affed"), 4.5, true)
+		draw_arc(center, r + 4.0, -PI * 0.5, arc * TAU - PI * 0.5, 44, Color(INK, 0.6 * alpha), 7.0, true)
+		draw_arc(center, r + 4.0, -PI * 0.5, arc * TAU - PI * 0.5, 44, Color("#ffc44d"), 4.2, true)
 	var glyph: String = KEYS[id][3]
 	if id == "cast" and _element != "":
 		glyph = _element
+	elif id == "heal":
+		glyph = _food
 	var caption := id
 	if _riding:
 		match id:
@@ -542,7 +608,7 @@ func _disc(id: String, center: Vector2) -> void:
 	var tagged := id not in ["menu", "map"]
 	var c := center - Vector2(0.0, 6.0 if tagged else 0.0)
 	var w := r * (0.98 if not tagged else 0.89)
-	var col := Color(IVORY, alpha)
+	var col := Color(INK, minf(1.0, alpha + 0.12))
 	if glyph == "pause":
 		for i in [-1, 1]:
 			draw_line(c + Vector2(i * 5, -10), c + Vector2(i * 5, 10), col, 4.5, true)
@@ -554,10 +620,17 @@ func _disc(id: String, center: Vector2) -> void:
 			draw_line(p + Vector2(w * 0.31, w * 0.11 * dir), p + Vector2(0, -w * 0.2 * dir), col, 3.6, true)
 			p.y -= 9.0
 	else:
-		draw_texture_rect(Art.icon(glyph, w, Color.WHITE), Rect2(c - Vector2.ONE * w * 0.5, Vector2.ONE * w), false, ring)
+		draw_texture_rect(Art.icon(glyph, w, Color.WHITE), Rect2(c - Vector2.ONE * w * 0.5, Vector2.ONE * w), false, Color(1, 1, 1, alpha) if Art.painted(glyph) else col)
+	if second != "":
+		var ready := _gauge >= 0.999 if second == "kinkan" else _birds == 4
+		var at := center + Vector2(0.78, -0.78) * _radius(id)
+		_paper(at, 14.0, alpha, 1.2)
+		if ready:
+			D_.dab(self, at, 24.0, Color(OCHRE, alpha))
+		draw_texture_rect(Art.icon(second, 17, Color.WHITE), Rect2(at - Vector2(8.5, 8.5), Vector2(17, 17)), false, Color(INK, alpha * (1.0 if ready else 0.45)))
 	if tagged:
 		var f := Fonts.display(600)
 		var fs := roundi(clampf(r * 0.41, 15, 19))
 		var base := center + Vector2(-80, r * 0.74)
-		draw_string_outline(f, base, label, HORIZONTAL_ALIGNMENT_CENTER, 160, fs, 4, Color(INK, alpha))
+		draw_string_outline(f, base, label, HORIZONTAL_ALIGNMENT_CENTER, 160, fs, 6, Color(PAPER, 0.9 * alpha))
 		draw_string(f, base, label, HORIZONTAL_ALIGNMENT_CENTER, 160, fs, col)

@@ -3,14 +3,15 @@ extends Control
 ## Floating combat text in the web #47 look (web src/fx/text.js): damage numbers, status words and her callouts, laid
 ## over the 3D view (a child of G.ui_root, so it is drawn in sRGB after the HDR look pass) and kept the same size on
 ## screen near and far.
-##   look   numbers in the display serif at weight 800, condensed to 85 %; words in the brush face with an 8° slant;
-##          the fill is a vertical gradient from near-white to the label's colour, a thin dark ink edge tinted to match,
-##          a close dark shadow and a faint light glow; big hits carry their element's pictogram (a star for none).
+##   look   lettering by hand (docs/systems/ui.md "Sketchbook"): the kai face pressed hard in white body colour with a thin
+##          edge of ink, tilted a few degrees, on a short dry stroke of the brush in the label's colour, no two of the
+##          same length; a chip has no stroke, its own white is tinted. Big hits carry their element's pictogram (a star
+##          for none).
 ##   kinds  dmg   numbers: big hits (≥ 30, shatter, a broken ward, a crit or reaction ≥ 18) pop 1.6 → 1 and take two
 ##                lanes; smaller hits of one element on one target roll into ONE number while they keep coming
 ##                (≤ 0.55 s apart, ≤ 3 s), growing from a faint chip (< 12) to a full number.
 ##          word  a status word; the same word on the same target within 1 s becomes 「失衡 ×3」.
-##          call  her own moment (弹开了): small, beside her left shoulder.
+##          call  her own moment (弹开了): small, beside her left shoulder; the one before it moves up a row.
 ## Two stacks flank each target's name plate. Keep the centre free for
 ## the ward, status icons and enemy telegraphs, even during a long combo.
 
@@ -30,7 +31,10 @@ const SIZE := {"chip": 0.46, "num": 0.68, "big": 1.08, "word": 0.50, "call": 0.5
 const CAP := 48
 const FONT_PX := 56
 const GLYPH := ["fire", "water", "ice", "wind", "thunder", "earth", "moon"]
-const GRAD := preload("res://ui/theme/mv_grad.gdshader")
+const GOUACHE := Color("#fffaf0")
+const INK := Color("#2a1a1c")
+const Tok = preload("res://ui/theme/mv_tok.gd")
+const Brush = preload("res://ui/widgets/mv_draw.gd")
 const MvFonts = preload("res://ui/theme/mv_fonts.gd")
 const MvArt = preload("res://ui/theme/mv_art.gd")
 
@@ -38,8 +42,7 @@ var time := 0.0
 var _pool: Array = []         # entries
 var _live: Array = []
 var _targets: Dictionary = {} # target instance id -> {lanes: PackedFloat64Array(MAXL), roll: {el: entry}, words: {text: entry}}
-var _num_font: Font
-var _word_font: Font
+var _font: Font
 var spawned := 0
 
 
@@ -48,8 +51,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_priority = 110   # after the lens and all impacts, before foe plates
-	_num_font = MvFonts.display(800, 0.0, FONT_PX)
-	_word_font = MvFonts.face("title", 400, 0.0, FONT_PX)
+	_font = MvFonts.display(800, 0.0, FONT_PX)
 	for i in CAP:
 		_pool.append(_make())
 
@@ -60,34 +62,35 @@ func _make() -> Dictionary:
 	add_child(root)
 	var box := Node2D.new()      # condense (numbers) and slant (words) live here; root carries position and pop
 	root.add_child(box)
-	var back := Label.new()
-	back.add_theme_font_size_override("font_size", FONT_PX)
-	back.add_theme_constant_override("outline_size", 9)
-	back.add_theme_constant_override("shadow_offset_x", 0)
-	back.add_theme_constant_override("shadow_offset_y", 4)
-	back.add_theme_constant_override("shadow_outline_size", 14)
-	back.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(back)
+	var e := {"paint": Color.WHITE, "seed": 0.0, "style": "num"}
+	var wash := Control.new()    # drawn when the text changes, not every frame
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wash.draw.connect(func():
+		Brush.brush(wash, Rect2(Vector2.ZERO, wash.size), e.paint, e.paint.lightened(0.08), e.seed * 9.0, 1.0, 4 if e.style == "big" else 3))
+	box.add_child(wash)
 	var front := Label.new()
+	front.add_theme_font_override("font", _font)
 	front.add_theme_font_size_override("font_size", FONT_PX)
+	front.add_theme_constant_override("outline_size", 9)
+	front.add_theme_color_override("font_outline_color", INK)
+	front.add_theme_constant_override("shadow_offset_x", 0)
+	front.add_theme_constant_override("shadow_offset_y", 3)
+	front.add_theme_constant_override("shadow_outline_size", 13)
+	front.add_theme_color_override("font_shadow_color", Color(INK, 0.35))
 	front.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var m := ShaderMaterial.new()
-	m.shader = GRAD
-	m.set_shader_parameter("axis", 1)
-	front.material = m
 	box.add_child(front)
 	var glyph := TextureRect.new()
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glyph.size = Vector2(FONT_PX, FONT_PX) * 0.62
+	glyph.size = Vector2(FONT_PX, FONT_PX) * 0.7
 	glyph.visible = false
 	box.add_child(glyph)
-	return {"root": root, "box": box, "back": back, "front": front, "glyph": glyph, "mat": m, "alive": false,
-		"style": "num", "target": null, "tkey": 0, "el": "", "sum": 0.0, "count": 0, "last": 0.0, "born": 0.0, "end": 0.0,
-		"lane": -1, "lanes": 1, "text": "", "bump": -9.0, "pos": Vector3.ZERO, "color": Color.WHITE, "size": 0.84, "seed": 0.0,
-		"w": 0.0, "word": ""}
+	e.merge({"root": root, "box": box, "wash": wash, "front": front, "glyph": glyph, "alive": false,
+		"target": null, "tkey": 0, "el": "", "sum": 0.0, "count": 0, "last": 0.0, "born": 0.0, "end": 0.0,
+		"lane": -1, "lanes": 1, "text": "", "bump": -9.0, "pos": Vector3.ZERO, "color": Color.WHITE, "size": 0.84,
+		"w": 0.0, "word": "", "lift": 0.0, "lifted": 0.0})
+	return e
 
 
 # ---- spawn ---------------------------------------------------------------------------------------------------------
@@ -138,7 +141,7 @@ func _dmg(pos: Vector3, s: String, col: Color, o: Dictionary, tgt) -> void:
 	e.el = el
 	if big:
 		var gname: String = el if GLYPH.has(el) else "star"
-		e.glyph.texture = MvArt.icon(gname, 22.0, col.lerp(Color.WHITE, 0.35))
+		e.glyph.texture = MvArt.icon(gname, 28.0, GOUACHE)
 	elif T != null:
 		T.roll[el] = e
 
@@ -162,6 +165,10 @@ func _word(pos: Vector3, s: String, col: Color, o: Dictionary, tgt, call: bool) 
 	e.word = s
 	if T != null:
 		T.words[s] = e
+	if call:                      # what she called out a moment ago makes room above
+		for x in _live:
+			if x.style == "call" and not is_same(x, e):
+				x.lift += 1.15 * maxf(1.0, e.size / maxf(x.size, 0.01))
 
 
 func _tinfo(tgt):
@@ -204,6 +211,8 @@ func _setup(e: Dictionary, pos: Vector3, s: String, col: Color, style: String, t
 	e.end = time + hold
 	e.size = sz
 	e.bump = -9.0
+	e.lift = 0.0
+	e.lifted = 0.0
 	e.seed = randf()
 	e.glyph.visible = style == "big"    # reserve its width before centring the text
 	e.lanes = 2 if style == "big" else 1
@@ -241,35 +250,39 @@ func _setup(e: Dictionary, pos: Vector3, s: String, col: Color, style: String, t
 func _set_text(e: Dictionary, s: String, col: Color, num: bool) -> void:
 	e.text = s
 	e.color = col
-	var f: Font = _num_font if num else _word_font
-	for l in [e.back, e.front]:
-		l.text = s
-		l.add_theme_font_override("font", f)
-		l.size = Vector2.ZERO
-		l.reset_size()
-	# the label's colour: a gradient from near-white to it, an ink edge tinted to match (web shader vTop / vBot / vInk)
-	var top := col.lerp(Color.WHITE, 0.62)
-	var bot := Color(col.r * 0.92, col.g * 0.88, col.b * 0.86, 1.0)
-	var ink := Color(col.r * 0.09 + 0.022, col.g * 0.09 + 0.016, col.b * 0.09 + 0.045, 0.92)
-	e.back.add_theme_color_override("font_color", ink)
-	e.back.add_theme_color_override("font_outline_color", ink)
+	e.paint = _paint(col)
+	e.front.text = s
+	e.front.size = Vector2.ZERO
+	e.front.reset_size()
+	var chip: bool = e.style == "chip"
+	e.front.add_theme_color_override("font_color", GOUACHE.lerp(col, 0.4 if chip else 0.0))
+	# centre the label on the box origin; numbers a little condensed
 	var ls: Vector2 = e.front.size
-	e.mat.set_shader_parameter("c0", top)
-	e.mat.set_shader_parameter("c1", top.lerp(bot, 0.5))
-	e.mat.set_shader_parameter("c2", bot)
-	e.mat.set_shader_parameter("s0", 0.24)
-	e.mat.set_shader_parameter("s1", 0.5)
-	e.mat.set_shader_parameter("s2", 0.74)
-	e.mat.set_shader_parameter("span", ls)
-	# centre the label on the box origin; numbers condensed, words slanted
 	var w := ls.x
 	var gw: float = e.glyph.size.x * 1.05 if e.glyph.visible else 0.0
-	e.back.position = Vector2(-w * 0.5 + gw * 0.5, -ls.y * 0.5)
-	e.front.position = e.back.position
+	e.front.position = Vector2(-w * 0.5 + gw * 0.5, -ls.y * 0.5)
 	e.glyph.position = Vector2(-w * 0.5 - gw * 0.5 - 2.0, -e.glyph.size.y * 0.5)
-	e.box.scale = Vector2(0.85 if num else 1.0, 1.0)
-	e.box.skew = 0.0 if num else deg_to_rad(-8.0)
-	e.w = (w + gw) * (0.85 if num else 1.0) / float(FONT_PX)   # width in heights
+	e.box.scale = Vector2(0.9 if num else 1.0, 1.0)
+	e.box.rotation = deg_to_rad(lerpf(-6.5, -2.0, e.seed))
+	# the stroke under it: a number stands on it, a word lies in it
+	e.wash.visible = not chip
+	if not chip:
+		var full: bool = e.style != "num"
+		var long: float = w + gw + FONT_PX * lerpf(1.0, 1.8, fposmod(e.seed * 7.0, 1.0))
+		e.wash.size = Vector2(long, FONT_PX * (1.12 if full else 0.62))
+		e.wash.position = Vector2(-(w + gw) * 0.5 - FONT_PX * 0.36, -FONT_PX * (0.54 if full else 0.08))
+		e.wash.queue_redraw()
+	e.w = (w + gw) * (0.9 if num else 1.0) / float(FONT_PX)   # width in heights
+
+
+## The label's colour as pigment: an element's wash, any other colour as deep as white letters need.
+static func _paint(col: Color) -> Color:
+	for el in Tok.EL_COLOR:
+		if col.is_equal_approx(Tok.EL_COLOR[el]):
+			return Tok.EL_WASH[el]
+	var c := Color.from_hsv(col.h, minf(1.0, col.s * 1.5 + 0.12), col.v)
+	var l := c.get_luminance()
+	return c.darkened(1.0 - 0.48 / l) if l > 0.48 else c
 
 
 func _release(e) -> void:
@@ -388,7 +401,8 @@ func step(rdt: float) -> void:
 				pop = lerpf(1.14, 1.0, k)
 				off.y += 0.1 * (1.0 - exp(-age * 6.0))
 			"call":
-				off = Vector2(-(0.5 * e.w * e.size + 0.12), 0.3 + 0.2 * (1.0 - exp(-age * 5.0)))
+				e.lifted = lerpf(e.lifted, e.lift, 1.0 - exp(-rdt * 16.0))
+				off = Vector2(-(0.5 * e.w * e.size + 0.12), 0.3 + 0.2 * (1.0 - exp(-age * 5.0)) + e.lifted * e.size)
 				pop = lerpf(1.18, 1.0, smoothstep(0.0, 0.14, age))
 			_:
 				var dur: float = e.end - e.born
@@ -415,6 +429,8 @@ func step(rdt: float) -> void:
 		if e.style == "call":
 			px.x -= 0.6 / maxf(depth, 0.01) * focal
 			px = px.clamp(vs * Vector2(0.1, 0.14), vs * Vector2(0.9, 0.86))
+		if e.wash.visible:
+			e.wash.scale.x = lerpf(0.25, 1.0, smoothstep(0.0, 0.12, age))      # the brush pulls it out
 		e.root.visible = true
 		e.root.position = canvas * px
 		e.root.scale = Vector2.ONE * (h / float(FONT_PX)) * canvas.y.length()

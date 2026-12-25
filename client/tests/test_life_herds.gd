@@ -40,7 +40,10 @@ func run(t_) -> void:
 	_caps()
 	_draws_and_sites()
 	_stream()
+	var deer: Array = H.sites.deer
+	H.sites.deer = _roomy_first(deer)
 	_bolt_her()
+	H.sites.deer = deer
 	_bolt_broom()
 	_bolt_threat()
 	_shadows()
@@ -125,7 +128,7 @@ func _hub() -> Vector2:
 			var c := 0
 			for q in H.sites[k]:
 				var d := Vector2(q.x - p.x, q.z - p.y).length()
-				if d >= 70.0 and d <= 240.0:
+				if d >= 70.0 and d <= 240.0 and H.fits(q):
 					c += 1
 			ok = ok and c >= 2
 		if ok and W.height_at(p.x, p.y) > 1.0:
@@ -197,6 +200,16 @@ func _stream() -> void:
 	_clean()
 
 
+## The nth site of a kind a herd can stand on (some of the old ones lie on cliffs or under water now).
+func _fit(k: String, n: int):
+	for s in H.sites[k]:
+		if H.fits(s):
+			if n == 0:
+				return s
+			n -= 1
+	return H.sites[k][0]
+
+
 ## A herd of k at (x, z), every member on the spot, fully faded in, calm.
 func _herd(k: String, x: float, z: float):
 	var gr = H.spawn_at(k, x, z)
@@ -227,9 +240,23 @@ func _mean_dist(gr, x: float, z: float) -> float:
 	return s / maxf(1.0, gr.agents.size())
 
 
+## These places in their order, but for one with room to run from somebody south of it, which comes first: 18 m of gentle
+## ground (they go round a steep bank).
+func _roomy_first(sites: Array) -> Array:
+	for site in sites:
+		var room := absf(W.height_at(site.x + 4.0, site.z) - W.height_at(site.x - 4.0, site.z)) < 3.0
+		for i in range(-3, 12):
+			for side in [-4.0, 0.0, 4.0]:
+				var ahead: float = W.height_at(site.x + side, site.z - 1.5 * (i + 1))
+				room = room and ahead > 0.8 and absf(ahead - W.height_at(site.x + side, site.z - 1.5 * i)) < 0.7
+		if room:
+			return [site] + sites.filter(func(q): return q != site)
+	return sites
+
+
 func _bolt_her() -> void:
 	_clean()
-	var site = H.sites.deer[0]
+	var site = _fit("deer", 0)
 	var sx: float = site.x
 	var sz: float = site.z
 	_her(sx, sz + 22.0)
@@ -260,7 +287,7 @@ func _bolt_her() -> void:
 
 func _bolt_broom() -> void:
 	_clean()
-	var site = H.sites.deer[1]
+	var site = _fit("deer", 1)
 	var sx: float = site.x
 	var sz: float = site.z
 	_her(sx + 25.0, sz, true, true, 60.0)
@@ -275,7 +302,7 @@ func _bolt_broom() -> void:
 
 func _bolt_threat() -> void:
 	_clean()
-	var site = H.sites.rabbit[0]
+	var site = _fit("rabbit", 0)
 	var sx: float = site.x
 	var sz: float = site.z
 	_her(sx, sz + 80.0)
@@ -300,7 +327,7 @@ func _bolt_threat() -> void:
 
 func _shadows() -> void:
 	_clean()
-	var site = H.sites.fox[0]
+	var site = _fit("fox", 0)
 	_her(site.x + 30.0, site.z)
 	_herd("fox", site.x, site.z)
 	_step(0.1)

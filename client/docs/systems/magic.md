@@ -18,7 +18,9 @@ the spell side of `src/world/destruction*.js` / `ground.js deform`. Numbers and 
 | `systems/spells/forms.gd` | small and big form of each element (`forms.js`) |
 | `systems/spells/entities.gd` | strike, pillar, dais, tornado, meteor, light orb, moon bubble (`entities.js`) |
 | `systems/spells/fusions.gd` | 合咏: whirls, rain fusions, lightning rod, steam blast, tidal, fan (`fusions.js`) |
-| `systems/spells/arts.gd` | grab and hurl, shikigami cranes, 金环 kinkan (`arts.js`) |
+| `systems/spells/arts.gd` | guard, moon magic (lift, carry, throw), the pillar of the gathered light 聚光 (`arts.js`) |
+| `systems/spells/paper_birds.gd` | 纸鸟 (shikigami): two birds that fight, fetch and rest |
+| `systems/spells/sources.gd`, `moments.gd`, `tryouts/` | where the five extra arts come from and what asks for them: [arts](arts.md) |
 | `systems/magic/magic.gd` | `G.sys("magic")`: the one name combat and craft call (forwards to the two above) |
 | `systems/fx/fx.gd` | `G.sys("fx")`: bursts, emitters, rings, sigils, bolts, flashes, marks (see `docs/systems/fx.md`) |
 
@@ -113,6 +115,8 @@ Events (web names):
   `guarding`, `beaming`, `aim` (below), `state()`.
 - `knows(id) -> bool`, `level(id) -> int` (0 | 1 | 2), `learn(id, level := 1, silent := false)`, `learn_all()`
   (`--allspells`), `select(id)`, `cycle(step)`, `cooldown(id, form := "small") -> float`.
+- `hold_back(id, sec)` takes an element out of her hands (Crowfeather's theft), `give_back(id)` ends that early;
+  `ready_again(id, form)` only ends the cooldown (a narrow dodge), a stolen element stays stolen.
 - `try_cast(id, form := "small", silent := false)` — her cast with all the web tryCast rules (knows, level 2 for big,
   cooldown, mana, gauge, the gesture); returns the handle or null.
 - `cast(id, form := "small", o := {}) -> Dictionary` — the raw effect, no checks; the same path for foes. `o`:
@@ -121,6 +125,8 @@ Events (web names):
   target | point, speed = 13, size = .45, radius, color, team = enemy, owner | caster, damage = 10, power = 1, life = 4,
   turn, gravity, pierce, shape, impact, expire, splash = 1.2, burst, ground, trail, emitter, spell, form, data}`.
   Returns the `Proj` or null. It flies, homes, clashes and is guarded / reflected like any spell.
+- `free_gust` (a wind spell for which her next cast pays nothing), `lent`, `lent_n` (the element her next charms carry) and
+  `charm_k` (the pause between two of them, times this): set by [her knots](knots.md), used up by the cast.
 - `clash(a, b)` two projectiles; `clash_shot(proj, shot)` one of hers against a combat shot (combat calls it, or
   projectiles finds the pair itself in `combat.shots`); `guard_check(proj, a, b) -> bool`.
 - `beam_start(c) -> {alive, stop: Callable}` — 天照: `combat.beam_start(cfg)` when combat has it (cfg `"mana": false`:
@@ -142,7 +148,9 @@ Events (web names):
 
 Input (her, while `G.mode == "play"`, control on, not dead or climbing): `attack` charm stream (every .33 s while held),
 `cast` tap = small, hold .9 s = big (charge ring, bell at full; the 天照 beam runs while held), `el1`..`el8` select,
-mouse wheel cycles known elements, `guard` hold, `summon` cranes, `ultimate` kinkan (gauge ≥ 1).
+mouse wheel cycles known elements, `guard` hold, `summon` paper birds, `ultimate` kinkan (gauge ≥ 1). The last two share their
+keys with the craft arts: [shared keys](craft.md#shared-keys). With the moon holding something, `cast` throws it and `attack`
+sets it down.
 
 Aim: `spells.aim = {point: Vector3, dir: Vector3, target, body}` every frame from the camera centre ray (terrain march
 when the ray misses; target = combat lock target, else the foe under the crosshair, else the best foe in a cone,
@@ -235,7 +243,7 @@ and live water entry. The player now uses the elemental stride multiplier in her
 
 ## Casting response
 
-An ordinary charm uses a 205 ms source clip window with a short fade. It can chain at the original rate of three per second. A held element follows actual charge progress. Strong gestures use a larger shoulder wind-up and wrist recoil after the release mark. An unguarded hit or a dodge interrupts the pose, beam, channel and any pending release. Only a spell still waiting for its release frame returns its reserved mana, cooldown and any committed gauge. Projectiles already launched continue. A press during a dodge can carry into recovery and still respects the gameplay cooldown. Damage over time and guarded hits leave the gesture alone.
+An ordinary charm uses a 205 ms source clip window with a short fade. It can chain at the original rate of three per second. A held element follows actual charge progress. Strong gestures use a larger shoulder wind-up and wrist recoil after the release mark. An unguarded hit or a dodge interrupts the pose, beam, channel and any pending release. A spell still waiting for its release frame, cut like this or by a talk or a scene, returns its reserved mana, cooldown and any committed gauge. The held beam ends with whatever takes her hands: a wall, the thread, the light turned back. Projectiles already launched continue. A press during a dodge can carry into recovery and still respects the gameplay cooldown. Damage over time and guarded hits leave the gesture alone.
 
 A press and release within one physics tick can fire a charm or quick spell. A charm tap or
 an elemental release within 120 ms of recovery can wait once. It spends mana and starts the
@@ -266,17 +274,17 @@ their original point. Camera shake and recoil are removed from the aiming ray.
 | 风 | 三道卷刃沿实际阵风方向前行 | 交错螺旋沿风柱上升，随后由持续风场接管 |
 | 雷 | 命中时在落点分叉 | 逐次落雷与终击对应各自的碎电和范围 |
 | 土 | 地层随岩柱升起，导雷时嵌线由金转紫 | 陨石落地后岩片和裂纹随撞击向外翻起 |
-| 日 | 净化花瓣、转动的日轮与光球同升同落 | 双股亮丝和菱形光节沿光束前进，对波时跟随两端 |
+| 日 | 净化花瓣，一颗小太阳挂在半空：球面有光斑游走，八道斜焰和十六根细芒反向缓转，日轮随它同升同落 | 双股亮丝和菱形光节沿光束前进，对波时跟随两端 |
 | 月 | 抓取、牵引、投掷、碰撞各有反馈，抓空保留原有小提示 | 时缓穹顶展开时出现偏心月轨和刻度 |
 
 | 单形态术式 | 可见反馈 |
 |---|---|
 | 普攻 | 左右回旋，第三发收印。超过 1.05 秒重新起拍。立体纸燕有翼脊、尾羽和双色螺旋，实碰才出星芒 |
 | 防御 | 盾纹跟随朝向与格挡中心，在 0.25 秒完美格挡窗口内高亮。反射的交叉弧比普通格挡更大 |
-| 式神 | 双轨托出两只纸鹤，俯冲触及目标时撕开星形亮点 |
+| 式神 | 双轨托出两只[纸鸟](arts.md#paper-birds)，俯冲触及目标时撕开星形亮点 |
 | 金环 | 起式后按实际生效时间展开交叠日轨，每次后续脉冲绽开一层花瓣 |
 
-额外覆盖魔法丝线的抓取、连接和剪断，光翼展开、召唤和收起扫帚、加速以及时间倒流。倒流的刻度逆转并随物件半径收拢，在恢复事件处点亮。元素反应与弹体相碰读取双方颜色，连续反应以 0.22 秒为间隔，静默状态跳动不重复播放。
+额外覆盖魔法丝线的抓取、连接和剪断，光翼展开、召唤和收起扫帚、加速以及时间倒流。光翼展开时翻起的气流跟着她走（`fx.flourish` 的末项是速度），留在原地就会从身后的镜头前扫过。倒流的刻度逆转并随物件半径收拢，在恢复事件处点亮。元素反应与弹体相碰读取双方颜色，连续反应以 0.22 秒为间隔，静默状态跳动不重复播放。
 
 `systems/fx/spell_lines.gd` 负责造型，`spellwork.gd` 复用网格、材质和实例。短时效果上限为 32 个，粒子预算低于 0.8 时为 16 个。格挡用独立实例保证在队列满时仍可读。粒子、音效、火场和原有技能实体沿用各自生命周期。低画质的近景火舌在 11 至 17 米间淡出，24 米内单次大爆炸在现有粒子槽有余量时保留完整外形。
 

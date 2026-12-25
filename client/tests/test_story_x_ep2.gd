@@ -507,6 +507,11 @@ static func _route_step(R, id: String) -> void:
 			await KitRoute.step(R, id)   # the kit's race (K4 leaders); the route keeps behind the leader, so it loses
 		"c_e2_streetTile":
 			await _tile(R, id)
+		"c_e2_innHatch":
+			await _begin(R, id)
+			await R.f(60)      # three trays go by, then the glass wants a breath of wind
+			await KitRoute._cast(R, "wind", S.anchor(id.replace("innHatch", "grandHatch")) + Vector3(0, 0.3, 0))
+			await _drive(R, id)
 		"c_e2_deskBell":
 			await _web(R)._inn_in()
 			await _begin(R, id)
@@ -606,10 +611,11 @@ static func _begin(R, id: String) -> void:
 				off = o
 				break
 		await R.go(p + off, {"walk": true, "r": 1.2, "done": R._story_offered})
-	var offered: bool = await R.until(func(): return I.current != null, 4.0)
+	var asked := func() -> bool: return I.current is Dictionary and int(I.current.get("priority", 0)) >= 0   # a tip of the journal's is no answer
+	var offered: bool = await R.until(asked, 4.0)
 	if not offered:
 		await R.place(p + Vector3(0.6, 0.0, 0.6))
-		offered = await R.until(func(): return I.current != null, 2.0)
+		offered = await R.until(asked, 2.0)
 	R.ok(offered, "%s: interact offered at %s (she is at %s)" % [id, p, R.P.pos])
 	R.inp.sim_tap("interact")
 	await R.f(3)
@@ -656,11 +662,15 @@ static func _by_hand(R, id: String, prompt: String, left: Callable, max_s := 75.
 
 ## Room to stand at p: nothing solid at the knees or the head, and the floor under her within a step.
 static func _open(R, p: Vector3) -> bool:
+	# a ball, not a point: a house is one closed mesh to the physics, and a point in its room counts as inside the wall
 	var ss: PhysicsDirectSpaceState3D = R.P.get_viewport().get_world_3d().direct_space_state
-	var q := PhysicsPointQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.25
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
 	for h in [0.5, 1.5]:
-		q.position = p + Vector3(0, h, 0)
-		if ss.intersect_point(q, 1).size() > 0:
+		q.transform = Transform3D(Basis(), p + Vector3(0, h, 0))
+		if ss.intersect_shape(q, 1).size() > 0:
 			return false
 	return absf(_floor(R, p + Vector3(0, 1.0, 0)) - p.y) < 1.2
 
@@ -722,9 +732,12 @@ static func _probe(R, c: Vector3, half: float) -> void:
 ## Read lines (Space) until cond() holds (or max_s game s).
 static func _lines_until(R, cond: Callable, max_s := 60.0) -> bool:
 	var tt := 0.0
-	while not cond.call() and tt < max_s:
+	var idle := 0.0
+	while not cond.call() and tt < max_s and idle < R.patience:
+		idle += 3.0 * R.ticker.dt
 		if R.S.dialogue.active:
 			R.ui.input.press("Space")
+			idle = 0.0
 		await R.f(3)
 		tt += 3.0 * maxf(R.ticker.dt, 1.0 / 120.0)
 	return cond.call()
@@ -735,11 +748,15 @@ static func _lines_until(R, cond: Callable, max_s := 60.0) -> bool:
 static func _drive(R, id: String, max_s := 90.0) -> void:
 	var I = R.g.sys("interact")
 	var tt := 0.0
-	while R.step() == id and tt < max_s:
+	var idle := 0.0
+	while R.step() == id and tt < max_s and idle < R.patience:
+		idle += 3.0 * R.ticker.dt
 		if R.S.dialogue.active:
 			R.ui.input.press("Space")
+			idle = 0.0
 		elif I.current is Dictionary and int(I.current.get("priority", 0)) >= 9:
 			R.inp.sim_tap("interact")
+			idle = 0.0
 		await R.f(3)
 		tt += 3.0 * maxf(R.ticker.dt, 1.0 / 120.0)
 	R.ok(R.step() != id, "%s: the scene played and the step moved on (now %s)" % [id, R.step()])
@@ -920,17 +937,17 @@ static func _rewind_at(R, at: Vector3) -> void:
 	await R.dismount()
 	if craft and craft.mode != "off":
 		R.inp.sim_tap("thread")
-		await R.f(3)
+		await R.wait(0.05)
 	if craft and craft.rewind and craft.rewind.mode == "off":
 		R.inp.sim_tap("rewind")
-		await R.f(3)
+		await R.wait(0.05)
 	await R.aim_at(at)
 	await R.wait(0.3)
 	R.inp.sim_tap("attack")
 	await R.wait(2.4)
 	if craft and craft.rewind and craft.rewind.mode != "off":
 		R.inp.sim_tap("rewind")
-		await R.f(3)
+		await R.wait(0.05)
 	if R.cam:
 		R.cam.release()
 
@@ -953,15 +970,19 @@ static func _camp_fire(R, id: String) -> void:
 				if p is Object and str(p.get("type")) == "log_short":
 					out.append(p)
 		return out
+	# a branch that breaks lies where it was again within two seconds: always wait for all three
+	var three := func(): return S.dialogue.active or branches.call().size() >= 3
 	await _lines_until(R, func(): return not S.dialogue.active and branches.call().size() >= 3)
-	for k in 3:
+	for k in 4:
+		await R.until(three, 4.0)
 		for p in branches.call():
-			if _flat(p.global_position, ring) > 1.45:
+			if is_instance_valid(p) and _flat(p.global_position, ring) > 1.45:
 				await _thread_to(R, p, ring)
 		await R.f(10)
 		if S.dialogue.active:
 			break
 	await _hands_free(R)
+	await R.until(three, 4.0)
 	var out_ring := func() -> Array:
 		var o: Array = []
 		for p in branches.call():
@@ -1136,7 +1157,16 @@ static func _yard(R, id: String) -> void:
 static func _dinner(R, id: String) -> void:
 	var S = R.S
 	await _begin(R, id)
-	await _lines_until(R, func(): return not S.dialogue.active and R.step() == id, 30.0)
+	# she sits for her order and gets up behind a blink of the picture: only then can she go round the tables
+	var sat := [false]
+	await _lines_until(R, func():
+		var up: bool = R.P.talk_mark() == R.P.pos
+		sat[0] = sat[0] or not up
+		return sat[0] and up and R.P.control and not S.dialogue.active, 30.0)
+	R.ok(sat[0] and R.P.talk_mark() == R.P.pos, "she sat for her order and has got up again")
+	var lens = R.g.sys("camera")
+	R.ok(not lens.dialogue_blocked(X.TABLE_VIEW.aim, X.TABLE_VIEW.eye), "the narrator's view of her table is free (%s)" %
+		lens.dialogue_eye(X.TABLE_VIEW.aim, X.TABLE_VIEW.eye))
 	for a in ["c_e2_tableOld", "c_e2_tableRivals", "c_e2_tableParent"]:
 		var p: Vector3 = S.anchor(a)
 		var stand := p + Vector3(0.0, 0.0, 1.5)

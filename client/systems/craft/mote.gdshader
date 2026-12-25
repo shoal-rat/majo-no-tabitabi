@@ -2,6 +2,7 @@ shader_type spatial;
 // A small soft sparkle facing the camera (rewind motes, gathering light, fallback bursts). Instance colour = tint
 // × brightness; alpha = fade.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://render/additive.gdshaderinc"
 
 varying vec4 tint;
 
@@ -18,5 +19,5 @@ void fragment() {
 	float cross = exp(-abs(p.x) * 14.0) * exp(-abs(p.y) * 2.2) + exp(-abs(p.y) * 14.0) * exp(-abs(p.x) * 2.2);
 	float core = exp(-r * r * 12.0);
 	float halo = exp(-r * r * 3.0) * 0.3;
-	ALBEDO = tint.rgb * (core * 1.4 + cross * 0.6 + halo) * tint.a;
+	MV_ADD(tint.rgb * (core * 1.4 + cross * 0.6 + halo) * tint.a)
 }

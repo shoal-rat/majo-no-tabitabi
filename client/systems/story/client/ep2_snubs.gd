@@ -6,6 +6,7 @@ extends RefCounted
 ##                    c_e2_clue_snubs, a clue card for the thinking board in ep2-14)
 
 const X = preload("res://systems/story/client/ep2_lib.gd")
+const Hands = preload("res://systems/story/client/ep2_hands.gd")
 
 
 static func play(S, step: Dictionary, ok: Callable) -> void:
@@ -23,6 +24,9 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 		"c_e2_scale":
 			var sc: Vector3 = S.anchor("c_e2_scale")
 			X.sfx("bell_small", sc + Vector3(0, 1.2, 0), 0.35, 1.9)
+			await Hands.weigh(S, ok)
+			if not ok.call():
+				return
 			await X.say("c_e2_scale_a", {"npc": "jeweller"})
 		"c_e2_innHatch":
 			var h: Vector3 = S.anchor("c_e2_grandHatch")
@@ -31,6 +35,9 @@ static func play(S, step: Dictionary, ok: Callable) -> void:
 				X.sfx("whoosh", h, 0.25, 2.4)
 				if not await X.wait(ok, 0.22):
 					return
+			await Hands.pane(S, ok)
+			if not ok.call():
+				return
 			await X.say("c_e2_innHatch_a")
 			if not ok.call():
 				return

@@ -18,6 +18,8 @@ extends Node
 
 signal _ladder_done
 
+const Shed := preload("res://systems/story/kit/shed.gd")
+
 const TAU := PI * 2.0
 const CITY := Vector3(-2160, 30, -520)          # web journey-map CITY (builds the props within 700 m)
 const BUILD_R := 700.0
@@ -223,10 +225,7 @@ func _mat(id: String) -> Material:
 	match id:
 		"wood": m = Look.toon(Color("6e5138"), {"surface": "wood"})
 		"dark": m = Look.toon(Color("4a3828"), {"surface": "wood"})
-		"iron": m = Look.toon(Color("3f3b38"), {"surface": "metal"})
 		"tile": m = Look.toon(Color("9c5a4a"), {"surface": "tile"})
-		"stone": m = Look.toon(Color("a59c90"), {"surface": "stone"})
-		"plaster": m = Look.toon(Color("e8d6b4"), {"surface": "plaster"})
 		"gold": m = Look.toon(Color("e2b54a"), {"surface": "metal"})
 		"glass":
 			var g := StandardMaterial3D.new()
@@ -256,6 +255,19 @@ func _box(sz: Vector3, mat_id: String, at: Vector3, parent: Node3D) -> MeshInsta
 	o.position = at
 	parent.add_child(o)
 	return o
+
+
+## The same as a solid: what somebody can walk up to (no wall to climb).
+func _solid(sz: Vector3, at: Vector3, parent: Node3D) -> void:
+	var body := StaticBody3D.new()
+	body.set_meta("climb", false)
+	var form := BoxShape3D.new()
+	form.size = sz
+	var cs := CollisionShape3D.new()
+	cs.shape = form
+	body.add_child(cs)
+	body.position = at
+	parent.add_child(body)
 
 
 func _billboard(tex: Texture2D, size: float, tint := Color.WHITE) -> MeshInstance3D:
@@ -330,8 +342,8 @@ func build() -> void:
 	var pads := _roof_pads()
 	# the two signs side by side inside the gate: fly freely / mind the roofs
 	var a: Vector3 = S.anchor("signs")
-	_post(Vector3(a.x - 0.8, a.y, a.z), 0.15, _paint_sign.bind("circle"))
-	_post(Vector3(a.x + 0.8, a.y, a.z), 0.15, _paint_sign.bind("triangle"))
+	for row: Array in [[-0.8, "circle"], [0.8, "triangle"]]:
+		_solid(Vector3(1.35, 2.3, 0.12), Vector3(0, 1.15, -0.03), _post(Vector3(a.x + row[0], a.y, a.z), 0.15, _paint_sign.bind(row[1])))
 	# shop plaques on the roofs, each beside a roof window (the roof pads the city's flyers perch on)
 	for s in roof_signs:
 		var x := float(s.x)
@@ -346,8 +358,10 @@ func build() -> void:
 		var node := _post(Vector3(px, y, z), side * PI / 2.0, _paint_plaque.bind(str(s.id)), 1.5, 1.5, 2.6)
 		plaques.append({"id": str(s.id), "x": x, "z": z, "side": side, "pos": Vector3(px, y + 1.9, z), "node": node})
 		_hatch(Vector3(x - side * 1.4, y, z + 1.6), side * PI / 2.0)
-	# one roof window over the gate street opens as she passes and a neighbour flies out of it
-	_flyer_hatch = _hatch(Vector3(FLYER_HATCH.x, roof_top.call(FLYER_HATCH.x, FLYER_HATCH.y), FLYER_HATCH.y), PI)
+	# one roof window over the gate street opens as she passes and a neighbour flies out of it (_roofs sets it on its roof:
+	# the city is built from afar, when the houses are not solid yet)
+	_flyer_hatch = _hatch(Vector3(FLYER_HATCH.x, CITY.y, FLYER_HATCH.y), PI)
+	_flyer_hatch.firm = false
 	# the cheap inn: a hatch on its roof, a ladder inside down to the front room, a trapdoor board at the ceiling
 	var r: Vector3 = S.anchor("innRoof")
 	_hatch(Vector3(r.x, r.y - 0.25, r.z), -PI / 2.0)
@@ -390,6 +404,11 @@ func build() -> void:
 		glints.append({"id": str(s.id), "x": float(s.x), "y": float(s.y), "z": float(s.z), "pos": p, "node": sp,
 			"mat": sp.material_override})
 	_lantern = _billboard(_glint_tex, 1.6, Color("ffd9a0"))
+	# seen across the roofs; near the lens (her lines) it would be a wall of light before her face
+	var lm := _lantern.material_override as BaseMaterial3D
+	lm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	lm.distance_fade_min_distance = 3.0
+	lm.distance_fade_max_distance = 9.0
 	_root.add_child(_lantern)
 	_lantern.visible = false
 	# the old witch's fee
@@ -420,73 +439,19 @@ static func _roof_pads() -> Array:
 	return out
 
 
-## The field shed with the bottle on its ridge (the wind lesson): a half-timbered tool shed on a stone footing, plaster
-## walls, corner posts, a plank door and a shuttered window, filled gables under a tiled roof, logs against the side.
+## The field shed with the bottle on its ridge (the wind lesson).
 func _build_shed() -> void:
 	var b: Vector3 = S.anchor("bottle")
 	var w = G.sys("world")
 	var gy: float = w.height_at(b.x, b.z) if w and w.has_method("height_at") else b.y
-	_shed = Node3D.new()
-	_root.add_child(_shed)
+	_shed = Shed.stand(_root, Shed.model(), "shed")
 	_shed.position = Vector3(b.x, gy, b.z)
 	_shed.rotation.y = 0.35
-	_box(Vector3(3.4, 0.3, 2.6), "stone", Vector3(0, 0.15, 0), _shed)
-	_box(Vector3(3.2, 1.95, 2.4), "plaster", Vector3(0, 1.27, 0), _shed)
-	for x in [-1.56, 1.56]:
-		for z in [-1.16, 1.16]:
-			_box(Vector3(0.16, 1.95, 0.16), "dark", Vector3(x, 1.27, z), _shed)
-	for z in [-1.2, 1.2]:
-		_box(Vector3(3.3, 0.14, 0.1), "dark", Vector3(0, 2.2, z), _shed)
-	_box(Vector3(0.95, 1.65, 0.08), "wood", Vector3(0.7, 1.12, 1.22), _shed)
-	for y in [0.6, 1.6]:
-		_box(Vector3(0.98, 0.07, 0.1), "dark", Vector3(0.7, y, 1.25), _shed)
-	_box(Vector3(0.62, 0.5, 0.06), "iron", Vector3(-0.75, 1.45, 1.22), _shed)
-	for x in [-1.15, -0.35]:
-		_box(Vector3(0.3, 0.56, 0.06), "wood", Vector3(x, 1.45, 1.25), _shed)
-	# the gables: a prism filling the roof space under the two tiled planes
-	var pm := PrismMesh.new()
-	pm.size = Vector3(2.4, 0.86, 3.2)
-	var gable := MeshInstance3D.new()
-	gable.mesh = pm
-	gable.material_override = _mat("plaster")
-	gable.position = Vector3(0, 2.22 + 0.43, 0)
-	gable.rotation.y = PI / 2.0
-	_shed.add_child(gable)
-	for s in [-1.0, 1.0]:
-		var plane := _box(Vector3(3.7, 0.1, 1.66), "tile", Vector3(0, 2.66, s * 0.66), _shed)
-		plane.rotation.x = s * 0.62
-	_box(Vector3(3.8, 0.12, 0.16), "dark", Vector3(0, 3.1, 0), _shed)
-	var log := CylinderMesh.new()
-	log.top_radius = 0.13
-	log.bottom_radius = 0.13
-	log.height = 1.1
-	log.radial_segments = 8
-	for xy in [[-1.88, 0.13], [-2.14, 0.13], [-2.4, 0.13], [-2.01, 0.36], [-2.27, 0.36], [-2.14, 0.59]]:
-		var m := MeshInstance3D.new()
-		m.mesh = log
-		m.material_override = _mat("wood")
-		m.rotation.x = PI / 2.0
-		m.position = Vector3(xy[0], xy[1], -0.3)
-		_shed.add_child(m)
 	_bottle = Node3D.new()
-	var body := CylinderMesh.new()
-	body.top_radius = 0.09
-	body.bottom_radius = 0.1
-	body.height = 0.26
-	body.radial_segments = 12
-	var neck := CylinderMesh.new()
-	neck.top_radius = 0.035
-	neck.bottom_radius = 0.06
-	neck.height = 0.12
-	neck.radial_segments = 10
-	for pair in [[body, 0.13], [neck, 0.32]]:
-		var m := MeshInstance3D.new()
-		m.mesh = pair[0]
-		m.material_override = _mat("glass")
-		m.position.y = pair[1]
-		_bottle.add_child(m)
 	_bottle.position = Vector3(0.4, 3.16, 0)
 	_shed.add_child(_bottle)
+	Shed.stand(_bottle, Shed.bottle(), "glass", false).material_override = _mat("glass")
+	Shed.stand(_bottle, Shed.cork(), "cork")
 
 
 # ---- pictograms (drawn, never written: the city's signs speak to anyone who can fly) ------------------------------------
@@ -673,6 +638,22 @@ func hour(hour_name: String, fade := false) -> bool:
 	return true
 
 
+## What still passes for the hour a scene speaks of (rad, first .. last; dawn and morning reach over the end of the circle).
+const FITS := {"dawn": [5.3, 0.9], "morning": [5.95, 3.12], "afternoon": [0.0, 3.3], "dusk": [2.85, 4.6], "night": [3.12, 6.05]}
+
+## A scene begins (awaitable). Its step set the hour long ago; if she has slept by a fire or been about since, moonlight would be
+## spoken of in the sun: then the sky goes back to the story's hour under a short black cut, as after a load.
+func relight() -> void:
+	var step = S.current()
+	var w: Array = FITS.get(str(step.get("hour", "")), []) if step is Dictionary else []
+	if w.is_empty():
+		return
+	var a := fposmod(_angle_now(), TAU)
+	var fits: bool = a >= w[0] and a <= w[1] if w[0] < w[1] else a >= w[0] or a <= w[1]
+	if not fits and hour(str(step.hour), true):
+		await get_tree().create_timer(0.8, false).timeout
+
+
 func _fade_hour(h: Dictionary) -> void:
 	var ui = G.sys("ui")
 	var ses: int = S.session
@@ -803,6 +784,9 @@ func _spot_interact() -> void:
 		return
 	S.busy = true
 	var ses: int = S.session
+	await relight()
+	if ses != S.session:
+		return
 	var P = _P()
 	if P:
 		P.play_action("interact", {"face": spot.pos})
@@ -835,6 +819,9 @@ func _ask(id: String) -> void:
 		return
 	S.busy = true
 	var ses: int = S.session
+	await relight()
+	if ses != S.session:
+		return
 	await S.dialogue.play("ask_" + id, {"npc": id})
 	if ses == S.session and key == "residents":
 		_mark("asked", id)
@@ -1090,6 +1077,13 @@ func _roofs(dt: float) -> void:
 	if _flyer_hatch == null:
 		return
 	var hp: Vector3 = _flyer_hatch.node.position
+	if not _flyer_hatch.firm:
+		var w = G.sys("world")
+		if w and not w.ground_ready(hp.x, hp.z):
+			return
+		_flyer_hatch.firm = true
+		hp.y = S.ground(hp.x, hp.z, CITY.y + 90.0)
+		_flyer_hatch.node.position = hp
 	if flyer_t < 0.0 and _flat_d(pp, hp) < 34.0:
 		flyer_t = 0.0
 		_flyer_hatch.want = 1.0

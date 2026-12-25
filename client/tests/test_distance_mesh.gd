@@ -54,6 +54,10 @@ func run(t) -> void:
 	var fresh: Array = band.fresh.surface_get_arrays(0)
 	var rim: PackedVector2Array = b[Mesh.ARRAY_TEX_UV].slice(11)
 	t.eq(fresh[Mesh.ARRAY_TEX_UV].slice(1), rim, "all five flower rims have the exact same angles")
+	for row: Array in [[81, band.fresh], [93, band.field], [133, band.speck], [120, band.speck], [108, band.field], [81, band.fresh]]:
+		band.update(Vector3(row[0], 2, 0))
+		t.eq(band.live.mesh, row[1], "a desktop's flowers from %d m" % (row[0] - 48))
+	band.steps = Bands.PLAIN[true]
 	band.update(Vector3(81, 2, 0))
 	t.eq(band.live.mesh, band.field, "medium clump")
 	band.update(Vector3(152, 2, 0))

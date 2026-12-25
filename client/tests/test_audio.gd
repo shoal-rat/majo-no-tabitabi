@@ -34,12 +34,15 @@ func wait(s: float) -> void:
 
 ## Wait until cond() holds, at most `limit` real seconds. Other Godot runs may load the machine, so frames can be long
 ## and fixed waits would assume more progress than happened.
+## Gives up after `limit` seconds of the game and of the clock: neither keeps step with the other at a fixed frame rate.
 func until(cond: Callable, limit: float = 4.0) -> bool:
 	var t0 := Time.get_ticks_msec()
+	var spent := 0.0
 	while not cond.call():
-		if Time.get_ticks_msec() - t0 > limit * 1000.0:
+		if spent > limit and Time.get_ticks_msec() - t0 > limit * 1000.0:
 			return false
 		await t.frames(1)
+		spent += t.root.get_process_delta_time()
 	return true
 
 
@@ -102,7 +105,12 @@ func check_buses() -> void:
 func check_table() -> void:
 	var raw: Dictionary = g.data("audio.names", {})
 	t.ok(raw.has("SFX"), "data/gen/audio.names.json present")
-	t.eq(A.names.size(), raw.get("SFX", {}).size() + A.Synth.ACCENTS.size(), "web names and local accents resolve without overlap")
+	t.eq(A.names.size(), raw.get("SFX", {}).size() + A.Synth.ACCENTS.size() + A.Synth.PLACES.size(), "web names, local accents and the voices of places resolve without overlap")
+	for id: String in A.Synth.PLACES:
+		var pcm: AudioStreamWAV = A.Synth.render(id, 24000)
+		var data: PackedByteArray = pcm.data
+		t.ok(pcm.get_length() > 0.5 and pcm.get_length() < 10.0, "%s lasts %.1f s" % [id, pcm.get_length()])
+		t.ok(absi(data.decode_s16(0)) < 40 and absi(data.decode_s16(data.size() - 2)) < 40, id + " begins and ends in silence")
 	for n in raw.get("SFX", {}):
 		t.ok(A.has(n), "web sound still resolves " + n)
 	t.ok(A.names.size() >= 200, "name table has the web's ~217 names (got %d)" % A.names.size())
@@ -243,10 +251,12 @@ func check_music() -> void:
 	await until(func(): return dk != null and dk.l_level > 0.99, 6.0)
 	t.ok(dk != null and dk.l_level > 0.99, "the layer swells in over ~2 s (%.2f)" % (dk.l_level if dk else -1.0))
 	var l0: float = dk.l_level if dk else 0.0
-	var t0 := Time.get_ticks_msec()
 	A.set_intensity(0.0)
-	await until(func(): return dk != null and dk.l_level < 0.95, 4.0)
-	var rate: float = (l0 - (dk.l_level if dk else l0)) / maxf(0.001, (Time.get_ticks_msec() - t0) / 1000.0)
+	var spent := 0.0   # s of the game
+	while dk != null and dk.l_level >= 0.95 and spent < 4.0:
+		await t.frames(1)
+		spent += t.root.get_process_delta_time()
+	var rate: float = (l0 - (dk.l_level if dk else l0)) / maxf(0.001, spent)
 	t.ok(dk != null and dk.l_level < 0.95 and rate < 0.2, "the layer ebbs at ≤ 1/6 per second (%.3f/s)" % rate)
 	A.set_intensity(null)
 	# Hold the incoming stem over an entire crossfade, without blocking
@@ -275,7 +285,8 @@ func check_music() -> void:
 	t.ok(_deck("bgm_sun") != null and _deck("bgm_sun").level > 0.99, "crossfade brings sun in")
 	t.eq(_deck("bgm_battle"), null, "the old track is gone once faded")
 	t.ok(A._resume.has("bgm_battle"), "the stopped track's playhead is remembered")
-	await wait(1.0)
+	# the playhead runs on the sound clock; a quick headless machine puts a second of game time into a sixth of a real one
+	await until(func(): return _deck("bgm_sun").player.get_playback_position() > 0.5, 60.0)
 	A.music("dusk", {"fade": 0.2})
 	await until(func(): return _deck("bgm_sun") == null, 4.0)
 	var stored: float = A._resume.get("bgm_sun", {}).get("offset", -1.0)
@@ -308,7 +319,7 @@ func _bed(name: String) -> Dictionary:
 func check_ambience() -> void:
 	await until(func(): return absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, 3.0)
 	t.ok(absf(float(_bed("meadow").get("target", 0.0)) - 0.8) < 0.01, "title: the meadow bed at 0.8 (web)")
-	var sky := fake("var night := 1.0\nvar weather := {'night': 1.0, 'eclipse': 0.0, 'rain': 0.0}\nvar time := 0.0\nfunc hour(): return 0.0")
+	var sky := fake("var night := 1.0\nvar weather := {'night': 1.0, 'eclipse': 0.0, 'rain': 0.0}\nvar info := {}\nvar time := 0.0\nvar clock_offset := 0.0\nfunc hour(): return 0.0")
 	# the weather system drives the real sky every frame; it pauses while the fake one stands in
 	var wx = g._systems.get("weather")
 	if wx != null:
@@ -320,7 +331,7 @@ func check_ambience() -> void:
 	unstub("sky", sky, sky0)
 	if wx != null:
 		wx.enabled = true
-	var pl := fake("var pos := Vector3(0, 0, 0)\nvar yaw := 0.0\nvar dead := false\nvar on_broom := true\nvar speed := 20.0\nvar velocity := Vector3(20, 0, 0)")
+	var pl := fake("var pos := Vector3(0, 0, 0)\nvar yaw := 0.0\nvar dead := false\nvar hp := 100.0\nvar max_hp := 100.0\nvar mana := 100.0\nvar max_mana := 100.0\nvar on_broom := true\nvar speed := 20.0\nvar velocity := Vector3(20, 0, 0)")
 	var pl0 := stub("player", pl)
 	await until(func(): return float(_bed("broom").get("target", 0.0)) > 0.6, 3.0)
 	var broom: float = _bed("broom").get("target", 0.0)
@@ -394,7 +405,7 @@ func check_events() -> void:
 	g.world_root.add_child(cam)
 	cam.make_current()
 	await t.frames(2)
-	var pl := fake("var pos := Vector3(1, 0, 1)\nvar yaw := 0.0\nvar dead := false\nvar on_broom := false\nvar speed := 0.0\nvar state := 'idle'")
+	var pl := fake("var pos := Vector3(1, 0, 1)\nvar yaw := 0.0\nvar dead := false\nvar hp := 100.0\nvar max_hp := 100.0\nvar mana := 100.0\nvar max_mana := 100.0\nvar on_broom := false\nvar speed := 0.0\nvar state := 'idle'")
 	var pl0 := stub("player", pl)
 	g.emit("player:step", {"surface": "stone", "speed": 5.0})
 	t.ok(A.debug()["voices"].has("step_stone"), "player:step plays the surface's step")

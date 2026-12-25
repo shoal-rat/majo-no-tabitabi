@@ -2,15 +2,17 @@
 
 Roe deer with a stag, foxes, wild rabbits and sheep flocks out in the countryside. Port of the web's map round
 (2026-11-22) `src/world/life/herds.js` and `src/world/life/rabbit.js` as the life module `herds`
-(`systems/life/herds.gd`, `systems/life/herds_rabbit.gd`). Purely visual: no colliders, no gameplay events, no save
+(`systems/life/herds.gd`, `systems/life/herds_rabbit.gd`, `systems/life/herds_sheep.gd`). Purely visual: no colliders, no gameplay events, no save
 state, no player-visible text. Reach it as `G.sys("life").modules.herds`; its stats are in `G.sys("life").stats().herds`.
 
 ## How it works
 
-- **Bodies.** At life setup every species is baked once with instanced skinning (`systems/life/vat.gd`): deer, stag,
-  fox and sheep from their rigs (`assets/web/models/refined/ani_<kind>.glb`, clips below), the rabbit from the
+- **Bodies.** At life setup every species is baked once with instanced skinning (`systems/life/vat.gd`): deer, stag
+  and fox from their rigs (`assets/web/models/refined/ani_<kind>.glb`, clips below), the rabbit from the
   hand-built body in `herds_rabbit.gd` (ellipsoid body, head, long ears, tail; procedural clips idle sniffing /
-  grazing / alert / hop, as web `rabbit.js`). Each species is one `Vat.Pool`, so one MultiMesh draw, under
+  grazing / alert / hop, as web `rabbit.js`), the sheep from `herds_sheep.gd` (a barrel of wool in 58 curls, dark face,
+  ears and legs after the black-nosed sheep of the high Valais; clips chewing, a four-beat walk, a bounding run,
+  grazing). Each species is one `Vat.Pool`, so one MultiMesh draw, under
   `life.root` (`herd_deer`, `herd_stag`, `herd_fox`, `herd_rabbit`, `herd_sheep`).
 - **Sites.** `data/life_herds.json`: the web's herd sites (deer 230, fox 105, rabbit 131, sheep 12). The web computes
   them at runtime from the countryside plan (two points on the rim of every copse, wood edges by `standEllipse`,
@@ -59,7 +61,7 @@ state, no player-visible text. Reach it as `G.sys("life").modules.herds`; its st
 | stag | Idle 12, Walk 24, Gallop 30, Eating 8 | 1.15 / 1.2 | 8.5 / 8 | 30 | 40 | with 70 % of deer herds | – | 6 | 0.95–1.05 |
 | fox | Idle 12, Walk 24, Gallop 30, Eating 10 | 1.3 / 1.3 | 7.5 / 7 | 17 | 26 | 1–2 | 3 | 8 | 1.1–1.25 |
 | rabbit | idle 2.4 s, eat 1.6 s, alert 1 s, hop 0.42 s | 0.9 / 1.3 | 6.2 / 4.5 | 11 | 18 | 3–7 | 6 | 40 | 0.9–1.15 |
-| sheep | Idle 8, Walk 20, Run 24, Idle_Eating 10 | 0.7 / 0.8 | 3.8 / 4 | 8 | 14 | 6–11 | 3 | 34 | 0.9–1.05 |
+| sheep | idle 3.2 s, walk 1 s, run 0.52 s, eat 2 s | 0.7 / 0.62 | 3.8 / 3.4 | 8 | 14 | 6–11 | 3 | 34 | 0.9–1.05 |
 
 Group sizes are round(random(a, b + 0.99)). Streaming 55–260 m, recycle 330 m, draw 340 m, shadows 75 m, manage every
 0.5 s, fade 1.2 / s, alarm 4.5–6.5 s, threat reach r × 1.8 + 6 m.
@@ -79,11 +81,15 @@ sites in reach (sheep only near their 12 sites, so most places have none).
 
 Draws: one per species with an animal in view range (at most 5), plus a shadow pass only for species within 75 m.
 Measured on high: 12–13 herds, 58–64 animals, 4–5 draws, 96–113k triangles (per body about 2.1k deer, 3.7k stag,
-1.8k fox, 2.5k sheep, 1.2k rabbit).
+1.8k fox, 3k sheep, 1.2k rabbit).
 
 ## API
 
 - `spawn_at(kind, x, z)` → group: a herd of deer | fox | rabbit | sheep at (x, z) now (tests, shots); null otherwise.
+- `lead(kind, points)` → group: a flock somebody leads (the byways' fold), one animal at each point, drawn before the
+  wild ones. It takes no alarm and wanders nowhere by itself; the leader sets each animal's aim (`gx`, `gz`), pace
+  (`want`, m/s; 0 = it grazes), `lift` (m off the ground, over a hurdle) and `away` (not here just now). `let_go(group)`
+  fades it out.
 - `clear()`: every herd fades out and frees its site.
 - `stats()` → `{groups, by {kind: n}, drawn {kind: n}, tris, alarms, sites {kind: n}, draws, shadows, kinds, ms,
   bake_ms}`.

@@ -1,12 +1,13 @@
 extends Control
 ## Foe plates and the combo meter (web `src/ui/foes.js`, combat type round of docs/api/ui.md).
-##   plates: up to 6 engaged foes near her (and the lock target): the name on a small night ribbon with swallowtail
-##           ends (elites: bronze ribbon, brass name, a star crest), a capsule hp bar with a brass hairline and a trailing
-##           ghost, a thin gold posture line that grows from the middle as the stance is worn down (full and pulsing
-##           while staggered), the elemental ward as a slim rod between diamond caps with quarter ticks (and the element
-##           that breaks it), affix chips and a 破绽 tag while the foe is open. Status marks under the plate:
+##   plates: up to 6 engaged foes near her (and the lock target): the name in ink on a torn strip of paper (elites: ochre
+##           paper with a wax seal, the lock target in crimson), life as a crimson brush stroke in a trough drawn with the
+##           pen and a trailing wash, a thin ochre stroke that grows from the middle as the stance is worn down (full and
+##           pulsing while staggered), the elemental ward as a trough with quarter ticks in its element's wash, and small
+##           slips: the element that breaks the ward, affixes, 破绽 while the foe is open. Status marks under the plate:
 ##           ui/screens/reactions.gd.
-##   combo:  the chain count, 连击 and the rank word of the fight; it pops on rank-ups and fades after the window.
+##   combo:  the chain count in white gouache, 连击 and the rank word of the fight on a dry stroke of crimson; it pops on
+##           rank-ups and fades after the window.
 ## Reads G.sys("combat") (web G.combat) with the web field names or their snake_case twins (docs: .tmp/ui/doc-fx.md).
 ## World → screen through the viewport's Camera3D; no camera → no plates. Nodes are built once; update() only moves
 ## them and sets values that changed.
@@ -14,6 +15,7 @@ extends Control
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 const MvModel = preload("res://systems/ui/mv_model.gd")
 
 const MAX := 6
@@ -26,11 +28,12 @@ const EASE := Vector4(0.2, 0.8, 0.2, 1.0)        # --ease
 const POP := Vector4(0.2, 0.8, 0.2, 1.4)         # foe-pop
 const CSS_EASE := Vector4(0.25, 0.1, 0.25, 1.0)  # css `ease` (transitions without a timing function)
 
-const RIBBON := [Color(30 / 255.0, 40 / 255.0, 74 / 255.0, 0.92), Color(14 / 255.0, 20 / 255.0, 38 / 255.0, 0.88)]
-const RIBBON_ELITE := [Color(74 / 255.0, 52 / 255.0, 24 / 255.0, 0.94), Color(38 / 255.0, 26 / 255.0, 12 / 255.0, 0.9)]
-const FILL := [Color("#ffb7a6"), Color("#e8685c"), Color("#b23a39")]
-const FILL_ELITE := [Color("#ffe0a0"), Color("#e8a23a"), Color("#b8701e")]
-const FILL_RALLY := [Color("#ffb08a"), Color("#f0602e"), Color("#c03a14")]
+const LIFE := Color("#c22f2c")
+const LIFE_RALLY := Color("#e0611c")
+const GOUACHE := Color("#fffaf0")
+const INK_EDGE := Color("#2a1a1c")
+const STANCE := Color("#f0b13c")
+const CHIP_ANS := 3         # the slip that names the element which breaks the ward
 
 var ui
 var layer: Control
@@ -40,7 +43,8 @@ var combo: Control
 var c_n: Label
 var c_l: Label
 var c_r: Label
-var c_glow: Control
+var c_wash: Control
+var c_top: Control
 var combo_on := false
 var combo_k := 0.0
 var combo_shown := -1
@@ -159,85 +163,81 @@ func _build_plate() -> Dictionary:
 	p.visible = false
 	p.size = Vector2(W, 60)
 	layer.add_child(p)
-	var pl := {"p": p, "e": null, "key": false, "key_el": "", "f": -1.0, "g": 1.0, "gw": -1.0, "pf": -1.0, "ps_k": 0.0, "ps_on": false,
-		"wf": -1.0, "wel": "", "wlow": false, "wdown": false, "rl": false, "br": false, "elite": false, "lock": false,
-		"ward_on": false, "ex_on": false, "x": -1.0, "y": -1.0, "s": -1.0, "lift": 0.0, "lift_t": -9.0, "h": 50.0,
-		"wc": Color.WHITE, "ac": Color.WHITE, "nm_w": 40.0, "chips_dirty": true}
-	# the ribbon, crest, posture line and ward rod are drawn; the hp capsule is three boxes
-	pl.deco = U.drawer(p, Rect2(0, 0, W, 60), func(ci): _draw_plate(ci, pl))
-	pl.nm = U.label(p, "", "display", 11, T.STAR, 600, 0.05, false, 1.25)
+	var pl := {"p": p, "e": null, "key": false, "key_el": "", "f": -1.0, "g": 1.0, "gw": -1.0, "pf": -1.0, "ps_k": 0.0,
+		"wf": -1.0, "wf_shown": 0.0, "wel": "", "wlow": false, "wdown": false, "rl": false, "br": false, "elite": false, "lock": false,
+		"ward_on": false, "x": -1.0, "y": -1.0, "s": -1.0, "lift": 0.0, "lift_t": -9.0, "h": 50.0,
+		"wc": Color.WHITE, "look": plates.size()}
+	pl.strip = MvBox.make(p, "strip", Rect2(0, 0, W, NM_H), {"torn": Vector4(3.4, 0, 3.4, 0), "edge": 0.6, "sh_blur": 4.0, "sh_off": Vector2(0, 1.5)})
+	pl.nm = U.label(p, "", "display", 11, T.INK, 600, 0.05, false, 1.25)
 	pl.nm.clip_text = true
 	pl.nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	pl.nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pl.nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pl.hp = MvBox.make(p, "", Rect2(6, NM_H + 3, W - 12, 7), _hp_skin(false))
-	pl.ghost = MvBox.make(pl.hp, "", Rect2(1, 1, W - 14, 5), {"radius": Vector4.ONE * 2.0, "fill_kind": 1,
-		"fill0": Color(1, 240 / 255.0, 214 / 255.0, 0.75), "fill1": Color(1, 240 / 255.0, 214 / 255.0, 0.75)})
-	pl.fill = MvBox.make(pl.hp, "", Rect2(1, 1, W - 14, 5), _fill_skin(FILL))
-	# ward row: icon · rod · the element that breaks it
-	pl.wic = U.icon(p, "fire", 10, Color.WHITE)
-	pl.ans = U.label(p, "", "display", 9.5, Color.WHITE, 600, 0.0, false, 1.0)
-	pl.ans.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	pl.ans.add_theme_constant_override("shadow_offset_y", 1)
-	pl.ans.add_theme_constant_override("shadow_outline_size", 2)
-	# chips: 破绽 + affixes
+	pl.hp = MvBox.make(p, "rod", Rect2(6, NM_H + 2, W - 12, 8), {"sh_blur": 3.0, "sh_off": Vector2(0, 1), "out_a": Vector2(0, 1.0)})
+	pl.ghost = MvBox.make(pl.hp, "", Rect2(1, 1, W - 14, 6), {"radius": Vector4.ONE * 1.5, "fill_kind": 1,
+		"fill0": Color("#e8a58d"), "fill1": Color("#dd9079")})
+	pl.fill = U.drawer(pl.hp, Rect2(1, 0.4, W - 14, 7.2), func(ci):
+		var c: Color = LIFE_RALLY if pl.rl else LIFE
+		# two coats: one alone lets the paper through
+		for i in 2:
+			D_.lay(ci, Rect2(0, 0, ci.size.x * maxf(0.0, pl.f), ci.size.y), c, c.darkened(0.12), pl.look + i))
+	# what pulses or flickers is a piece of its own: it changes by its modulate, not by drawing it again
+	pl.ps = U.drawer(p, Rect2(12, NM_H + 11.5, W - 24, 4), func(ci):
+		var w: float = ci.size.x * maxf(0.001, pl.pf)
+		var r := Rect2((ci.size.x - w) * 0.5, 0, w, ci.size.y)
+		D_.lay(ci, r.grow_individual(1.2, 0.8, 1.2, 1.0), T.a(T.INK, 0.85), T.a(T.INK, 0.85), 1)
+		for i in 2:
+			D_.lay(ci, r, STANCE, STANCE, 1 + i))
+	pl.ps.modulate.a = 0.0
+	# ward row: a round with its element, and the trough
+	pl.wrow = U.drawer(p, Rect2(0, 0, W, 12), func(ci): _draw_ward(ci, pl))
+	pl.wfill = U.drawer(pl.wrow, Rect2(18, 3, W - 25, 6), func(ci):
+		for i in 2:
+			D_.lay(ci, Rect2(0, 0, ci.size.x * pl.wf_shown, ci.size.y), pl.wc, pl.wc, pl.look + 2 + i))
+	pl.wic = U.icon(pl.wrow, "fire", 9, Color.WHITE)
+	pl.wic.position = Vector2(4.5, 1.5)
+	# slips: 破绽 + affixes + what breaks the ward
 	pl.chips = []
-	for k in 1 + AFFIX_SHOW:
+	for k in 2 + AFFIX_SHOW:
 		var chip := {}
-		chip.box = MvBox.make(p, "", Rect2(0, 0, 30, 14), {"radius": Vector4.ONE * 7.0, "fill_kind": 1,
-			"fill0": Color(14 / 255.0, 20 / 255.0, 40 / 255.0, 0.82), "fill1": Color(14 / 255.0, 20 / 255.0, 40 / 255.0, 0.82),
-			"ring_a": Vector2(0, 1), "ring_a_c": Color("#ffe7a4") if k == 0 else T.BRASS2})
-		chip.lb = U.label(chip.box, "", "display", 9.5, Color("#ffe7a4") if k == 0 else T.BRASS2, 600, 0.0, false, 1.0)
+		var ink: Color = T.WINE if k == 0 else T.INK
+		chip.box = MvBox.make(p, "status", Rect2(0, 0, 30, 14), {"radius": Vector4(3, 4, 3, 5), "ring_a": Vector2(0, 0.9), "ring_a_c": T.a(ink, 0.75 if k == 0 else 0.45),
+			"sh_blur": 3.0})
+		chip.lb = U.label(chip.box, "", "display", 9.5, ink, 600, 0.0, false, 1.0)
 		chip.lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		chip.box.visible = false
 		chip.on = false
 		pl.chips.append(chip)
+	# the wax seal of an elite, on the upper edge of its strip
+	pl.seal = U.drawer(p, Rect2(W * 0.5 - 6.5, -8.5, 13, 13), func(ci):
+		var c: Vector2 = ci.size * 0.5
+		ci.draw_circle(c + Vector2(0.4, 1.0), 6.0, T.a(T.INK, 0.4), true, -1.0, true)
+		ci.draw_circle(c, 6.0, T.WINE, true, -1.0, true)
+		D_.dab(ci, c, 12.6, T.WINE2)
+		U.star(ci, c, 8.0, T.PARCH))
 	return pl
 
 
-func _hp_skin(elite: bool) -> Dictionary:
-	if elite:
-		# inset 0 0 0 1u rgba(236,217,164,.6), 0 0 6u rgba(236,217,164,.25)
-		return {"radius": Vector4.ONE * 4.0, "fill_kind": 1, "fill0": Color(6 / 255.0, 10 / 255.0, 24 / 255.0, 0.8),
-			"fill1": Color(6 / 255.0, 10 / 255.0, 24 / 255.0, 0.8), "ring_a": Vector2(0, 1), "ring_a_c": Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.6),
-			"sh_off": Vector2.ZERO, "sh_blur": 6.0, "sh_c": Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.25)}
-	# 0 0 0 1u rgba(236,217,164,.55), 0 1u 4u rgba(0,0,0,.45)
-	return {"radius": Vector4.ONE * 4.0, "fill_kind": 1, "fill0": Color(6 / 255.0, 10 / 255.0, 24 / 255.0, 0.8),
-		"fill1": Color(6 / 255.0, 10 / 255.0, 24 / 255.0, 0.8), "out_a": Vector2(0, 1), "out_a_c": Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.55),
-		"sh_off": Vector2(0, 1), "sh_blur": 4.0, "sh_c": Color(0, 0, 0, 0.45)}
-
-
-func _fill_skin(c: Array) -> Dictionary:
-	return {"radius": Vector4.ONE * 2.0, "fill_kind": 1, "fill0": c[0], "fill1": c[1], "fill2": c[2], "fill_mid": 0.5, "fill_angle": 180.0}
-
-
-## the plate's rows top-down (u): ribbon 0–18.75 · hp +3 (7) · posture +1 (3) · ward +4 (10, when on) · chips +3 (14)
+## the plate's rows top-down (u): strip 0–18.75 · life +2 (8) · stance +1 (4) · ward +2 (12, when on) · slips +3 (14)
 func _layout_plate(pl: Dictionary) -> void:
-	var y := NM_H + 3.0 + 7.0 + 1.0 + 3.0
-	pl.ward_y = y + 4.0
+	var y := NM_H + 15.0
+	pl.wrow.visible = pl.ward_on
 	if pl.ward_on:
-		y = pl.ward_y + 10.0
-	var cy := y + 3.0
+		pl.wrow.position = Vector2(0, y + 1.0)
+		y += 13.0
+	var cy := y + 2.0
 	pl.h = cy + 14.0
 	pl.p.size = Vector2(W, pl.h)
 	pl.p.pivot_offset = Vector2(W * 0.5, pl.h * 0.5)
-	pl.deco.size = pl.p.size
-	# name ribbon: as wide as the name + 12u each side, at most the plate
-	var nw: float = minf(W, pl.nm.get_theme_font("font").get_string_size(pl.nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 24.0)
-	pl.nm_w = nw
+	# the strip is as long as the name + 12u each side, at most the plate and a bit
+	var most := W + 16.0
+	var nw: float = minf(most, pl.nm.get_theme_font("font").get_string_size(pl.nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 25.0)
+	pl.strip.position = Vector2((W - nw) * 0.5, 0)
+	pl.strip.size = Vector2(nw, NM_H)
 	pl.nm.position = Vector2((W - nw) * 0.5 + 12.0, 1.0)
-	pl.nm.size = Vector2(nw - 24.0, NM_H - 3.0)
-	# ward row
-	pl.wic.visible = pl.ward_on
-	pl.ans.visible = pl.ward_on
-	if pl.ward_on:
-		var aw: float = pl.ans.get_minimum_size().x if pl.ans.text != "" else 0.0
-		pl.wic.position = Vector2(8, pl.ward_y)
-		pl.ans.position = Vector2(W - 8 - aw, pl.ward_y + 0.5)
-		pl.ans.size = Vector2(aw, 9.5)
-		pl.bar_x = 8.0 + 10.0 + 4.0 + 4.0
-		pl.bar_w = maxf(10.0, W - 8.0 - aw - 4.0 - 4.0 - pl.bar_x)
-	# chips, centred with 3u gaps
+	pl.nm.size = Vector2(nw - 24.0, NM_H - 2.0)
+	pl.seal.visible = pl.elite
+	# slips, centred with 3u gaps
 	var tot := 0.0
 	var n := 0
 	for ch in pl.chips:
@@ -258,72 +258,17 @@ func _layout_plate(pl: Dictionary) -> void:
 		ch.lb.position = Vector2(5, 0)
 		ch.lb.size = Vector2(ch.w - 10.0, 14)
 		x += ch.w + 3.0
-	pl.deco.queue_redraw()
 
 
-func _draw_plate(ci: Control, pl: Dictionary) -> void:
-	# ribbon with swallowtail ends (clip-path polygon), gradient top → bottom
-	var nw: float = pl.nm_w
-	var x0 := (W - nw) * 0.5
-	var h := NM_H
-	var rc: Array = RIBBON_ELITE if pl.elite else RIBBON
-	var mid: Color = rc[0].lerp(rc[1], 0.5)
-	ci.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x0 + nw, 0), Vector2(x0 + nw - 6, h * 0.5), Vector2(x0 + nw, h),
-		Vector2(x0, h), Vector2(x0 + 6, h * 0.5)]), PackedColorArray([rc[0], rc[0], mid, rc[1], rc[1], mid]))
-	# elite crest: a brass star over the plate (top −13u, 13u)
-	if pl.elite:
-		U.star(ci, Vector2(W * 0.5, -6.5 + 1.0), 13, Color(0, 0, 0, 0.45))
-		U.star(ci, Vector2(W * 0.5, -6.5), 13, T.BRASS2)
-	# posture line: 96u track (margin 0 14u), fill from the middle
-	var py := NM_H + 3.0 + 7.0 + 1.0
-	var pa: float = pl.ps_k
-	if pa > 0.01:
-		var track := Rect2(14, py, W - 28, 3)
-		ci.draw_rect(track, Color(14 / 255.0, 12 / 255.0, 22 / 255.0, 0.55 * pa))
-		var pf: float = maxf(0.001, pl.pf)
-		var fw: float = track.size.x * pf
-		var fx := track.position.x + (track.size.x - fw) * 0.5
-		var a: float = pa * (pulse(ui.real_time, 0.35) if pl.br else (pulse(ui.real_time, 0.3) if (pl.pf > 0.8 and pl.pf < 1.0) else 1.0))
-		# glow 0 0 4u rgba(255,206,110,.8), clipped to the track
-		var gx0 := maxf(track.position.x, fx - 4.0)
-		var gx1 := minf(track.end.x, fx + fw + 4.0)
-		if fx - gx0 > 0.1:
-			U.hgrad(ci, Rect2(gx0, py, fx - gx0, 3), Color(1, 206 / 255.0, 110 / 255.0, 0.0), Color(1, 206 / 255.0, 110 / 255.0, 0.6 * a))
-		if gx1 - fx - fw > 0.1:
-			U.hgrad(ci, Rect2(fx + fw, py, gx1 - fx - fw, 3), Color(1, 206 / 255.0, 110 / 255.0, 0.6 * a), Color(1, 206 / 255.0, 110 / 255.0, 0.0))
-		var c0 := Color(1, 233 / 255.0, 168 / 255.0, a)
-		var c1 := Color(1, 198 / 255.0, 90 / 255.0, a)
-		U.hgrad(ci, Rect2(fx, py, fw * 0.5, 3), c0, c1)
-		U.hgrad(ci, Rect2(fx + fw * 0.5, py, fw * 0.5, 3), c1, c0)
-	if not pl.ward_on:
-		return
-	# ward rod: 3u high, centred in the 10u row, a brass hairline round it, diamond caps, quarter ticks
-	var bx: float = pl.bar_x
-	var bw: float = pl.bar_w
-	var by: float = pl.ward_y + 3.5
-	var wc: Color = pl.wc
-	ci.draw_rect(Rect2(bx - 1, by - 1, bw + 2, 5), Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.42))
-	ci.draw_rect(Rect2(bx, by, bw, 3), Color(6 / 255.0, 10 / 255.0, 24 / 255.0, 1.0))
-	ci.draw_rect(Rect2(bx, by, bw, 3), Color(6 / 255.0, 10 / 255.0, 24 / 255.0, 0.78))
-	var wf: float = maxf(0.001, pl.wf_shown)
-	var fa := 0.25 if pl.wdown else 1.0
-	if pl.wlow and fmod(ui.real_time, 0.13) < 0.065:
-		fa *= 0.45
-	var fw2 := bw * wf
-	# glow 0 0 5u var(--wc)
-	ci.draw_rect(Rect2(bx - 2, by - 2, fw2 + 4, 7), T.a(wc, 0.22 * fa))
-	var dark := wc.lerp(Color("#10142a"), 0.45)
-	var bright := Color(1, 1, 1).lerp(wc, 0.0)
-	if pl.wlow and fmod(ui.real_time, 0.13) < 0.065:
-		wc = wc.lightened(0.45)
-		dark = dark.lightened(0.45)
-	U.vgrad(ci, Rect2(bx, by, fw2, 3), T.a(bright, fa), T.a(wc, fa), T.a(dark, fa), 0.55)
-	# quarter ticks (1u, 7u tall)
-	for q in [0.25, 0.5, 0.75]:
-		ci.draw_rect(Rect2(bx + bw * q - 0.5, by - 2, 1, 7), Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.75))
-	# diamond caps: 5u squares turned 45°, 4u outside each end, with a dark rim
-	for cx in [bx - 1.5, bx + bw + 1.5]:
-		U.diamond(ci, Vector2(cx, by + 1.5), 5.0, T.BRASS2, T.BRASS2, Color(8 / 255.0, 10 / 255.0, 22 / 255.0, 0.7))
+func _draw_ward(ci: Control, pl: Dictionary) -> void:
+	var r := Rect2(17, 2.5, W - 23, 7)
+	ci.draw_rect(r.grow(0.6), T.a(T.INK, 0.9))
+	ci.draw_rect(r, T.PARCH2)
+	for q: float in [0.25, 0.5, 0.75]:
+		ci.draw_line(Vector2(r.position.x + r.size.x * q, r.position.y), Vector2(r.position.x + r.size.x * q, r.end.y + 2.4), T.a(T.INK, 0.8), 0.9, true)
+	var c := Vector2(9, 6)
+	ci.draw_circle(c, 7.4, T.a(T.INK, 0.9), true, -1.0, true)
+	ci.draw_circle(c, 6.5, T.PARCH, true, -1.0, true)
 
 
 func _name_of(e) -> String:
@@ -365,7 +310,7 @@ func _pick_list() -> int:
 	_le.clear()
 	_ld.resize(0)
 	for e in list:
-		if P(e, ["dead"], false) or P(e, ["dormant"], false) or P(e, ["boss"], false):
+		if P(e, ["dead"], false) or P(e, ["dormant"], false) or P(e, ["boss"], false) or P(e, ["hidden"], false):
 			continue
 		if P(P(e, ["def"]), ["no_bar", "noBar"], false):
 			continue
@@ -495,9 +440,10 @@ func update(rdt: float) -> void:
 			pl.nm.text = _name_of(e)
 			pl.elite = bool(P(e, ["elite"], false))
 			pl.lock = is_lock
-			pl.nm.add_theme_color_override("font_color", Color("#fff3d6") if is_lock else (T.BRASS2 if pl.elite else T.STAR))
-			pl.nm.add_theme_font_override("font", U.MvFonts.display(700 if pl.elite else 600, 0.05, 11))
-			pl.hp.set_skin("", _hp_skin(pl.elite))
+			pl.nm.add_theme_color_override("font_color", T.WINE if is_lock else T.INK)
+			pl.nm.add_theme_font_override("font", U.MvFonts.display(700 if pl.elite or is_lock else 600, 0.05, 11))
+			pl.strip.set_param("fill0", Color("#f6d58f") if pl.elite else Color("#fcf5e6"))
+			pl.strip.set_param("fill1", Color("#e9b65e") if pl.elite else Color("#f3e7cd"))
 			var aff = P(e, ["affixes"], [])
 			var named = P(e, ["named"])
 			for k in AFFIX_SHOW:
@@ -507,7 +453,6 @@ func update(rdt: float) -> void:
 				if a != null:
 					ch.lb.text = G.t("combat.affix." + str(a))
 			pl.chips[0].lb.text = G.t("combat.exposed")
-			pl.rl = not bool(P(e, ["rallied"], false))   # force the fill colours below
 			relayout = true
 		if sx != pl.x or sy != pl.y or sc != pl.s or relayout:
 			pl.x = sx
@@ -517,7 +462,7 @@ func update(rdt: float) -> void:
 		var rallied := bool(P(e, ["rallied"], false))
 		if pl.rl != rallied:
 			pl.rl = rallied
-			pl.fill.set_skin("", _fill_skin(FILL_RALLY if rallied else (FILL_ELITE if pl.elite else FILL)))
+			pl.fill.queue_redraw()
 		pl.fill.modulate.a = pulse(ui.real_time, 0.8) if rallied else 1.0
 		# posture
 		var broke: bool = N(e, ["_poise_lock_t", "poise_lock_t", "_poiseLockT"], 0.0) > 0.0 and N(e, ["stun_t", "stunT"], 0.0) > 0.0
@@ -525,7 +470,9 @@ func update(rdt: float) -> void:
 		var pf := 1.0 if broke else (roundf(clampf(1.0 - N(e, ["poise"], pmax) / pmax, 0.0, 1.0) * 50.0) / 50.0 if pmax > 0.0 else 0.0)
 		var ps_on := pf > 0.02
 		var ps_t := move_toward(pl.ps_k, 1.0 if ps_on else 0.0, rdt / 0.25)
-		var redraw: bool = pf != pl.pf or ps_t != pl.ps_k or broke != pl.br or (pf > 0.8 and pf < 1.0) or broke
+		if pf != pl.pf and pf > 0.0:
+			pl.ps.queue_redraw()
+		pl.ps.modulate.a = ps_t * (pulse(ui.real_time, 0.35) if broke else (pulse(ui.real_time, 0.3) if pf > 0.8 and pf < 1.0 else 1.0))
 		pl.pf = pf
 		pl.ps_k = ps_t
 		pl.br = broke
@@ -539,7 +486,7 @@ func update(rdt: float) -> void:
 			var wel := str(P(w, ["el"], ""))
 			if wel != pl.wel:
 				pl.wel = wel
-				pl.wc = T.EL_COLOR.get(wel, Color.WHITE)
+				pl.wc = T.EL_WASH.get(wel, T.INK2)
 				var c := ""
 				if C != null and C.has_method("counter_of"):
 					var ca = C.counter_of(wel)
@@ -551,10 +498,13 @@ func update(rdt: float) -> void:
 					# the web table (combat/wards.js COUNTER, data/gen/combat.wards.json)
 					var ca3 = P(P(G.data("combat.wards", {}), ["COUNTER"], {}), [wel])
 					c = str(ca3[0]) if ca3 is Array and ca3.size() else ""
-				pl.ac = T.EL_COLOR.get(c, Color.WHITE)
 				pl.wic.set_icon(wel if U.MvArt.has_icon(wel) else "", pl.wc)
-				pl.ans.text = G.t("combat.ward.resist", {"el": G.t("core.element." + c)}) if c != "" else ""
-				pl.ans.add_theme_color_override("font_color", pl.ac)
+				var ans: Dictionary = pl.chips[CHIP_ANS]
+				var ac: Color = T.EL_WASH.get(c, T.INK2).darkened(0.22)
+				ans.lb.text = G.t("combat.ward.resist", {"el": G.t("core.element." + c)}) if c != "" else ""
+				ans.lb.add_theme_color_override("font_color", ac)
+				ans.box.set_param("ring_a_c", T.a(ac, 0.7))
+				pl.wfill.queue_redraw()
 				relayout = true
 			var whp := N(w, ["hp"], 0.0)
 			var wmax := maxf(0.001, N(w, ["max"], 1.0))
@@ -564,24 +514,28 @@ func update(rdt: float) -> void:
 			if down:
 				shown = snappedf(clampf(1.0 - N(w, ["down_t", "downT"], 0.0) / maxf(0.001, N(w, ["regen"], 1.0)), 0.0, 1.0), 0.01)
 			var low := not down and wf < 0.25
-			if shown != pl.get("wf_shown", -1.0) or down != pl.wdown or low != pl.wlow or low:
-				redraw = true
+			if shown != pl.wf_shown:
+				pl.wfill.queue_redraw()
+			pl.wfill.modulate.a = (0.35 if down else 1.0) * (0.45 if low and fmod(ui.real_time, 0.13) < 0.065 else 1.0)
 			pl.wf = wf
 			pl.wf_shown = shown
 			pl.wdown = down
 			pl.wlow = low
 		else:
 			pl.wf_shown = 0.0
+			pl.wel = ""
+		var ans_on: bool = ward_on and pl.chips[CHIP_ANS].lb.text != ""
+		if ans_on != pl.chips[CHIP_ANS].on:
+			pl.chips[CHIP_ANS].on = ans_on
+			relayout = true
 		var ex: bool = N(e, ["exposed_t", "exposedT"], 0.0) > 0.0
 		if ex != pl.chips[0].on:
 			pl.chips[0].on = ex
 			relayout = true
 		if ex:
-			pl.chips[0].box.modulate.a = pulse(ui.real_time, 0.5)
+			pl.chips[0].box.modulate.a = 0.5 + 0.5 * pulse(ui.real_time, 0.5)
 		if relayout:
 			_layout_plate(pl)
-		elif redraw:
-			pl.deco.queue_redraw()
 		# translate(sx, sy) translateY(-100%) scale(sc), origin at the plate's centre
 		pl.p.position = Vector2(sx - W * 0.5, sy - pl.h)
 		pl.p.scale = Vector2(sc, sc)
@@ -602,8 +556,7 @@ func _bar(pl: Dictionary, frac: float, rdt: float) -> void:
 	var inner := W - 14.0
 	if f != pl.f:
 		pl.f = f
-		pl.fill.size.x = maxf(0.0, inner * f)
-		pl.fill.visible = f > 0.0
+		pl.fill.queue_redraw()
 	if g != pl.gw:
 		pl.gw = g
 		pl.ghost.size.x = maxf(0.0, inner * g)
@@ -618,35 +571,55 @@ func _build_combo() -> void:
 	combo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	combo.modulate.a = 0.0
 	add_child(combo)
-	c_glow = U.drawer(combo, Rect2(), func(ci): glow(ci, ci.size * 0.5, minf(ci.size.x, ci.size.y) * 0.5, 22.0, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.2)))
-	c_n = U.label(combo, "", "display", 40, Color("#fffaf0"), 700, 0.02, false, 1.0)
-	c_n.add_theme_color_override("font_shadow_color", Color(6 / 255.0, 8 / 255.0, 18 / 255.0, 0.9))
-	c_n.add_theme_constant_override("shadow_offset_y", 2)
-	c_n.add_theme_constant_override("shadow_outline_size", 4)
-	c_n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	c_l = U.label(combo, "", "display", 11.5, T.BRASS2, 600, 0.32, true, 1.2)
-	c_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	c_r = U.label(combo, "", "display", 17, Color("#ffe3a0"), 600, 0.2, true, 1.3)
-	c_r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	c_top = Control.new()
+	c_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combo.add_child(c_top)
+	c_n = U.label(c_top, "", "display", 50, GOUACHE, 800, 0.0, false, 1.0)
+	c_l = U.label(c_top, "", "display", 15, GOUACHE, 700, 0.12, false, 1.2)
+	c_r = U.label(combo, "", "display", 25, GOUACHE, 800, 0.16, false, 1.3)
+	for l: Label in [c_n, c_l, c_r]:
+		gouache(l)
+	c_wash = U.drawer(c_r, Rect2(), func(ci):
+		D_.brush(ci, Rect2(Vector2.ZERO, ci.size), T.WINE, T.WINE2, rank_shown * 0.37 + 0.2))
+	c_wash.show_behind_parent = true
+	c_top.rotation = deg_to_rad(-5.0)
 
 
+## White body colour with a thin edge of ink: the lettering of a fight, on the open picture or on a stroke of colour.
+static func gouache(l: Label, edge := 0.13) -> void:
+	var fs := l.get_theme_font_size("font_size")
+	l.add_theme_color_override("font_outline_color", INK_EDGE)
+	l.add_theme_constant_override("outline_size", maxi(3, roundi(fs * edge)))
+	l.add_theme_color_override("font_shadow_color", Color(INK_EDGE, 0.35))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", maxi(1, roundi(fs * 0.05)))
+	l.add_theme_constant_override("shadow_outline_size", maxi(4, roundi(fs * 0.22)))
+
+
+## The count with 连击 at its foot, tilted; under it the rank word on its stroke, leaning the other way a little.
 func _layout_combo() -> void:
 	var ns := c_n.get_minimum_size()
 	var ls := c_l.get_minimum_size()
 	var rs := c_r.get_minimum_size()
-	var w := maxf(ns.x, maxf(ls.x, rs.x))
-	var h := 40.0 + 2.0 + ls.y + maxf(22.0, rs.y)
-	combo.size = Vector2(w, h)
+	var tw := ns.x + 5.0 + ls.x
+	var w := maxf(tw, rs.x + 34.0)
+	combo.size = Vector2(w, 96.0)
 	combo.position = Vector2(size.x - 34.0 - w, size.y * 0.46)
-	c_n.position = Vector2(0, 0)
-	c_n.size = Vector2(w, 40)
-	c_glow.position = Vector2(w - ns.x - 10.0, -6.0)
-	c_glow.size = Vector2(ns.x + 20.0, 52.0)
-	c_l.position = Vector2(0, 42)
-	c_l.size = Vector2(w, ls.y)
-	c_r.position = Vector2(0, 42 + ls.y)
-	c_r.size = Vector2(w, maxf(22.0, rs.y))
-	c_r.pivot_offset = Vector2(w - rs.x * 0.5, maxf(22.0, rs.y) * 0.5)
+	c_top.size = Vector2(tw, 50.0)
+	c_top.position = Vector2(w - tw, 0)
+	c_top.pivot_offset = c_top.size * 0.5
+	c_n.position = Vector2(0, (50.0 - ns.y) * 0.5)     # the digits in the middle of their 50, whatever line the face wants
+	c_n.size = ns
+	c_l.position = Vector2(ns.x + 5.0, 45.0 - ls.y)
+	c_l.size = ls
+	c_r.position = Vector2(w - rs.x - 17.0, 54.0)
+	c_r.size = rs
+	c_r.pivot_offset = rs * 0.5
+	c_r.rotation = deg_to_rad(-2.5)
+	c_wash.visible = c_r.text != ""
+	c_wash.position = Vector2(-20.0, rs.y * 0.14)
+	c_wash.size = Vector2(rs.x + 44.0, rs.y * 0.8)
+	c_wash.queue_redraw()
 
 
 func _rank_name(K, r: int) -> String:
@@ -718,4 +691,21 @@ func gallery(scene: String) -> bool:
 	if scene != "foes":
 		return false
 	stage_sample(true)
+	_stage_words()
 	return true
+
+
+## the lettering of a fight (systems/combat/ctext.gd), laid out by hand: there is no fight here to throw it up
+func _stage_words() -> void:
+	var words := CombatText.new()
+	add_child(words)
+	words.set_process(false)
+	var row := [["128", "dmg", "fire", Vector2(0.37, 0.30), true], ["46", "dmg", "water", Vector2(0.375, 0.40), false], ["7", "dmg", "wind", Vector2(0.36, 0.47), false],
+		["51", "dmg", "ice", Vector2(0.62, 0.24), true], ["33", "dmg", "", Vector2(0.62, 0.33), false], [G.t("combat.armorBreak"), "word", "", Vector2(0.445, 0.25), false],
+		[G.t("combat.exposed"), "word", "thunder", Vector2(0.22, 0.34), false], [G.t("combat.goal.wave"), "call", "sun", Vector2(0.56, 0.62), false]]
+	for w: Array in row:
+		words.text(Vector3.ZERO, w[0], {"kind": w[1], "n": float(w[0]), "el": w[2], "big": w[4], "color": T.el_color(w[2], Color("#ffc24e"))})
+		var e: Dictionary = words._live.back()
+		e.root.visible = true
+		e.root.position = w[3] * size
+		e.root.scale = Vector2.ONE * e.size * 38.0 / CombatText.FONT_PX

@@ -16,7 +16,7 @@ extends RefCounted
 ##   var b := await Bodies.bake(index, host)      # host: a Node in the tree (the model is parented there while baking)
 ##   var pool := Bodies.Pool.new(root, bodies, tier, cap_scale)
 ##   pool.begin(cam_pos) · pool.put(agent, lod) · pool.end()     # every frame, no allocation
-##   pool.set_palette(id, robe, hat, hair, trim)                  # per agent (rarely)
+##   pool.set_palette(id, robe, hat, hair, trim)                  # per agent (rarely); the townswoman's hat slot is her shawl
 
 const People := preload("res://systems/life/people_pack.gd")
 const Vat := preload("res://systems/life/vat.gd")
@@ -111,10 +111,13 @@ static func bake(i: int, host: Node) -> Dictionary:
 	return out
 
 
-static func sample(i: int, host: Node) -> Dictionary:
+static func sample(i: int, host: Node, combed := false) -> Dictionary:
 	var tree := host.get_tree()
 	var model: Node3D = (load(FILES[i]) as PackedScene).instantiate()
 	preload("res://actors/rest_fit.gd").apply(model, IDS[i])
+	_tuck(model.find_child("innkeeper_blouse", true, false))
+	if combed:      # both cuts go in, the levels choose (tools/life/people_lod.mjs)
+		preload("res://actors/groom.gd").crowd(model, IDS[i])
 	model.position = Vector3(0, -5000, 0)   # baked off-stage (Vat.bake skips hidden meshes; the bake is frame-independent)
 	host.add_child(model)
 	var skel: Skeleton3D = model.find_child("Skeleton3D", true, false)
@@ -141,6 +144,27 @@ static func sample(i: int, host: Node) -> Dictionary:
 		return {}
 	await tree.process_frame
 	return baked
+
+
+## Few triangles are left of a townswoman's skirt and shawl at a distance, and the blouse under them came through in pale patches at the
+## waist and on the shoulder: here it lies closer to her.
+static func _tuck(blouse: MeshInstance3D) -> void:
+	if not blouse or not blouse.mesh is ArrayMesh or blouse.mesh.get_surface_count() != 1 or blouse.mesh.get_blend_shape_count():
+		return
+	var a := blouse.mesh.surface_get_arrays(0)
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i in p.size():
+		var x := absf(p[i].x)
+		p[i] -= n[i] * (0.012 * smoothstep(0.060, 0.095, x) * smoothstep(0.34, 0.24, x) * smoothstep(1.08, 1.13, p[i].y))
+		var k := lerpf(1.0, 0.82, smoothstep(1.0, 0.965, p[i].y) * smoothstep(0.30, 0.22, x))
+		p[i] = Vector3(p[i].x * k, p[i].y, p[i].z * k)
+	a[Mesh.ARRAY_VERTEX] = p
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	out.surface_set_name(0, blouse.mesh.surface_get_name(0))
+	out.surface_set_material(0, blouse.mesh.surface_get_material(0))
+	blouse.mesh = out
 
 
 # Static lambdas retain their script. Holding them in a suspended static
@@ -587,6 +611,12 @@ class Pool:
 	var pal_img: Image
 	var pal_tex: ImageTexture
 	var pal_dirty := false
+	## While two people talk (or the words are the narrator's) the lens is theirs: nobody of the crowd stands this near to
+	## it (m), nor in her back.
+	const CLEAR := 2.8
+	const ROOM := 2.4
+	var _lens := Vector3.INF
+	var _she := Vector3.INF
 
 	func _init(root: Node3D, baked: Array, tier: float, n_agents := 512, cap_scale := 1.0, pool_name := "city") -> void:
 		bodies = baked
@@ -633,6 +663,7 @@ class Pool:
 		m.set_shader_parameter("pal_tex", pal)
 		m.set_shader_parameter("look_a", Vector4(0.5, 0.0, 0.5, 0.8))
 		m.set_shader_parameter("look_noise", Look.noise())
+		m.set_shader_parameter("shawled", b.id == "char_innkeeper")
 		return m
 
 	func set_palette(id: int, robe: Color, hat: Color, hair: Color, trim: Color) -> void:
@@ -651,6 +682,11 @@ class Pool:
 		return 0 if d < lod0 else (1 if d < lod1 else 2)
 
 	func begin() -> void:
+		var c = G.sys("camera")
+		var talk: bool = c != null and (G.mode == "talk" or c.get("in_conversation"))
+		var P = G.sys("player") if talk else null
+		_lens = c.cam.global_position if talk else Vector3.INF
+		_she = P.pos if P else Vector3.INF
 		tris = 0
 		for bk in buckets:
 			if bk:
@@ -663,7 +699,9 @@ class Pool:
 	## Draw agent a at LOD lod this frame. false when its pools are full.
 	func put(a: Agent, lod: int) -> bool:
 		var base := a.body * 3
-		if base < 0 or base >= buckets.size() or buckets[base] == null:
+		if base < 0 or base >= buckets.size() or buckets[base] == null \
+				or _lens.distance_squared_to(Vector3(a.x, a.y + 1.0, a.z)) < CLEAR * CLEAR \
+				or _she.distance_squared_to(Vector3(a.x, a.y, a.z)) < ROOM * ROOM:
 			return false
 		if lod < 2:
 			asked[lod] += 1

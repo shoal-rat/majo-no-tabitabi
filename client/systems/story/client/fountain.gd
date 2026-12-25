@@ -252,6 +252,7 @@ func water(parent: Node3D) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = STREAM
 	material.set_shader_parameter("landing", REACH)
+	material.set_shader_parameter("wave_tex", load("res://systems/water/sea_tiles.png"))
 	var basin := put(parent, "FourSpouts", material)
 	basin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	basin.visibility_range_end = 81.0

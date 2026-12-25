@@ -7,6 +7,9 @@ const INDIGO := Color("473763")
 const PETAL := Color("ff9ba5")
 const TIDE := Color("50c3c0")
 const IRIS := Color("aa98e3")
+const ROSE := [Color("ecaec4"), Color("b4708f")]         # her pipings: the cord on top, where it meets the cloth
+const LINEN := [Color("fdf6ea"), Color("cdbbb4")]
+const BRASS := [Color("e7a85c"), Color("8a5a45")]
 static var _patterns := {}
 var _sk: Skeleton3D
 var _source_keys: Array = []
@@ -52,27 +55,19 @@ static func _attach(sk: Skeleton3D, source: MeshInstance3D, pattern: ArrayMesh) 
 func _cut(id: String) -> ArrayMesh:
 	if id == "char_elaina" or id == "char_elaina_apprentice":
 		for side in [-1, 1]:
-			_binding("elaina_ankle", 0, 1.0, 0.003, GOLD, DARK, 0, side)
-		_binding("traveller_skirt", 1, 0.679, 0.006, PEARL, PLUM, 16)
-		_binding("traveller_skirt", 1, 0.640, 0.002, GOLD, IRIS, 0)
-		_binding("traveller_blouse", 0, 0.2397, 0.0045, GOLD, DARK, 12)
+			_piping("elaina_ankle", 0, 1.0, 0.0022, ROSE, side)
+		_piping("traveller_skirt", 1, 0.679, 0.0014, ROSE)
 		if id == "char_elaina":
-			_night_coat()
 			for side in [-1, 1]:
 				_inner_cuff(side)
-			_binding("traveller_satchel", 5, 0.4246, 0.0026, GOLD, PLUM, 8)
-			_binding("traveller_satchel", 5, 0.5133, 0.0021, LIGHT, DARK, 0)
-			for sleeve in [1, 5]:
-				_binding("traveller_sleeves", sleeve, 0.865, 0.0045, LIGHT, PLUM, 8)
-				_binding("traveller_sleeves", sleeve, 0.815, 0.0016, GOLD, DARK, 0)
-			_binding("elaina_overcoat", 0, 0.0, 0.0105, GOLD, PLUM, 10)
-			_binding("elaina_overcoat", 0, 0.143, 0.0038, Color("f5c99f"), INDIGO, 10)
+			_piping("traveller_satchel", 0, 1.4246, 0.0011, BRASS)
+			_piping("traveller_satchel", 0, 1.5133, 0.0009, BRASS)
+			for shelf in [1, 2]:                     # the hems of her left and right sleeve (garment_fit.gd _shelve)
+				_piping("traveller_sleeves", 0, shelf + 0.565, 0.0024, ROSE)
+				_piping("traveller_sleeves", 0, shelf + 0.865, 0.0014, ROSE)
+			_piping("elaina_overcoat", 0, 0.0, 0.0039, ROSE)
 		else:
-			for side in [-1, 1]:
-				_binding("apprentice_blouse", 0, 0.3333, 0.0028, GOLD, INDIGO, 6, side)
-				_binding("apprentice_blouse", 0, 0.6667, 0.004, PLUM, GOLD, 0, side)
 			_pin(PLUM, PETAL, ENAMEL, 0.74)
-			_day_dress()
 	elif id == "char_elaina_voile":
 		_nightdress()
 	elif id == "char_elaina_swim_a":
@@ -260,18 +255,24 @@ func _fabric(label: String, surface: int) -> bool:
 func _orient(label: String) -> void:
 	# Mirrored cuffs and the satchel flap use inward normals. Find the
 	# outward side of each closed section before offsetting the stitches.
-	if label in ["traveller_sleeves", "traveller_satchel"]:
-		var p: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
-		var normal: PackedVector3Array = _hair[Mesh.ARRAY_NORMAL]
+	if label not in ["traveller_sleeves", "traveller_satchel"]:
+		return
+	var p: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
+	var normal: PackedVector3Array = _hair[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = _hair[Mesh.ARRAY_TEX_UV]
+	for shelf in [1, 2]:
+		var piece := range(p.size()).filter(func(i): return floori(uv[i].y) == shelf)
+		if piece.is_empty():
+			continue
 		var center := Vector3.ZERO
-		for point in p:
-			center += point
-		center /= p.size()
+		for i: int in piece:
+			center += p[i]
+		center /= piece.size()
 		var facing := 0.0
-		for i in p.size():
+		for i: int in piece:
 			facing += normal[i].dot(p[i] - center)
 		if facing < 0:
-			for i in p.size():
+			for i: int in piece:
 				normal[i] = -normal[i]
 
 
@@ -279,6 +280,38 @@ func _binding(label: String, surface: int, v: float, width: float, edge: Color, 
 	if not _fabric(label, surface):
 		return
 	_sew(_row(v, side), width, edge, shade, repeats)
+
+
+## A plain round cord along a row of the cloth, `thick` in radius, as the painting has it: the lit colour on top, the darker where it
+## meets the cloth.
+func _piping(label: String, surface: int, v: float, thick: float, tint: Array, side := 0) -> void:
+	if not _fabric(label, surface):
+		return
+	var row := _row(v, side)
+	if row.size() < 5:
+		return
+	_seams += 1
+	var pos: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
+	var normal: PackedVector3Array = _hair[Mesh.ARRAY_NORMAL]
+	var last := row.size() - 1
+	var shut := pos[row[0]].distance_squared_to(pos[row[last]]) < 1e-6
+	var sign_up := _orientation(row)
+	var start := _pos.size()
+	for j in row.size():
+		var i: int = row[j]
+		var from := pos[row[last - 1 if shut and j == 0 else maxi(0, j - 1)]]
+		var tangent := (pos[row[1 if shut and j == last else mini(last, j + 1)]] - from).normalized()
+		var n := normal[i].slide(tangent).normalized()
+		var across := n.cross(tangent) * sign_up
+		for k in 5:
+			var a := -0.25 + (PI + 0.5) * k / 4.0
+			var d := across * cos(a) + n * sin(a)
+			_stitch(i, pos[i] + d * thick, d, tint[1] if k in [0, 4] else (tint[0] as Color).lightened(0.10 if k == 2 else 0.0))
+		if j:
+			for k in 4:
+				var b := start + (j - 1) * 5 + k
+				_triangle(b, b + 1, b + 5)
+				_triangle(b + 5, b + 1, b + 6)
 
 
 func _row(v: float, side := 0) -> Array:
@@ -495,37 +528,7 @@ func _nightdress() -> void:
 		_sew(_row(0.75).filter(upper), 0.0016, PEARL, IRIS, 16)
 
 
-func _day_dress() -> void:
-	if _fabric("traveller_skirt", 1):
-		var row := _row(0.640)
-		_scallop(row, 16, 0.014, 0.0065, Color("b895d6"), PEARL, 0.006)
-		if row.size() >= 33:
-			for j in 16:
-				var i: int = row[roundi((j + 0.5) * (row.size() - 1) / 16)]
-				var n: Vector3 = _hair[Mesh.ARRAY_NORMAL][i]
-				var right := Vector3.UP.cross(n).normalized()
-				var up := n.cross(right)
-				var c: Vector3 = _hair[Mesh.ARRAY_VERTEX][i] + n * 0.005 + up * 0.021
-				for s in [-1, 1]:
-					_leaf(i, c, n, up * 0.015 + right * (s * 0.016), 0.005, Color("e9b5b2"))
-				_leaf(i, c, n, up * 0.030, 0.006, PEARL)
-	if _fabric("apprentice_blouse", 0):
-		for s in [-1, 1]:
-			_scallop(_row(0.1667, s), 6, 0.009, 0.005, PLUM, GOLD, 0.004)
-			_scallop(_row(0.7083, s), 6, -0.012, 0.005, Color("a581b7"), PEARL)
-			var sleeve := _row(0.625, s)
-			if not sleeve.is_empty():
-				_motif(sleeve[0], 0.017, 5, PLUM, GOLD)
-	if _fabric("traveller_blouse", 0):
-		for v in [0.181, 0.210]:
-			var row := _row(v)
-			if not row.is_empty():
-				_motif(row[0], 0.012, 4, GOLD, INDIGO)
-
-
-## The bell is open down to the elbow. A gathered inner sleeve,
-## a turned welt and a narrow binding continue out to the actual wrist.
-## Both wrists share the existing relief draw and skin palette.
+## The bell is open down to the elbow: inside it the blouse's own linen sleeve, gathered into a plain cuff at the actual wrist.
 func _inner_cuff(side: int) -> void:
 	var hand := "J_Bip_L_Hand" if side > 0 else "J_Bip_R_Hand"
 	var lower := "J_Bip_L_LowerArm" if side > 0 else "J_Bip_R_LowerArm"
@@ -536,77 +539,24 @@ func _inner_cuff(side: int) -> void:
 	var axis := (end - fore).normalized()
 	var up := Vector3.UP.slide(axis).normalized()
 	var forward := Vector3.BACK.slide(axis).normalized()
-	const N := 22
+	const N := 28
 	const RINGS := [
-		[-0.135, 0.042, 0.002, INDIGO], [-0.078, 0.049, 0.0045, IRIS],
-		[-0.046, 0.044, 0.004, PEARL], [-0.031, 0.034, 0.0015, SILVER],
-		[-0.028, 0.035, 0.0007, GOLD], [-0.025, 0.035, 0.0007, LIGHT],
-		[-0.008, 0.033, 0.0004, PEARL], [-0.006, 0.026, 0.0004, PLUM]]
+		[-0.150, 0.0350, 0.0000, 1.0], [-0.105, 0.0385, 0.0011, 0.7], [-0.066, 0.0400, 0.0017, 0.0], [-0.043, 0.0365, 0.0012, 0.3],
+		[-0.037, 0.0320, 0.0003, 1.0], [-0.034, 0.0328, 0.0, 0.1], [-0.011, 0.0318, 0.0, 0.0], [-0.009, 0.0280, 0.0, 1.0]]
 	for i in RINGS.size():
 		var cut: Array = RINGS[i]
 		var start := _pos.size()
 		for j in N:
 			var a := TAU  *  j / N
 			var radial := up * cos(a) + forward * sin(a)
-			var pleat := sin(7.0 * a + 0.22 * i)
+			var pleat := sin(9.0 * a + 0.35 * i)
 			var radius := float(cut[1]) + float(cut[2]) * pleat
 			var n := radial + axis  *  (0.75 if i >= 6 else 0.12)
-			var tint: Color = cut[3]
-			if i in [1, 2, 3]:
-				tint = tint.lerp(UNDER, 0.18 * (1.0 - pleat))
+			var tint: Color = LINEN[0].lerp(LINEN[1], minf(1.0, float(cut[3]) + (0.35 * (1.0 - pleat) if i in [1, 2, 3] else 0.0)))
 			var at := end + axis * float(cut[0]) + radial * radius
 			_point(at, n.normalized(), tint)
 		if i:
 			_bridge(start - N, N)
-
-
-func _night_coat() -> void:
-	if _fabric("traveller_coat", 0):
-		var hem := _row(0.396)
-		_scallop(hem, 8, 0.026, 0.006, Color("bd97da"), LIGHT, 0.008)
-		if hem.size() >= 25:
-			for j in [1, 2, 3, 5, 6, 7]:
-				var i: int = hem[roundi(j * (hem.size() - 1) / 8.0)]
-				_motif(i, 0.021, 4, GOLD, ENAMEL, 0.040)
-		var band := _row(0.361)
-		if band.size() >= 25:
-			for j in range(-2, 3):
-				var i: int = band[band.size() / 2 + 4 * j]
-				if j == 0:
-					_compass(i)
-				else:
-					_motif(i, 0.013, 4, LIGHT, ENAMEL)
-	if _fabric("elaina_overcoat", 0):
-		var hem := _row(0.143)
-		_scallop(hem, 10, -0.012, 0.0055, PLUM, LIGHT, -0.005)
-		if hem.size() >= 21:
-			for j in 10:
-				var i: int = hem[roundi((j + 0.5) * (hem.size() - 1) / 10)]
-				_motif(i, 0.015, 4, PEARL, ENAMEL, -0.019)
-	for sleeve in [1, 5]:
-		if _fabric("traveller_sleeves", sleeve):
-			_scallop(_row(0.665), 8, 0.012, 0.0065, INDIGO, GOLD)
-
-
-## Match the compass on the travel cover. The raised ring and spokes
-## share a single cloth anchor so the setting stays round in a gust.
-func _compass(i: int) -> void:
-	var n: Vector3 = _hair[Mesh.ARRAY_NORMAL][i]
-	var right := Vector3.UP.cross(n).normalized()
-	var up := n.cross(right)
-	var c: Vector3 = _hair[Mesh.ARRAY_VERTEX][i] + n * 0.006
-	for j in 33:
-		var angle := TAU * j / 32
-		var d := up * cos(angle) + right * sin(angle)
-		var b := _pos.size()
-		_stitch(i, c + d * 0.027, n - d, GOLD)
-		_stitch(i, c + d * 0.030 + n * 0.002, n, LIGHT)
-		_stitch(i, c + d * 0.032, n + d, PLUM)
-		if j:
-			for k in 2:
-				_triangle(b + k - 3, b + k - 2, b + k)
-				_triangle(b + k, b + k - 2, b + k + 1)
-	_motif(i, 0.046, 8, GOLD, ENAMEL)
 
 
 func _evening_tide() -> void:

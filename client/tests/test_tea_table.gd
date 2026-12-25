@@ -4,6 +4,7 @@ extends RefCounted
 const Route := preload("res://tests/story/route.gd")
 const Stage := preload("res://systems/story/client/ep1_stage.gd")
 const Chapter := "apprentice"
+const LINING := preload("res://actors/lap_drape.gd").DARK      # its place on the silk sheet
 var _pending := false
 var _seat_samples := 0
 var _seat_bottom := INF
@@ -26,7 +27,7 @@ func run(t) -> void:
 	var table: Vector3 = e.place("c_e1_table")
 	var seat: Vector3 = e.place("c_e1_tableFran")
 	await r.place(seat + Vector3(0.71, 0, -0.21))
-	await r.f(60)
+	await r.wait(1.00)
 	var n = r.g.sys("cast").get_npc("fran")
 	r.ok(meal.jar.visible and not meal.dishes.visible, "the glass jar is where she lends it")
 	r.ok(r._story_offered(), "old walk around the side still meets the host")
@@ -46,10 +47,10 @@ func run(t) -> void:
 	r.eq(_cuts, 0, "no sample cuts the wood or the ground")
 	await _pupil(r, e, meal, table)
 	await r.place(seat + Vector3(-0.74, 0, -0.48))
-	await r.f(31)
+	await r.wait(0.52)
 	r.ok(absf(n.cur_yaw) < 0.05 and n.sep.is_zero_approx(), "still seated from her left")
 	r.Q.debug_skip_to(Chapter, "request")
-	await r.f(44)
+	await r.wait(0.74)
 	r.ok(n.actor.current == "sit_ground" and not n.wand.visible, "sitting in the meadow")
 	r.ok(n.folds._pieces.size() == 5 and n.folds._amount.y > 0.98 and n.actor.pose.seated_lap < 0.01, "support under the high knee")
 	r.ok(n.holder.basis.y.dot(Vector3.UP) < 0.998 and n.actor.pose.seated_grass > 0.99, "the seated pose rests on the local slope")
@@ -57,20 +58,20 @@ func run(t) -> void:
 	await r.f(5)
 	r.ok(_feet.abs().x < 0.013 and _feet.abs().y < 0.013, "both boots meet the grass (%s m)" % _feet)
 	r.Q.debug_skip_to(Chapter, "c_e1_day9")
-	await r.f(42)
+	await r.wait(0.70)
 	r.ok(meal.dishes.visible and not meal.jar.visible, "the jar yields to breakfast")
 	r.ok(n.actor.pose.seated_lap > 0.98 and n.folds._pieces.size() == 5, "keys are reused")
 	r.ok(meal.share(r.P), "seated for the ninth morning")
 	meal.serve("c_e1_day9")
 	r.ok(meal.dishes.position.z > 0.15 and meal.plate.start(r.P.actor, "slide"), "reach for the plate")
-	await r.f(31)
+	await r.wait(0.52)
 	r.ok(meal.dishes.position.z < 0.15 and meal.plate.time > 0.0, "the plate travels along the linen")
 	r.ok(meal.cups.position == Vector3.ZERO, "the cups stay with their owners")
-	await r.f(55)
+	await r.wait(0.92)
 	r.ok(meal.dishes.position.z < -0.15 and r.P.actor.reach.R == null, "release the bread across the table")
 	r.P.stage_seat()
 	r.Q.debug_skip_to(Chapter, "c_e1_drill")
-	await r.f(55)
+	await r.wait(0.92)
 	r.ok(n.actor == null or n.folds == null or n.folds._amount.is_zero_approx(), "original skin after rising")
 	_coach = null
 	r.inp.sim_release_all()
@@ -84,7 +85,7 @@ func _pupil(r, e, meal, table: Vector3) -> void:
 	var approach: Vector3 = p.pos
 	var heading: float = p.yaw
 	r.ok(meal.share(p), "the apprentice uses her live sitting clip")
-	await r.f(13)
+	await r.wait(0.22)
 	var mark := table + Vector3(0, 0, 0.762)
 	r.ok(p.talk_mark().slide(Vector3.UP).distance_to(mark.slide(Vector3.UP)) < 0.01, "on the opposite bench")
 	r.ok(p.visual_pos == p.talk_mark() and p._visual.basis.z.dot(Vector3.FORWARD) > 0.99, "looks across the table")
@@ -122,8 +123,11 @@ func _sample_folds(p, seat: Vector3) -> void:
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
 			var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 			var stride := b.size() / v.size()
 			for i in v.size():
+				if s == 0 and absf(uv[i].y - LINING.y) < 0.0001 and uv[i].x < 0.05:      # it goes with her thighs, out of sight between them and the wood
+					continue
 				var point := Vector3.ZERO
 				for j in range(i * stride, (i + 1) * stride):
 					point += (jobs[b[j]] * v[i]) * w[j]

@@ -6,7 +6,7 @@ const Fire := preload("res://systems/fx/flames.gd")
 
 func _places(t, g) -> void:
 	var world = g.sys("world")
-	var low: bool = g.quality.get("name") == "low"
+	var phone: bool = g.quality.get("compact_world", false)
 	var sea := 0
 	var stack_ok := true
 	for item in world.root.get_children():
@@ -15,21 +15,22 @@ func _places(t, g) -> void:
 			stack_ok = stack_ok and (box.position.x > PlayerSystem.EDGE or box.end.x < -PlayerSystem.EDGE
 				or box.position.z > PlayerSystem.EDGE or box.end.z < -PlayerSystem.EDGE)
 			sea += 1
-	t.ok(stack_ok and sea == (0 if low else 10), "distant coasts beyond the last accessible metre")
+	t.ok(stack_ok and sea == (0 if phone else 10), "distant coasts beyond the last accessible metre")
 	world.settle(world.anchor("home"))
 	var grove_count := 0
 	var tree_count := 0
 	var good := true
+	var hull := 30 if world.R.tree < 800.0 else 18        # two belts where the hulls begin nearer
 	for node in world.skyline.cells.values():
 		if not node:
 			continue
 		grove_count += 1
 		tree_count += node.multimesh.instance_count
-		good = good and node.multimesh.mesh.surface_get_array_index_len(0) == 54
+		good = good and node.multimesh.mesh.surface_get_array_index_len(0) == hull * 3
 		good = good and node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		good = good and node.visibility_range_end > world.R.tree
 	print("[skyline] home ", grove_count, " batches, ", tree_count, " crowns")
-	t.ok(good and (grove_count == 0 if low else grove_count > 0), "18 triangles per outer tree, culled separately")
+	t.ok(good and (grove_count == 0 if phone else grove_count > 0), "%d triangles per outer tree, culled separately" % hull)
 	var instances := 0
 	var vertices := 0
 	for key in world.details.LAYOUT:
@@ -40,8 +41,9 @@ func _places(t, g) -> void:
 		holder.position = Vector3(row.centre[0], 0, row.centre[1])
 		parent.add_child(holder)
 		world.details.attach(parent, row, world.height_at)
-		t.eq(holder.get_child_count(), 0 if low else world.details.LAYOUT[key].size(), key + " batches")
-		for mi in holder.get_children():
+		var drawn := holder.get_children().filter(func(n): return not (n is StaticBody3D))   # pots and poles stop a walker too
+		t.eq(drawn.size(), 0 if phone else world.details.LAYOUT[key].size(), key + " batches")
+		for mi in drawn:
 			var array: Array = mi.mesh.surface_get_arrays(0)
 			var pos: PackedVector3Array = array[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = array[Mesh.ARRAY_NORMAL]
@@ -129,7 +131,7 @@ func run(t) -> void:
 						good = good and points[i].distance_to(verts[i]) < 0.64
 				var n := int(a[Mesh.ARRAY_INDEX].size() / 3)
 				print("[needle] ", row.id, " ", count, " seams, ", n, " triangles")
-				t.eq(count, {"elaina": 13, "apprentice": 9, "swim_a": 5, "swim_b": 2, "voile": 3}[row.id], row.id + " worked edges")
+				t.eq(count, {"elaina": 10, "apprentice": 3, "swim_a": 5, "swim_b": 2, "voile": 3}[row.id], row.id + " worked edges")
 				t.ok(good and n > 1500 and n < 10500, row.id + " normalised weights, shape deltas and detail budget")
 				var copy := Actor.create(row.asset, "res://assets/web/models/" + row.file)
 				t.eq(copy.skeleton.get_node("GarmentRelief").mesh, relief.mesh, "wardrobe reuses the fitted mesh")

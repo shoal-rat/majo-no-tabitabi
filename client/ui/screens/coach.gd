@@ -1,6 +1,7 @@
 extends Control
 ## The coach card (web `src/ui/coach.js`): one short lesson at a time, bottom centre under the interact pill. A
-## parchment pill with a wine bar on its left: the speaker's line (name in wine), the task under a brass ✦, and n / of.
+## slip of paper torn off at the right, crimson down its left side: the speaker's line (name in crimson), the task under
+## an ochre ✦, and n / of.
 ## Never takes the pointer; shown only while G.mode is "play".
 ##   ui.coach({who, line, task, n, of, dur})   show / replace       ui.coach({done: true, hold})   tick it off
 ##   ui.coach({})                              hide
@@ -36,24 +37,21 @@ var _beat: Control
 func setup(u) -> void:
 	ui = u
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card = MvBox.new("", {"radius": Vector4(4, 18, 18, 4), "fill_kind": 1, "fill_angle": 90.0,
-		"fill0": Color(250 / 255.0, 245 / 255.0, 233 / 255.0, 0.96), "fill1": Color(238 / 255.0, 227 / 255.0, 203 / 255.0, 0.92),
-		"ring_a": Vector2(0, 1), "ring_a_c": Color(122 / 255.0, 92 / 255.0, 46 / 255.0, 0.45), "bar_left": 3.0, "bar_left_c": T.WINE,
-		"sh_off": Vector2(0, 6), "sh_blur": 16.0, "sh_c": Color(4 / 255.0, 6 / 255.0, 16 / 255.0, 0.3)})
+	card = MvBox.new("slip", {"sh_off": Vector2(0.5, 5), "sh_blur": 14.0})
 	add_child(card)
 	ln = RichTextLabel.new()
 	ln.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ln.bbcode_enabled = false
 	ln.fit_content = true
 	ln.scroll_active = false
-	U.wrap(ln, TextServer.AUTOWRAP_ARBITRARY)
-	ln.add_theme_color_override("default_color", T.a(T.INK, 0.9))
+	U.wrap(ln, TextServer.AUTOWRAP_WORD_SMART)
+	ln.add_theme_color_override("default_color", T.INK)
 	ln.add_theme_constant_override("line_separation", int(13.5 * 0.45 - 4))
 	card.add_child(ln)
-	tk_mark = U.label(card, "✦", "display", 12, T.BRASS2, 700, 0.0, false, 1.0)
+	tk_mark = U.label(card, "✦", "display", 13, T.BRASS, 700, 0.0, false, 1.0)
 	tk = U.label(card, "", "display", 15, T.INK, 700, 0.04, false, 1.4)
-	U.wrap(tk, TextServer.AUTOWRAP_ARBITRARY)
-	nn = U.label(card, "", "display", 13, T.WINE, 700, 0.047, false, 1.0)
+	U.wrap(tk, TextServer.AUTOWRAP_WORD_SMART)
+	nn = U.label(card, "", "display", 13, T.INK2, 700, 0.047, false, 1.0)
 	card.visible = false
 	resized.connect(_layout)
 
@@ -122,10 +120,15 @@ func set_card(o, channel: StringName = &"") -> void:
 	_layout()
 
 
+## Somebody speaks or teaches here. The travel notes' own tips (systems/onboarding) give way to others.
+func speaks() -> bool:
+	return vis and _channel != &"onboarding"
+
+
 func _paint_done() -> void:
 	tk.add_theme_color_override("font_color", DONE_C if done else T.INK)
 	tk_mark.text = "✓" if done else "✦"
-	U.style_label(tk_mark, "display", 14 if done else 12, DONE_C if done else T.BRASS2, 700, 0.0, false, 1.0)
+	U.style_label(tk_mark, "display", 14 if done else 13, DONE_C if done else T.BRASS, 700, 0.0, false, 1.0)
 
 
 func _bottom() -> float:

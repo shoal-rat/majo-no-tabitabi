@@ -15,6 +15,7 @@ You can change the default keys in Settings. In the browser, click the game to c
 | Call or put away the broom | F |
 | Rise, descend, boost on the broom | Space, C, Shift |
 | Jump, sprint on foot | Space, Shift |
+| Spread the wings (once learned) | hold Space in the air |
 | Choose a spell | number keys, or hold Tab for the wheel |
 | Cast | right mouse button. Once you know a tier-two form, hold to charge and release |
 | Magic bullet | left mouse button (hold for rapid fire) |
@@ -27,7 +28,10 @@ You can change the default keys in Settings. In the browser, click the game to c
 | Slide | hold C while running down a steep slope |
 | Swim | Shift swims fast, Q makes a strong stroke, F calls the broom out of the water. Hold C while skimming the water on the broom to dive in |
 | Star thread (once learned) | Z draws the thread, left-click picks up or releases. Scroll to move the part closer or further away. Hold R and move the mouse to turn. Release next to another part to tie a star knot. Right-click to untie |
+| Send a paper bird (once learned) | hold Z |
 | Rewind time with 溯光 (once learned) | Press G, aim at a damaged object and left-click |
+| Gathered light (once learned) | hold G when it is charged |
+| Sit down at a fire, change knots | E |
 
 ## Off the road
 
@@ -44,6 +48,45 @@ Walk up to rock faces, cliffs, boulders and house walls to grab on. Press Space 
 ![Elaina skims Starscar Lake on her broom, throwing up a line of spray, then holds descend and dives straight into the water, surfaces and swims fast toward the middle of the lake, rings of ripples behind her.](../images/swim.gif)
 
 **Running out of stamina in the water? Where flight is allowed, press F to call your broom.** Sprinting, climbing and fast swimming draw on the twelve-petalled ring by your shoulder. When it turns red, let it refill before you run or climb again. In deep water, exhaustion makes you sink and the current carries you back to shore. Riding your broom costs no stamina.
+
+## Find rising air
+
+![Elaina flies over grassland as a skein of wild geese passes her. The sea and a town lie in the distance.](../images/readme/wild-geese.webp)
+
+On clear days, from the morning until early evening, warm ground sends up columns of rising air. Circling birds, seeds drifting upward and grass leaning one way all give them away. Fly in and tilt, and the broom circles up by itself. A slope that faces the wind lifts you too. Behind a ridge, and over cold water at night, the air sinks.
+
+Now and then you meet somebody else up there. Your magic comes back faster behind a skein of geese. Kites and distant thunderstorms are worth a detour as well.
+
+## Sit by a fire
+
+![Elaina sits by a fire under a small shelter on the shore while the stars draw circles overhead.](../images/readme/star-trails.webp)
+
+Eight fires along the road have a small roof over them. They appear on your map once you have been there. Camps you have cleared keep a fire too, and when a flame of yours lands on dry, level ground you can walk up and press E to keep it. Three things to do there:
+
+* **Rest** until dawn, noon, dusk or night. You wake with full health and magic.
+* **Cook** two things from your satchel in the kettle. Lantern soup lights the way at night, trail stew keeps mud and shallow water from slowing you, and peace porridge keeps wolves and stags friendly. One brew at a time, for ten minutes.
+* **Change knots.** Up to three cords hang on the broom's tail, and each changes how you do one thing. With one of them, for example, the next wind spell costs nothing after a well-timed dodge. People on the road teach them, and the journal says who knows which.
+
+## Nine new places
+
+The map has nine new places, each with something of its own to do. Leave the box below closed if you would like to find out by yourself.
+
+<details>
+<summary>What can I do in each place? (hints)</summary>
+
+| Place | What to do |
+| --- | --- |
+| The painted downs (染丘) | Eight coloured earths lie in the hills. The tag on each vat says which one it wants. Bring it and pour it in |
+| The organ shore (低音岸) | Listen to the phrase the waves play, then stand on the islet and send gusts to the pipes in the same order |
+| The white combs (白梳滩) | Three sledges have a run each. On the broom, weave between the seven white rocks to plait the wind |
+| The glass flats (镜滩) | Follow the reflections at low tide. At night, join the stars under your feet into constellations |
+| The hollow cedars (空杉谷) | Touch the stone at the mouth of the gorge and its light comes with you for a moment. Take it to the next stone before it fades. A strong gust blows it out |
+| The sky stair (天水阶) | Each sluice turns its own terraces and the ones beside it. Fill all five levels |
+| The cinder crown (烬冠) | The clouds from the three springs change colour with your magic, and somebody would like a particular one |
+| The mirror lake (镜湖) | Skip stones from the beach. The better the throw, the farther the bell you ring |
+| The lampwick fen (灯芯泽) | After dark, look for five stray flames. Each has its own temper and its own way of being won |
+
+</details>
 
 ## Build a boat with golden thread
 
@@ -104,11 +147,11 @@ Outside town, 48 stray stars hide on tower tops, windmill caps, under bridges an
 ## Your travel journal
 
 <p>
-  <img src="../images/map.webp" width="49%" alt="The map page of the journal, a parchment map inside a deep blue cover, marked with the landmarks found and the road. The 「旅路」 (Journey) column on the right carries four passport stamps, Elaina's hometown, Fran's forest, the western wilds and the City of Magic.">
-  <img src="../images/journal.webp" width="49%" alt="The tasks page of the journal, the main story listed by episode on the left, and on the right the steps of episode 2, 「魔法使之国」, with the finished ones ticked off.">
+  <img src="../images/readme/map.webp" width="49%" alt="A watercolour map in the travel journal. Places she has seen are in colour, the rest is a coastline in pencil, and a ship, a whale and a sea serpent swim round the edge.">
+  <img src="../images/readme/journal.webp" width="49%" alt="A page of the journal with a list of errands on the left and the next steps on the right.">
 </p>
 
-Each border crossing earns you a stamp. The map records where you’ve been. Two arcs on the crest show health and mana. In Settings you can change the colour palette and turn off slow motion, camera cuts, screen flashes and shake individually. Finishing the story unlocks extra outfits.
+Each border crossing earns you a stamp. The map is painted as you travel: only places you have seen are in colour, and if you zoom in you can make out the roofs of the city. Two arcs on the crest show health and mana. In Settings you can change the colour palette and turn off slow motion, camera cuts, screen flashes and shake individually. Finishing the story unlocks extra outfits.
 
 The [original score](../../client/docs/systems/score.md) responds to weather, terrain, flight, combat and story events. Both editions use the same tracks and transitions.
 

@@ -8,8 +8,8 @@
 // keep their colour across the sea; near ones are true to life. From a few metres out a bed of heads seen from above
 // (render/tex/flower_bed.png) lies flat under each clump: the band's lower layer, so the bands read as one colour with
 // only a little dark green between. A soft nod in the world wind. The grey return (the heads dulled by world.set_fade)
-// turns each clump into a folded five-pointed star on the main cup's ten spokes at the bake's head
-// size on the stem top, facing along the drooped clump; the life-size heads, stalks, bunches and beds go.
+// turns each clump into one spent flower on the main cup's ten spokes: five limp petals hanging from the stem top, far off
+// at the bake's head size, near the eye half of it; the life-size heads, stalks, bunches and beds go.
 // The story's vertex block (systems/story/client/ep3_flowersea.gd patch_toon) goes in at the "// K5" line: it turns
 // the whole clump about the stem top after the shape is built; the stalks' lower ends are pinned to the stem after it.
 shader_type spatial;
@@ -57,10 +57,10 @@ uniform vec2 bed_tone = vec2(1.15, 0.2);           // the bed's heads: value (in
 uniform float stalk_far = 16.0;                  // m: farther, the side heads' stalks (sub-pixel) are not drawn
 uniform vec3 stalk_col : source_color = vec3(0.373, 0.541, 0.235);
 uniform vec3 stalk_dull : source_color = vec3(0.478, 0.455, 0.345);
-uniform vec2 grey_star = vec2(0.35, 0.75);       // dullness (0 bright .. 1 grey) over which the clump becomes the web's star
+uniform vec2 grey_star = vec2(0.35, 0.75);       // dullness (0 bright .. 1 grey) over which the clump becomes one spent head
 
 varying vec3 v_wp;
-varying flat vec4 v_fl;   // xy the flower's tile in the atlas, z dull (0 bright .. 1 grey), w 0 head, 1 stalk, 2 card, 3 bed, 4 star
+varying flat vec4 v_fl;   // xy the flower's tile in the atlas, z dull (0 bright .. 1 grey), w 0 head, 1 stalk, 2 card, 3 bed, 4 spent
 varying float v_ao;
 varying vec3 v_top;      // the cup's inner side (view space): its outside is darker
 varying float v_thin;
@@ -105,148 +105,154 @@ void vertex() {
 	float f_dist = distance(CAMERA_POSITION_WORLD, f_o);
 	float f_star = smoothstep(grey_star.x, grey_star.y, fl_dull(COLOR.rgb, f_sp));
 	bool f_spent = f_id == 0 && !f_card && !f_bed && !f_stalk && f_star > 0.0;
-	float f_far = pow(clamp((f_dist - grow.x) / (grow.y - grow.x), 0.0, 1.0), 0.7);
-	v_far = f_far;
-	vec3 f_vl = normalize(transpose(f_m) * (CAMERA_POSITION_WORLD - f_o));   // to the camera, model space
-	vec4 f_shape = FL_SHAPE[f_sp];
-	vec4 f_head = FL_HEAD[f_id];
-	float f_r = f_shape.x * f_head.w * (0.88 + 0.24 * fract(f_j * 7.0 + float(f_id) * 0.37)) * mix(1.0, grow.z, f_far) * (1.0 - f_star);
-	vec3 f_ctr = f_head.xyz * mix(1.0, grow.w, f_far);
-	vec3 f_dir = normalize(vec3(f_head.x, 0.0, f_head.z) + vec3(1e-4, 0.0, 0.0));
-	vec3 f_ax = vec3(f_dir.z, 0.0, -f_dir.x);
-	float f_tilt = f_id == 0 ? 0.0 : 0.32 + 0.25 * fract(f_j * 13.0 + float(f_id));
-	float f_el = 1.0;
-	if (f_bed) {
-		// the bed: a tile of heads seen from above (world metres), flat under the stem top, fixed in the world (turned
-		// by the clump's own jitter); seen low, its far side lifts toward the camera
-		float sc = max(length(f_m[0]), 1e-4);
-		vec3 up = normalize(transpose(f_m) * vec3(0.0, 1.0, 0.0));
-		vec3 hz = f_vl - up * dot(f_vl, up);
-		hz = dot(hz, hz) > 1e-6 ? normalize(hz) : vec3(0.0, 0.0, 1.0);
-		vec3 e1 = normalize(vec3(1.0, 0.0, 0.0) - up * up.x + vec3(0.0, 0.0, 1e-4));
-		vec3 e2 = cross(e1, up);
-		float ga = f_j * 6.2832;
-		vec3 p = ((e1 * cos(ga) + e2 * sin(ga)) * (UV.x - 0.5) + (e2 * cos(ga) - e1 * sin(ga)) * (UV.y - 0.5)) * (mix(1.0, bed.z, f_far) * bed.x / sc);
-		f_el = asin(clamp(dot(f_vl, up), -1.0, 1.0));
-		float tl = clamp(bed.w - f_el, 0.0, bed.w);   // seen low, tipped up to bed.w toward the eye
-		p -= up * dot(p, hz) * tan(tl);
-		VERTEX = p - up * (bed.y / sc);
-		NORMAL = normalize(up + hz * 0.5);   // one light for every bed, however tipped (no patchwork)
-		v_ao = smoothstep(bed_near.x, bed_near.y, f_dist) * smoothstep(bed_el.x, bed_el.y, f_el) * mix(1.0, 0.35, fl_dull(COLOR.rgb, f_sp));
-	} else if (f_card) {
-		// the bunch: a card of painted side views (world metres), its foot on the stems 0.5 m under the stem top,
-		// turned to the camera about the world's up and leaning back when seen from above
-		float sc = max(length(f_m[0]), 1e-4);
-		vec3 up = normalize(transpose(f_m) * vec3(0.0, 1.0, 0.0));
-		vec3 hz = f_vl - up * dot(f_vl, up);
-		hz = dot(hz, hz) > 1e-6 ? normalize(hz) : vec3(0.0, 0.0, 1.0);
-		vec3 side = normalize(cross(up, hz));
-		float back = 0.65 * clamp(dot(f_vl, up), 0.0, 0.95);
-		vec3 upc = up * cos(back) - hz * sin(back);
-		float gc = mix(1.0, card.z, f_far) / sc;
-		UV.y *= card_crop;
-		VERTEX = -up * (card.w / sc) + (side * (UV.x - 0.5) * card.x + upc * (1.0 - UV.y) * card.y) * gc;
-		NORMAL = normalize(up + 0.7 * hz);
-		// its flowers go one by one as the eye comes near (none within card_near.x m), and thin out in the grey sea
-		v_ao = smoothstep(card_near.x, card_near.y, f_dist) * mix(1.0, 0.35, fl_dull(COLOR.rgb, f_sp));
-	} else if (!f_stalk) {
-		// the cup: height over the disc radius, its slope for the normal (softened toward up: a painted, not a glassy cup)
-		vec2 d = UV;
-		if (!f_spent && f_dist > ring_far && length(d) < 0.9) {
-			d = vec2(0.0);   // the inner ring onto the centre: its fan collapses, the outer ring fans from the centre
-			UV = d;
-		}
-		float rho = min(length(d), 1.0);
-		float cup = f_shape.y * pow(rho, f_shape.z) + f_shape.w * (1.0 - smoothstep(0.0, 0.42, rho));
-		float slope = f_shape.y * f_shape.z * pow(max(rho, 1e-3), f_shape.z - 1.0);
-		vec2 g = d / max(length(d), 1e-3) * slope;
-		// Alternate the rim of each living cup, keeping the ten primary
-		// spokes intact for the scripted star on the grey return.
-		if (!f_spent && f_dist < ring_far && rho > 0.01) {
-			float a = atan(d.y, d.x);
-			float lobes = f_id == 0 ? 5.0 : (f_id == 1 ? 4.0 : 3.0);
-			float fold = cos(a * lobes + 0.32 * float(f_id)) * (1.0 - smoothstep(2.5, ring_far, f_dist));
-			cup += (fold * 0.119 + 0.041) * rho * rho;
-			g += d * 0.23 * fold;
-		}
-		vec3 p = vec3(d.x, cup, d.y) * f_r;
-		vec3 n = normalize(mix(normalize(vec3(-g.x, 1.0, -g.y)), vec3(0.0, 1.0, 0.0), 0.15));
-		if (f_spent) {
-			// Ten spokes alternate between the five points and the seams.
-			// The old side-view card disappears. Use the same centre and
-			// two rings in the live head for a folded, curled silhouette.
-			float angle = atan(d.y, d.x + 1e-6);
-			float point = 0.5 + 0.5 * cos(5.0 * angle);
-			float edge = smoothstep(0.42, 1.0, rho);
-			float span = mix(rho, mix(0.55, 1.0, point), edge);
-			vec2 radial = d / max(length(d), 1e-4);
-			vec2 petal_xy = radial * span;
-			float curl = 0.09 + 0.19 * point + 0.087 * sin(3.0 * angle + TAU * f_j);
-			float fold = mix(0.083 * (1.0 - smoothstep(0.0, 0.42, rho)), curl, edge);
-			p += vec3(petal_xy.x, fold, petal_xy.y) * f_star;
-			n = normalize(mix(n, vec3(-radial.x * curl, 1.0, -radial.y * curl), f_star));
-			UV = petal_xy / 2.1 + 0.5;
-		} else if (f_dist < 8.0) {
-			float pleat = sin(4.0 * atan(d.y, d.x + 1e-6) + TAU * f_j);
-			p.y += f_r * (0.045 + 0.14 * pleat) * smoothstep(0.46, 1.0, rho)
-				* (1.0 - smoothstep(3.0, 8.0, f_dist));
-		}
-		p = fl_rot(p, f_ax, f_tilt);
-		n = fl_rot(n, f_ax, f_tilt);
-		VERTEX = f_ctr + p;
-		NORMAL = n;
-		v_ao = mix(0.7, 1.0, smoothstep(0.05, 0.85, rho));
-	} else {
-		// a stalk: a thin strip under the side head, turned to the camera about its length
-		vec3 top = f_ctr - fl_rot(vec3(0.0, f_r * 0.25, 0.0), f_ax, f_tilt);
-		vec3 sd = normalize(cross(vec3(0.0, 1.0, 0.0), f_vl) + vec3(1e-4, 0.0, 0.0));
-		VERTEX = top + sd * UV.x * (0.0032 / max(length(f_m[0]), 1e-4));
-		NORMAL = f_vl;
-		v_ao = 1.0;
-	}
-	// far clumps tilt toward the camera (seen low across the sea, a cup facing up would be a sliver)
-	if (!f_card && !f_bed && !f_spent) {
-		vec3 ax = cross(vec3(0.0, 1.0, 0.0), f_vl);
-		float sl = length(ax);
-		float a = min(face.x * smoothstep(face.z, face.y, f_dist), atan(sl, f_vl.y));
-		if (sl > 1e-3 && a > 0.0) {
-			VERTEX = fl_rot(VERTEX, ax / sl, a);
-			NORMAL = fl_rot(NORMAL, ax / sl, a);
-		}
-	}
-	// a nod in the world wind, about the stem top
-	if (mv_wind.z > 0.0 && nod > 0.0) {
-		vec3 aw = normalize(cross(vec3(0.0, 1.0, 0.0), vec3(mv_wind.x, 0.0, mv_wind.y)) + vec3(1e-4, 0.0, 0.0));
-		vec3 al = normalize(transpose(f_m) * aw);
-		float a = nod * mv_wind.z * (0.55 + 0.45 * sin(TIME * (1.6 + 0.5 * f_j) + f_j * 6.283 + dot(f_o.xz, mv_wind.xy) * 0.3));
-		VERTEX = fl_rot(VERTEX, al, a);
-		NORMAL = fl_rot(NORMAL, al, a);
-	}
-	vec3 f_pre = VERTEX;
-	vec3 f_pre_n = NORMAL;
-	// K5
-	// the bed (the band's lower layer) follows the story's turn of the clump only a little: a gust or her feet bow the
-	// heads, not a 1.3 m tile
-	if (f_bed) {
-		VERTEX = mix(f_pre, VERTEX, 0.3);
-		NORMAL = normalize(mix(f_pre_n, NORMAL, 0.3));
-	}
-	// the stalk's lower end on the main stem, 0.32 m under the stem top (world space, whatever turned the head)
-	if (f_stalk && UV.y > 0.5) {
-		vec3 sw = normalize(cross(vec3(0.0, 1.0, 0.0), CAMERA_POSITION_WORLD - f_o) + vec3(1e-4, 0.0, 0.0));
-		VERTEX = inverse(f_m) * (vec3(0.0, -0.32, 0.0) + sw * UV.x * 0.0032);
-	}
-	v_fl = vec4(float(f_sp % 2) * 0.5, float(f_sp / 2) * 0.5, fl_dull(COLOR.rgb, f_sp),
-		f_spent ? 4.0 : (f_bed ? 3.0 : (f_card ? 2.0 : (f_stalk ? 1.0 : 0.0))));
-	v_top = (VIEW_MATRIX * vec4(normalize(f_m * NORMAL), 0.0)).xyz;
-	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// what can't be seen costs nothing: a card whose flowers are all gone, a far stalk → one point
-	// (the grey stars are the whole field, as on the web: none thinned; the life-size parts they replace are gone)
+	// what can't be seen costs nothing: a card whose flowers are all gone, a far stalk → one point, before anything else
+	// is worked out for it (the spent heads are the whole field: none thinned; the life-size parts they replace are
+	// gone)
 	bool f_gone = f_star > 0.0 ? f_card || (!f_spent && f_star > 0.99) || (f_bed && f_star > 0.5)
 		: fract(f_j * 31.7) > mix(1.0, thin.z, smoothstep(thin.x, thin.y, f_dist));
 	if (f_gone || (f_card && f_star <= 0.0 && (f_dist < card_near.x || fract(f_j * 23.17) > card_keep[f_sp])) || (f_stalk && f_dist > stalk_far)
-			|| (f_bed && (f_stray || f_dist < bed_near.x || f_el < bed_el.x || fract(f_j * 17.31) > bed_keep[f_sp] || (f_sp == 1 && COLOR.r > COLOR.g * 1.12)))) {
+			|| (f_bed && (f_stray || f_dist < bed_near.x || fract(f_j * 17.31) > bed_keep[f_sp] || (f_sp == 1 && COLOR.r > COLOR.g * 1.12)))) {
 		VERTEX = vec3(0.0);
+	} else {
+		float f_far = pow(clamp((f_dist - grow.x) / (grow.y - grow.x), 0.0, 1.0), 0.7);
+		v_far = f_far;
+		vec3 f_vl = normalize(transpose(f_m) * (CAMERA_POSITION_WORLD - f_o));   // to the camera, model space
+		vec4 f_shape = FL_SHAPE[f_sp];
+		vec4 f_head = FL_HEAD[f_id];
+		float f_r = f_shape.x * f_head.w * (0.88 + 0.24 * fract(f_j * 7.0 + float(f_id) * 0.37)) * mix(1.0, grow.z, f_far) * (1.0 - f_star);
+		vec3 f_ctr = f_head.xyz * mix(1.0, grow.w, f_far);
+		vec3 f_dir = normalize(vec3(f_head.x, 0.0, f_head.z) + vec3(1e-4, 0.0, 0.0));
+		vec3 f_ax = vec3(f_dir.z, 0.0, -f_dir.x);
+		float f_tilt = f_id == 0 ? 0.0 : 0.32 + 0.25 * fract(f_j * 13.0 + float(f_id));
+		float f_el = 1.0;
+		if (f_bed) {
+			// the bed: a tile of heads seen from above (world metres), flat under the stem top, fixed in the world (turned
+			// by the clump's own jitter); seen low, its far side lifts toward the camera
+			float sc = max(length(f_m[0]), 1e-4);
+			vec3 up = normalize(transpose(f_m) * vec3(0.0, 1.0, 0.0));
+			vec3 hz = f_vl - up * dot(f_vl, up);
+			hz = dot(hz, hz) > 1e-6 ? normalize(hz) : vec3(0.0, 0.0, 1.0);
+			vec3 e1 = normalize(vec3(1.0, 0.0, 0.0) - up * up.x + vec3(0.0, 0.0, 1e-4));
+			vec3 e2 = cross(e1, up);
+			float ga = f_j * 6.2832;
+			vec3 p = ((e1 * cos(ga) + e2 * sin(ga)) * (UV.x - 0.5) + (e2 * cos(ga) - e1 * sin(ga)) * (UV.y - 0.5)) * (mix(1.0, bed.z, f_far) * bed.x / sc);
+			f_el = asin(clamp(dot(f_vl, up), -1.0, 1.0));
+			float tl = clamp(bed.w - f_el, 0.0, bed.w);   // seen low, tipped up to bed.w toward the eye
+			p -= up * dot(p, hz) * tan(tl);
+			VERTEX = p - up * (bed.y / sc);
+			NORMAL = normalize(up + hz * 0.5);   // one light for every bed, however tipped (no patchwork)
+			v_ao = smoothstep(bed_near.x, bed_near.y, f_dist) * smoothstep(bed_el.x, bed_el.y, f_el) * mix(1.0, 0.35, fl_dull(COLOR.rgb, f_sp));
+		} else if (f_card) {
+			// the bunch: a card of painted side views (world metres), its foot on the stems 0.5 m under the stem top,
+			// turned to the camera about the world's up and leaning back when seen from above
+			float sc = max(length(f_m[0]), 1e-4);
+			vec3 up = normalize(transpose(f_m) * vec3(0.0, 1.0, 0.0));
+			vec3 hz = f_vl - up * dot(f_vl, up);
+			hz = dot(hz, hz) > 1e-6 ? normalize(hz) : vec3(0.0, 0.0, 1.0);
+			vec3 side = normalize(cross(up, hz));
+			float back = 0.65 * clamp(dot(f_vl, up), 0.0, 0.95);
+			vec3 upc = up * cos(back) - hz * sin(back);
+			float gc = mix(1.0, card.z, f_far) / sc;
+			UV.y *= card_crop;
+			VERTEX = -up * (card.w / sc) + (side * (UV.x - 0.5) * card.x + upc * (1.0 - UV.y) * card.y) * gc;
+			NORMAL = normalize(up + 0.7 * hz);
+			// its flowers go one by one as the eye comes near (none within card_near.x m), and thin out in the grey sea
+			v_ao = smoothstep(card_near.x, card_near.y, f_dist) * mix(1.0, 0.35, fl_dull(COLOR.rgb, f_sp));
+		} else if (!f_stalk) {
+			// the cup: height over the disc radius, its slope for the normal (softened toward up: a painted, not a glassy cup)
+			vec2 d = UV;
+			if (!f_spent && f_dist > ring_far && length(d) < 0.9) {
+				d = vec2(0.0);   // the inner ring onto the centre: its fan collapses, the outer ring fans from the centre
+				UV = d;
+			}
+			float rho = min(length(d), 1.0);
+			float cup = f_shape.y * pow(rho, f_shape.z) + f_shape.w * (1.0 - smoothstep(0.0, 0.42, rho));
+			float slope = f_shape.y * f_shape.z * pow(max(rho, 1e-3), f_shape.z - 1.0);
+			vec2 g = d / max(length(d), 1e-3) * slope;
+			// Alternate the rim of each living cup, keeping the ten primary
+			// spokes intact for the spent head on the grey return.
+			if (!f_spent && f_dist < ring_far && rho > 0.01) {
+				float a = atan(d.y, d.x);
+				float lobes = f_id == 0 ? 5.0 : (f_id == 1 ? 4.0 : 3.0);
+				float fold = cos(a * lobes + 0.32 * float(f_id)) * (1.0 - smoothstep(2.5, ring_far, f_dist));
+				cup += (fold * 0.119 + 0.041) * rho * rho;
+				g += d * 0.23 * fold;
+			}
+			vec3 p = vec3(d.x, cup, d.y) * f_r;
+			vec3 n = normalize(mix(normalize(vec3(-g.x, 1.0, -g.y)), vec3(0.0, 1.0, 0.0), 0.15));
+			if (f_spent) {
+				// A spent head: ten spokes, five of them the petals' midribs. From a raised shoulder the petals fall over and
+				// hang, each as far as it has withered; the seams between them hang less. UV keeps the head laid out flat, for
+				// the petals' outline (fragment). Close by it is hardly larger than life, far off it fills the field.
+				float angle = atan(d.y, d.x + 1e-6);
+				float rib = 0.80 + 0.20 * cos(5.0 * angle);
+				float edge = smoothstep(0.42, 1.0, rho);
+				float limp = 0.5 + 0.5 * sin(3.0 * angle + TAU * f_j);
+				vec2 radial = d / max(length(d), 1e-4);
+				vec3 down = -normalize(vec3(f_m[0].y, f_m[1].y, f_m[2].y));
+				float reach = mix(0.80 * rho, mix(0.46, 0.50 + 0.34 * limp, rib), edge);
+				vec3 hang = vec3(radial.x * reach, mix(0.16 * smoothstep(0.0, 0.42, rho), -0.06, edge), radial.y * reach)
+					+ down * edge * mix(0.24, 0.30 + 0.42 * (1.0 - limp), rib);
+				p += hang * f_star * mix(0.46, 1.0, smoothstep(2.5, 18.0, f_dist));
+				n = normalize(mix(n, normalize(vec3(radial.x * (0.35 + 0.75 * edge), 1.0 - 0.45 * edge, radial.y * (0.35 + 0.75 * edge))), f_star));
+				UV = d / 2.1 + 0.5;
+			} else if (f_dist < 8.0) {
+				float pleat = sin(4.0 * atan(d.y, d.x + 1e-6) + TAU * f_j);
+				p.y += f_r * (0.045 + 0.14 * pleat) * smoothstep(0.46, 1.0, rho)
+					* (1.0 - smoothstep(3.0, 8.0, f_dist));
+			}
+			p = fl_rot(p, f_ax, f_tilt);
+			n = fl_rot(n, f_ax, f_tilt);
+			VERTEX = f_ctr + p;
+			NORMAL = n;
+			v_ao = mix(0.7, 1.0, smoothstep(0.05, 0.85, rho));
+		} else {
+			// a stalk: a thin strip under the side head, turned to the camera about its length
+			vec3 top = f_ctr - fl_rot(vec3(0.0, f_r * 0.25, 0.0), f_ax, f_tilt);
+			vec3 sd = normalize(cross(vec3(0.0, 1.0, 0.0), f_vl) + vec3(1e-4, 0.0, 0.0));
+			VERTEX = top + sd * UV.x * (0.0032 / max(length(f_m[0]), 1e-4));
+			NORMAL = f_vl;
+			v_ao = 1.0;
+		}
+		// far clumps tilt toward the camera (seen low across the sea, a cup facing up would be a sliver)
+		if (!f_card && !f_bed && !f_spent) {
+			vec3 ax = cross(vec3(0.0, 1.0, 0.0), f_vl);
+			float sl = length(ax);
+			float a = min(face.x * smoothstep(face.z, face.y, f_dist), atan(sl, f_vl.y));
+			if (sl > 1e-3 && a > 0.0) {
+				VERTEX = fl_rot(VERTEX, ax / sl, a);
+				NORMAL = fl_rot(NORMAL, ax / sl, a);
+			}
+		}
+		// a nod in the world wind, about the stem top
+		if (mv_wind.z > 0.0 && nod > 0.0) {
+			vec3 aw = normalize(cross(vec3(0.0, 1.0, 0.0), vec3(mv_wind.x, 0.0, mv_wind.y)) + vec3(1e-4, 0.0, 0.0));
+			vec3 al = normalize(transpose(f_m) * aw);
+			float a = nod * mv_wind.z * (0.55 + 0.45 * sin(TIME * (1.6 + 0.5 * f_j) + f_j * 6.283 + dot(f_o.xz, mv_wind.xy) * 0.3));
+			VERTEX = fl_rot(VERTEX, al, a);
+			NORMAL = fl_rot(NORMAL, al, a);
+		}
+		vec3 f_pre = VERTEX;
+		vec3 f_pre_n = NORMAL;
+		// K5
+		// the bed (the band's lower layer) follows the story's turn of the clump only a little: a gust or her feet bow the
+		// heads, not a 1.3 m tile
+		if (f_bed) {
+			VERTEX = mix(f_pre, VERTEX, 0.3);
+			NORMAL = normalize(mix(f_pre_n, NORMAL, 0.3));
+		}
+		// the stalk's lower end on the main stem, 0.32 m under the stem top (world space, whatever turned the head)
+		if (f_stalk && UV.y > 0.5) {
+			vec3 sw = normalize(cross(vec3(0.0, 1.0, 0.0), CAMERA_POSITION_WORLD - f_o) + vec3(1e-4, 0.0, 0.0));
+			VERTEX = inverse(f_m) * (vec3(0.0, -0.32, 0.0) + sw * UV.x * 0.0032);
+		}
+		v_fl = vec4(float(f_sp % 2) * 0.5, float(f_sp / 2) * 0.5, fl_dull(COLOR.rgb, f_sp),
+			f_spent ? 4.0 : (f_bed ? 3.0 : (f_card ? 2.0 : (f_stalk ? 1.0 : 0.0))));
+		v_top = (VIEW_MATRIX * vec4(normalize(f_m * NORMAL), 0.0)).xyz;
+		v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		if (f_bed && f_el < bed_el.x) {   // no bed is seen from the side
+			VERTEX = vec3(0.0);
+		}
 	}
 }
 
@@ -261,24 +267,28 @@ void fragment() {
 		uv = vec2(0.5 + v_fl.x * 0.5 + clamp(UV.x, 0.0, 1.0) * 0.25, v_fl.y + clamp(UV.y, 0.0, 1.0) * 0.5);
 	}
 	if (v_fl.w > 3.5) {
-		// the web's five-pointed head: tips at radius 1, notches at .55 (folded onto one half point), the dulled band
-		// colour, each point's two halves a little apart in tone like a fold
+		// a spent head laid out flat: five petals with worn lips round a dark eye, no two alike, one of them often short;
+		// dry at the edges, a rib down the middle, the halves a little apart in tone like a fold
 		vec2 q = (UV - 0.5) * 2.1;
-		float a = mod(atan(q.y, q.x + 1e-6) + 0.6283, 1.2566) - 0.6283;
-		vec2 P = length(q) * vec2(cos(abs(a)), sin(abs(a)));
-		vec2 ed = vec2(0.445, 0.3233) - vec2(1.0, 0.0);
-		float sd = (ed.x * P.y - ed.y * (P.x - 1.0)) / length(ed);
-		c.rgb = (use_vertex_color ? COLOR.rgb : mv_linear_input(albedo.rgb)) * (a > 0.0 ? 1.0 : 0.86) * (0.9 + 0.1 * smoothstep(0.0, 0.8, length(q)));
+		float turn = atan(q.y, q.x + 1e-6) + 0.6283;
+		float a = mod(turn, 1.2566) - 0.6283;
 		float span = length(q);
-		float close_up = 1.0 - smoothstep(4.0, 12.0, length(VERTEX));
-		float vein = 1.0 - smoothstep(0.006, 0.032, abs(a) * span);
-		float ridge = smoothstep(0.38, 0.97, cos(24.0 * a + 2.1 * span));
-		float rim = 1.0 - smoothstep(0.008, 0.072, sd);
-		float heart = 1.0 - smoothstep(0.10, 0.21, span);
-		c.rgb *= 1.0 + close_up * (0.26 * vein + 0.51 * rim + 0.12 * ridge - 0.23 * heart);
-		c.rgb = mix(c.rgb, vec3(0.33, 0.218, 0.128), heart * (0.47 + 0.22 * cos(12.0 * a)) * close_up);
+		float own = fract(sin(floor(turn / 1.2566) * 12.9898 + v_mot.y * 437.0) * 4375.5);   // the petal's own number
+		float tip = own < 0.22 ? 0.66 : 0.90 + 0.12 * own;
+		float wide = 0.33 * pow(max(sin(3.1416 * clamp(span / (tip * 1.06) + 0.02, 0.0, 1.0)), 0.0), 0.6)
+			* (1.0 + 0.10 * sin(span * 23.0 + own * 40.0));
+		float sd = wide - span * sin(abs(a));
+		float close_up = 1.0 - smoothstep(5.0, 14.0, length(VERTEX));
+		float vein = 1.0 - smoothstep(0.006, 0.030, abs(a) * span);
+		float ridge = smoothstep(0.2, 0.97, cos(26.0 * a + 3.0 * span + own * 6.0));
+		float dry = smoothstep(0.55, 1.0, span / tip) + 0.8 * (1.0 - smoothstep(0.0, 0.07, sd));
+		float heart = 1.0 - smoothstep(0.13, 0.24, span);
+		c.rgb = (use_vertex_color ? COLOR.rgb : mv_linear_input(albedo.rgb)) * (a > 0.0 ? 1.0 : 0.88) * (0.86 + 0.22 * own);
+		c.rgb *= 1.0 + close_up * (0.20 * vein - 0.16 * ridge) - 0.34 * clamp(dry, 0.0, 1.0) * mix(0.5, 1.0, close_up);
+		c.rgb = mix(c.rgb, vec3(0.120, 0.078, 0.052) * (1.0 + 0.6 * ridge), heart * mix(0.5, 0.85, close_up));
+		if (dot(v_top, VIEW) < 0.0) c.rgb *= 0.78;   // the hollow under it
 		c.a = clamp(0.5 + sd / max(fwidth(sd), 1e-4), 0.0, 1.0);
-		v_thin = 0.0;    // web flower-lands.js: the grey head is a plain toon star (look trans 0, rim 0): dark against
+		v_thin = 0.0;    // web flower-lands.js: the grey head is plain toon (look trans 0, rim 0): dark against
 		v_gloss = -1.0;  // the light, not lit through
 		uv = UV;
 	} else if (v_fl.w > 0.5 && v_fl.w < 1.5) {

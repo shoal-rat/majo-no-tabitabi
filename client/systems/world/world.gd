@@ -5,6 +5,8 @@ extends Node
 ##
 ##   height_at(x, z) -> float        ground height (the web's heightAt on its 2 m grid; the flooded state is applied)
 ##   terrain_top_at(x, z) -> float  the higher of the LOD 0 face and height_at for stone foundations
+##   loose(x, z, r) -> Array / off(things, x, z) -> float   the field walls, fences, hedges, crops and bushes round a place,
+##                                   which have no body, and how far a point is from the nearest
 ##   ground_normal(x, z) -> Vector3
 ##   anchor(name) -> Vector3         JOURNEY_ANCHORS + world anchors (y = the topmost surface); Vector3.INF if unknown
 ##   water_level_at(x, z) -> float   sea level where the ground is below it, a rock pool's level inside it, else -INF
@@ -14,6 +16,8 @@ extends Node
 ##                                   PIN_MS after, so the teleport that follows finds them wherever the camera is
 ##   ground_ready(x, z, terrain_only = false) -> bool   the physics ground there is in (terrain heightfield +
 ##                                   chunk colliders, or the heightfield alone): the player's loading guard waits on it
+##   fit(pos, radius = 0.4, height = 1.6) -> bool   room for a body with its feet there (no solid touches it)
+##   reach(pos)                      settle(pos) if the place is not loaded yet (player.gd put)
 ##   chunk_key(x, z) / is_loaded(kind, key) / stats()
 ##   deform_offset_at / base_height_at / deform_read / base_read / deform_write / deform_batch / deform_clear /
 ##   deform_flush                    the hook magic digs craters through (systems/elements/destruction.gd)
@@ -27,6 +31,7 @@ extends Node
 const DIR := "res://assets/world/"
 const HALF := 2560.0          # the baked square is [-HALF, HALF]² (web ATLAS_HALF)
 const STEP := 2.0             # height grid spacing (m)
+const SPAN := 8               # grid steps: ground_span keeps the lowest and highest ground by blocks of 16 m
 const CHUNK := 256.0          # streaming chunk / terrain tile size (m)
 const NC := 20                # chunks per side
 const TILE_Q := 128           # grid steps per tile at terrain LOD 0
@@ -60,6 +65,7 @@ var material_factory: Callable:
 		if ready_ok:
 			_refresh_materials()
 var flooded := false
+var region := ""                ## the journey's place she is in, "" on open land (systems/travel_notes tells it)
 var ready_ok := false
 var root: Node3D
 var camera: Camera3D            ## the debug camera, when this system made one
@@ -71,6 +77,7 @@ var _meta: Dictionary = {}
 var _h := PackedFloat32Array()
 var _n := 0
 var _patch := PackedFloat32Array()
+var _spans := PackedVector2Array()  # per block (lowest, highest), x > y: not asked for yet
 var _pi0 := 0
 var _pj0 := 0
 var _pnx := 0
@@ -99,9 +106,12 @@ var _texs: Dictionary = {}       # texture id -> Texture2D
 var _anchors: Dictionary = {}
 var _water: Dictionary = {}
 var _pools: Array = []
-var _terrain_mat: ShaderMaterial
+var _terrain_mat: ShaderMaterial     # what the ground wears close by
+var skin: RefCounted = null          ## the ground's three materials (systems/world/ground_skin.gd): its parameters are set there
 var _data_tex: ImageTexture          # the web terrain data texture (r height, g path m, b river m, a wall shade)
+var _wall_tex: ImageTexture          # which way a whole wall faces: the normals of its heights smoothed over 16 m, at 8 m a texel
 var districts = preload("res://systems/world/districts.gd").new()
+var _cut := false                       # a hill is cut into paddies: their floors lie over the height grid
 var _mp: RefCounted = null           # round 20's height patch (systems/world/map_patch.gd), null without data/map
 var landforms: RefCounted = null     ## round 20's landforms (systems/world/landforms.gd): towers, falls, mist, trees
 var _contacts := preload("res://systems/world/foot_contacts.gd").new()
@@ -120,17 +130,22 @@ var trim := preload("res://systems/world/window_trim.gd").new()
 var skyline := preload("res://systems/world/skyline.gd").new()
 var country := preload("res://systems/world/countryside.gd").new()
 var _moss := preload("res://systems/world/moss.gd").new()
+var _notes := preload("res://systems/world/mesh_notes.gd").new()
 var meadow := preload("res://systems/world/meadow_motion.gd").new()
 var botany := preload("res://systems/world/botany.gd").new()
+var grove := preload("res://systems/world/grove.gd").new()
+var field_stones := preload("res://systems/world/field_stones.gd").new()   # those of the meadows round the trial lake
+var plots := preload("res://systems/world/plots.gd").new()   ## reads the instance chunks on worker threads
 var understory := preload("res://systems/world/understory.gd").new()
 var _distance_mesh := preload("res://systems/world/distance_mesh.gd").new()
-const Canopy := preload("res://systems/world/canopy.gd")
-var canopy := Canopy.new()
 var _instances: Dictionary = {}  # key -> Node3D
 var _part_nodes: Dictionary = {} # key -> Node3D | "loading"
 var _old_caps: Dictionary = {} # key -> retired rock supports, only on the active tile
-var _city_shells: Dictionary = {} # key -> RID, one concave mesh beside the primitive compound
+var _city_shells: Dictionary = {} # key -> Array of RID: a town's true surfaces in pieces, beside the primitive compound
+const LowWalls := preload("res://systems/world/low_walls.gd")
+var _low: Dictionary = {}         # key -> RID, the field walls and fences she hops over
 var _bodies: Dictionary = {}     # key -> RID (static collider body of a chunk)
+var _raising: Dictionary = {}    # the chunk whose bodies are going up: key, data, at = the next shape (_raise)
 var _tiles: Dictionary = {}      # Vector2i -> {lod, node, task, body}
 var _pending: Dictionary = {}    # resource path -> [kind, key, version]
 ## Headless runs (tests) use the dummy renderer, whose mesh storage is not thread-safe: a chunk GLB loading on a loader
@@ -138,6 +153,9 @@ var _pending: Dictionary = {}    # resource path -> [kind, key, version]
 ## then a segfault at exit). There the chunks load on the main thread; the game keeps its threaded streaming.
 var _sync_loads := DisplayServer.get_name() == "headless"
 var _queue_inst: Array = []
+var _hanging: Array = []        # chunks read by plots.gd whose blocks go up now, a few per frame
+var _outfits: Array = []        # house chunks just put up, still to be finished (_outfit)
+var _kit_jobs := {}             # house chunk -> [worker task, what it fills]
 var _queue_col: Array = []
 var _done_tiles: Array = []     # built on worker threads (under _mutex)
 var _ready_tiles: Array = []    # waiting for their upload on the main thread
@@ -152,6 +170,10 @@ var _scan_frames := 0
 ## far off must not take the ground from under her) and a settle() pin for PIN_MS (the teleport after it).
 const PIN_MS := 5000
 var _her := Vector3(INF, INF, INF)   # the player's feet at the last scan
+## The solids of the last firm ground she stood on stay in too, however far she flies: the water, a fall or a lost fight puts
+## her back there (player.gd put), on the roof or the bridge she left and not on the land under it.
+const BACK_R := 8.0
+var _back := Rect2i()                # the chunks within BACK_R of it, at the last scan
 var _pin := Vector3(INF, INF, INF)
 var _pin_until := 0                  # Time.get_ticks_msec() the pin lasts to; 0 = none
 var _space: RID
@@ -174,7 +196,13 @@ var _guard: Array = []           # [x, z, r]: discs magic never reshapes (web gr
 var _story := PackedVector2Array() # the web JOURNEY_ANCHORS (protectionAt)
 var _fix: Dictionary = {}        # chunk key -> [fix rows] (data/world_fixes.json "instances": drop / move one instance)
 var trunks := preload("res://systems/world/trunk_layout.gd").new()
+var stones := preload("res://systems/world/trunk_layout.gd").new()   # the same link for the boulders that were moved
+var bake_fixes := preload("res://systems/world/bake_fixes.gd").new()   # what is cut from the static chunks, and solids they lack
+const Woods := preload("res://systems/world/woods.gd")
+const StillShadow := preload("res://systems/world/still_shadow.gd")
+var woods := Woods.new()
 var _fix_zones: Array = []       # data/world_fixes.json "grass_clear": paved ground the bake's clearings miss
+var _camps: Dictionary = {}      # set_grass_zone: id -> zone
 var _fit: Dictionary = {}        # proto -> "x" | "z": long props pitched to the ground along that axis (world_fixes "fit")
 var _flora_tag := -1             # colliders.json tag index of the trees' trunk cylinders
 var _anchor_fix: Dictionary = {}  # anchor name -> {x, y, z}: world_fixes "anchors", web places moved clear of a wall / tree
@@ -213,8 +241,8 @@ func _progress(frac: float, key: String) -> void:
 
 
 func _unpacked() -> int:
-	return maxi(0, _tiles.size() - int(_stats.tile_builds)) + _pending.size() + _queue_inst.size() \
-		+ _queue_col.size() + _col_tasks.size() + _queue_tbody.size() + skyline.queue.size()
+	return maxi(0, _tiles.size() - int(_stats.tile_builds)) + _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() + _outfits.size() \
+		+ _queue_col.size() + _col_tasks.size() + int(not _raising.is_empty()) + _queue_tbody.size() + skyline.queue.size()
 
 
 # Use the actual streaming queues. Bound uploads to a slice, yielding early
@@ -246,7 +274,6 @@ func _open_world(at: Vector3) -> void:
 func setup() -> void:
 	var q: Dictionary = G.quality
 	_distance_mesh.compact = q.get("compact_world", false)
-	canopy.compact = _distance_mesh.compact
 	R = (TIERS.get(str(q.get("name", "high")), TIERS["high"]) as Dictionary).duplicate(true)
 	var over = q.get("world")
 	if over is Dictionary:
@@ -277,17 +304,29 @@ func setup() -> void:
 	if opening:
 		await _progress(0.26, "props")
 	_load_tables()
+	if _mp:
+		landforms = preload("res://systems/world/landforms.gd").new()
+		landforms.hew(self, _mp)
 	country.setup(self)
-	if q.get("name") != "low":
+	if not q.get("compact_world", false):
 		preload("res://systems/world/sea_stacks.gd").coast(root, details.material())
-	skyline.setup(float(R.tree), str(q.get("name", "high")))
+	skyline.setup(float(R.tree), q)
 	if opening:
 		await _progress(0.34, "flora")
 	_hook_look()
+	skin = preload("res://systems/world/ground_skin.gd").new(_terrain_mat, _look_cls.ground_shader(true) if _look_cls else null,
+		_look_cls.ground_beyond() if _look_cls else null, float(q.get("shadow_distance", 200.0)))
+	grove.setup(root, _look_cls, str(q.get("name", "high")), {"tree": R.tree, "plant": R.plant, "shade": R.cast_tree,
+		"lit": INF if q.get("name", "high") == "ultra" else float(q.get("shadow_distance", 200.0))})
+	for id: String in _protos:   # readers of a crown's box see the body that is drawn; height and stem radius are the bake's
+		if grove.takes(id) and id.begins_with("flora_"):
+			var body := TreeKit.row(TreeKit.species_of(id))
+			_protos[id]["crown"] = {"cx": body.C[0], "cy": body.C[1], "cz": body.C[2], "rx": body.R[0], "ry": body.R[1], "rz": body.R[2]}
+	field_stones.setup(self, str(q.get("name", "high")) == "low")
+	plots.setup(self)
 	meadow.setup(_grass, understory._material)
 	botany.setup(root, _look_cls, str(q.get("name", "high")), meadow, _proto)
-	if _mp:
-		landforms = preload("res://systems/world/landforms.gd").new()
+	if landforms:
 		landforms.setup(self, _mp)
 	if not G.has_sys("water"):
 		_make_water()
@@ -306,7 +345,10 @@ func setup() -> void:
 	if opening:
 		await _progress(0.46, "landforms")
 	for pid in _protos: # instance prototypes are small (81, ~25 MB in all): load them once, up front
-		_proto(pid)
+		if not grove.takes(pid):
+			_proto(pid)
+	if landforms:
+		landforms.hewn()
 	var c := _camera()
 	var at: Vector3 = c.global_position if c else anchor("home")
 	if at == Vector3.INF:
@@ -361,9 +403,11 @@ func _load_terrain(opening: bool) -> void:
 		var mp = preload("res://systems/world/map_patch.gd").new()
 		if mp.load_data():
 			_mp = mp
+			_cut = not mp.cuts.is_empty()
 			_mp.apply_heights(_h, _n, [_patch, _pi0, _pj0, _pnx, _pnz])
 			districts.grade(_mp, _h, _n)
 			districts.setup(self)
+		woods.load_data()
 	if opening:
 		await _progress(0.18, "structures")
 	_terrain_mat = ShaderMaterial.new()
@@ -378,10 +422,17 @@ func _load_terrain(opening: bool) -> void:
 			districts.pave(db, dn)
 		var ground := preload("res://systems/world/yard_ground.gd").new()
 		ground.stamp(db, dn, G.data("landmarks", {}).get("LANDMARKS", []))
+		field_stones.survey(db, dn)
 		var img := Image.create_from_data(dn, dn, false, Image.FORMAT_RGBAH, db)
 		understory.index_map(img, false)
 		_data_tex = ImageTexture.create_from_image(img)
 		_terrain_mat.set_shader_parameter("data_tex", _data_tex)
+		img.convert(Image.FORMAT_RF)
+		for _k in 3:
+			img.shrink_x2()
+		img.resize(dn / 4, dn / 4, Image.INTERPOLATE_CUBIC)
+		img.bump_map_to_normal_map(1.0 / (4.0 * STEP))
+		_wall_tex = ImageTexture.create_from_image(img)
 	var nz: Dictionary = t.get("noise", {})
 	if not nz.is_empty() and FileAccess.file_exists(DIR + str(nz.file)):
 		var img := Image.create_from_data(int(nz.n), int(nz.n), false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes(DIR + str(nz.file)))
@@ -390,9 +441,13 @@ func _load_terrain(opening: bool) -> void:
 		_terrain_mat.set_shader_parameter("noise_tex", _ground_noise)
 	var wd: Dictionary = t.get("woodland", {})
 	if not wd.is_empty() and FileAccess.file_exists(DIR + str(wd.file)):
-		var img := Image.create_from_data(int(wd.n), int(wd.n), false, Image.FORMAT_R8, FileAccess.get_file_as_bytes(DIR + str(wd.file)))
-		understory.index_map(img, true)
+		var img := Woods.floor_image() if woods.ok else null
+		if img == null:
+			img = Image.create_from_data(int(wd.n), int(wd.n), false, Image.FORMAT_R8, FileAccess.get_file_as_bytes(DIR + str(wd.file)))
 		_terrain_mat.set_shader_parameter("wood_tex", ImageTexture.create_from_image(img))
+		if img.get_width() != int(wd.n):
+			img.resize(int(wd.n), int(wd.n), Image.INTERPOLATE_BILINEAR)
+		understory.index_map(img, true)
 		_terrain_mat.set_shader_parameter("has_wood", true)
 	var mt: Dictionary = _json("anchors.json", {}).get("mountain", {})
 	if not mt.is_empty():
@@ -444,7 +499,8 @@ func _load_tables() -> void:
 	for row in ci.get("chunks", []):
 		_cols[row.key] = row
 		_col_key[Vector2i(int(row.i), int(row.j))] = str(row.key)
-	_flora_tag = (ci.get("tags", []) as Array).find("flora")
+	bake_fixes.tags = ci.get("tags", [])
+	_flora_tag = bake_fixes.tags.find("flora")
 	for row in _json("parts.json", {}).get("parts", []):
 		if not _parts.has(row.key):
 			_parts[row.key] = []
@@ -452,6 +508,8 @@ func _load_tables() -> void:
 	_lake_variants()
 	for row in _json("protos.json", {}).get("protos", []):
 		_protos[row.id] = row
+	if woods.ok:
+		woods.enlist(_protos, [_inst, _fl_inst])
 	_load_fixes()
 	var m: Dictionary = _json("materials.json", {})
 	_mat_rows = m.get("materials", [])
@@ -481,7 +539,40 @@ func height_at(x: float, z: float) -> float:
 	var j := int(v)
 	var fu := u - i
 	var fv := v - j
-	return lerpf(lerpf(_hs(i, j), _hs(i + 1, j), fu), lerpf(_hs(i, j + 1), _hs(i + 1, j + 1), fu), fv)
+	var h := lerpf(lerpf(_hs(i, j), _hs(i + 1, j), fu), lerpf(_hs(i, j + 1), _hs(i + 1, j + 1), fu), fv)
+	return maxf(h, _mp.deck_at(x, z)) if _cut else h
+
+
+## The lowest and highest ground in a rect (m, world), the trial lake dry or full: how tall a box has to be for what grows
+## there. From blocks of SPAN grid steps, each looked through once.
+func ground_span(rect: Rect2) -> Vector2:
+	var m := (_n + SPAN - 1) / SPAN
+	if _spans.size() != m * m:
+		_spans.resize(m * m)
+		_spans.fill(Vector2(1.0, -1.0))
+	var a := Vector2i(((rect.position + Vector2(HALF, HALF)) / (STEP * SPAN)).floor()).clampi(0, m - 1)
+	var b := Vector2i(((rect.end + Vector2(HALF, HALF)) / (STEP * SPAN)).floor()).clampi(0, m - 1)
+	var out := Vector2(INF, -INF)
+	for bz in range(a.y, b.y + 1):
+		for bx in range(a.x, b.x + 1):
+			var s := _spans[bz * m + bx]
+			if s.x > s.y:
+				s = _block_span(bx * SPAN, bz * SPAN)
+				_spans[bz * m + bx] = s
+			out = Vector2(minf(out.x, s.x), maxf(out.y, s.y))
+	return out
+
+
+func _block_span(i0: int, j0: int) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for j in range(j0, mini(j0 + SPAN, _n - 1) + 1):
+		for i in range(i0, mini(i0 + SPAN, _n - 1) + 1):
+			var h := _h[j * _n + i]
+			out = Vector2(minf(out.x, h), maxf(out.y, h))
+			if i >= _pi0 and j >= _pj0 and i < _pi0 + _pnx and j < _pj0 + _pnz:
+				h = _patch[(j - _pj0) * _pnx + (i - _pi0)]
+				out = Vector2(minf(out.x, h), maxf(out.y, h))
+	return out
 
 
 ## Higher of the walker's bilinear sample and the fine terrain triangles.
@@ -503,6 +594,62 @@ func terrain_top_at(x: float, z: float) -> float:
 	var bilinear := lerpf(lerpf(nw, ne, u), lerpf(sw, se, u), v)
 	var diagonal := maxf(0.0, ne + sw - nw - se)
 	return bilinear + minf(u * v, (1.0 - u) * (1.0 - v)) * diagonal
+
+
+## What the bake has scattered that has no body of its own, so fit() does not see it.
+const LOOSE := ["flora_drywall", "flora_fence", "flora_hedge", "flora_haybale", "flora_wheat", "flora_hawthorn", "flora_gorse",
+	"flora_bush1", "flora_bush3", "flora_bushBerry", "flora_logMoss", "flora_log1", "flora_fallen1", "flora_stump",
+	"flora_boulder3", "flora_boulder4", "flora_boulder5"]
+
+## The ground that field walls, fences, hedges, bales, standing crops, bushes and logs take up within r metres of (x, z): for
+## each its place, its two axes and its box in them, for off(). Read from the chunk files: for putting a place up, not per frame.
+func loose(x: float, z: float, r: float) -> Array:
+	var out := []
+	for j in range(floori((z - r + HALF) / CHUNK), floori((z + r + HALF) / CHUNK) + 1):
+		for i in range(floori((x - r + HALF) / CHUNK), floori((x + r + HALF) / CHUNK) + 1):
+			var key := "%d_%d" % [i, j]
+			for row in pieces(key, LOOSE, _use_flooded(key)):
+				var box: Dictionary = row[1]
+				var buf: PackedFloat32Array = row[2]
+				for o in range(0, buf.size(), int(row[3])):
+					var at := Vector2(buf[o + 3], buf[o + 11])
+					if absf(at.x - x) < r and absf(at.y - z) < r:
+						var u := Vector2(buf[o], buf[o + 8])
+						var v := Vector2(buf[o + 2], buf[o + 10])
+						out.append([at, u.normalized(), v.normalized(), Vector2(box.min[0], box.max[0]) * u.length(), Vector2(box.min[2], box.max[2]) * v.length()])
+	return out
+
+
+## The scattered pieces of some kinds in a chunk as they stand on this ground: [[kind, its box, floats, floats a row]].
+## Read from the chunk file, on any thread. fl: the country with the lake in flood.
+func pieces(key: String, kinds: Array, fl: bool) -> Array:
+	fl = fl and _fl_inst.has(key)
+	var out := []
+	var row: Dictionary = _fl_inst[key] if fl else _inst.get(key, {})
+	var f: FileAccess = null
+	for b in row.get("blocks", []):
+		var box = _protos.get(b.proto, {}).get("box")
+		if not b.proto in kinds or not box is Dictionary:
+			continue
+		if f == null:
+			f = FileAccess.open(DIR + ("flooded/" if fl else "") + "instances/" + str(row.file), FileAccess.READ)
+		if f == null:
+			break
+		var stride := int(b.stride)
+		f.seek(int(b.offset))
+		out.append([b.proto, box, fix_block(key, b.proto, f.get_buffer(int(b.count) * stride * 4).to_float32_array(), stride), stride])
+	return out
+
+
+## How far (x, z) is from the nearest of them; 0 on top of one.
+static func off(things: Array, x: float, z: float) -> float:
+	var best := INF
+	for q in things:
+		var d := Vector2(x, z) - (q[0] as Vector2)
+		var u := d.dot(q[1])
+		var v := d.dot(q[2])
+		best = minf(best, Vector2(maxf(maxf(q[3].x - u, u - q[3].y), 0.0), maxf(maxf(q[4].x - v, v - q[4].y), 0.0)).length())
+	return best
 
 
 func ground_normal(x: float, z: float) -> Vector3:
@@ -538,12 +685,13 @@ func water_level_at(x: float, z: float) -> float:
 ##       cabinEdge)
 ##   pool: the water system's bodies (the bake's rock pools, crater ponds), else water.json's pools; y = water level
 ##   settle: the web's settlements (GRASS_SETTLE): bare plazas, yards, wider paths, trimmed rims
-##   city: the city's box · crown: the crown country's ring · flowersea: low turf (0.42) under the flower sea
+##   city: the city's box · crown: the crown country's ring · flowersea: lower turf (0.62) under the flower sea
 ##   farm: the plots round the hometown (web trFarm: hometown r + 6 to 170 m)
 func grass_clear_zones() -> Array:
 	if _floors.is_empty():
 		_floors = _room_floors() + _web_clearings() + _fix_zones
 	var out: Array = _floors.duplicate()
+	out.append_array(_camps.values())
 	var water = G.sys("water")
 	if water and "bodies" in water:
 		for b: Dictionary in water.bodies:
@@ -596,7 +744,7 @@ func _web_clearings() -> Array:
 		out.append({"kind": "crown", "x": float(c.x), "z": float(c.z), "r": GRASS_CROWN_R, "band": [-1.5, 1.5]})
 	var f = poi.get("flowersea")
 	if f is Dictionary:
-		out.append({"kind": "flowersea", "x": float(f.x), "z": float(f.z), "r": float(f.r), "band": [-12.0, 6.0], "inside": 0.42})
+		out.append({"kind": "flowersea", "x": float(f.x), "z": float(f.z), "r": float(f.r), "band": [-12.0, 6.0], "inside": 0.62})
 	var h = poi.get("hometown")
 	if h is Dictionary:
 		out.append({"kind": "farm", "x": float(h.x), "z": float(h.z), "r0": float(h.r) + 6.0, "r1": 170.0})
@@ -618,8 +766,12 @@ func _load_fixes() -> void:
 				for row in inst[k]:
 					if _is_tree(str(row.proto)):
 						trunks.add(str(k), row)
-					else:
-						_fix.get_or_add(str(k), []).append(row)
+						continue
+					_fix.get_or_add(str(k), []).append(row)
+					if _protos.get(str(row.proto), {}).get("def", {}).get("kind", "") == "rock":
+						stones.add(str(k), row)
+	bake_fixes.details = G.quality.get("name") != "low"
+	bake_fixes.setup(f)
 	var fit = f.get("fit", {})
 	if fit is Dictionary:
 		for k in fit:
@@ -651,16 +803,21 @@ func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int,
 		ids := PackedInt32Array()) -> PackedFloat32Array:
 	var patch: bool = _mp != null and _mp.touches(key)
 	var garden := key == "18_10" and stride == 20 and trim.GARDEN.has(proto)
-	if not (patch or garden or trunks.has(key) or _fix.has(key) or _fit.has(proto)):
-		return buf
 	var pid := proto.trim_suffix("_detail")
 	var tree := _is_tree(pid)
+	var planned := woods.ok and (tree or Woods.BUSH.has(pid))
+	if Woods.FLOOR.has(pid):
+		buf = woods.swept(buf, stride)
+	if not (patch or garden or planned or trunks.has(key) or _fix.has(key) or _fit.has(proto)):
+		return buf
 	var count := buf.size() / stride
 	if tree:
 		ids.resize(count)
 		for i in count:
 			ids[i] = i
 	var out := buf
+	if planned:
+		out = woods.thin(pid, out, stride, ids)
 	if patch:
 		out = _mp.ground_block(out, stride, self, proto.begins_with("flora_"), ids)
 	if tree and trunks.has(key):
@@ -670,9 +827,11 @@ func fix_block(key: String, proto: String, buf: PackedFloat32Array, stride: int,
 		if tree:
 			for i in trim.GARDEN[proto].size():
 				ids.append(count + i)
+	if planned and stride == 20 and woods.has(key, proto):
+		woods.grow(self, key, proto, out, ids)
 	if tree:
-		if not garden and ids.size() == count:
-			ids.clear()
+		if ids.size() == count and (count == 0 or ids[-1] == count - 1):
+			ids.clear()   # nothing went, nothing came: a row is its own index
 		return out
 	if _fit.has(proto):
 		out = _fit_block(proto, out, stride)
@@ -777,15 +936,19 @@ func _fit_block(proto: String, buf: PackedFloat32Array, stride: int) -> PackedFl
 func placed_cylinders(key: String, raw: Array) -> Array:
 	var patch: bool = _mp != null and _mp.touches(key)
 	var garden := key == "18_10"
-	if not (patch or garden or trunks.has(key)):
+	if not (patch or garden or woods.ok or trunks.has(key) or stones.has(key)):
 		return raw
-	var out := []
+	var out := field_stones.solids(self, key, _flora_tag)
 	for c in raw:
 		if _flora_tag >= 0 and c.size() > 5 and int(c[5]) == _flora_tag:
+			if woods.ok and (c.size() < 7 or int(c[6]) == 0) and woods.goes(c[0], c[3]):
+				continue
 			if patch:
 				c = _mp.ground_cyl(c, self)
 			if not c.is_empty() and trunks.has(key) and (c.size() < 7 or int(c[6]) == 0):
 				c = trunks.collider(self, key, c)
+			elif not c.is_empty() and stones.has(key):
+				c = stones.collider(self, key, c)
 			if c.is_empty():
 				continue
 		out.append(c)
@@ -797,7 +960,28 @@ func placed_cylinders(key: String, raw: Array) -> Array:
 			for p in trim.GARDEN[pid]:
 				var y := height_at(p[0], p[1]) - 0.11
 				out.append([p[0], y - 1.0, y + pr.height * p[2], p[1], pr.def.trunkR * p[2], _flora_tag, 0])
+	if woods.ok:
+		woods.cylinders(self, key, out)
 	return out
+
+
+## A place that comes and goes (the pedlar's wagon) keeps the grass down: a zone as in grass_clear_zones(), null lifts it.
+func set_grass_zone(id: String, zone) -> void:
+	if zone == null:
+		_camps.erase(id)
+	else:
+		_camps[id] = zone
+	_grass_clear_refresh()
+
+
+## Ground that somebody keeps bare: a fire in the meadow finds nothing there either (nor, where the zone has a "stop",
+## in the short grass round it, up to that radius).
+func bare_at(x: float, z: float) -> bool:
+	for id in _camps:
+		var c: Dictionary = _camps[id]
+		if c.get("kind") == "paved" and (x - float(c.x)) ** 2 + (z - float(c.z)) ** 2 < float(c.get("stop", c.r)) ** 2:
+			return true
+	return false
 
 
 func _grass_clear_refresh(_payload = null) -> void:
@@ -813,7 +997,7 @@ func is_loaded(kind: String, key: String) -> bool:
 	match kind:
 		"static": return _static.get(key) is Node3D
 		"instances": return _instances.has(key)
-		"colliders": return _bodies.has(key)
+		"colliders": return _bodies.has(key) and _raising.get("key") != key
 		"parts": return _part_nodes.get(key) is Node3D
 	return false
 
@@ -829,7 +1013,25 @@ func ground_ready(x: float, z: float, terrain_only := false) -> bool:
 	if not (t is Dictionary) or not (t.body as RID).is_valid():
 		return false
 	var ck = _col_key.get(k)
-	return terrain_only or ck == null or _bodies.has(ck)
+	return terrain_only or ck == null or is_loaded("colliders", ck)
+
+
+var _fit_shape := CapsuleShape3D.new()
+var _fit_query := PhysicsShapeQueryParameters3D.new()
+
+## Is there room for a body at `pos` (its feet)? True when an upright capsule of this radius and height touches nothing
+## solid there: houses, trunks, rocks, furniture, the land. The capsule is a little slimmer and starts a little higher than
+## the body, so a step, a slope up to 40° or the wall at a shoulder does not count. Ask only where the solids are in
+## (ground_ready): beyond their radius every place looks free.
+func fit(pos: Vector3, radius := 0.4, height := 1.6) -> bool:
+	var r := radius * 0.85
+	var foot := radius * 0.275
+	_fit_shape.radius = r
+	_fit_shape.height = maxf(height - foot, r * 2.0)
+	_fit_query.shape = _fit_shape
+	_fit_query.collision_mask = 1
+	_fit_query.transform.origin = pos + Vector3.UP * (foot + _fit_shape.height * 0.5)
+	return PhysicsServer3D.space_get_direct_state(_space).intersect_shape(_fit_query, 1).is_empty()
 
 
 func set_flooded(on: bool) -> void:
@@ -882,8 +1084,8 @@ func set_flooded(on: bool) -> void:
 ## The save and physics already use the final flooded heights. A skip
 ## clears the front even when uploads haven't reached the screen yet.
 func lake_front(origin: Vector2, radius: float) -> void:
-	if _terrain_mat:
-		_terrain_mat.set_shader_parameter("lake_front", Vector3(origin.x, origin.y, radius))
+	if skin:
+		skin.put("lake_front", Vector3(origin.x, origin.y, radius))
 
 
 ## The look's grass stands on the flooded heights while the lake is flooded (its rings read the dry field otherwise).
@@ -926,10 +1128,15 @@ func settle(pos: Vector3) -> void:
 	for path in _pending.keys():
 		var res = ResourceLoader.load_threaded_get(path)
 		_on_loaded(path, res)
+	plots.join()
+	_receive_plots()
+	while not _hanging.is_empty():
+		_hang(_hanging.pop_back())
 	while not _queue_inst.is_empty():
 		_load_instances(_queue_inst.pop_back())
 	while not skyline.queue.is_empty():
-		skyline.next(self)
+		var sk: String = skyline.queue.pop_back()
+		skyline.hang(self, sk, plots.read(plots.FAR, sk, _wet_plot(sk)).far)
 	while not _queue_col.is_empty():
 		_load_colliders(_queue_col.pop_back())
 	for ck in _col_tasks.keys():
@@ -942,16 +1149,26 @@ func settle(pos: Vector3) -> void:
 	for dc in dcs:
 		if int(dc[1]) == _version:
 			_build_colliders(dc[0], dc[2])
+	_raise()
 	while not _queue_tbody.is_empty():
 		var tk: Vector2i = _queue_tbody.pop_back()
 		if not _tiles[tk].body.is_valid():
 			_tiles[tk].body = _tile_body(tk.x, tk.y)
 	for path in _pending.keys():
 		_on_loaded(path, ResourceLoader.load_threaded_get(path))
+	_outfit_all()
 	if landforms:
 		landforms.settle()
 	botany.prepare(true)
-	trim.shops.prepare(true)
+	trim.prepare(true, pos)
+
+
+## settle(pos), but only when the place is not here yet: its ground is out, or it lies so far from where the world was last
+## looked round that its houses and trees are out too.
+func reach(pos: Vector3) -> void:
+	var off := Vector2(pos.x - _scan_at.x, pos.z - _scan_at.z).length()
+	if not ground_ready(pos.x, pos.z) or not off < float(R["parts"]) * 0.5:
+		settle(pos)
 
 
 func stats() -> Dictionary:
@@ -973,8 +1190,9 @@ func stats() -> Dictionary:
 			lods[t.lod] += 1
 	s["tiles"] = tl
 	s["tile_lods"] = lods
-	s["pending"] = _pending.size() + _queue_inst.size() + skyline.queue.size() + _queue_col.size()
+	s["pending"] = _pending.size() + _queue_inst.size() + _hanging.size() + plots.count() + _outfits.size() + skyline.queue.size() + _queue_col.size()
 	s["deform_tiles"] = _dg_tiles.size()
+	s["pending"] += trim.pending()
 	return s
 
 
@@ -1253,24 +1471,29 @@ func _process(dt: float) -> void:
 	if _pin_until > 0 and Time.get_ticks_msec() > _pin_until:
 		_pin_until = 0   # the settle pin is over: scan without it
 		moved = true
-	if p.distance_squared_to(_scan_at) > 64.0 or moved or _scan_frames > 90:
-		_scan(p)
+	if _scan_part == SCANS and (p.distance_squared_to(_scan_at) > 64.0 or moved or _scan_frames > 90):
+		_scan_begin(p)
+	if _scan_part < SCANS:   # one part a frame
+		_scan_next()
 		_cost_mark("scan", t0)
 	_pump()
 	botany.prepare()
-	trim.shops.prepare()
+	trim.prepare()
 	var pl = G.sys("player")
 	if G.mode == "play" and her.is_finite() and not get_tree().paused:
 		meadow.advance(dt, her, pl.grounded and not pl.on_broom and not pl.holding, pl.vel.y)
 	_hearth.update(pl.pos if pl else p, Time.get_ticks_msec() * 0.001)
 	_contacts.update(p, pl, G.sys("cast"), _hearth.room, _hearth.ROOMS)
 	var sk = G.sys("sky")
+	if c:
+		var view: Viewport = sk.view if sk and sk.get("view") else c.get_viewport()   # (the one that draws the world)
+		skin.follow(p, c.fov, view.size.y * view.scaling_3d_scale)
 	if sk and districts.active:
 		districts.tick(sk)
 	_lamps.update(p, maxf(float(sk.weather.night), float(sk.weather.eclipse) * 0.8) if sk else 0.0, dt, self)
-	if _grass and (absf(p.x - _grass_at.x) > 0.5 or absf(p.z - _grass_at.z) > 0.5):
+	if _grass and (absf(p.x - _grass_at.x) > 0.5 or absf(p.z - _grass_at.z) > 0.5 or absf(p.y - _grass_at.y) > 1.0):
 		_grass_at = p
-		_look_cls.grass_follow(_grass, p)
+		_look_cls.grass_follow(_grass, p, p.y - height_at(p.x, p.z), ground_span)
 	if water_node and (absf(p.x - water_node.position.x) > 64.0 or absf(p.z - water_node.position.z) > 64.0):
 		water_node.position = Vector3(snappedf(p.x, 64.0), SEA, snappedf(p.z, 64.0))
 	if _bench > 0.0 and _bench_n < _bench_dt.size():
@@ -1345,8 +1568,11 @@ func _rect_dist(p: Vector3, i: int, j: int) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
-## Distance from the nearest collider centre (the camera at the last scan, her feet, a settle pin) to tile / chunk (i, j).
+## Distance from the nearest collider centre (the camera at the last scan, her feet, a settle pin) to tile / chunk (i, j);
+## 0 where the solids stay in for her way back.
 func _col_dist(i: int, j: int) -> float:
+	if _back.has_point(Vector2i(i, j)):
+		return 0.0
 	var d := _rect_dist(_scan_at, i, j)
 	if _her.is_finite():
 		d = minf(d, _rect_dist(_her, i, j))
@@ -1368,6 +1594,15 @@ func _player_feet() -> Vector3:
 	return pl.pos
 
 
+func _back_cells() -> Rect2i:
+	var pl = G.sys("player")
+	var at = pl.get("safe") if pl else null
+	if not (at is Vector3) or not (absf(at.x) < HALF and absf(at.z) < HALF):
+		return Rect2i()
+	var a := Vector2i(_ci(at.x - BACK_R), _ci(at.z - BACK_R))
+	return Rect2i(a, Vector2i(_ci(at.x + BACK_R), _ci(at.z + BACK_R)) - a + Vector2i.ONE)
+
+
 func _box_dist(p: Vector3, box: Array) -> float:
 	var lo: Array = box[0]
 	var hi: Array = box[1]
@@ -1383,10 +1618,34 @@ func _use_flooded(key: String) -> bool:
 	return _fl_range.has_point(Vector2i(int(ij[0]), int(ij[1])))
 
 
-func _scan(p: Vector3) -> void:
+const SCANS := 4               # parts of a look round: terrain, houses, plants, bodies
+var _scan_part := SCANS
+
+func _scan_begin(p: Vector3) -> void:
 	_scan_at = p
 	_scan_frames = 0
 	_her = _player_feet()
+	_back = _back_cells()
+	_scan_part = 0
+
+
+## All of it at once.
+func _scan(p: Vector3) -> void:
+	_scan_begin(p)
+	while _scan_part < SCANS:
+		_scan_next()
+
+
+func _scan_next() -> void:
+	match _scan_part:
+		0: _scan_tiles(_scan_at)
+		1: _scan_houses(_scan_at)
+		2: _scan_plants(_scan_at)
+		3: _scan_bodies(_scan_at)
+	_scan_part += 1
+
+
+func _scan_tiles(p: Vector3) -> void:
 	var lod_d: Array = R["lod"]
 	var r_col := float(R["collider"])
 	# terrain tiles: LOD by distance from the camera, heightfield collision near the camera, her and a settle pin
@@ -1415,7 +1674,10 @@ func _scan(p: Vector3) -> void:
 			elif dc > r_col * 1.25 and t.body.is_valid():
 				_free_body(t.body)
 				t.body = RID()
-	# static chunks
+	_queue_tbody.sort_custom(func(a, b): return _col_dist(a.x, a.y) > _col_dist(b.x, b.y))
+
+
+func _scan_houses(p: Vector3) -> void:
 	var r_static := float(R["static"])
 	for key in _chunks:
 		var wet: bool = flooded and _fl_chunks.has(key)
@@ -1428,17 +1690,6 @@ func _scan(p: Vector3) -> void:
 	for key in _fl_chunks: # a flooded-only chunk (nothing there when dry)
 		if not _chunks.has(key) and _use_flooded(key) and not _static.has(key) and _box_dist(p, _fl_chunks[key].aabb) < r_static:
 			_request("static", key, DIR + "flooded/" + str(_fl_chunks[key].file))
-	# instances (load out to the tree range; each block hides itself by its own visibility range)
-	var r_inst := maxf(float(R["tree"]), float(R["inst"]))
-	for key in _inst:
-		var row: Dictionary = _inst[key]
-		var d := _rect_dist(p, int(row.i), int(row.j))
-		skyline.consider(key, d)
-		if d < r_inst and not _instances.has(key) and not _queue_inst.has(key):
-			_queue_inst.append(key)
-		elif d > r_inst * 1.15 and _instances.has(key):
-			_drop_instances(key)
-	# parts
 	var r_parts := float(R["parts"])
 	for key in _parts:
 		var ij: PackedStringArray = key.split("_")
@@ -1449,7 +1700,25 @@ func _scan(p: Vector3) -> void:
 			_cost_mark("parts", tp)
 		elif d > r_parts * 1.15 and _part_nodes.has(key):
 			_drop_parts(key)
-	# colliders
+
+
+func _scan_plants(p: Vector3) -> void:
+	# instances (load out to the tree range; each block hides itself by its own visibility range)
+	var r_inst := maxf(float(R["tree"]), float(R["inst"]))
+	for key in _inst:
+		var row: Dictionary = _inst[key]
+		var d := _rect_dist(p, int(row.i), int(row.j))
+		skyline.consider(key, d)
+		if d < r_inst and not _instances.has(key) and not _queue_inst.has(key) and not plots.busy(plots.NEAR, key):
+			_queue_inst.append(key)
+		elif d > r_inst * 1.15 and _instances.has(key):
+			_drop_instances(key)
+	# nearest first (popped from the back)
+	_queue_inst.sort_custom(func(a, b): return _key_dist(p, a) > _key_dist(p, b))
+
+
+func _scan_bodies(_p: Vector3) -> void:
+	var r_col := float(R["collider"])
 	for key in _cols:
 		var row: Dictionary = _cols[key]
 		var d := _col_dist(int(row.i), int(row.j))
@@ -1457,10 +1726,8 @@ func _scan(p: Vector3) -> void:
 			_queue_col.append(key)
 		elif d > r_col * 1.25 and _bodies.has(key):
 			_drop_body(key)
-	# nearest first (popped from the back): the ground under her before the ground around her
-	_queue_inst.sort_custom(func(a, b): return _key_dist(p, a) > _key_dist(p, b))
+	# nearest first: the ground under her before the ground around her
 	_queue_col.sort_custom(func(a, b): return _col_key_dist(a) > _col_key_dist(b))
-	_queue_tbody.sort_custom(func(a, b): return _col_dist(a.x, a.y) > _col_dist(b.x, b.y))
 
 
 func _key_dist(p: Vector3, key: String) -> float:
@@ -1469,6 +1736,10 @@ func _key_dist(p: Vector3, key: String) -> float:
 
 
 const TILE_ATTACH_PER_FRAME := 2 # terrain tile meshes uploaded per frame (each ~17k vertices at LOD 0)
+const HANG_US := 1500           # a frame's share for hanging up plants and stones (at least one block goes up)
+const RAISE_US := 1500          # and for the bodies of a collider chunk (at least one piece of a town's shell goes up)
+const LOW := -400.0             # the ground's bounds for the physics server (m)
+const HIGH := 1200.0
 
 func _pump() -> void:
 	var budget := int(R.get("per_frame", 3))
@@ -1496,18 +1767,31 @@ func _pump() -> void:
 			n += 1
 			if n >= budget:
 				break
+	_outfit()
 	t1 = _cost_mark("static", t1)
-	if not _queue_inst.is_empty():
-		_load_instances(_queue_inst.pop_back())
-	elif not skyline.queue.is_empty():
-		skyline.next(self)
+	_receive_plots()
+	var lanes := 2 if ready_ok else 4
+	while plots.count() < lanes and not _queue_inst.is_empty():
+		var ik: String = _queue_inst.pop_back()
+		plots.ask(plots.NEAR, ik, _wet_plot(ik))
+	while plots.count() < lanes and not skyline.queue.is_empty():
+		var sk: String = skyline.queue.pop_back()
+		skyline.cells[sk] = null
+		plots.ask(plots.FAR, sk, _wet_plot(sk))
+	var until := t1 + (HANG_US if ready_ok else 12000)
+	while not _hanging.is_empty() and _hang(_hanging[0], until):
+		_hanging.pop_front()
+		if Time.get_ticks_usec() > until:
+			break
 	t1 = _cost_mark("instances", t1)
 	if not _queue_col.is_empty() and _col_tasks.size() < 2:
 		var ck: String = _queue_col.pop_back()
 		var cp := _col_path(ck)
 		if cp != "" and not _col_tasks.has(ck):
 			_col_tasks[ck] = WorkerThreadPool.add_task(_parse_cols_task.bind(ck, cp, _version))
-	if not _col_tasks.is_empty():
+	if not _raising.is_empty():
+		_raise(t1 + (RAISE_US if ready_ok else 12000))
+	elif not _col_tasks.is_empty():
 		_mutex.lock()
 		var dc: Array = _done_cols.pop_front() if not _done_cols.is_empty() else []
 		_mutex.unlock()
@@ -1667,10 +1951,10 @@ func _attach_tile(r: Array) -> void:
 		mi = MeshInstance3D.new()
 		mi.name = "terrain_%d_%d" % [k.x, k.y]
 		mi.position = Vector3(-HALF + (k.x + 0.5) * CHUNK, 0, -HALF + (k.y + 0.5) * CHUNK)
-		mi.material_override = _terrain_mat
 		root.add_child(mi)
 		t.node = mi
 	mi.mesh = mesh
+	skin.wear(mi)
 	understory.attach(mi, r[6])
 	t.lod = r[2]
 	t.ver = r[3]
@@ -1680,16 +1964,22 @@ func _attach_tile(r: Array) -> void:
 ## Heightfield collision for one tile (129² samples of the 2 m grid, scaled ×2 in x and z).
 func _tile_body(ti: int, tj: int) -> RID:
 	var w := TILE_Q + 1
-	var hs := PackedFloat32Array()
-	hs.resize(w * w)
+	var i0 := ti * TILE_Q
+	var j0 := tj * TILE_Q
 	var lo := INF
 	var hi := -INF
-	for b in w:
-		for a in w:
-			var h := _hs(ti * TILE_Q + a, tj * TILE_Q + b)
-			hs[b * w + a] = h
-			lo = minf(lo, h)
-			hi = maxf(hi, h)
+	var hs := PackedFloat32Array()
+	if i0 + w <= _n and j0 + w <= _n and _dg.is_empty() and not (flooded and Rect2i(_pi0, _pj0, _pnx, _pnz).intersects(Rect2i(i0, j0, w, w))):
+		for b in w:   # nothing dug, no lake: the rows as they lie in the grid
+			hs.append_array(_h.slice((j0 + b) * _n + i0, (j0 + b) * _n + i0 + w))
+	else:
+		hs.resize(w * w)
+		for b in w:
+			for a in w:
+				hs[b * w + a] = _hs(i0 + a, j0 + b)
+	for h in hs:
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
 	var shape := PhysicsServer3D.heightmap_shape_create()
 	PhysicsServer3D.shape_set_data(shape, {"width": w, "depth": w, "heights": hs, "min_height": lo, "max_height": hi})
 	var body := PhysicsServer3D.body_create()
@@ -1726,6 +2016,12 @@ func _request(kind: String, key: String, path: String) -> void:
 			_on_loaded(path, ResourceLoader.load(path))
 		else:
 			ResourceLoader.load_threaded_request(path, "", false)
+			if kind == "static" and not _kit_jobs.has(key) and not path.contains("/flooded/"):
+				var marks: Array = details.missing(key)
+				var places: Array = country.missing(key)
+				if marks.size() + places.size() > 0:
+					var kits := {}
+					_kit_jobs[key] = [WorkerThreadPool.add_task(_fill_kits.bind(key, marks, places, G.quality.get("name") == "low", kits)), kits]
 	else:
 		push_warning("[world] not imported: %s" % path)
 		if kind == "static":
@@ -1745,12 +2041,13 @@ func _on_loaded(path: String, res) -> void:
 			return
 		var row: Dictionary = info[3]
 		var pn: Node3D = (res as PackedScene).instantiate()
+		_notes.hand_out(path, pn)
 		_apply_materials(pn)
 		pn.name = str(row.id)
 		pn.transform = _xf12(row.transform)
 		pn.set_meta("part", row)
 		if row.get("cat") == "shell":
-			trim.street.shell(pn, str(row.id), details.material())
+			trim.shell(pn, row, details.material())
 		(holder as Node3D).add_child(pn)
 		return
 	if kind == "static":
@@ -1761,15 +2058,93 @@ func _on_loaded(path: String, res) -> void:
 			return
 		var t0 := Time.get_ticks_usec()
 		var n: Node3D = (res as PackedScene).instantiate()
+		_notes.hand_out(path, n)
+		bake_fixes.cut(key, n)
 		_apply_materials(n)
-		if not path.contains("/flooded/"):
-			trim.attach(n, _chunks.get(key, {}), material_factory, details.material())
-			details.attach(n, _chunks.get(key, {}), height_at)
-			country.attach(n, key, height_at, details.material())
+		var fields: Array = []
+		if _mp and _mp.touches(key):
+			_fields(n, Transform3D.IDENTITY, fields)
 		root.add_child(n)
+		for r: Dictionary in bake_fixes.trees.get(key, []):
+			var foot := Vector3(r.at[0], height_at(r.at[0], r.at[1]) - 0.08, r.at[1])
+			n.add_child(grove.lone(str(r.proto), n.global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, float(r.yaw)).scaled(Vector3.ONE * float(r.size)), foot), foot, float(r.hue)))
 		_static[key] = n
+		var job: Array = _kit_jobs.get(key, [-1, {}])
+		_kit_jobs.erase(key)
+		_outfits.append({"node": n, "key": key, "plain": path.contains("/flooded/"), "fields": fields, "task": job[0], "kits": job[1], "step": 0})
+		if _sync_loads:
+			_outfit_all()
 		_stats.chunk_loads += 1
 		_stats.load_ms_max = maxf(_stats.load_ms_max, (Time.get_ticks_usec() - t0) / 1000.0)
+
+
+## One more thing for the oldest house chunk that waits: its crop parcels laid on the ground, its window joinery, its
+## landmarks, its country sites. The kits and the parcels are computed by workers; this makes their meshes, one step a
+## frame. False: nothing could be done.
+func _outfit(wait := false) -> bool:
+	for i in _outfits.size():
+		var o: Dictionary = _outfits[i]
+		if not is_instance_valid(o.node) or _static.get(o.key) != o.node:   # dropped meanwhile
+			_finish_task(o)
+			_outfits.remove_at(i)
+			return true
+		if o.task >= 0 and not wait and not WorkerThreadPool.is_task_completed(o.task):
+			continue
+		_finish_task(o)
+		o.step += 1
+		match int(o.step):
+			1:
+				if not o.fields.is_empty():
+					o.task = WorkerThreadPool.add_task(_lay_fields.bind(o.fields))
+			2:
+				_hang_fields(o.fields)
+				if o.plain:
+					o.step = 9
+			3:
+				trim.attach(o.node, _chunks.get(o.key, {}), material_factory, details.material())
+			4:
+				details.attach(o.node, _chunks.get(o.key, {}), height_at, o.kits.get("details", {}))
+			5:
+				country.attach(o.node, o.key, height_at, details.material(), o.kits.get("country", {}))
+		if int(o.step) >= 5:
+			_outfits.remove_at(i)
+		return true
+	return false
+
+
+static func _finish_task(o: Dictionary) -> void:
+	if o.task >= 0:
+		WorkerThreadPool.wait_for_task_completion(o.task)
+		o.task = -1
+
+
+func _outfit_all() -> void:
+	while _outfit(true):
+		pass
+
+
+## Worker thread: the kits of what is added to a house chunk.
+func _fill_kits(key: String, marks: Array, places: Array, low: bool, out: Dictionary) -> void:
+	out["details"] = details.fill(marks, key, height_at)
+	out["country"] = country.fill(places, height_at, low)
+
+
+## Worker thread: crop parcels laid on the ground.
+func _lay_fields(fields: Array) -> void:
+	for f: Dictionary in fields:
+		f.arrays = _mp.drape_arrays(f.arrays, f.xf, self)
+
+
+func _hang_fields(fields: Array) -> void:
+	for f: Dictionary in fields:
+		if not is_instance_valid(f.node):
+			continue
+		f.node.mesh = null
+		if not f.arrays.is_empty():
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f.arrays)
+			f.node.mesh = mesh
+			f.node.set_surface_override_material(0, material(f.id))
 
 
 func _drop_static(key: String) -> void:
@@ -1824,8 +2199,25 @@ func _apply_materials(n: Node) -> void:
 					mi.set_surface_override_material(s, finish)
 					if finish and finish.has_meta(&"moss_cap") and G.quality.get("name") != "low":
 						_moss.attach(mi, s, details.material())
+			StillShadow.hand_over(mi)
 	for c in n.get_children():
-		_apply_materials(c)
+		if c.name != StillShadow.TWIN:
+			_apply_materials(c)
+
+
+## The crop parcels of a static chunk lie on the ground, so they follow it (map_patch.gd drape_arrays()): gathered here.
+func _fields(n: Node, to: Transform3D, out: Array) -> void:
+	if n is Node3D:
+		to *= (n as Node3D).transform
+	var mi := n as MeshInstance3D
+	if mi and mi.mesh and mi.mesh.get_surface_count() == 1:
+		var m := mi.mesh.surface_get_material(0)
+		var id := int((m.resource_name if m else String(mi.name)).trim_prefix("wm"))
+		if id >= 0 and id < _mat_rows.size() and str(_mat_rows[id].get("name", "")) == "flora-fields":
+			out.append({"node": mi, "xf": to, "id": id,
+				"arrays": (mi.get_meta(&"parcel") as Array).duplicate(true) if mi.has_meta(&"parcel") else mi.mesh.surface_get_arrays(0)})
+	for c in n.get_children():
+		_fields(c, to, out)
 
 
 ## The client material of a web material id (materials.json row), shared by every chunk.
@@ -1841,8 +2233,22 @@ func material(id: int) -> Material:
 		return _mats[id]
 	var m: Material = material_factory.call(row) if material_factory.is_valid() else null
 	if m == null:
-		m = _placeholder(row)
+		m = _glow_glass(row) if _is_glow(row) else _placeholder(row)
 	_mats[id] = m
+	return m
+
+
+## The web's glow materials that draw solid globes and flames.
+static func _is_glow(row: Dictionary) -> bool:
+	return str(row.get("type", "")) == "MeshBasicMaterial" and row.get("toneMapped", true) == false \
+		and not bool(row.get("transparent", false)) and row.get("map") == null and row.get("colorLinear", [0]).max() > 1.0
+
+
+func _glow_glass(row: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://render/glow_glass.gdshader")
+	m.set_shader_parameter("glow", Vector3(row.colorLinear[0], row.colorLinear[1], row.colorLinear[2]))
+	m.resource_name = "wm%d %s" % [int(row.get("id", -1)), str(row.get("name", ""))]
 	return m
 
 
@@ -1860,6 +2266,7 @@ func _hook_look() -> void:
 		var tm = _look_cls.terrain_material(_data_tex, rect)
 		if tm is ShaderMaterial:
 			_terrain_mat = tm
+			_terrain_mat.set_shader_parameter("wall_n", _wall_tex)
 			if _look_cls.has_method("terrain_ground"):
 				_look_cls.terrain_ground(_terrain_mat, _web_clearings(), _ground_noise)
 	if _look_cls.has_method("grass") and _look_cls.has_method("grass_follow"):
@@ -2048,9 +2455,9 @@ func _season_of(proto_id: String, part: Dictionary) -> Array:
 ## cast: the block's shadow-gate kind (_cast_kind; render/cast_gate.gdshaderinc mv_cast_kind), a uniform of the
 ## material so that no block takes a slot of the engine's instance-uniform buffer (4096 instances by default, which
 ## the broom's view of the whole island used to exceed)
-func _inst_material(id: int, card: bool, map: int, season := "", hue := 0.0, cast := 0, paired := false) -> Material:
+func _inst_material(id: int, card: bool, map: int, season := "", hue := 0.0, cast := 0) -> Material:
 	cast = maxi(cast, 0)
-	var key := "i%d_%s_%d_%s_%d_%s" % [id, card, map, season, cast, paired]
+	var key := "i%d_%s_%d_%s_%d" % [id, card, map, season, cast]
 	if _mats.has(key):
 		return _mats[key]
 	var row: Dictionary = (_mat_rows[id] as Dictionary).duplicate() if id >= 0 and id < _mat_rows.size() else {}
@@ -2089,8 +2496,6 @@ func _inst_material(id: int, card: bool, map: int, season := "", hue := 0.0, cas
 			(m as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	if cast > 0 and m is ShaderMaterial and _has_uniform(m as ShaderMaterial, "mv_cast_kind"):
 		(m as ShaderMaterial).set_shader_parameter("mv_cast_kind", float(cast))
-		if paired:
-			(m as ShaderMaterial).set_shader_parameter("mv_paired_caster", true)
 	_mats[key] = m
 	return m
 
@@ -2104,68 +2509,95 @@ static func _has_uniform(m: ShaderMaterial, uname: String) -> bool:
 	return false
 
 
+## Whether a chunk's plants are the flooded lake's.
+func _wet_plot(key: String) -> bool:
+	return _use_flooded(key) and _fl_inst.has(key)
+
+
+## A chunk's plants and stones, all at once (settle).
 func _load_instances(key: String) -> void:
+	if _instances.has(key) and not _changing_groves.has(key):
+		return
+	var plot = plots.read(plots.NEAR, key, _wet_plot(key))
+	if _open_plot(plot):
+		_hang(plot)
+
+
+## Chunks that came back from the workers: put up if they are still wanted.
+func _receive_plots() -> void:
+	var plot = plots.take()
+	while plot:
+		var key: String = plot.key
+		var right: bool = plot.wet == _wet_plot(key)
+		if plot.kind == plots.FAR:
+			if skyline.cells.has(key) and not skyline.cells[key]:   # (dropped meanwhile: gone too far, or the lake changed)
+				if right:
+					skyline.hang(self, key, plot.far)
+				else:
+					skyline.cells.erase(key)
+					skyline.queue.append(key)
+		elif not right:
+			if (not _instances.has(key) or _changing_groves.has(key)) and not _queue_inst.has(key):
+				_queue_inst.append(key)
+		elif (_instances.has(key) and _changing_groves.has(key)) or (not _instances.has(key) \
+				and _key_dist(_scan_at, key) < maxf(float(R["tree"]), float(R["inst"])) * 1.15):
+			var swap := _instances.has(key)
+			if _open_plot(plot):
+				if swap:
+					_hang(plot)   # the old treeline goes in the frame the new one comes
+				else:
+					_hanging.append(plot)
+		plot = plots.take()
+
+
+func _open_plot(plot) -> bool:
+	var key: String = plot.key
 	if _changing_groves.has(key):
 		_drop_instances(key)
-	elif _instances.has(key):
-		return
-	var fl := _use_flooded(key) and _fl_inst.has(key)
-	var row: Dictionary = _fl_inst[key] if fl else _inst.get(key, {})
-	if row.is_empty():
-		return
-	var file := DIR + ("flooded/" if fl else "") + "instances/" + str(row.file)
-	var bytes := FileAccess.get_file_as_bytes(file)
-	if bytes.is_empty():
-		return
+	if plot.file == "":
+		return false
 	var holder := Node3D.new()
 	holder.name = "inst_" + key
 	holder.set_meta("cast", true)
 	root.add_child(holder)
 	_instances[key] = holder
-	var box := AABB()
-	for b in row.blocks:
-		var count := int(b.count)
-		var off := int(b.offset)
-		var stride := int(b.stride)
-		var buf := bytes.slice(off, off + count * stride * 4).to_float32_array()
-		var ids := PackedInt32Array()
-		buf = fix_block(key, str(b.proto), buf, stride, ids)
-		count = buf.size() / stride
-		if count == 0:
-			continue
-		# the places' site trees: their leaf tints, which the bake drops (Look.site_tree_tints → instance custom)
-		if str(b.proto).begins_with("im_siteTree_") and _look_cls and _look_cls.has_method("site_tree_tints"):
-			buf = _look_cls.site_tree_tints(buf, stride)
-		var groups := []
-		if count >= TreeBlocks.MIN_TREES and stride == 20 and b.get("kind") == "flora" \
-				and _cast_kind(str(b.proto)) == 1 and not _protos.get(str(b.proto), {}).has("source"):
-			groups = TreeBlocks.split(buf, ids)
-		if groups.is_empty():
-			box = _add_block(holder, key, b, buf, stride, file, box, ids)
+	plots.keep(plot)
+	return true
+
+
+## The blocks of a chunk that is read, until the clock says stop (at least one). True when all are up.
+func _hang(plot, until := -1) -> bool:
+	var key: String = plot.key
+	var holder: Node3D = _instances[key]
+	var box: AABB = holder.get_meta("box", AABB())
+	while plot.next < plot.blocks.size():
+		var it: Array = plot.blocks[plot.next]
+		plot.next += 1
+		if it[3] != null:
+			var b2: AABB = grove.hang(key, str(it[0].proto), it[3])
+			box = b2 if box.size == Vector3.ZERO else box.merge(b2)
 		else:
-			for group in groups:
-				box = _add_block(holder, key, b, group[0], stride, file, box, group[1])
+			box = _add_block(holder, key, it[0], it[1], int(it[0].stride), plot.file, box)
+		if until >= 0 and Time.get_ticks_usec() > until:
+			break
+	holder.set_meta("box", box)
 	# _cast_view's test box: every instance's 32 m flora chunk (cast_gate) lies within one chunk + pad of its origin
 	_cast_boxes[key] = box.grow(CAST_CHUNK + CAST_PAD)
 	_cast_at = Vector3.INF
+	if plot.next < plot.blocks.size():
+		return false
 	_stats.inst_loads += 1
+	return true
 
 
-const TreeBlocks := preload("res://systems/world/tree_blocks.gd")
+const TreeKit := preload("res://systems/world/tree_kit.gd")
+const Lands := preload("res://systems/world/lands.gd")
 
 
 func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Array, stride: int,
-		file: String, box: AABB, ids := PackedInt32Array()) -> AABB:
+		file: String, box: AABB) -> AABB:
 	var count := buf.size() / stride
 	var vis := _range_for(str(b.proto))
-	var far: MultiMeshInstance3D = canopy.add(holder, _protos.get(str(b.proto), {}), buf, count, vis, float(R.cast_tree))
-	var casters: Canopy.Casters
-	if far:
-		far.set_meta("canopy_proto", str(b.proto))
-		TreeBlocks.tag(far, ids, int(b.count))
-		if material_factory.is_valid() and float(R.cast_tree) > 46.0:
-			casters = canopy.shade(holder, far, buf)
-			_cast_block(casters.volume)
 	for part in _proto(str(b.proto)):
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -2177,18 +2609,15 @@ func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Ar
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.name = str(b.proto)
-		if casters:
-			casters.detail.append(mmi)
 		mmi.set_meta("proto", str(b.proto))
-		TreeBlocks.tag(mmi, ids, int(b.count))
 		if str(b.proto).begins_with("flora_") or str(b.proto).begins_with("im_siteTree_"):
 			mmi.layers = preload("res://systems/world/room_portal.gd").GARDEN
 		# Logs, stumps and tiny mushrooms have vertex pigments but
 		# no web material id. The default GLB material loses those.
 		if int(part[1]) >= 0 or (b.get("kind", "") == "flora" and part[4] != ""):
 			var ck := _cast_kind(str(b.proto))
-			mmi.material_override = _inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck, casters != null)
-			mmi.set_meta("wm", [int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck, casters != null])
+			mmi.material_override = _inst_material(int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck)
+			mmi.set_meta("wm", [int(part[1]), bool(part[2]), int(part[3]), str(part[4]), float(part[5]), ck])
 		if not _src_looks.is_empty():
 			mmi.set_meta("mesh", part[0])
 			_src_look(mmi)
@@ -2197,11 +2626,6 @@ func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Ar
 		mmi.visibility_range_end_margin = vis * 0.08
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		holder.add_child(mmi)
-		if far:
-			mmi.visibility_parent = mmi.get_path_to(far)
-			mmi.visibility_range_end = far.visibility_range_begin + 54.0
-			mmi.visibility_range_end_margin = 0.0
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		box = mmi.get_aabb() if box.size == Vector3.ZERO else box.merge(mmi.get_aabb())
 		_cast_block(mmi)
 		if stride == 20:
@@ -2215,7 +2639,10 @@ func _add_block(holder: Node3D, key: String, b: Dictionary, buf: PackedFloat32Ar
 
 func _drop_instances(key: String) -> void:
 	_changing_groves.erase(key)
+	_hanging = _hanging.filter(func(plot): return plot.key != key)
+	plots.forget(key)
 	botany.drop(key)
+	grove.drop(key)
 	var n = _instances.get(key)
 	if n is Node3D:
 		_distance_mesh.drop(n)
@@ -2305,7 +2732,7 @@ func _own_material(mmi: MultiMeshInstance3D) -> Material:
 		return null
 	var w: Array = mmi.get_meta("wm")
 	var mat := _inst_material(int(w[0]), bool(w[1]), int(w[2]), str(w[3]), float(w[4]),
-		int(w[5]) if w.size() > 5 else 0, w.size() > 6 and w[6])
+		int(w[5]) if w.size() > 5 else 0)
 	return botany.undercoat(mat, float(mmi.get_meta("botanical_reach", 0.0)))
 
 
@@ -2333,11 +2760,6 @@ func _cast_kind(proto: String) -> int:
 ## rock block also while _cast_view finds its whole chunk out of reach or out of the view. Inside, the shader gate
 ## (render/cast_gate.gdshaderinc) keeps the instances the web would pack.
 func _cast_block(mmi: MultiMeshInstance3D) -> void:
-	if mmi.has_meta("grove_shadow"):
-		mmi.visible = cast_gate and bool(mmi.get_parent().get_meta("cast", true))
-		return
-	if mmi.has_meta("canopy_proto") or String(mmi.name).begins_with("canopy_"):
-		return
 	var lk = _src_looks.get(str(_protos.get(_block_id(mmi), {}).get("source", "")))
 	var k := _cast_kind(_block_id(mmi))
 	var h := mmi.get_parent()
@@ -2380,13 +2802,13 @@ func _cast_view(c: Camera3D, sz: Vector2) -> void:
 	var np := Vector4(fwd.x, fwd.y, fwd.z, -fwd.dot(p) - c.near)
 	_distance_mesh.follow(p)
 	botany.follow(p, pl)
+	var sk = G.sys("sky")
+	grove.follow(p, pl, sk.sun_dir if sk and "sun_dir" in sk and sk.sun_dir is Vector3 else Vector3.UP)
 	RenderingServer.global_shader_parameter_set("mv_cast", Vector4(p.x, p.z, far, near))
 	RenderingServer.global_shader_parameter_set("mv_cast_planes", pl)
 	RenderingServer.global_shader_parameter_set("mv_cast_near", np)
 	if p.distance_squared_to(_cast_at) < 1.0 and fwd.dot(_cast_fwd) > 0.9994:
 		return
-	var refresh := not _cast_at.is_finite()
-	var ground := Vector2(p.x, p.z)
 	_cast_at = p
 	_cast_fwd = fwd
 	for key in _cast_boxes:
@@ -2396,15 +2818,11 @@ func _cast_view(c: Camera3D, sz: Vector2) -> void:
 		var bx: AABB = _cast_boxes[key]
 		var on := far < 0.0 or (_cast_box_dist(bx, p) < far and not (_cast_box_out(bx, pl.x) or _cast_box_out(bx, pl.y)
 			or _cast_box_out(bx, pl.z) or _cast_box_out(bx, pl.w) or _cast_box_out(bx, np)))
-		var changed := on != bool(h.get_meta("cast", true))
-		if changed:
+		if on != bool(h.get_meta("cast", true)):
 			h.set_meta("cast", on)
 			for m in h.get_children():
 				if m is MultiMeshInstance3D:
 					_cast_block(m)
-		if on and far > 0.0 and h.has_meta("grove_casters"):
-			for group in h.get_meta("grove_casters"):
-				group.follow(ground, far, changed or refresh)
 
 
 static func _cast_plane(n: Vector3, p: Vector3) -> Vector4:
@@ -2510,12 +2928,14 @@ func _fade_mmi(mmi: MultiMeshInstance3D) -> void:
 # colliders: one static body per chunk with the web's boxes / cylinders / walkable slabs (G.world.colliders + platforms)
 # =================================================================================================================
 
+const SHELL := 1500              # triangles in a piece of a town's shell: about 1.5 ms in the physics server
+
 func _load_colliders(key: String) -> void:
 	if _bodies.has(key):
 		return
 	var path := _col_path(key)
 	if path != "":
-		_build_colliders(key, _read_colliders(path))
+		_build_colliders(key, _parse_cols(key, path))
 
 
 func _col_path(key: String) -> String:
@@ -2524,12 +2944,72 @@ func _col_path(key: String) -> String:
 	return "" if row.is_empty() else DIR + ("flooded/" if fl else "") + "colliders/" + str(row.file)
 
 
-## Worker thread: read and parse one collider chunk; the body is built on the main thread.
+## Worker thread: read and parse one collider chunk; the bodies go up on the main thread.
 func _parse_cols_task(key: String, path: String, ver: int) -> void:
-	var data = _read_colliders(path)
+	var data = _parse_cols(key, path)
 	_mutex.lock()
 	_done_cols.append([key, ver, data])
 	_mutex.unlock()
+
+
+## One collider chunk ready to go up: the trunks on the new ground, the low field walls, a town's shell in pieces.
+func _parse_cols(key: String, path: String):
+	var data = bake_fixes.collision(key, _read_colliders(path))
+	if data is Dictionary:
+		data.slabs = data.get("boxes", []) + data.get("plats", [])
+		data.cyls = placed_cylinders(key, data.get("cyls", []))
+		data.low = LowWalls.boxes(pieces(key, LowWalls.TALL.keys(), path.contains("/flooded/")))
+		data.shell = shell_pieces(data.contacts) if data.has("contacts") else []
+	return data
+
+
+## A town's shell in pieces of about SHELL triangles, sorted by squares of 32 m. The parts that hang together (a wall, a
+## roof, a dome) stay whole: a seam across a surface would catch her feet, as the edges inside one mesh do not.
+static func shell_pieces(faces: PackedVector3Array) -> Array[PackedVector3Array]:
+	var n := faces.size() / 3
+	var seen := {}                      # corner -> a triangle that has it
+	var up := PackedInt32Array()        # triangle -> an earlier one of its part, the first of a part -> itself
+	up.resize(n)
+	for i in n:
+		up[i] = i
+		var a := i
+		for j in 3:
+			var at := Vector3i((faces[i * 3 + j] * 128.0).round())
+			var b: int = seen.get(at, -1)
+			if b < 0:
+				seen[at] = i
+				continue
+			while up[b] != b:
+				up[b] = up[up[b]]
+				b = up[b]
+			if a != b:
+				up[maxi(a, b)] = mini(a, b)
+				a = mini(a, b)
+	var order := PackedInt64Array()     # square, part, triangle
+	order.resize(n)
+	for i in n:
+		var a := up[i]
+		while up[a] != a:
+			a = up[a]
+		var at := faces[a * 3] / 32.0
+		order[i] = (((int(at.x) + 512) << 10 | (int(at.z) + 512)) << 21 | a) << 21 | i
+	order.sort()
+	var out: Array[PackedVector3Array] = []
+	var piece := PackedVector3Array()
+	var part := -1
+	for o in order:
+		var i := (o & 0x1FFFFF) * 3
+		if part != o >> 21:
+			part = o >> 21
+			if piece.size() >= SHELL * 3:
+				out.append(piece)
+				piece = PackedVector3Array()
+		piece.append(faces[i])
+		piece.append(faces[i + 1])
+		piece.append(faces[i + 2])
+	if not piece.is_empty():
+		out.append(piece)
+	return out
 
 
 ## Read with the same flood variant and generation as the coarse collision.
@@ -2574,59 +3054,80 @@ static func _read_colliders(path: String):
 	return data
 
 
-## One static body per chunk. The shapes go in before the body joins the space (Jolt rebuilds a body's compound
-## shape on every add while it is in a space: thousands of city boxes took over a second that way).
+## A chunk's bodies: one static compound of its boxes, slabs and cylinders, the low field walls, and a town's shell beside
+## them (that mesh and thousands of coarse shapes together exhaust Jolt's sub-shape index bits on dense tiles).
 func _build_colliders(key: String, data) -> void:
+	_raise()
 	if not (data is Dictionary) or _bodies.has(key):
 		return
 	var body := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
-	for b in data.get("boxes", []) + data.get("plats", []):
-		var y0 := float(b[1])
-		var y1 := float(b[2])
+	_bodies[key] = body
+	if data.has("old_caps"):
+		_old_caps[key] = data.old_caps
+	_raising = {"key": key, "data": data, "at": 0}
+
+
+## Go on with the bodies in work, until the clock says so (0: to the end). The shapes go in before the compound joins the
+## space (Jolt builds it anew on every add while it is in one); then the shell, piece by piece: a town's whole mesh in one
+## go held a frame up for 60 ms.
+func _raise(until := 0) -> void:
+	if _raising.is_empty():
+		return
+	var key: String = _raising.key
+	var data: Dictionary = _raising.data
+	var body: RID = _bodies[key]
+	var slabs: Array = data.slabs
+	var all: int = slabs.size() + data.cyls.size()
+	while _raising.at < all:
+		var at: int = _raising.at
+		_raising.at = at + 1
+		var row: Array = slabs[at] if at < slabs.size() else data.cyls[at - slabs.size()]
+		var y0 := float(row[1])
+		var y1 := float(row[2])
 		var shape: RID
-		var xf: Transform3D
-		if float(b[5]) < 0.0: # disc slab
+		var xf := Transform3D(Basis(), Vector3(float(row[0]), (y0 + y1) * 0.5, float(row[3])))
+		if at >= slabs.size() or float(row[5]) < 0.0:   # a trunk, a disc slab
 			shape = PhysicsServer3D.cylinder_shape_create()
-			PhysicsServer3D.shape_set_data(shape, {"radius": float(b[4]), "height": y1 - y0})
-			xf = Transform3D(Basis(), Vector3(float(b[0]), (y0 + y1) * 0.5, float(b[3])))
+			PhysicsServer3D.shape_set_data(shape, {"radius": float(row[4]), "height": y1 - y0})
 		else:
 			shape = PhysicsServer3D.box_shape_create()
-			PhysicsServer3D.shape_set_data(shape, Vector3(float(b[4]), (y1 - y0) * 0.5, float(b[5])))
-			xf = Transform3D(Basis(Vector3.UP, float(b[6])), Vector3(float(b[0]), (y0 + y1) * 0.5, float(b[3])))
+			PhysicsServer3D.shape_set_data(shape, Vector3(float(row[4]), (y1 - y0) * 0.5, float(row[5])))
+			xf.basis = Basis(Vector3.UP, float(row[6]))
 		PhysicsServer3D.body_add_shape(body, shape, xf)
-	for c in placed_cylinders(key, data.get("cyls", [])):
-		var y0 := float(c[1])
-		var y1 := float(c[2])
-		var shape := PhysicsServer3D.cylinder_shape_create()
-		PhysicsServer3D.shape_set_data(shape, {"radius": float(c[4]), "height": y1 - y0})
-		PhysicsServer3D.body_add_shape(body, shape, Transform3D(Basis(), Vector3(float(c[0]), (y0 + y1) * 0.5, float(c[3]))))
-	if data.has("contacts"):
-		var shell := PhysicsServer3D.concave_polygon_shape_create()
-		PhysicsServer3D.shape_set_data(shell, {"faces": data.contacts, "backface_collision": true})
-		# The mesh and thousands of coarse shapes together exhaust Jolt's
-		# sub-shape index bits on dense tiles. Stream and free both together.
-		var city := PhysicsServer3D.body_create()
-		PhysicsServer3D.body_set_mode(city, PhysicsServer3D.BODY_MODE_STATIC)
-		PhysicsServer3D.body_add_shape(city, shell)
-		PhysicsServer3D.body_set_space(city, _space)
-		_city_shells[key] = city
-		if data.has("old_caps"):
-			_old_caps[key] = data.old_caps
-	PhysicsServer3D.body_set_space(body, _space)
-	_bodies[key] = body
+		if until and at % 32 == 0 and Time.get_ticks_usec() > until:
+			return
+	if _raising.at == all:
+		_raising.at = all + 1
+		PhysicsServer3D.body_set_space(body, _space)
+		if data.low:
+			_low[key] = LowWalls.body(data.low, _space)
+	while not data.shell.is_empty():
+		if until and Time.get_ticks_usec() > until:
+			return
+		var mesh := PhysicsServer3D.concave_polygon_shape_create()
+		PhysicsServer3D.shape_set_data(mesh, {"faces": data.shell.pop_back(), "backface_collision": true})
+		var piece := PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(piece, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_add_shape(piece, mesh)
+		PhysicsServer3D.body_set_space(piece, _space)
+		_city_shells.get_or_add(key, []).append(piece)
+	_raising = {}
 	_stats.col_loads += 1
 
 
 func _drop_body(key: String) -> void:
 	_queue_col.erase(key)
-	if _bodies.has(key):
-		_free_body(_bodies[key])
-		_bodies.erase(key)
-	if _city_shells.has(key):
-		_free_body(_city_shells[key])
-		_city_shells.erase(key)
-		_old_caps.erase(key)
+	if not _bodies.has(key):
+		return
+	if _raising.get("key") == key:
+		_raising = {}
+	for body: RID in [_bodies[key]] + ([_low[key]] if _low.has(key) else []) + _city_shells.get(key, []):
+		_free_body(body)
+	_bodies.erase(key)
+	_low.erase(key)
+	_city_shells.erase(key)
+	_old_caps.erase(key)
 
 
 # =================================================================================================================
@@ -2742,6 +3243,11 @@ func _exit_tree() -> void:
 	_pending.clear()
 	for ck in _col_tasks:
 		WorkerThreadPool.wait_for_task_completion(_col_tasks[ck])
+	plots.join()
+	for o: Dictionary in _outfits:
+		_finish_task(o)
+	for key in _kit_jobs:
+		WorkerThreadPool.wait_for_task_completion(_kit_jobs[key][0])
 	for k in _tiles:
 		var t: Dictionary = _tiles[k]
 		if t.task >= 0:

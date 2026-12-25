@@ -132,25 +132,25 @@ func _name(i: int) -> String:
 	return G.t("wind." + routes[i].id + ".name")
 
 
-func _toast(message: String, dur := 4.5) -> void:
+func _toast(message: String, dur := 4.5, refusal := false) -> void:
 	var ui = G.sys("ui")
 	if ui:
-		ui.toast(message, {"icon": "journal", "dur": dur})
+		ui.toast(message, {"icon": "journal", "dur": dur, "urgent": refusal})
 
 
-func allow_mount(p: Vector3) -> bool:
+func allow_mount(p: Vector3, why := "wind.block") -> bool:
 	var i := locked_at(p)
 	if i < 0:
 		return true
 	if _cooldown <= 0.0:
-		_toast(G.t("wind.block", {"place": _name(i), "goal": _goal(i, stage(i))}))
+		_toast(G.t(why, {"place": _name(i), "goal": _goal(i, stage(i))}), 4.5, true)     # one slip, however often she asks
 		_cooldown = 3.0
 	return false
 
 
-## Called before input dispatch as well as on the tick a flight crosses the boundary.
+## Called before input dispatch as well as on the tick a flight crosses the boundary, on the broom or on her own wings.
 func catch_broom(P) -> void:
-	if not P.on_broom:
+	if not P.on_broom and (not P.gliding or P.wind_landing):
 		return
 	var i := locked_at(P.pos)
 	if i < 0:
@@ -194,7 +194,8 @@ func _physics_process(dt: float) -> void:
 		return
 	_cooldown = maxf(0.0, _cooldown - dt)
 	var i := locked_at(P.pos)
-	var near := region_at(P.pos, EDGE) if i < 0 and P.on_broom else -1
+	var flies: bool = P.gliding or P.on_broom and not (P.broom and P.broom.reins.is_valid())      # (a sand sledge stays on the ground)
+	var near := region_at(P.pos, EDGE) if i < 0 and flies else -1
 	if i >= 0:
 		_warning = -1
 	var w = G.sys("world")

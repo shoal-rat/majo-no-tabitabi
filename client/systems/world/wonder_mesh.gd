@@ -18,8 +18,8 @@ func jitter(a: float, b: float) -> float:
 var bed := preload("res://systems/world/atelier_mesh.gd").new()
 var simple := false
 var scatter := RandomNumberGenerator.new()
-var footings := PackedVector3Array()
-var ribs := PackedVector3Array()
+var footings := PackedVector3Array()    # the faces of the stepping stones
+var rocks := PackedVector3Array()       # and of the big shards
 
 
 ## Passable, flat fractured caps. Contact faces come directly from
@@ -42,21 +42,9 @@ func step_stone(p: Vector3, flow: Vector3, radius: float, phase: float) -> void:
 	footings.append_array(bed._p.slice(start))
 
 
-## A lean rib running down the face. The four edges of the grid are
-## buried. The top tier breaks back to form a shallow shelf for snow.
-func buttress(grid: PackedVector3Array) -> void:
-	var start := bed._p.size()
-	for i in 5:
-		for j in 5:
-			var a := i*6+j
-			var tint := 0.26+0.12*j if i < 4 else 0.84
-			_facet(grid[a],grid[a+6],grid[a+1],tint)
-			_facet(grid[a+1],grid[a+6],grid[a+7],tint)
-	ribs.append_array(bed._p.slice(start))
-
-
 ## A broken, buried wedge. Faceted split plane, sloping crown and
 ## downhill toe, 15 triangles rather than a stack of rounded shelves.
+## The big ones are solid as they are drawn.
 func shard(p: Vector3, out: Vector3, radius: float, height: float, depth: float, value: float) -> void:
 	var right := U.cross(out)
 	var foot := PackedVector3Array()
@@ -68,11 +56,14 @@ func shard(p: Vector3, out: Vector3, radius: float, height: float, depth: float,
 		var d := right * sin(t) * radius + out * cos(t) * depth
 		foot.append(p + d - U * (height*0.52 + depth*0.36))
 		rim.append(p + d * scatter.randf_range(0.57,0.95) + U * height * (0.59 - 0.29*cos(t)) - out*depth*0.16)
+	var start := bed._p.size()
 	for k in 5:
 		var i := (k+1)%5
 		_facet(foot[k],rim[k],foot[i],value)
 		_facet(foot[i],rim[k],rim[i],value)
 		_facet(rim[k],apex,rim[i],value+0.12)
+	if radius > 0.6 and height > 0.45:                     # what comes up to her knees stops her
+		rocks.append_array(bed._p.slice(start))
 
 
 func _facet(a: Vector3,b: Vector3,c: Vector3,value: float) -> void:

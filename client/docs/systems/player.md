@@ -38,7 +38,7 @@ them in the arena:
 |---|---|---|
 | run / sprint | 5.5 / 8.5 m/s | 5.50 / 8.50 |
 | full jump / tap hop / jump + air jump | 1.22 / 0.73–0.78 / 2.24 m | 1.22 / 0.67 (2-tick tap) / 2.24 |
-| dodge | 6 m in 0.36 s | 6.26 m after 22 ticks |
+| dodge (an upright wind step, see [motion.md](motion.md)) | 6 m in 0.36 s | 6.26 m after 22 ticks |
 | swim / fast swim | 3.3 / 5.0 m/s | 3.30 / 5.0 |
 | broom cruise / boost / ceiling | 15 / 26 m/s / 300 m in the historical JS fixture | 14.6 (still accelerating at 3 s) / 25.9 / 1,250 m |
 
@@ -65,11 +65,20 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
   and the sea goes on past both. In `move_body` the outward part of her velocity fades over the last `EDGE_BAND` =
   100 m before `EDGE` = 2800 m (per axis, from the island's centre), so flying or swimming out to sea she slows to a
   stop there; inward and along the edge she moves freely. The out-of-world recovery lies past the edge, so only a
-  real fall out of the world trips it (it used to sit at 2600 m, inside the sea she can fly: crossing it put her back
-  on the last teleport's spot, snapped to the sea bed). The recovery and drowning go back to `safe`, the last spot on
-  dry ground: `teleport` records only dry ground there (not over water), and a snapped teleport on the broom over
-  water puts her on the surface, never on the bed. `tests/test_player.gd` (`_world_edge`) flies her across 2600 m,
-  into the edge on a side and at a corner, and out of the world.
+  real fall out of the world trips it. `tests/test_player.gd` (`_world_edge`) flies her across 2600 m, into the edge
+  on a side and at a corner, and out of the world.
+- Being set down. `put(p, snap = false)` is the one way to place her where she has not walked to: a journey loaded, back
+  from the water, a lost fight or a fall out of the world, a cut of the story. It loads what is missing there (the world's
+  and the region's `reach`; up to 1.5 s when it lies far off, so the picture should be dark), then takes `p` if she has
+  room there (`world.fit`), else a free floor within 2.1 m, else the nearest ground under the open sky: on her own level
+  if there is any (the street, not the roof of the house she was in), or a roof. It takes the lens along (`camera.snap`).
+  If she still falls half a second later, what `p` lay on is gone (a raft, a pillar of ice, an old save made in the air):
+  she is put on the ground below. `teleport` only moves her: for places a few steps away, tests and captures.
+- The way back. `safe` is the last dry ground she stood on. The water (2.3 s after her last breath), a lost fight (2.8 s)
+  and falling under the land with nothing below (0.45 s, or y < −60) put her there; the world keeps the solids of that
+  spot loaded however far she flies, and the picture goes dark round the moment (`ui.dip`). `rest_place()` is what a save
+  stores: where she stands or swims, from the air the nearest firm ground below (not the top of a trunk), and `safe`
+  while she lies there, sinks or falls out of the world. `tests/test_placement.gd` goes through all of it.
 - Loading guard: with a world that has `ground_ready(x, z)` (the terrain tile's heightfield and the chunk's colliders
   are in), she never drops through ground still streaming in (after a teleport or a lake change, or on a slow machine
   whose frames carry several physics steps). Standing, she keeps her height (lifted to `height_at` if the land rises);
@@ -83,6 +92,8 @@ The player uses `G.sys("world")` when it has `height_at`; otherwise it builds `P
 - Colliders on physics layer 1. Metadata read by the climb probe and footsteps:
   `climb = false` (never climbable: roofs, thin trunks), `climb = "ladder"`, `eave = true` (hang under the top
   instead of mantling), `surface = "stone" | "wood" | …`, `terrain = true` (or a body named `terrain`).
+  A ledge that lies behind another face is none (`climb.gd _behind`): she is never lifted into a hill or through a wall.
+  Wedged for `JAM_T` between faces all too steep to stand on (two rocks, a rock and a roof) she stands there and can jump.
   Cylinders thinner than 0.9 m radius are not climbable. On the final 1.5 m of a drop with no movement input or horizontal momentum, facing a wall no longer catches it. Steering in still catches it, as do upward jumps and long falls. Tests pair the two approaches on the same arena wall.
 
 The 0.55 m walking step limit uses the height at the point of contact.
@@ -103,20 +114,29 @@ also sweep into overhangs. The hair and coat still have their own spring contact
 - Read: `pos`, `vel`, `yaw`, `state` (`ground | air | climb | swim | glide | broom | dead`), `grounded`, `on_broom`,
   `gliding`, `speed`, `sprinting`, `boosting`, `hp / max_hp`, `mana / max_mana`, `stamina / max_stamina`, `winded`,
   `outfit`, `visual_pos` (render-interpolated), `body`, `actor`, `broom` (`Broom`: `bank`, `skim`, `speed` …),
-  `holding` (the loading guard held her this tick).
-- Do: `teleport(p, snap = true)`, `set_control(on)`, `mount_broom()`, `dismount_broom(reason)`, `toggle_broom()`,
+  `holding` (the loading guard held her this tick). `broom.thrift` (0..1 of what a boost costs, a [knot](knots.md)'s work) and
+  `broom_node()`, where the charms hang. On the broom mana comes back as it always does (`MANA_NIGHT`, `MANA_DAY`), whatever she drank or tied.
+- Do: `put(p, snap = false)`, `teleport(p, snap = true)`, `rest_place()`, `set_control(on)`, `mount_broom()`, `dismount_broom(reason)`, `toggle_broom()`,
   `take_damage(amount, opts) -> float`, `heal(n)`, `spend_mana(n)`, `add_mana(n)`, `play_action(name, opts)`,
   `await set_outfit(id)`, `revive()`, `respawn()`, `recalc_stats()`.
+- `set_state` settles what one state owes the next: whatever holds her up (ground, wall, water, broom) gives the second jump
+  and the air dodge back, and whatever catches her in the air (wings, wall, water, broom) ends the fall and the dodge.
 - Command line: `-- --at=x,z | x,y,z`, `--yaw=r`, `--outfit=id`, `--god`, `--broom`, `--wings`, `--autostart`
   (abilities on), `--strip=kind` (captures), `--fly` (free camera), `--play` (start in play mode).
 - Mode: the title flow (`ui.show_title`, called by the story) moves `G.mode` from boot to play. With no ui system, or
   with `--play`, she starts straight in play.
 
+**Field walls and fences** ([low walls](world.md)) she hops over: at a run 0.17 s before she would touch one, in stride and
+without losing pace; leaning on one from standing, after 0.15 s. It is the usual jump at its full height, whatever the key
+does, and sends no `player:jump`. Coming down on one, from a jump or off the broom, she stands on its top. Guarding, wading or
+in the middle of a dodge she does not hop.
+
 Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed}`, `player:step {surface, speed, left}`,
 `player:dodge {dir, air}`, `player:glide {on}`, `player:climb {on, kind?, how?, why?}`, `player:mantle {from, rise}`,
 `player:eave {col}`, `player:slide {on}`, `player:dive {speed, from}`, `player:stroke`, `player:swim_wake {pos, …}`,
 `player:splash {pos, power}`, `player:drowned`, `player:stamina {winded}`, `player:damaged {amount, element, …}`,
-`player:healed {amount}`, `player:died {element, …}`, `player:respawn`, `player:outfit {id, quiet}`,
+`player:healed {amount}`, `player:died {element, …}`, `player:respawn` (she falls and gets up: `state.stats.deaths`; the metres
+she travels herself add up in `state.stats.distance`), `player:outfit {id, quiet}`,
 `player:mount`, `player:dismount {reason}`, `player:boost {on}`,
 `broom:wake {pos, speed, height, surface, skim, drive, boosting}` (one reused dictionary: read it, don't keep it),
 `input:rebound`.
@@ -124,6 +144,29 @@ Events (`G.on`): `player:jump {air, climb?, wall?, water?}`, `player:land {speed
 Optional hooks the player calls when the systems exist: `fx.burst(kind, at, opts)`, `audio.sfx(name, opts)`,
 `ui.toast(key)`, `save.flags() / get_value / set_value / setting / upgrade / ability`,
 `combat.lock_target {pos, height, dead}`, `G.sys("sky")` (else the arena adds plain lighting).
+
+### Wings of light
+
+Where the [wings](arts.md) are hers, {jump} pressed again in the air opens them once the air jump is spent, and holding it
+does so as she falls. 9.5 m/s forward and 2.3 m/s down, stamina while they carry her; {sprint} and {descend} sink
+faster; letting go folds them. They are slower than the broom, so no trip gets shorter. The breeze moves her a little:
+`wings_tail` (−1 the wind in her face … 1 a gust at her back) and `wings_lift` say what she feels.
+
+`systems/player/light_wings.gd` draws them: 43 feathers a side in three rows, one mesh, folded and beaten by its shader.
+They open with one deep beat (0.42 s), ride still, breathe in a lift, spread and beat once into a gust, lie back in a head
+wind, bank with her, cup the air on the last 2.6 m and go out in flakes. She lands on a soft knee with a ring of dust and
+takes no fall damage. The [patrols](combat.md#passing-a-patrol) hear a gliding witch at 0.45 of the distance. Where a
+[return bell](windbells.md) still sleeps the wind lends her nothing, and a flight that drifts in is set down.
+
+### Air that carries her
+
+Both ways of flying ask [the winds](winds.md) each tick. On the broom: `broom.air` (x, z a push to the side, y lift; it is
+added to her speed, and what a wall takes off her is counted without it) and `broom.carried` (0…1: she leans to one side in
+a warm column, and the lean has become a circle inside it; the lens comes round with her, `_pace` is how fast she goes; she
+takes the whole lean however slow that is, and slips only a third as far to the side).
+Lift does not brake her, and a dive through rising air is no faster. On the wings: `winds.under(pos)` in place of the
+elements' wind alone, and the same circle. The camera has `air` (she is carried: further back, looking up) and `air_open`
+(the top: wide, looking down over the land), both set by `systems/winds/signs.gd`.
 
 ### Low passes and overhangs
 
@@ -137,7 +180,7 @@ and bristles. Releasing climb cancels the assist immediately.
 ## Camera — `G.sys("camera")`
 
 `yaw`, `pitch`, `dist`, `forward`; `fov_kick(k)`, `snap()`, `set_behind(player_yaw)`,
-`await cinematic(pos, look, dur, ease)`, `release()`, `track` (captures: a fixed offset that follows her).
+`await cinematic(pos, look, dur, ease, exact)`, `release()`, `track` (captures: a fixed offset that follows her).
 Mouse sensitivity and invert-Y come from the settings `sens` / `invertY` (read at setup and on `settings:changed`).
 In free broom chase over water the shoulder drops by up to 1.05 m and the boom extends 0.95 m.
 This leaves room for the reflected hat without changing the steering pitch. The adjustment releases
@@ -149,7 +192,8 @@ the lens stays at least 0.7 m high. A shortened arm against a wall can still fad
 On a clear flank the upper body and the rim light stay solid even from a metre away. The free
 look, zoom and spell ray stay live throughout. Flight and an active lock keep their own framing.
 
-The world streams around this camera, and `snap()` takes effect on the camera's next frame.
+The world streams around this camera. `snap()` takes effect on the camera's next frame; when she has been set down more
+than 100 m away the node moves to her at once, so that the world's next look round is already at the new place.
 A 0.24 m lens sphere sweeps from the head to the shoulder and then to the desired distance against layer 1.
 Recovery is gradual (2.6/s, 4/s on the broom). After a close squeeze on foot, recover the first
 two metres more quickly (up to 9.4/s) so she can see herself step away. In a free orbit, if
@@ -163,12 +207,26 @@ way up to eye height and the full route from there to the camera. A wall still c
 In a free broom orbit just below a roof, a second sweep from lower in the capsule keeps
 the desired eye if the lip only grazes the head sweep. For a deep overhang a clear shot
 under it can replace the collapsed arm, releasing back to the requested pitch over 0.38 s.
-Spell aiming starts at the safe unshaken position. Scripted shots keep their authored eye.
+Spell aiming starts at the safe unshaken position.
+
+**A story shot** (`cinematic`) is written as a place and a thing to look at, often relative to where she happens to
+stand, so the camera checks the place before it flies there (`shot_place`; a few hundred rays, once per shot):
+- The lens stays 1.2 m over the land, where the grass stands, and 0.35 m over water.
+- The place is kept when the lens stands in the open there and sees what it films, or at least 14 m toward it. What is
+  narrower than 0.7 m (a trunk, a post) belongs in the picture. A thing with walls of its own may end the view.
+- Otherwise a place round her is taken, nearest the asked one first: turned by 0, 0.45, 0.9 or 1.4 rad to either side, at
+  the asked height or 0.8 m higher, drawn in where a wall stands between. A shot from more than 14 m away, where she is not
+  the subject, is only lifted out of the roof it would stand in.
+- A house in the lens' path makes the pan a cut.
+- `exact = true` takes the place as it is written: a low or tight shot somebody has looked at (her pillow at the inn).
+A shot that is dropped on its way (another shot, a line, `release()`, a new journey) still lets whoever waits for it go on.
 The floor under the lens is the camera's own ray (+0.35 m). What has no collider (tree crowns, foliage cards, small
 props, a passer-by) thins out by an ordered dither near the lens: the `mv_near` shader global (x on, reaches 1.5 m
 flora and the flower sea's heads, stems and petals, 0.6 m world toon, 0.45 m cel) while this follow camera frames her.
 Rigs (trailer takes), cinematics and `track` get the lens-only reaches (0.55 m flora, 0.35 m solids, 0.3 m cel): their
 foreground framing stays, a crown, a door jamb or her hat brim the lens is inside goes. Off for the free camera.
+Plants and things are gone at 68 % of the reach already, so a post or a hung cloth right before the lens disappears instead
+of drawing a net of dots over the picture; people keep the long, soft band (35 %, `render/sightline.gdshaderinc`).
 If the arm collapses against a wall, the far brim may still be more than 45 cm from the lens.
 Both cel and ink use the same noise and fade the rig as a whole between 1.64 and 0.90 m
 from the head. The follow focus identifies the rig by its root. The camera keeps its
@@ -180,6 +238,8 @@ whole stems from their roots in a narrow corridor in front of them. Branches and
 open around the line of sight. Ordinary rigs, mirrors and the free camera keep their own framing.
 Web numbers: pivot 1.42 / 1.25 broom / 0.55 swim; distance 5.2 foot, 5.6 air or swim, 6.6 glide,
 4.55 + 2.8·drive − 0.55·skim on the broom, 3.4 aiming, +1.4 locked on; FOV 60 + 13·drive (+2 sprinting) + kick.
+In a fast fall she gets at most 1.4 m ahead of the pivot (`FALL_SLACK`; rising 3 m), so she stays in the picture down to the
+landing.
 
 ## Input — `G.sys("input")`
 
@@ -376,10 +436,11 @@ delta and keeps the chain tips in world space, so in a long frame (a slow machin
 frame under the tips (boosting at 24 m/s and 20 fps: 1.2 m), and at full boost even a 1/60 s step drags a sleeve tip
 18 cm, through her thigh: the one-pass push-out leaves sleeve and hair joints in her thigh, hips or chest. So the
 skeleton's modifiers run by hand (MANUAL) from a `SpringStep` node after the animation (process priority 100): while
-she moves or turns, the frame is cut into steps of at most 1/120 s, 0.1 m of travel and 0.02 rad of turn (12 at
-most), the skeleton standing at the root transform interpolated from the last frame for one extra update per step but
-the last (the modifiers after the springs skipped: ~0.25 ms each for her). Standing still, hidden or walking at 120 Hz
-it is one update a frame as before; at 60 Hz the swing is within ~5 % of 120 Hz. Modifiers on the physics tick do
+somebody moves or turns, the frame is cut into steps of at most 1/120 s, 0.1 m of travel and 0.02 rad of turn, the
+skeleton standing at the root transform interpolated from the last frame for one extra update per step but the last
+(the modifiers after the springs skipped: ~0.25 ms each for her). At most 4 steps for her, 2 for anybody else, 1 beyond
+12 m from the camera, and none for people outside the picture, whose springs start again from where they hang
+(`_spring_share`). Standing still or walking at 120 Hz it is one update a frame. Modifiers on the physics tick do
 not help (every idle update still steps the springs, inertia only), nor does a clamped delta (the body's jump stays);
 `center_from` NODE / BONE would move the tips with her, but Godot 4.7 places the colliders with `S⁻¹·center·G`, wrong
 whenever she is turned.
@@ -387,7 +448,8 @@ whenever she is turned.
 **Cloth skinning** (`Actor._drape_long_cloth`, once per mesh, kept on it): garments the source rig weights to the
 hips alone (her long overcoat, its lining and hem band) are re-skinned onto the skirt chains by angle round the hips
 and by height, so they drape; skirts and coats already on the chains keep each vertex's share per chain but spread it
-along the chain by height (no hem hanging on the second bone above its joint, which swung the wrong way round it).
+along the chain by height (no hem hanging on the second bone above its joint, which swung the wrong way round it). The cast's coats,
+skirts and aprons hang on the same chains with the share their hips and thighs carried in the source (`cloth_folds.gd hangs`).
 The skirt / coat panels sit 9-30 cm out from these leg-hugging chains: what keeps the cloth clear is how the chains
 turn, not where the joints are.
 

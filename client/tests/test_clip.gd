@@ -15,6 +15,7 @@ var _cloth: Array = []     # [{mi, verts, idx, bones, weights, bind_bone, bind_p
 const CLOTH := ["elaina_overcoat", "elaina_turnback", "elaina_hemWelt", "traveller_coat", "traveller_skirt",
 		"akari_beach_shirt", "akari_skirt", "akari_swim_neckline", "akari_swim_waist", "GarmentRelief",
 		"voile_pleats", "voile_linen", "voile_ruffle", "voile_ribbon", "voile_piping", "voile_sheen"]
+const Lap := preload("res://actors/lap_drape.gd")
 var verbose := false
 
 
@@ -114,6 +115,11 @@ func _bind(check_shirt: bool) -> void:
 				bb.append(_sk.find_bone(nm) if nm != "" else sk.get_bind_bone(b))
 				bp.append(sk.get_bind_pose(b))
 			e.surface = s
+			e.seat = (e.verts as PackedVector3Array).size()      # where the skirt's lining begins (lap_drape.gd): the cloth she sits on
+			if mi.name == &"traveller_skirt" and s == 0:
+				var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+				while e.seat > 0 and absf(uv[e.seat - 1].y - Lap.DARK.y) < 0.0001 and uv[e.seat - 1].x < 0.05:
+					e.seat -= 1
 			e.tuck = mi.find_blend_shape_by_name(&"seatTuck")
 			if e.tuck >= 0:
 				e.fold = m.surface_get_blend_shape_arrays(s)[e.tuck][Mesh.ARRAY_VERTEX]
@@ -159,8 +165,8 @@ func _skin_all() -> void:
 		e.out = out
 
 
-## Coat / skirt triangles the segment a-b (skeleton space) passes through.
-func _crossings(a: Vector3, b: Vector3, hat := false) -> int:
+## Coat / skirt triangles the segment a-b (skeleton space) passes through; pressed: without the cloth she sits on.
+func _crossings(a: Vector3, b: Vector3, hat := false, pressed := false) -> int:
 	var n := 0
 	for e in _cloth:
 		if e.mi.name == "akari_body" or (e.mi.name as String).contains("hat") != hat:
@@ -168,6 +174,8 @@ func _crossings(a: Vector3, b: Vector3, hat := false) -> int:
 		var out: PackedVector3Array = e.out
 		var idx: PackedInt32Array = e.idx
 		for k in range(0, idx.size(), 3):
+			if pressed and idx[k] >= int(e.seat):
+				continue
 			var hit = Geometry3D.segment_intersects_triangle(a, b, out[idx[k]], out[idx[k + 1]], out[idx[k + 2]])
 			if hit != null:
 				n += 1
@@ -253,7 +261,9 @@ func _ride(outfit: String) -> void:
 					missed += 1
 		var c := {"shaft": 0, "twigs": 0}
 		for l in _broom_lines():
-			var nl := _crossings(l[0], l[1])
+			# She sits on the branch, with the lining of her skirt between them since it has one: the branch presses into that cloth
+			# from below as it does into her thighs. Its heart and its underside are out in the open.
+			var nl := _crossings(l[0], l[1], false, l.size() > 3 and l[3].y >= 0.0)
 			c[l[2]] += nl
 			if verbose and nl > 0 and l.size() > 3:
 				print("    ^ shaft surface line at %s" % [l[3]])
@@ -480,38 +490,64 @@ func _stand(outfit: String, held: bool) -> void:
 		t.eq(worst.wand, 0, "%s standing / walking: the wand passes through no coat / skirt triangle" % outfit)
 
 
-## Catch a bent trailing calf cutting through the back panel between
-## strides. Sample the centre line and the four sides of each visible shin.
+## A second of a sprint (the bent trailing calf), then a climb (the raised knee) in the nightdress: no shin comes through either skirt.
 func _running_hem() -> void:
-	await _place(O, 0.0)
+	# far enough from the arena's house (18 m north of its middle): a slow frame rate samples up to 20 m of the sprint
+	await _place(O + Vector3(0.0, 0.0, -14.0), 0.0)
 	var dress := _sk.get_node_or_null("voile_drape")
 	t.ok(dress != null and dress._rows.size() == 13, "all nightdress supports bound")
 	I.sim_move(0, 1)
 	I.sim_down("sprint")
 	await _ticks(54)
-	var count := 0
 	var hits := 0
 	var lift := 0.0
+	var ran := true
 	for frame in 60:
 		await t.physics_frame
 		await t.process_frame
 		_skin_all()
-		var heel_y := 0.0
-		for side in ["L", "R"]:
-			var knee := _gp[_sk.find_bone("J_Bip_" + side + "_LowerLeg")].origin
-			var foot := _gp[_sk.find_bone("J_Bip_" + side + "_Foot")].origin
-			heel_y += foot.y if side == "L" else -foot.y
-			var axis := (foot - knee).normalized()
-			for d in [Vector3.ZERO, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
-				var offset: Vector3 = d.slide(axis).normalized() * 0.039
-				hits += _crossings(knee + offset, knee.lerp(foot, 0.87) + offset)
-				count += 1
-		lift = maxf(lift, absf(heel_y))
+		ran = ran and P.state == "ground"
+		hits += _shins()
+		lift = maxf(lift, absf(_gp[_sk.find_bone("J_Bip_L_Foot")].origin.y - _gp[_sk.find_bone("J_Bip_R_Foot")].origin.y))
+	print("  [hem] running: 600 rays, %d intersections, peak heel difference %.3f m" % [hits, lift])
+	t.ok(ran and lift > 0.2, "sample an actual sprint with a lifted heel")
+	t.eq(hits, 0, "shins clear both skirts and the embroidery through the sprint")
+	# the arena's 6 m wall
+	await _place(O + Vector3(23.2, 0.0, 0.0), PI / 2)
+	I.sim_move(0, 1)
+	for i in 180:
+		if P.state == "climb":
+			break
+		await t.physics_frame
+	await _ticks(24)
+	hits = 0
+	var hung := 0
+	for frame in 40:
+		await t.physics_frame
+		await t.process_frame
+		if P.state != "climb":
+			break
+		_skin_all()
+		hits += _shins()
+		hung += 1
 	I.sim_release_all()
 	await _ticks(5)
-	print("  [hem] %d rays, %d intersections, peak heel difference %.3f m" % [count, hits, lift])
-	t.ok(count == 600 and lift > 0.2, "sample an actual sprint with a lifted heel")
-	t.eq(hits, 0, "shins clear both skirts and the embroidery through the sprint")
+	print("  [hem] on the wall: %d rays, %d intersections" % [hung * 10, hits])
+	t.ok(hung == 40, "sample an actual climb")
+	t.eq(hits, 0, "shins clear both skirts on a wall")
+
+
+## How often ten lines, five down each shin, pass through her clothes.
+func _shins() -> int:
+	var hits := 0
+	for side in ["L", "R"]:
+		var knee := _gp[_sk.find_bone("J_Bip_" + side + "_LowerLeg")].origin
+		var foot := _gp[_sk.find_bone("J_Bip_" + side + "_Foot")].origin
+		var axis := (foot - knee).normalized()
+		for d in [Vector3.ZERO, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+			var offset: Vector3 = d.slide(axis).normalized() * 0.039
+			hits += _crossings(knee + offset, knee.lerp(foot, 0.87) + offset)
+	return hits
 
 
 ## Spells with the wand up (raise, channel, summon, sun, moon, throw): the wand and her hands pass through no triangle

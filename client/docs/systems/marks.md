@@ -70,7 +70,7 @@ its last 16 m).
   it; off after 3 s. k = min(3, radius × .6) for `element:applied` (× 1.6 for wind), min(3, radius × .5) for `fx:blast`.
   Flowers take the same bend, lie down by 0.68 of the flattening (round 13, web meadowFlowers.js) and vanish on burns.
   The broom's wake (laid lanes, stripped petals) is `docs/systems/wake.md`.
-- **Terrain** (`render/terrain.gdshader`, web shader.js "craters" + "scorch layer"): bare earth `0x5c4232 → 0x7a5a42` by
+- **Terrain** (`render/terrain_body.gdshaderinc`, web shader.js "craters" + "scorch layer"): bare earth `0x5c4232 → 0x7a5a42` by
   the ground noise where smoothstep(.08, .72, soil + (n − .5) × .24), × .7 in a pit 6 m deep, night-tinted (web trLand);
   the lawn's root shade and relief stay off it (`bare` out of `mv_marks_ground`: terrain `grassy` × (1 − bare)). Char
   `0x2e2622 → 0x463a32` where smoothstep(.3, .8, burn × (.85 + .3 n)) (× (.92 − .5 bare): a blasted pit stays readable

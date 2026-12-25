@@ -83,8 +83,16 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
 - **Terrain**: 400 tiles of 256 m, built on worker threads from the height grid with 5 LODs (vertex every 2^k grid
   steps) and a skirt against cracks; LOD rings 384 / 768 / 1536 / 3072 m (high). Heightfield collision for tiles
   within 192 m. Placeholder shader `terrain_basic.gdshader`: the web's day palette driven by the data texture.
+- **Hewn rock against the great walls** (`crags.gd`) and the sea stacks (`skerries.gd`) are cut while the world loads, one
+  worker thread a wall, before the woods and the grass ask which ground is free (`landforms.gd` `hew()`, `hewn()`;
+  [map-design.md](map-design.md) §7).
+- **Looking round** (`_scan`): every 8 m, and after 90 frames at the latest, the lists of tiles, houses, plants and
+  bodies are gone through, one of the four a frame (`_scan_next`). `settle()` does all four at once.
 - **Static chunks**: threaded loads of the imported GLBs within 1500 m of the chunk box (1.15× hysteresis to drop),
-  three per frame. Materials come from `material(id)`. Dense opaque architecture gets independently culled
+  three per frame. A chunk goes up bare; its crop parcels, window joinery, landmark relief and country sites follow one
+  step a frame (`_outfit`). Workers lay the parcels on the ground (`map_patch.drape_arrays`) and fill the kits
+  (`place_detail.fill`, `countryside.fill`); the main thread only makes the meshes. Something new for house chunks is a
+  step in `_outfit`, with whatever it computes in `_fill_kits`. Materials come from `material(id)`. Dense opaque architecture gets independently culled
   draws at bake time (`tools/bake/blocks.mjs`). Keep each pair of triangles together for the shop, wall and door
   readers. Keep the GLB hierarchy and material names, adding `_0`, `_1`, etc. only to the sibling mesh node names.
   Split across the longer horizontal axis while over 29,600 triangles and 55 m, skipping thin tails. Within each
@@ -95,10 +103,22 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
   use `node --test tools/bake/blocks.test.mjs` and `test_world.gd` after re-baking and importing.
 - **Instances**: one MultiMesh per chunk, prototype and part, out to the tree range; each block hides itself by its
   visibility range (trees 900 m, rocks 500 m, plants 300 m, props 600 m on high). Prototypes load once at setup.
-- **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread, one primitive compound and an optional city mesh per chunk.
+  Workers read them (`systems/world/plots.gd`: `ask`, `take`, `read`): cut the file into blocks, set every plant and
+  stone down on the ground (`fix_block`), sort the trees into the grove's 64 m beds and into 32 m squares. The main
+  thread hangs the finished blocks up for `HANG_US` = 1.5 ms a frame. Two chunks are in flight at a time (four while
+  booting). Two rules keep this safe: a worker reads the world's data and writes only its own `Plot`, and nothing a
+  worker reads may be built on first use (make it in `plots.setup`). The trees by squares (`stand(key, wet)`) serve
+  felling, birds and the wind in the crowns; those of a chunk that is not up are read when asked for, and the last
+  twelve are kept.
+- **Parts** within 900 m; **colliders** within 192 m, parsed on a worker thread: one primitive compound per chunk, and in
+  the towns the true surfaces beside it. The bodies go up over several frames (`_raise`, `RAISE_US` = 1.5 ms each):
+  the shapes first, then the town's mesh in pieces of about 1,500 triangles (`shell_pieces`; parts that hang together
+  stay in one piece, so no seam catches her feet). The city's largest chunk has 60,000 triangles: 77 ms in one frame
+  before. Its ground counts as ready (`ground_ready`) when all of it stands.
 - Physics follows her as well as the camera: terrain heightfields and collider chunks stream within 192 m of the
   camera, of the player's feet, and of the last `settle(pos)` for `PIN_MS` = 5 s (the camera stays where it was
-  until the teleport after the settle: before this pin, the next frame's scan dropped the settled ground again).
+  until the teleport after the settle). The chunks within 8 m of the last firm ground she stood on (`player.safe`) stay
+  in however far she flies: the way back leads there.
   Heightfields and collider chunks build nearest first; a chunk parsed before a lake change is read again at once.
   `ground_ready(x, z, terrain_only = false)` says both (or the heightfield alone) are in there; the player's loading
   guard waits on it (player.md "World contract").
@@ -118,9 +138,14 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
   26-connected; more than 64 cells, longer than 1.7 m or thinner than .14 m is a pane, not a lantern), 3 ms per frame
   at most, rescanned every 1.5 s, only by night. Every live lamp within the 128 × 128 m camera-centred map (1 m
   texels, snapped to 8 m) is splatted as a cubic pool (reach 2.4 + 3 × size, ≤ 6 m; colour pushed toward amber, 5 at
-  full strength) into `mv_lamp_map` (rgb pool, a = pool luminance × lamp height), re-baked only when the map moves or
-  the set changes. `mv_lamp_box` = origin, 1 / size, night fade smoothstep(.45, .85, max(night, eclipse × .8)).
+  full strength) into `mv_lamp_map` (r flame, g witch light, b and a the first and second moment of its height, so that a
+  post pools on the paving under strings of lanterns), re-baked only when the map moves or the set changes. Hand-built
+  lanterns bring their size: a post's lamp makes a pool, one of a string a glimmer. `mv_lamp_box` = origin, the height the
+  lamps are counted from, night fade smoothstep(.45, .85, max(night, eclipse × .8)).
   `render/lamps.gdshaderinc` reads it (look.md "How it fits together").
+- **Lit globes** (`render/glow_glass.gdshader`): the glow rows without a map (lamp globes, orbs, small flames) are
+  drawn as glass with a light in it: pale in the middle, the row's own colour deeper toward the rim, over the whole ball
+  as bright as the flat colour.
 - Radii by quality tier are in `TIERS`; a `world` dictionary in a `data/quality.json` tier overrides keys.
 - Water: without a `water` system, one placeholder plane at y = 0 follows the camera. With it, systems/water draws
   the sea and the rock pools from `water.json`, and the pools' disc meshes in the static chunks are hidden. Light: a
@@ -134,10 +159,23 @@ tools/godot.sh --verbose --path . --rendering-method gl_compatibility \
 API (`G.sys("world")`): `height_at(x, z)`, `ground_normal(x, z)`, `anchor(name)` (Vector3.INF if unknown),
 `anchor_names()`, `water_level_at(x, z)` (sea level, a rock pool's level, or −INF), `grass_clear_zones()` (room
 floors from the room shells, the water bodies and the web's settlements, city box, crown ring, flower sea and farm
-ring, where the look's grass stays off or short: look.md "Grass"), `set_flooded(on)`,
+ring, where the look's grass stays off or short: look.md "Grass"), `set_grass_zone(id, zone | null)` (one more of
+those for a thing that comes and goes: a stall, an oven somebody uses), `bare_at(x, z)` (ground such a zone of kind `paved`
+keeps bare, out to its `stop` if it has one: a meadow fire stops there), `set_flooded(on)`,
 `settle(pos)` (load everything a position needs, now; its colliders stay 5 s), `ground_ready(x, z)` (the terrain
 heightfield and the chunk's colliders there are in), `chunk_key(x, z)`, `is_loaded(kind, key)`, `stats()`,
-`material(id)`, `material_factory`.
+`material(id)`, `material_factory`. `reach(pos)` settles a place only if it is not loaded yet;
+`fit(pos, radius = 0.4, height = 1.6)` says whether there is room for a body with its feet at `pos` (an upright capsule
+touches no solid; ask only where `ground_ready`).
+
+Putting something up in the country: `fit` sees what is solid; `loose(x, z, r)` returns the footprints of what has no body
+(field walls, fences, hedges, bales, crops, bushes, logs) round a place, `off(things, x, z)` the distance to the nearest.
+They are read from the chunk files: once per place, not per frame.
+
+**Low walls** (`systems/world/low_walls.gd`): the field walls and rail fences of the bake (3,148 pieces in 34 chunks, at most
+320 in one) have a box each in a body of their own per collider chunk, on physics layer 8 and nowhere else. Only her own
+feet ask for that layer ([player](player.md)): foes, herds, the broom, thrown things, the camera and every ray of the world
+go on as if nothing stood there, so nobody is caught behind a fence. Hedges, bales and crops stay without a body.
 
 Look hook: set `material_factory = func(row: Dictionary) -> Material` (systems/look does it in its setup() with
 `Look.world_material`). Setting it after chunks loaded re-resolves the materials of everything loaded. `row` is a `materials.json` row; for instance parts it also has `"instanced": true`, `"card": bool` and
@@ -236,6 +274,32 @@ obsolete cathedral strips. `tests/test_city_contacts.gd` queries the live physic
 supports, at both water levels in the east, from 24 directions around the dome and across the district details.
 The samples test clearance and support. Small fittings, textiles and fully scripted camera moves need visual review.
 
+## The country's landmarks
+
+What the bake draws of the landmarks outside the towns (falls and tors, dry walls, haystacks, the aqueduct, ruins, piers) has
+hardly a solid. `data/shells/<chunk>.bin` holds their hard faces (a 32-bit count, then the deflated float32 triangles in world
+metres), and `<chunk>_more.bin` those of the details the client adds (`countryside.gd`: trestles, hives, stacks, the mills'
+galleries), left out on low, where these are not drawn. `bake_fixes.gd` joins them to the chunk's collision shell. After a world
+bake or a change to a landmark: `tools/world/country_faces.gd` (headless, writes the details' triangles), then
+`tools/world/shells.py` (`--list=<chunk>` prints the pieces it keeps and drops; cloth, leaves and what is too small to stop
+anybody go). `tests/test_bake_fixes.gd` sends a ray at one landmark of each kind. The boulders of the wonders over 0.6 m
+(`wonder_mesh.gd shard`) are solid by themselves.
+
+## Sweeps that look for faults
+
+All headless and read-only, usage in their headers; the places come from `tools/audit/stands.gd` (about 900: regions and their
+spots, sites, camps, byways, signs, landmarks).
+
+| tool | looks for |
+|---|---|
+| `wander.gd` | plays badly, with the real keys: where she is held, inside something, under the land, moved, the lens in a solid |
+| `things.gd` | what is drawn against what is solid: walked through, invisible, no floor; `--lens` the follow camera |
+| `people.gd` | the cast at every step, the byways' people, the travellers: in the air, sunk, in a wall, in each other |
+| `talks.gd` | the shots of every conversation from three sides: the lens in something, a face behind something |
+| `props.gd` | what the story sets out at every step: groups of pieces with no land, wall or floor within a hand |
+| `boost.gd` | hurried flights over the island: what comes or goes before her eyes, ground that does not carry |
+| `hanging.py` | from the triangles of `things.gd --dump`: what hangs in the air or has sunk |
+
 ## Clipping audit
 
 `tools/audit/clip_audit.gd` (headless, read-only; usage in its header) walks the 167 chunks in 3×3 windows with its
@@ -261,6 +325,15 @@ to `majo-trailer-2/audit/clipworld/` (or `--out`); `tools/audit/clip_stills.gd` 
 into `stills/`. `--probe=x,y,z` prints the solids round a point and the surfaces under it (for moving a spot);
 `--map=x0,z0,x1,z1` draws the floor cells of an area. A full run takes 2–8 min.
 
+## Field stones
+
+The bake laid 266 slabs and heaps of four shapes round the trial lake, all the same way up and side by side in pairs.
+`field_stones.gd` takes those rows out (`BAKED`) and gives about half of the places a company instead: one large stone with two
+or three small ones, of six shapes built by `Forms.sack` and painted as the country's own rock (`render/field_stone.gdshader`,
+moss 1). They stand a third to a half deep in the turf, turned and tilted freely, the large ones 6 m and the small ones 2.5 m
+off every way. Whatever stands higher than a step is solid. `plan(W, key)` is the same every time; `plots.gd` hangs the blocks
+and `placed_cylinders` adds the colliders. Test: `test_field_stones.gd`.
+
 ## Clipping fixes (`data/world_fixes.json`)
 
 The baked world is generated, so the client corrects it at load (systems/world); the audit reads the same tables:
@@ -268,14 +341,39 @@ The baked world is generated, so the client corrects it at load (systems/world);
 - `instances`: per chunk key, `{proto, at: [x, z], drop | offset, why}`. Props match within 15 cm.
   A tree and its millimetre-rounded collision centre match within 2 cm. Changes to a trunk also
   apply to its detail meshes, distant canopy and harvest index. An offset with `ground: true`
-  adds the local elevation difference. A shared origin with a climbable rock keeps the rock.
+  adds the local elevation difference. A shared origin with a climbable rock keeps the rock. A moved boulder takes its
+  own collider along (`stones` in world.gd: the same link as for the trunks).
   The orchard follows the original source indices. Identities survive cuts for roads, buildings,
   streams, steep slopes and the subsequent spatial partition. `test_forest_contacts` checks the
   actual centres and upper and lower caps, including a ridge on the threshold and a removed birch.
+- `cuts`: `{chunk: [{wm, box, why}]}`. The triangles of one bake material inside a box go, from the picture and from the
+  city's collision shell (`systems/world/bake_fixes.gd`, once per chunk as it streams in): the little roofs of 21 oriels
+  that came up through the floor of the balcony above them, and a flower trough that stood in the basin of the square's
+  fountain. `data/cut_runs.json` (`tools/world/cut_runs.gd`, run it after a world bake or a change to the cuts) knows these
+  triangles by their number in the imported mesh and in the welded one its shadow is drawn from, so they fall into one point
+  where they lie, in the video memory. Reading a mesh back from there to look for them stopped the frame for 13 ms, 88 ms in
+  the chunk of the market. A mesh the table does not know is still cut that way.
+- `trees`: `{chunk: [{proto, at: [x, z], size, yaw, hue, why}]}`. A tree of the grove's kit where `cuts` took a baked one away:
+  the oak that bears the swing at the master's house. The bake's own cylinder stays its trunk.
+- `kits` and `solids`: what the bake draws without anything to stop a walker. A kit is a thing's boxes and cylinders in
+  its own frame, in the order of the collision bake's rows; `solids` says where one stands. The market stalls of the
+  city's square have only their counter as a box in the bake: posts, barrel, sacks, crate and awning come from here, and
+  so do the pillars of the three fountains and the flower pots at the doors of the home town and the flower lane. A row
+  with `drop` takes the bake's own box away where its thing was cut. The banner poles and pots that
+  `systems/world/place_detail.gd` adds at build time carry their solids themselves.
+- `roofs`: `{chunk: [{at: [x, z], ridge, slope, over: [side, eaves] | top, why}]}`. The bake gives a country house one box up to
+  the middle of its roof. The box ends at the eaves here and the two slopes and gables are faces, so that she lands on what is
+  drawn; `top` sets the height of a flat one (the gate's towers).
+- `own`: tags of baked cylinders that are left out. The puzzles of the wilds build their chest, heap, thicket, lantern,
+  wheel and beacon with a solid of their own and take it away when it is broken, burnt or flown; the bake's copy stayed
+  behind as an invisible wall round the chest.
 - `fit` aligns short fallen trunks with the local bank and checks all four corners of the footprint. The large
-  landmark trunk retains its two-end fit so the attached details follow it.
+  landmark trunk retains its two-end fit so the attached details follow it. The panels of fences and field walls follow
+  the land under both ends too: the bake pitched them for its own relief, and hung where the client's differs.
 - `grass_clear`: paved boxes the bake's clearings miss (kind `paved`; band −0.2 … 0.8 m): the crown country's gates,
-  the City of Magic's wall line outside the gate, the trial ground's paving, decks and floors by the paths.
+  the City of Magic's wall line outside the gate, the trial ground's paving, decks and floors by the paths, and the stone
+  floors `tools/audit/clip_audit.gd` found blades in (at most twelve boxes within 150 m of each other: the shader takes
+  32 zones round the eye).
 - Rural compounds also stamp packed earth around equipment, thresholds, plinths and equipment tracks with
   `yard_ground.gd` at boot. It rotates each stamp with the landmark, keeps existing paths and paving,
   and reuses the terrain map's green distance channel for ground cover and the terrain material.
@@ -296,8 +394,8 @@ touching trunks in woods and settlements and 11 crowns brushing city facades (dr
 
 ## Distant trees and architectural relief
 
-See the [forest and street review](canopy.md) for the species mesh cache, visibility dependencies, pane bake,
-lighting and measurement procedure. Rebuild `data/window_trim.json` with `python3 tools/look/window_trim.py`
+See [Trees and shrubs](grove.md) for the tree bodies and the way they are drawn, and the
+[street review](canopy.md) for the pane bake and its lighting. Rebuild `data/window_trim.json` with `python3 tools/look/window_trim.py`
 after changing chunk geometry.
 
 ## Sightlines from rooms
@@ -311,11 +409,14 @@ extend the portal test for it before drawing that opening.
 
 ## Interior detail and contact
 
-The exported shell includes partitions and the inn counter. The home and cottage also
-use one local body each for desks, chairs, beds, bookshelves and fireplaces. `room_contacts.gd`
+The exported shell includes partitions and the inn counter. Each of the four rooms (home, cottage, the two inns) also
+has one local body for its furniture: desks, tables, chairs, beds, bookshelves, fireplaces, potted plants, the
+standing lamp, the stacked books. `room_contacts.gd`
 follows the room builder dimensions. The camera, spells and player share those solids.
 On restore, a capsule embedded in new furniture moves to the nearest tested clear spot
 on its own floor. This check leaves players standing on furniture in place.
+The bake's beds are boxes: `hearths.gd` makes them up (`bed.gd` over each: head end with posts, pillow, linen turned
+down over a quilt with a hem and stitched lozenges, one mesh of 2.2 k triangles a colour, drawn within 36 m).
 `hearths.gd` adds a local
 `room_dress.gd` mesh, a `room_light.gd` mesh and an `illuminated_page.gd` spread per room.
 The inns reuse all three resources. Window light responds to cloud, night and eclipse.

@@ -1,8 +1,9 @@
 extends RefCounted
 ## Close-range costume work, in the supplied outfits' bind space. Each outfit gets one batch
-## of raised trim and one of hair offshoots. The same meshes are shared by wardrobe changes.
+## of raised trim and one of single hairs. The same meshes are shared by wardrobe changes.
 ## Nothing here edits the source GLBs, expressions, collision hulls or the seated drape.
 
+const Groom := preload("res://actors/groom.gd")
 const GOLD := Color("e7a85c")
 const LIGHT := Color("ffe5a1")
 const DARK := Color("694051")
@@ -10,6 +11,7 @@ const INK := Color("392950")
 const ENAMEL := Color("4288be")
 const SILVER := Color("e0dced")
 const UNDER := Color("9f9abd")
+const RIM := [Color("d99ab4"), Color("6a4263")]      # the cord on her hat's brim, above and below
 const OUTFITS := ["char_elaina", "char_elaina_apprentice", "char_elaina_voile", "char_fran"]
 static var _cache := {}
 
@@ -23,14 +25,17 @@ var _weights := PackedFloat32Array()
 var _skin: Skin
 var _bind := 0
 var _hair: Array
-var _bands := {}   # centimetre slices of the source locks for weight transfer
 
 
 ## Two sleeves in the apprentice asset are tubes with seven bone-weighted sections.
 ## Resample the profile, normals and weights together, easing through shoulder and elbow.
 ## UV layout identifies the controls even when the importer reorders the vertices.
 static func tailor(root: Node, id: String) -> void:
-	if id != "char_elaina_apprentice" or G.quality.get("name") == "low":
+	if G.quality.get("name") == "low":
+		preload("res://actors/fine_cut.gd").plain(root, id)
+		return
+	preload("res://actors/fine_cut.gd").apply(root, id)
+	if id != "char_elaina_apprentice":
 		return
 	var mi := root.find_child("apprentice_blouse", true, false) as MeshInstance3D
 	if not mi or not mi.mesh or mi.mesh.get_surface_count() != 1 or mi.mesh.get_blend_shape_count():
@@ -158,11 +163,6 @@ func _make(sk: Skeleton3D, source: MeshInstance3D, id: String) -> ArrayMesh:
 	_skin = source.skin
 	var mesh := ArrayMesh.new()
 	var fran := id == "char_fran"
-	if not fran and id != "char_elaina_voile" and _use(sk, "J_Bip_C_UpperChest"):
-		_collar()
-		# A brass frame on the centre knot, a little blue glass and a drop below it.
-		_badge(Vector3(0, 1.224, 0.140), Vector3.BACK, 0.015, ENAMEL)
-		_jewel(Vector3(0, 1.201, 0.142), Vector3.BACK, 0.004, 0.0075, LIGHT)
 	if id == "char_elaina_apprentice":
 		for side in [-1, 1]:
 			if _use(sk, "J_Bip_L_LowerArm" if side == 1 else "J_Bip_R_LowerArm"):
@@ -170,29 +170,27 @@ func _make(sk: Skeleton3D, source: MeshInstance3D, id: String) -> ArrayMesh:
 	elif _use(sk, "J_Bip_C_Head"):
 		var hat := sk.get_node_or_null("fran_hat" if fran else "akari_witch_hat") as MeshInstance3D
 		if hat and hat.mesh:
-			_brim(hat.mesh.surface_get_arrays(0))
-			var centre := Vector3(-0.042, 1.589, 0.048) if fran else Vector3(0.060, 1.589, 0.055)
-			var n := Vector3(-0.5 if fran else 0.68, 0.28, 0.75).normalized()
-			_badge(centre + n * 0.003, n, 0.034, Color("e65258") if fran else Color("9462b8"))
-			# Two unequal, swept enamel leaves rising out of the setting.
-			var side := Vector3.UP.cross(n).normalized() * (-1.0 if fran else 1.0)
-			for i in 2:
-				var h := centre + n * 0.003
-				var end := h + side * (0.082 - 0.046 * i) + Vector3.UP * (0.085 + 0.038 * i)
-				_lock(h, h + side * 0.044, end - Vector3.UP * 0.027, end, 0.014 - 0.004 * i, n,
-					LIGHT if i == 0 else Color("c0878c"), false)
+			_brim(hat.mesh.surface_get_arrays(0), 0.0022 if fran else 0.0017, [GOLD, DARK] if fran else RIM)
+			if fran:
+				var centre := Vector3(-0.042, 1.589, 0.048)
+				var n := Vector3(-0.5, 0.28, 0.75).normalized()
+				_badge(centre + n * 0.003, n, 0.034, Color("e65258"))
+				# Two unequal, swept enamel leaves rising out of the setting.
+				var side := -Vector3.UP.cross(n).normalized()
+				for i in 2:
+					var h := centre + n * 0.003
+					var end := h + side * (0.082 - 0.046 * i) + Vector3.UP * (0.085 + 0.038 * i)
+					_lock(h, h + side * 0.044, end - Vector3.UP * 0.027, end, 0.014 - 0.004 * i, n,
+						LIGHT if i == 0 else Color("c0878c"), false)
 	_flush(mesh, "cloth_detail_silk", false)
-	if not fran:
-		_hair = source.mesh.surface_get_arrays(0)
-		var vertices: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
-		if _hair[Mesh.ARRAY_BONES] != null and _hair[Mesh.ARRAY_BONES].size() == 4 * vertices.size():
-			for i in vertices.size():
-				var band := roundi(vertices[i].y * 100.0)
-				if not _bands.has(band):
-					_bands[band] = []
-				_bands[band].append(i)
-			_tresses()
-			_flush(mesh, "Hair_fine", true)
+	if Groom.WORN.has(id) and not Groom.WORN[id].has("fine"):
+		# the single hairs that stand off her locks
+		var fine := Groom.arrays(source, Groom.WORN[id].style, "fine")
+		if not fine.is_empty():
+			var index := mesh.get_surface_count()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fine)
+			mesh.surface_set_material(index, Look.cel(source.mesh.surface_get_material(0), "hair",
+				{"head_c": Vector3(0.0, 1.410, 0.0265), "head_rigid": true, "hair_top": 0.115, "wisps": true}))
 	return mesh if mesh.get_surface_count() > 0 else null
 
 
@@ -291,36 +289,8 @@ func _badge(center: Vector3, n: Vector3, r: float, gem: Color) -> void:
 	_jewel(center + n * r * 0.51 + Vector3.UP * (r * 0.15), n, r * 0.095, r * 0.09, Color.WHITE)
 
 
-## The blouse and this folded edge share the upper-chest bind. The last three
-## rings turn inwards to cover the gap behind the neck when she looks up.
-func _collar() -> void:
-	# 28 sides keep even the travelling outfit under the existing 6,000 triangle cap.
-	const SIDES := 28
-	var start := _pos.size()
-	var fabric := Color("f4ebea")
-	var levels := [
-		Vector4(1.278, 0.053, 0.056, 0.068), Vector4(1.287, 0.051, 0.052, 0.065),
-		Vector4(1.289, 0.051, 0.052, 0.065), Vector4(1.291, 0.051, 0.051, 0.064),
-		Vector4(1.298, 0.049, 0.047, 0.061), Vector4(1.300, 0.0495, 0.047, 0.061),
-		Vector4(1.3015, 0.0495, 0.047, 0.061), Vector4(1.305, 0.047, 0.045, 0.059),
-		Vector4(1.306, 0.042, 0.038, 0.055), Vector4(1.303, 0.030, 0.023, 0.043)]
-	var colors := [fabric, fabric, GOLD, INK, INK, LIGHT, GOLD, fabric, fabric, Color("a994ad")]
-	for i in levels.size():
-		var r: Vector4 = levels[i]
-		for j in SIDES:
-			var a := TAU * j / float(SIDES)
-			var z := cos(a)
-			var petal := 0.0013 * cos(a * 8.0) * smoothstep(3.0, 7.0, float(i))
-			var p := Vector3(sin(a) * r.y, r.x + petal, z * (r.z if z >= 0.0 else r.w))
-			var n := Vector3(sin(a), 0.34, z).normalized()
-			n = n.lerp(Vector3.UP, smoothstep(6.0, 9.0, float(i)))
-			_point(p, n, colors[i], Vector2(j / float(SIDES), i / 9.0))
-		if i:
-			_bridge(start + (i - 1) * SIDES, SIDES)
-
-
 func _cuff(side: int) -> void:
-	# Narrow satin with a rolled warm edge. The cuff tapers away from the linen.
+	# Narrow satin with a rolled warm edge, 2 mm off the linen, which widens towards the hand.
 	var start := _pos.size()
 	var colors := [GOLD, LIGHT, INK, Color("735278"), INK, LIGHT, GOLD]
 	for i in colors.size():
@@ -328,15 +298,16 @@ func _cuff(side: int) -> void:
 		for j in 28:
 			var a := TAU * j / 28.0
 			var n := Vector3(0.0, cos(a), sin(a))
-			var radius := 0.049 + (0.001 if i == 1 or i == 5 else 0.0)
-			_point(Vector3(x * side, 1.219, 0.005) + n * radius, n, colors[i])
+			var roll := 0.001 if i == 1 or i == 5 else 0.0
+			var wide := maxf(x - 0.468, 0.0)
+			_point(Vector3(x * side, 1.220 + n.y * (0.0385 + 0.13 * wide + roll), 0.0037 + n.z * (0.0396 + 0.20 * wide + roll)), n, colors[i])
 		if i > 0:
 			_bridge(start + 28 * (i - 1), 28)
-	_badge(Vector3(side * 0.474, 1.219, 0.055), Vector3.BACK, 0.009, ENAMEL)
+	_badge(Vector3(side * 0.474, 1.220, 0.0475), Vector3.BACK, 0.009, ENAMEL)
 
 
-## Fit the rolled edge to the actual waved brim, including the upturned side.
-func _brim(a: Array) -> void:
+## A thin cord on the actual waved brim, including the upturned side: its radius, its colour above and below.
+func _brim(a: Array, thick: float, tint: Array) -> void:
 	if not a[Mesh.ARRAY_TEX_UV]:
 		return
 	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -377,7 +348,7 @@ func _brim(a: Array) -> void:
 		for j in 6:
 			var angle := TAU * j / 6.0
 			var n := cos(angle) * outward + sin(angle) * up
-			_point(p + n * 0.0027, n, GOLD if j < 3 else DARK)
+			_point(p + n * thick, n, tint[int(j > 2)])
 		if i:
 			_bridge(start + 6 * (i - 1), 6)
 	var last := _pos.size() - 6
@@ -387,91 +358,23 @@ func _brim(a: Array) -> void:
 		_triangle(last + j, start + k, start + j)
 
 
-## Four-influence skin copied from the parent lock per cross-section. Search only the nearest
-## height bands so a tip stays with its own lock. Also handles the hair tied over one shoulder.
-func _nearest(p: Vector3) -> int:
-	var pts: PackedVector3Array = _hair[Mesh.ARRAY_VERTEX]
-	var key := clampi(roundi(p.y * 100.0), 98, 151)
-	var best := 0
-	var dist := INF
-	for k in range(key - 1, key + 2):
-		if not _bands.has(k):
-			continue
-		for i in _bands[k]:
-			var d := p.distance_squared_to(pts[i])
-			if d < dist:
-				dist = d
-				best = i
-	return best
-
-
-## A flattened, convex section swept down a cubic, tapered to a sharp end. The root starts
-## inside the source mass, fine offshoots separate toward their ends. Width is a half-width.
-func _lock(a: Vector3, b: Vector3, c: Vector3, d: Vector3, width: float, normal: Vector3, tint: Color, hair := true) -> void:
+## A flattened, convex section swept down a cubic, tapered to a sharp end: a collar's point, an enamel leaf. Width is a
+## half-width.
+func _lock(a: Vector3, b: Vector3, c: Vector3, d: Vector3, width: float, normal: Vector3, tint: Color, _loose := false) -> void:
+	const STEPS := 10
+	const SECTION := 8
 	var start := _pos.size()
-	# Spend more rings on long curls. Fine split ends are shorter than
-	# the cheek and share the same draw and skin as the other tresses.
-	var fine := hair and width <= 0.005
-	var steps := (11 if width >= 0.002 else 10) if fine else (16 if hair else 10)
-	var section := 6 if fine else 8
-	for i in steps + 1:
-		var t := float(i) / steps
+	for i in STEPS + 1:
+		var t := float(i) / STEPS
 		var center := a.bezier_interpolate(b, c, d, t)
 		var tangent := a.bezier_derivative(b, c, d, t).normalized()
 		var side := tangent.cross(normal).normalized()
 		var outside := side.cross(tangent)
 		var radius := width * (0.016 + pow(maxf(sin(t * PI), 0.0), 0.68) * (1.32 - 0.62 * t))
-		var anchor := _nearest(center) if hair else -1
-		for j in section:
-			var phase := TAU * j / section
+		for j in SECTION:
+			var phase := TAU * j / SECTION
 			var p := center + (side * cos(phase) + outside * (sin(phase) * 0.36)) * radius
 			var n := side * cos(phase) * 0.62 + outside * sin(phase)
-			var col := tint if j != 1 else tint.lightened(0.18)
-			_point(p, n, col, Vector2(cos(phase) * 0.48 + 0.5, 0.22 - 0.09 * sin(phase)), anchor)
+			_point(p, n, tint if j != 1 else tint.lightened(0.18), Vector2(cos(phase) * 0.48 + 0.5, 0.22 - 0.09 * sin(phase)))
 		if i:
-			_bridge(start + section * (i - 1), section)
-
-
-func _tresses() -> void:
-	# Fine strands split from the main fringe. Keep the tips off the pupils.
-	_lock(Vector3(-0.033, 1.478, 0.077), Vector3(-0.047, 1.441, 0.110),
-		Vector3(0.009, 1.431, 0.115), Vector3(-0.005, 1.398, 0.100), 0.0039, Vector3.BACK, SILVER)
-	_lock(Vector3(-0.022, 1.475, 0.079), Vector3(-0.005, 1.456, 0.109),
-		Vector3(0.025, 1.426, 0.113), Vector3(0.011, 1.409, 0.099), 0.0023, Vector3.BACK, SILVER)
-	_lock(Vector3(0.014, 1.481, 0.078), Vector3(0.022, 1.447, 0.096),
-		Vector3(0.073, 1.445, 0.097), Vector3(0.061, 1.404, 0.081), 0.0043, Vector3.BACK, SILVER)
-	_lock(Vector3(-0.050, 1.47, 0.055), Vector3(-0.068, 1.431, 0.098),
-		Vector3(-0.044, 1.437, 0.099), Vector3(-0.047, 1.412, 0.086), 0.0035, Vector3.BACK, SILVER)
-	# One larger curled bevel on the main fringe and a loose long lock
-	# which catches the light on the back of the walking silhouette.
-	_lock(Vector3(-0.041, 1.482, 0.071), Vector3(-0.035, 1.442, 0.115),
-		Vector3(0.008, 1.431, 0.110), Vector3(-0.003, 1.399, 0.096), 0.0048, Vector3.BACK, Color("d3cfe8"))
-	_lock(Vector3(-0.019, 1.488, -0.064), Vector3(-0.114, 1.379, -0.145),
-		Vector3(-0.034, 1.196, -0.224), Vector3(-0.128, 1.062, -0.192), 0.0049, Vector3.FORWARD, Color("efedfa"))
-	# Counter-curves split away before the temple. The two sides have
-	# different lengths and colour so the silhouette survives a turn.
-	_lock(Vector3(-0.027, 1.471, 0.086), Vector3(-0.033, 1.438, 0.115),
-		Vector3(0.009, 1.416, 0.110), Vector3(0.002, 1.398, 0.098), 0.0018, Vector3.BACK, Color("f5efff"))
-	_lock(Vector3(0.015, 1.469, 0.075), Vector3(0.033, 1.437, 0.101),
-		Vector3(0.066, 1.431, 0.098), Vector3(0.051, 1.408, 0.087), 0.0017, Vector3.BACK, Color("dad9f7"))
-	_lock(Vector3(-0.058, 1.463, 0.062), Vector3(-0.073, 1.432, 0.092),
-		Vector3(-0.052, 1.419, 0.091), Vector3(-0.060, 1.400, 0.083), 0.0016, Vector3.BACK, Color("edeaff"))
-	_lock(Vector3(0.058, 1.424, 0.055), Vector3(0.088, 1.402, 0.071),
-		Vector3(0.078, 1.359, 0.080), Vector3(0.046, 1.357, 0.079), 0.0019, Vector3.BACK, Color("b5bade"))
-	for sign_x in [-1.0, 1.0]:
-		var s: float = sign_x
-		var outward := Vector3(0.78 * s, 0.0, -0.63)
-		_lock(Vector3(0.064 * s, 1.458, -0.045), Vector3(0.093 * s, 1.292, -0.112),
-			Vector3(0.206 * s, 1.238, -0.133), Vector3(0.145 * s, 1.035 + 0.014 * s, -0.181), 0.015, outward, UNDER)
-		_lock(Vector3(0.088 * s, 1.401, -0.06), Vector3(0.144 * s, 1.258, -0.113),
-			Vector3(0.181 * s, 1.188, -0.142), Vector3(0.188 * s, 1.11 - 0.024 * s, -0.148), 0.0065, outward, SILVER)
-		_lock(Vector3(0.037 * s, 1.421, -0.113), Vector3(0.082 * s, 1.333, -0.164),
-			Vector3(0.153 * s, 1.158, -0.219), Vector3(0.064 * s, 0.984 - 0.012 * s, -0.216), 0.013, Vector3.FORWARD, SILVER)
-		_lock(Vector3(0.044 * s, 1.459, 0.038), Vector3(0.113 * s, 1.413, 0.045),
-			Vector3(0.091 * s, 1.366, 0.078), Vector3(0.067 * s, 1.353 + 0.005 * s, 0.064), 0.005, Vector3.BACK, SILVER)
-		_lock(Vector3(0.053 * s, 1.437, 0.025), Vector3(0.126 * s, 1.367, 0.037),
-			Vector3(0.122 * s, 1.303, 0.092), Vector3(0.1 * s, 1.237, 0.139), 0.0065, Vector3.BACK, SILVER)
-	_lock(Vector3(0.014, 1.437, -0.111), Vector3(0.043, 1.274, -0.191),
-		Vector3(-0.055, 1.102, -0.226), Vector3(0.012, 1.012, -0.223), 0.012, Vector3.FORWARD, SILVER)
-	_lock(Vector3(0.092, 1.222, 0.143), Vector3(0.102, 1.169, 0.18),
-		Vector3(0.133, 1.145, 0.168), Vector3(0.17, 1.123, 0.145), 0.006, Vector3.BACK, SILVER)
+			_bridge(start + SECTION * (i - 1), SECTION)

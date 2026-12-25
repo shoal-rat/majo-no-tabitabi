@@ -107,6 +107,7 @@ var _face_k: Dictionary = {}
 var _blink_t := 2.0
 var _blink_ph := -1.0   # seconds since closing began
 var _blink_queue := false
+var _shut := 0.0         # how far a blink closes the lids this frame (systems/look/cel_head.gd)
 const BLINK_END := 0.237
 const Reading := preload("res://actors/line_reading.gd")
 var _reading: Reading
@@ -127,26 +128,47 @@ var _swim_v := 2.4
 var _ground_k := 1.0
 var _hips_k := 1.0
 ## the springs' kind per setting, their own gravity (set in _springs), and whether a gust is bending them now
-var _spring_kind := PackedByteArray()      # 0 hair, 1 sleeve, 2 skirt, 3 tail
+var _spring_kind := PackedByteArray()      # 0 hair, 1 sleeve, 2 skirt, 3 tail, 4 the hair in front of the shoulders
 var _spring_g := PackedFloat32Array()
 var _gusting := false
 var _gust_t := 0.0
 var air_velocity := Vector3.ZERO
 var _relative_wind := Vector3.ZERO
 
-## Spring steps: while she moves or turns, the springs take steps of SPRING_STEP s, SPRING_REACH m of root travel and
-## SPRING_TURN rad of turn at most (SPRING_MAX a frame), the frame's root motion shared out over them (_step_springs);
+## Spring steps: while somebody moves or turns, the springs take steps of SPRING_STEP s, SPRING_REACH m of root travel and
+## SPRING_TURN rad of turn at most, the frame's root motion shared out over them (_step_springs): SPRING_HER a frame at most for
+## her, SPRING_OTHERS for anybody else, one beyond SPRING_NEAR m from the camera, none for people nobody sees (_spring_share);
 ## _spring_from is the skeleton's world transform at the last step
 const SPRING_STEP := 1.0 / 120.0
 const SPRING_REACH := 0.1
 const SPRING_TURN := 0.02
-const SPRING_MAX := 12
+const SPRING_HER := 4
+const SPRING_OTHERS := 2
+const SPRING_NEAR := 12.0
+## Pieces (by the name after the first _) that lie flat on another one. They take shadow and throw none: in the shadow maps
+## each of them and its ink cost four draws for nothing anyone sees.
+const FLAT := ["accent", "ankle", "book", "edge", "gem", "hairGlint", "hairShade", "hatEdge", "hatRibbon", "hatUnder", "hemWelt",
+	"metal", "outsole", "paper", "rose", "roseToe", "sole", "starDust", "stitch"]
 var _spring_from := Transform3D.IDENTITY
 var _spring_from_ok := false
 
+## The speed the chains feel (m/s): along the ground, falling, rising. The springs keep their tips in the world, so in a
+## fall every joint lagged behind the one above it until coat fronts and braids stood on end over her head, and a boost laid
+## them out flat. What goes beyond this pushes the chains along (_load_springs) as fast as their drag holds them back.
+const AIR_FELT := Vector3(3.6, 1.2, 2.4)
+const DRAG := [0.45, 0.45, 0.6, 0.45, 0.45]      # of a chain by its kind: hair, sleeve, skirt, tail, front hair
+## The plait and the lock before her shoulders (kind 4) lie on her chest, in its lee: this share of the way she goes does not
+## reach them. Out in the wind they swung through the sleeve and came out of the hair behind her like thorns.
+const LEE := 0.7
+## what holds them there: a bar before the shoulders (UpperChest, half its length, radius), felt by these two alone
+const BREAST := [Vector3(0.0, 0.044, 0.02), 0.10, 0.05]
+var _gust := Vector3.ZERO
+var _borne := false                        # this figure's chains are carried along like that
+var _held := 0.0
+
 ## web spring.js: the air a chain feels (air x wk) against its own weight (grav x 9.8 m/s²), carried over to the
 ## client's spring gravity: m/s of wind -> gravity units here. Skirt: the wind's lift x .25 (airV).
-const GUST_AIR := [0.0251, 0.0138, 0.0079, 0.0574]
+const GUST_AIR := [0.0251, 0.0138, 0.0079, 0.0574, 0.0100]
 
 
 func reset_air() -> void:
@@ -169,18 +191,21 @@ static func clips() -> Dictionary:
 
 const Clearance := preload("res://actors/clearance.gd")
 const GarmentFit := preload("res://actors/garment_fit.gd")
+const Folds := preload("res://actors/cloth_folds.gd")
 const Lap := preload("res://actors/lap_drape.gd")
 const DrawSkin := preload("res://actors/draw_skin.gd")
 
 
 ## The lighting baker needs the exact mesh order and cut of the cloth
 ## that will be handed to Look before dressing the moving skeleton.
-static func fit_rest_mesh(m: Node3D, id: String) -> void:
-	preload("res://actors/rest_fit.gd").apply(m, id)
+static func fit_rest_mesh(m: Node3D, id: String, hair := "") -> void:
+	preload("res://actors/rest_fit.gd").apply(m, id, G.quality.get("name") != "low")
+	preload("res://actors/groom.gd").comb(m, id, hair)
 	preload("res://actors/costume_detail.gd").tailor(m, id)
 
 
-static func create(id: String, path: String) -> Actor:
+## hair: a style of the person's own in place of the model's (actors/groom.gd OWN)
+static func create(id: String, path: String, hair := "") -> Actor:
 	if not ResourceLoader.exists(path):
 		return null
 	var a := Actor.new()
@@ -190,7 +215,7 @@ static func create(id: String, path: String) -> Actor:
 	# the look's cel + ink outline: the imported materials take no ambient (the environment's own is black, the look
 	# carries the web ambient in its shaders), so an unconverted rig went black against the sun. Look.apply skips
 	# materials that are already cel, so callers that apply it again (foe_body) change nothing.
-	fit_rest_mesh(m, id)
+	fit_rest_mesh(m, id, hair)
 	Look.apply(m, id, {"character": true})
 	# the manifest's per-model scale (web core/assets.js: gltf.scene.scale.setScalar(info.scale)): Fran 1.095, the
 	# exam witch 1.057, Elaina's father 1.148 and mother 1.064, the innkeeper 1.045, Saya 0.978
@@ -207,6 +232,8 @@ static func create(id: String, path: String) -> Actor:
 		if skirt:
 			a.lap = Lap.new()
 			a.lap.install(a.skeleton, skirt, summer)
+			if id == "char_elaina":
+				a.lap.over(a.skeleton)
 	var trim: MeshInstance3D
 	if id in ["char_elaina_father", "char_elaina_mother", "char_innkeeper"]:
 		trim = preload("res://actors/household_details.gd").family(a.skeleton, id)
@@ -229,7 +256,7 @@ static func create(id: String, path: String) -> Actor:
 ## Call once on the finished player / resident before attaching the model.
 func use_pose_palette() -> void:
 	if MvDrawParam.local:
-		DrawSkin.install(skeleton, Look.shader("cel"), Look._cel_double(), Look.shader("outline"))
+		DrawSkin.install(skeleton, Look.shader("outline"), [Look.shader("cel"), Look._cel_double(), Look._cel_strands()])
 
 
 var lap: Lap
@@ -262,6 +289,8 @@ func _anim_of(state: String) -> String:
 	if c == "":
 		return ""
 	var n := ClipLib.anim_name(c)
+	if asset_id == "char_saya":                                    # in a short skirt
+		n = ClipLib.SEATED.get(state, n)
 	return n if tree and tree.has_animation(n) else ""
 
 
@@ -281,7 +310,10 @@ func _build(m: Node3D) -> void:
 			_face_mesh = mm
 			for i in mm.mesh.get_blend_shape_count():
 				_face_idx[str(mm.mesh.get_blend_shape_name(i))] = i
-		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var piece := str(mm.name).get_slice("_", 1)
+		var flat := (piece in FLAT and not mm.name in [&"mother_metal", &"innkeeper_metal"]) or mm.name == &"father_collar"    # their metal is a shawl
+		flat = flat or (mm.name == &"traveller_blouse" and asset_id == "char_elaina")      # the shirt under her coat
+		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if flat else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for f in FACE:
 		_face_w[f] = 0.0
 		_face_t[f] = 0.0
@@ -311,6 +343,11 @@ func _build(m: Node3D) -> void:
 		pose.cuff_r = cut.cuff
 	else:
 		_hand_envelope()
+	if not asset_id.contains("_swim_"):
+		pose.panels = preload("res://actors/panel_hang.gd").new()
+		pose.panels.bind(skeleton)
+		pose.panels.open = asset_id == "char_elaina"
+		pose.panels.long = asset_id in ["char_fran", "char_exam_witch", "char_elaina_mother", "char_innkeeper"]
 	_springs()
 	for g in GAITS:
 		_gait_v[g] = float(clips().get(g, {}).get("v", 0.0)) * _hips_k
@@ -423,7 +460,8 @@ static func cloth_chains(sk: Skeleton3D, tails := true) -> Array[PackedInt32Arra
 ## - Long garments the source rig weights to the hips alone (the heroine's overcoat, its lining and its hem band,
 ##   0.28 … 0.99 m) are a rigid shell: they cannot drape, so the broom and her legs came through them. They are skinned
 ##   onto the skirt chains instead, by angle round the hips (between the two nearest chains) and by height, so the
-##   springs swing them like the skirt under them and SeatLift keeps them over the broom.
+##   springs swing them like the skirt under them and SeatLift keeps them over the broom. The cast's coats, skirts and
+##   aprons (Folds.hangs) hang on the chains the same way with the share their hips and thighs carried.
 ## - Skirts and coats already on the chains keep each vertex's share per chain, but the share is spread along the
 ##   chain by height (a hat per bone centred on its segment, so each joint is shared half and half). The source weights
 ##   put a short skirt's hem, 10 cm above the second joint, mostly on the second bone, so any bend at that joint swung
@@ -441,6 +479,7 @@ func _drape_long_cloth(cut: Dictionary = {}) -> void:
 	var hp := skeleton.get_bone_global_rest(hips).origin
 	var spine := skeleton.find_bone("J_Bip_C_Spine")
 	var chest := skeleton.find_bone("J_Bip_C_Chest")
+	var thighs := [skeleton.find_bone("J_Bip_L_UpperLeg"), skeleton.find_bone("J_Bip_R_UpperLeg")]
 	var chains: Array = []
 	for ids in cloth_chains(skeleton, false):
 		if ids.size() < 2:
@@ -475,9 +514,11 @@ func _drape_long_cloth(cut: Dictionary = {}) -> void:
 			var b := skeleton.find_bone(nm) if nm != "" else mm.skin.get_bind_bone(k)
 			bind[b] = k
 			bone_of.append(b)
-		var long := chains.size() >= 6 and mm.mesh.get_aabb().position.y < hp.y - 0.35 and _hips_only(mm, hips)
+		var full := chains.size() >= 6 and mm.mesh.get_aabb().position.y < hp.y - 0.10
+		var long := full and mm.mesh.get_aabb().position.y < hp.y - 0.35 and _hips_only(mm, hips)
+		var cast := full and Folds.hangs(mm.name)
 		var out: ArrayMesh = null
-		if cut or long or _on_chains(mm, of, bone_of):
+		if cut or long or cast or _on_chains(mm, of, bone_of):
 			out = ArrayMesh.new()
 			for k in mm.mesh.get_blend_shape_count():
 				out.add_blend_shape(mm.mesh.get_blend_shape_name(k))
@@ -501,17 +542,17 @@ func _drape_long_cloth(cut: Dictionary = {}) -> void:
 				for i in V.size():
 					var acc := {}
 					if long:
-						var a := atan2(V[i].x - hp.x, V[i].z - hp.z)
-						var n := chains.size()
-						var k1 := n - 1
-						for c in n:
-							if chains[c].a <= a:
-								k1 = c
-						var k2 := (k1 + 1) % n
-						var span := wrapf(chains[k2].a - chains[k1].a, 0.0, TAU)
-						var f := clampf(wrapf(a - chains[k1].a, 0.0, TAU) / maxf(span, 1e-4), 0.0, 1.0)
-						_chain_weights(chains[k1], V[i].y, 1.0 - f, hips, acc)
-						_chain_weights(chains[k2], V[i].y, f, hips, acc)
+						_hang(chains, V[i], hp, 1.0, hips, acc)
+					elif cast:
+						# what the hips and thighs carried hangs on the chains; belts, bodices and boots stay where they are
+						var legs := 0.0
+						for j in per:
+							var b := bone_of[SB[i * per + j]]
+							if b == hips or thighs.has(b):
+								legs += SW[i * per + j]
+							elif SW[i * per + j] > 0.0:
+								acc[b] = acc.get(b, 0.0) + SW[i * per + j]
+						_hang(chains, V[i], hp, legs, hips, acc)
 					else:
 						var share := {}
 						for j in per:
@@ -614,7 +655,7 @@ func _gather(dt: float) -> void:
 ## hand laid on the other arm.
 ## One pass over the vertices per mesh, kept on the mesh (shared by every actor of the model).
 const HAND_SWAY := Vector2(0.45, 0.06)    # spring cloth's swing off its rest place: share of the distance from its root, most
-const HAND_SWAY_HELD := 0.65              # the share of it kept for hands held together (ActorPose.body_rest): the chains
+const HAND_SWAY_HELD := 0.35              # the share of it kept for hands at rest or held together (ActorPose.body_rest): the chains
                                           # give way to the hand colliders, but a gust still swings a chain's top segment
                                           # (its root bone, which no collider holds) toward the hands
 
@@ -707,6 +748,7 @@ func _hand_env_of(mm: MeshInstance3D, hp: Vector3) -> void:
 		if u >= 0 and l >= 0 and h >= 0:
 			seg.append([skeleton.get_bone_global_rest(u).origin, skeleton.get_bone_global_rest(l).origin, 0])
 			seg.append([skeleton.get_bone_global_rest(l).origin, skeleton.get_bone_global_rest(h).origin, 1])
+	var coarse := mm.name == &"traveller_coat" and (mm.mesh as ArrayMesh).surface_get_array_len(0) < 1500
 	for s in mm.mesh.get_surface_count():
 		var arr := mm.mesh.surface_get_arrays(s)
 		var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -751,9 +793,9 @@ func _hand_env_of(mm: MeshInstance3D, hp: Vector3) -> void:
 			var c := ActorPose.env_index(v - hp)
 			if c >= 0:
 				var rr := Vector2(v.x - hp.x, v.z - hp.z).length()
-				# Reserve the depth of the folded jacket edge during a turn.
-				# Leave the opening for clasped hands and the other rigs alone.
-				if mm.name == &"traveller_coat":
+				# The coarse cut of the low tier has too few rows to show how far the jacket stands out between them: reserve its
+				# depth. Leave the opening for clasped hands and the other rigs alone.
+				if coarse:
 					rr += 0.013 * smoothstep(0.09, 0.17, absf(v.x)) * (1.0 - smoothstep(0.87, 0.99, v.y))
 				e[c] = maxf(e[c], rr + sway)
 				e0[c] = maxf(e0[c], rr + sway * HAND_SWAY_HELD)
@@ -823,6 +865,21 @@ static func _on_chains(mm: MeshInstance3D, of: Dictionary, bone_of: PackedInt32A
 	return false
 
 
+## A point's share w between the two chains it hangs between, by its angle round the hips.
+static func _hang(chains: Array, v: Vector3, hp: Vector3, w: float, hips: int, acc: Dictionary) -> void:
+	var a := atan2(v.x - hp.x, v.z - hp.z)
+	var n := chains.size()
+	var k1 := n - 1
+	for c in n:
+		if chains[c].a <= a:
+			k1 = c
+	var k2 := (k1 + 1) % n
+	var span := wrapf(chains[k2].a - chains[k1].a, 0.0, TAU)
+	var f := clampf(wrapf(a - chains[k1].a, 0.0, TAU) / maxf(span, 1e-4), 0.0, 1.0)
+	_chain_weights(chains[k1], v.y, (1.0 - f) * w, hips, acc)
+	_chain_weights(chains[k2], v.y, f * w, hips, acc)
+
+
 ## One chain's share w of a vertex at height y, spread along the chain: a hat per bone centred on its segment, so each
 ## joint is shared half and half; below the last joint the last bone. Above the root: with hips >= 0 the hips (blending
 ## into the root over 6 cm), else the first bone.
@@ -870,6 +927,7 @@ func _springs() -> void:
 	springs.name = "springs"
 	skeleton.add_child(springs)
 	springs.setting_count = roots.size()
+	_borne = not asset_id.contains("_swim_")
 	# the skeleton's modifiers (the pose layer, the springs, the seat) run when _step_springs says, after the animation
 	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	var stepper := SpringStep.new()
@@ -900,11 +958,12 @@ func _springs() -> void:
 			kind = "skirt"
 		kinds.append(kind)
 		var gv := 0.25 if kind != "hair" else 0.12
-		_spring_kind.append({"hair": 0, "sleeve": 1, "skirt": 2, "tail": 3}[kind])
+		var front := kind == "hair" and _borne and r.contains("HairSide")
+		_spring_kind.append(4 if front else int({"hair": 0, "sleeve": 1, "skirt": 2, "tail": 3}[kind]))
 		_spring_g.append(gv)
-		var stiff: float = {"hair": 1.2, "sleeve": 0.9, "skirt": 2.2, "tail": 0.8}[kind]
+		var stiff: float = 2.0 if front else float({"hair": 1.2, "sleeve": 0.9, "skirt": 2.2, "tail": 0.8}[kind])
 		springs.set_stiffness(i, stiff)
-		springs.set_drag(i, 0.45 if kind != "skirt" else 0.6)
+		springs.set_drag(i, DRAG[_spring_kind[i]])
 		springs.set_gravity(i, gv)
 		springs.set_radius(i, 0.02)
 		springs.set_enable_all_child_collisions(i, true)
@@ -954,6 +1013,18 @@ func _springs() -> void:
 		sp.position_offset = hr.basis.inverse() * (hr.origin - skeleton.get_bone_global_rest(fb).origin).normalized() * 0.04
 		springs.add_child(sp)
 		hands.append(NodePath(sp.name))
+	# the bar before her shoulders, for the hair that hangs there
+	var bar: NodePath
+	if _spring_kind.has(4):
+		var bc := SpringBoneCollisionCapsule3D.new()
+		bc.name = "col_breast"
+		bc.bone_name = "J_Bip_C_UpperChest"
+		bc.radius = BREAST[2]
+		bc.position_offset = BREAST[0]
+		bc.rotation_offset = Quaternion(Vector3.UP, Vector3.RIGHT)
+		bc.mid_height = float(BREAST[1]) * 2.0
+		springs.add_child(bc)
+		bar = NodePath(bc.name)
 	# long hair reaches her waist: it feels the hips too (code, over actors.spring KIND.hair.cols), so its tips lie on
 	# the skirt band and the coat instead of in them
 	var hips_bit := 0
@@ -967,6 +1038,8 @@ func _springs() -> void:
 		var ex: Array = made.filter(func(e): return m & (1 << int(e[0])) == 0).map(func(e): return e[1])
 		if kinds[i] != "skirt":
 			ex.append_array(hands)
+		if bar and _spring_kind[i] != 4:
+			ex.append(bar)
 		springs.set_exclude_collision_count(i, ex.size())
 		for k in ex.size():
 			springs.set_exclude_collision_path(i, k, ex[k])
@@ -1017,6 +1090,8 @@ func play(state: String, o: Dictionary = {}) -> bool:
 		current = state
 		busy = not loop
 		progress = 0.0
+		if state == "dodge" and pose:
+			pose.wind_step.begin(o.get("way", Vector3.BACK), float(o.get("whip", 0.0)))
 		if loop:
 			_loop_state = state
 		return true
@@ -1322,7 +1397,14 @@ func _gust_springs(dt: float) -> void:
 		w += _relative_wind
 	if lap:
 		lap.air = w.limit_length(14.0)
-	if w.length_squared() < 0.01:
+	_gust = w.limit_length(14.0) if w.length_squared() >= 0.01 else Vector3.ZERO
+	_gust_t += dt
+
+
+## Each chain's weight, tilted into the wind and by what carries it along with her (`borne`, m/s). Nothing of either: nothing written.
+func _load_springs(borne: Vector3, way := Vector3.ZERO) -> void:
+	var blows := _gust != Vector3.ZERO
+	if not blows and borne.length_squared() < 0.01 and way.length_squared() < 0.01:
 		if _gusting:
 			_gusting = false
 			for i in _spring_kind.size():
@@ -1330,16 +1412,15 @@ func _gust_springs(dt: float) -> void:
 				springs.set_gravity_direction(i, Vector3.DOWN)
 		return
 	_gusting = true
-	_gust_t += dt
-	if w.length_squared() > 196.0:
-		w = w.normalized() * 14.0
 	for i in _spring_kind.size():
 		var k := _spring_kind[i]
-		var fl := 0.75 + 0.35 * sin(_gust_t * 2.9 + i) + 0.2 * sin(_gust_t * 7.3 + i * 2.1)
-		var a := w * (float(GUST_AIR[k]) * fl)
-		if k == 2:
-			a.y *= 0.25
-		var v := Vector3(0.0, -_spring_g[i], 0.0) + a
+		var v := (borne if k != 4 else borne.lerp(way, LEE)) * float(DRAG[k]) - Vector3(0.0, _spring_g[i], 0.0)
+		if blows:
+			var fl := 0.75 + 0.35 * sin(_gust_t * 2.9 + i) + 0.2 * sin(_gust_t * 7.3 + i * 2.1)
+			var a := _gust * (float(GUST_AIR[k]) * fl)
+			if k == 2:
+				a.y *= 0.25
+			v += a
 		var l := v.length()
 		springs.set_gravity(i, l)
 		springs.set_gravity_direction(i, v / l if l > 1e-5 else Vector3.DOWN)
@@ -1352,16 +1433,25 @@ func _gust_springs(dt: float) -> void:
 ## steps (SPRING_STEP, SPRING_REACH, SPRING_TURN): for each step but the last the skeleton stands at the root transform
 ## interpolated between the last frame and this one and runs its modifiers once (an extra skeleton update, without the
 ## ones after the springs, whose work the next update redoes); the last is the frame's own update, where she really
-## stands. Standing still, hidden, or walking at 120 Hz, it is the one update per frame as before. Runs after the
+## stands. Standing still or walking at 120 Hz, it is the one update per frame. Runs after the
 ## animation (SpringStep's priority).
 func _step_springs(dt: float) -> void:
 	var to := skeleton.global_transform
 	var n := 1
-	if _spring_from_ok and is_visible_in_tree():
+	var most := _spring_share()
+	if springs.active != (most > 0):
+		springs.active = most > 0
+		if most > 0:
+			springs.reset()          # back in sight: hang from where they are now
+	if _spring_from_ok and most > 1:
 		var moved := to.origin.distance_to(_spring_from.origin)
 		var turn := to.basis.get_rotation_quaternion().angle_to(_spring_from.basis.get_rotation_quaternion())
 		if moved > 0.01 or turn > 0.005:
-			n = mini(maxi(maxi(ceili(dt / SPRING_STEP - 0.01), ceili(moved / SPRING_REACH)), ceili(turn / SPRING_TURN)), SPRING_MAX)
+			n = mini(maxi(maxi(ceili(dt / SPRING_STEP - 0.01), ceili(moved / SPRING_REACH)), ceili(turn / SPRING_TURN)), most)
+	var way := (to.origin - _spring_from.origin) / dt if _borne and _spring_from_ok and dt > 0.0 else Vector3.ZERO
+	if way.length_squared() > 3600.0:        # not a speed but another place
+		way = Vector3.ZERO
+	_load_springs(_carried(way), way)
 	if n > 1:
 		var home := skeleton.transform
 		var post := 0   # the active modifiers after the springs (bits by child index past them), off for the extra steps
@@ -1398,6 +1488,45 @@ func _step_springs(dt: float) -> void:
 	_spring_from_ok = true
 
 
+## On a seat (0..1) the shapes of bench_cloth.gd are cut for skirt chains that lie still on the thighs: their own weight pulled
+## them six degrees a joint through the board, and a hand at rest pushed one aside.
+func hold_skirts(k: float) -> void:
+	if springs == null or is_equal_approx(k, _held):
+		return
+	_held = k
+	for i in _spring_kind.size():
+		if _spring_kind[i] == 2:
+			springs.set_stiffness(i, lerpf(2.2, 420.0, k * k))
+			springs.set_enable_all_child_collisions(i, k < 0.5)
+
+
+## The part of her speed that the chains do not feel (AIR_FELT): nothing of a stroll, most of a dive or a boost.
+static func _carried(v: Vector3) -> Vector3:
+	var flat := Vector2(v.x, v.z).length() / AIR_FELT.x
+	var rise := v.y / (AIR_FELT.z if v.y > 0.0 else AIR_FELT.y)
+	var along := 1.0 - 1.0 / sqrt(1.0 + flat * flat)
+	return Vector3(v.x * along, v.y * (1.0 - 1.0 / sqrt(1.0 + rise * rise)), v.z * along)
+
+
+## The most steps the springs may take this frame (0: they rest, the pose layers still run).
+func _spring_share() -> int:
+	if not is_visible_in_tree():
+		return 0
+	if pose and pose.motion:             # the player's own rig
+		return SPRING_HER
+	var cam := G.camera
+	if cam == null or not cam.is_inside_tree():
+		return SPRING_OTHERS
+	var way := global_position + Vector3(0.0, 0.8, 0.0) - cam.global_position
+	var d := way.length()
+	if d > 3.0:
+		# outside a wide picture's corners, with a metre and a half round the body
+		var edge := atan(tan(deg_to_rad(cam.fov * 0.5)) * 2.6) + 1.5 / d
+		if way.dot(-cam.global_basis.z) < d * cos(minf(edge, PI)):
+			return 0
+	return SPRING_OTHERS if d < SPRING_NEAR else 1
+
+
 class SpringStep extends Node:
 	var actor: Actor
 
@@ -1408,6 +1537,11 @@ class SpringStep extends Node:
 func _process(dt: float) -> void:
 	if not _climb_panels.is_empty():
 		_gather(dt)
+	if pose:
+		pose.wind_step.advance(current, dt)
+		if lap:
+			lap.press = pose.wind_step.press
+			lap.trail = pose.wind_step.trail
 	_gust_springs(dt)
 	if tree == null:
 		return
@@ -1445,6 +1579,7 @@ func _process(dt: float) -> void:
 	if pose:
 		if upper_state != "" or _u <= 0.0:
 			pose.greeting = upper_state == "wave"
+			pose.fingers_top = HAND_TO_FACE.get(upper_state, INF)
 		if pose.stage_wand:
 			pose.stage_wand.perform(self,dt)
 		# Match the current spine mask, including its first and last frame.
@@ -1452,6 +1587,7 @@ func _process(dt: float) -> void:
 			pose.passenger.advance(self,dt)
 		pose.stand = move_toward(pose.stand, _stand_to(), dt * 4.0)
 		var gs: String = upper_state if upper_state != "" else current
+		pose.gesture = gs
 		var quiet := current == "idle" or (current == "move" and _move_v * _ground_k < 0.1 and not busy)
 		# Turning in place drives the walk blend for the feet. Preserve
 		# the conversation on the upper layer through those little steps.
@@ -1470,6 +1606,10 @@ func _process(dt: float) -> void:
 			pose.motion.advance(self, dt)
 	_face(dt)
 
+
+## Gestures that lift a hand before the face, and how high its fingers may stand there (m over the head's joint: the lips at
+## 0.04, the chin at 0, the eyes at 0.085).
+const HAND_TO_FACE := {"laugh": 0.042, "think": -0.008}
 
 ## The full-body states a person stands in (ActorPose keeps the hands out of the body there; walking too, fading out
 ## toward a run): not riding, sitting, kneeling, swimming, climbing, in the air or at work with a tool.
@@ -1605,5 +1745,6 @@ func _face(dt: float) -> void:
 			out = maxf(w, blink)
 			if pose:
 				out = maxf(out, smoothstep(0.0,0.72,pose.doze))
+			_shut = out
 		if _face_idx.has(f):
 			DrawSkin.morph(_face_mesh, _face_idx[f], out)

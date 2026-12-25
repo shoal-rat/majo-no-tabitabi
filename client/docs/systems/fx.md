@@ -16,7 +16,7 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
 
 - **`F.burst(name, at, o)`**, o: `scale`, `color`, `color2`, `dir`, `normal`, `power` (0.25–3), `radius`, `count`,
   `grounded`. Names: `explosion explosion_big crater hit_fire hit_water hit_ice hit_wind hit_thunder hit_earth hit_sun
-  hit_moon hit_dark hit_charm splash wash damp crown steam shatter_ice shatter_rock charge_done summon clash clash_big dust dust_ring spark
+  hit_moon hit_dark hit_charm splash wash damp crown steam shatter_ice shatter_rock charge_done summon find clash clash_big dust dust_ring spark
   leaves petals feathers purify ignite extinguish embers wood_break magic_circle debris smoke snow land jump dash
   pickup heal levelup sparkle_hang`. An unknown name makes a small puff and warns once.
 - **`F.emitter(name, o)`** → handle `pos`, `rate`, `active`, `stop()` (live particles finish), `remove()`. o: `pos`,
@@ -160,7 +160,8 @@ element name (`"fire"`, `"thunder"` …). Every handle stays safe to use after `
   one a barrel of three down the line of the cast (r 1.15 / .8 / .52, layers 15 / 3 / 9, .8 − .08 i s, .05 s apart);
   a big or earth cast also the layered circle on the ground under her (r 2.3 big / 1.25, 1.35 / .8 s, fade; not for a
   caster 2.5 m above the ground), and a big one its release there: a shock ring (2.6 m, .45 s), a dust ring and a
-  column of light (.5 s). A guard opens a small circle facing her front; a charm draws none; nothing past 90 m.
+  column of light (.5 s), soft towards its sides. A guard opens a small circle facing her front; a charm draws none; nothing
+  past 90 m.
 
 - **Hearths.** Every hearth takes a 12-slot block of one shared flames handle (24 blocks: all of them are one draw; a
   new handle after `F.clear()`, the hearths move to it on their next frame). A block: two smoke loops (one on low),

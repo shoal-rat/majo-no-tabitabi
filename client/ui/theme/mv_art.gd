@@ -1,18 +1,23 @@
 extends RefCounted
 ## Every picture of the interface, drawn in code like the web (`src/ui/icons.js`): the 51 SVG pictograms and the
-## grimoire ornaments come from mv_icons.json (generated from the web file by gen_icons.mjs) and are rasterised here at
-## the pixel size they are shown at (crisp at 4K); the parchment grain and the starfield are generated from a seed.
+## grimoire ornaments come from mv_icons.json (generated from the web file by gen_icons.mjs), the client's own foods,
+## arts and counters from mv_icons_client.json (they win); all are rasterised here at the pixel size they are shown at
+## (crisp at 4K); the parchment grain and the starfield are generated from a seed.
 ## Textures are cached per (name, pixel size, colour).
 
 const MvTok = preload("res://ui/theme/mv_tok.gd")
 const JSON_PATH := "res://ui/theme/mv_icons.json"
+const OWN_PATH := "res://ui/theme/mv_icons_client.json"
 
 ## window pixels per design unit (set by the ui system on resize; 1.5 at 1080p)
 static var k: float = 1.0
 static var _db: Dictionary = {}
+static var _painted: Dictionary = {}
 static var _tex: Dictionary = {}
-static var _parch: Texture2D
+static var _pics: Dictionary = {}      # assets/ui, kept once loaded
 static var _stars: Texture2D
+static var _twice: RegEx
+static var _cut: RegEx
 
 
 static func db() -> Dictionary:
@@ -20,7 +25,18 @@ static func db() -> Dictionary:
 		var txt := FileAccess.get_file_as_string(JSON_PATH)
 		var v = JSON.parse_string(txt)
 		_db = v if v is Dictionary else {"icons": {}, "alias": {}, "orn": {}}
+		var own = JSON.parse_string(FileAccess.get_file_as_string(OWN_PATH))
+		if own is Dictionary:
+			_db.icons.merge(own.icons, true)
+			for n in own.get("painted", []):
+				_painted[n] = true
 	return _db
+
+
+## Does this pictogram carry its own colours (a food)? Then it is drawn as it is, not in the ink around it.
+static func painted(name: String) -> bool:
+	db()
+	return _painted.has(name)
 
 
 static func has_icon(name: String) -> bool:
@@ -35,6 +51,21 @@ static func _icon_svg(name: String) -> String:
 	if d.alias.has(name) and d.icons.has(d.alias[name]):
 		return d.icons[d.alias[name]]
 	return d.icons.get("quest", "")
+
+
+## The web cuts a fold or a line of writing out of a pictogram with a second stroke on the same tag. A parser keeps the
+## first of the two and the line is lost, so the first goes. In an inked sign the cuts show the paper, in a pale one
+## they stay dark.
+static func _cuts(svg: String, inked: bool) -> String:
+	if _twice == null:
+		_twice = RegEx.create_from_string("stroke=\"currentColor\"([^<>]*? stroke=\"#)")
+		_cut = RegEx.create_from_string("(stroke|fill)=\"#000\" (?:stroke|fill)-opacity=\"([0-9.]+)\"")
+	svg = _twice.sub(svg, "$1", true)
+	if inked:
+		for m in _cut.search_all(svg):
+			var what := m.get_string(1)
+			svg = svg.replace(m.get_string(), "%s=\"#fbf1da\" %s-opacity=\"%.2f\"" % [what, what, minf(0.95, float(m.get_string(2)) * 2.4)])
+	return svg
 
 
 static func _raster(svg: String, scale: float) -> ImageTexture:
@@ -53,7 +84,7 @@ static func icon(name: String, units: float, color: Color = Color.WHITE) -> Text
 	var key := "i|%s|%d|%s" % [name, px, color.to_html()]
 	if _tex.has(key):
 		return _tex[key]
-	var svg := _icon_svg(name).replace("currentColor", "#" + color.to_html(false))
+	var svg := _cuts(_icon_svg(name), color.get_luminance() < 0.45).replace("currentColor", "#" + color.to_html(false))
 	if color.a < 0.999:
 		svg = svg.replace("<svg ", "<svg opacity=\"%.3f\" " % color.a)
 	var t := _raster(svg, px / 24.0)
@@ -88,7 +119,12 @@ static func _viewbox(svg: String) -> Vector2:
 	return Vector2(float(parts[2]), float(parts[3])) if parts.size() >= 4 else Vector2(24, 24)
 
 
-## The filigree frame / ribbon as nine slices: `src` = slice widths in SVG units (l, t, r, b), `dst` = shown widths
+## A picture painted for the interface (assets/ui/<name>.webp).
+static func painting(name: String) -> Texture2D:
+	return _kept(name + ".webp")
+
+
+## The ribbon as nine slices: `src` = slice widths in SVG units (l, t, r, b), `dst` = shown widths
 ## in design units. The ornament is rasterised so its slices map 1:1 to window pixels.
 static func nine(ci: CanvasItem, name: String, rect: Rect2, src: Vector4, dst: Vector4, modulate := Color.WHITE, fill_center := true) -> void:
 	var svg: String = db().orn.get(name, "")
@@ -119,63 +155,23 @@ static func nine(ci: CanvasItem, name: String, rect: Rect2, src: Vector4, dst: V
 
 # ---- generated tiles ----
 
-## Parchment grain (web parchTexture): warm mottling and faint fibres on near-white, tiled with multiply.
+## The three tiles of the sketchbook (tools/ui/paint.py): paper to multiply, the pigment fields, a pen line.
 static func parch() -> Texture2D:
-	if _parch:
-		return _parch
-	const N := 256
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var buf := PackedFloat32Array()
-	buf.resize(N * N * 3)
-	for i in N * N:
-		var v := (244.0 + rng.randf() * 11.0) / 255.0
-		buf[i * 3] = v
-		buf[i * 3 + 1] = v - 2.0 / 255.0
-		buf[i * 3 + 2] = v - 7.0 / 255.0
-	var mott := Color(170 / 255.0, 128 / 255.0, 70 / 255.0)
-	for _b in 26:   # soft mottling (source-over blobs, wrapped)
-		var cx := rng.randf() * N
-		var cy := rng.randf() * N
-		var rad := 18.0 + rng.randf() * 46.0
-		var al := 0.025 + rng.randf() * 0.035
-		for y in range(int(cy - rad), int(cy + rad) + 1):
-			for x in range(int(cx - rad), int(cx + rad) + 1):
-				var dd := Vector2(x - cx, y - cy).length() / rad
-				if dd >= 1.0:
-					continue
-				var aa := al * (1.0 - dd)
-				var i := (posmod(y, N) * N + posmod(x, N)) * 3
-				buf[i] = lerpf(buf[i], mott.r, aa)
-				buf[i + 1] = lerpf(buf[i + 1], mott.g, aa)
-				buf[i + 2] = lerpf(buf[i + 2], mott.b, aa)
-	for _f in 90:   # fibres
-		var x0 := rng.randf() * N
-		var y0 := rng.randf() * N
-		var ang := rng.randf() * TAU
-		var l := 5.0 + rng.randf() * 18.0
-		var white := rng.randf() < 0.5
-		var al := (0.2 + rng.randf() * 0.3) if white else (0.04 + rng.randf() * 0.06)
-		var c := Color.WHITE if white else Color(130 / 255.0, 100 / 255.0, 60 / 255.0)
-		var steps := int(l * 2.0)
-		for s in steps:
-			var px := posmod(int(x0 + cos(ang) * l * s / steps), N)
-			var py := posmod(int(y0 + sin(ang) * l * s / steps), N)
-			var i := (py * N + px) * 3
-			buf[i] = lerpf(buf[i], c.r, al)
-			buf[i + 1] = lerpf(buf[i + 1], c.g, al)
-			buf[i + 2] = lerpf(buf[i + 2], c.b, al)
-	var bytes := PackedByteArray()
-	bytes.resize(N * N * 4)
-	for i in N * N:
-		bytes[i * 4] = int(clampf(buf[i * 3], 0, 1) * 255)
-		bytes[i * 4 + 1] = int(clampf(buf[i * 3 + 1], 0, 1) * 255)
-		bytes[i * 4 + 2] = int(clampf(buf[i * 3 + 2], 0, 1) * 255)
-		bytes[i * 4 + 3] = 255
-	var img := Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, bytes)
-	img.generate_mipmaps()
-	_parch = ImageTexture.create_from_image(img)
-	return _parch
+	return _kept("paper.png")
+
+
+static func pigment() -> Texture2D:
+	return _kept("pigment.png")
+
+
+static func ink() -> Texture2D:
+	return _kept("ink.png")
+
+
+static func _kept(file: String) -> Texture2D:
+	if not _pics.has(file):
+		_pics[file] = load("res://assets/ui/" + file)
+	return _pics[file]
 
 
 ## A sparse starfield (transparent tile) for night covers (web starfield).

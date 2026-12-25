@@ -302,9 +302,10 @@ static func sculpted(file: String, mats: Dictionary, k := 1.0, far := 220.0, sha
 	return root if root.get_child_count() > 0 else null
 
 
-## web propMat(hex, opts, tint): a toon material over the sculpt's vertex colours.
-static func prop_mat(col: Color, surface: String, look := {}, tint_col := Color.WHITE, double := false) -> ShaderMaterial:
-	var m := Look.toon(col * tint_col, {"vertex_color": true, "surface": surface, "look": look})
+## web propMat: a toon material that lets the sculpt's own vertex colours through (they are its colour, not a shade on
+## it), tinted when a tint is given.
+static func prop_mat(surface: String, look := {}, tint := Color.WHITE, double := false) -> ShaderMaterial:
+	var m := Look.toon(tint, {"vertex_color": true, "surface": surface, "look": look})
 	if double:   # web side: DoubleSide (briar leaves); the toon shader with culling off, as look.gd builds it for rows
 		if _toon_double == null:
 			_toon_double = Shader.new()
@@ -361,8 +362,8 @@ static var _chest_mats: Dictionary = {}
 static func chest() -> Chest:
 	var h := Chest.new()
 	if _chest_mats.is_empty():
-		_chest_mats = {"ChestWood_wood": prop_mat(Color("#8e4a32"), "wood", {"detail": 0.35, "rim": 0.3}),
-			"ChestIron_metal": prop_mat(Color("#4f525c"), "metal", {"spec": 0.6, "specPower": 44.0, "rim": 0.45})}
+		_chest_mats = {"ChestWood_wood": prop_mat("wood", {"detail": 0.35, "rim": 0.3}),
+			"ChestIron_metal": prop_mat("metal", {"spec": 0.6, "specPower": 44.0, "rim": 0.45})}
 	var g := Node3D.new()
 	g.name = "chest"
 	var body := sculpted("chest_pack", _chest_mats, 0.5)

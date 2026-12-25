@@ -19,6 +19,7 @@ const ASSET := {
 const ACTOR_DIR := "res://assets/web/models/chars/"
 
 static var _scenes: Dictionary = {}
+static var _asked: Dictionary = {}         # path -> true while a thread reads it
 static var _pool: Dictionary = {}          # key -> Array[Node3D]
 static var _flash_mat: StandardMaterial3D
 static var _mats: Dictionary = {}
@@ -143,8 +144,7 @@ static func _make(e: Foe, key: String) -> Node3D:
 		root.add_child(body)
 		body.scale = Vector3.ONE * sc
 	else:
-		var path: String = MODELS + str(ASSET.get(str(e.def.get("asset", "")), "creatures/%s.glb" % e.def.get("asset", "")))
-		var ps: PackedScene = _scene(path)
+		var ps: PackedScene = _scene(file_of(e.def))
 		if ps:
 			body = ps.instantiate()
 			Look.apply(body, str(e.def.get("asset", "")), {"creature": true})
@@ -165,8 +165,48 @@ static func _make(e: Foe, key: String) -> Node3D:
 
 static func _scene(path: String) -> PackedScene:
 	if not _scenes.has(path):
-		_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+		if _asked.erase(path):
+			_scenes[path] = ResourceLoader.load_threaded_get(path)
+		else:
+			_scenes[path] = load(path) if ResourceLoader.exists(path) else null
 	return _scenes[path]
+
+
+## The file a kind's body comes from, "" for those built in code.
+static func file_of(def: Dictionary) -> String:
+	var asset := str(def.get("asset", ""))
+	if def.get("humanoid", false):
+		return str(def.get("actor_path", ACTOR_DIR + asset + ".glb"))
+	if def.get("body", "") != "":
+		return ""
+	return MODELS + str(ASSET.get(asset, "creatures/%s.glb" % asset))
+
+
+## Have a body's file read on a thread, for later.
+static func ask(path: String) -> void:
+	if path != "" and not _scenes.has(path) and not _asked.has(path) and ResourceLoader.exists(path) \
+			and ResourceLoader.load_threaded_request(path) == OK:
+		_asked[path] = true
+
+
+## Have n bodies of a kind in hand (the pool holds four), one thing a call: true when nothing is left to do.
+static func stock(type: String, def: Dictionary, n: int) -> bool:
+	var path := file_of(def)
+	ask(path)
+	if _asked.has(path):
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_scene(path)
+		return false
+	var e := Foe.new(type, def, Vector3.ZERO, {})
+	var key := key_of(e)
+	if not _pool.has(key):
+		_pool[key] = []
+	if _pool[key].size() >= mini(n, 4):
+		return true
+	var body := _make(e, key)
+	body.visible = false
+	_pool[key].append(body)
+	return false
 
 
 static func _capsule(c: Color) -> Node3D:
@@ -506,7 +546,7 @@ static func update(e: Foe, dt: float, t: float) -> void:
 		return
 	_aura(e)
 	Regalia.animate(e)
-	var y := e.pos.y
+	var y := e.pos.y - e.sink
 	var bob := float(e.def.get("bob", 0.0))
 	if bob > 0.0:
 		y += sin(t * 2.2 + e.id) * bob

@@ -77,11 +77,15 @@ func card(o: Dictionary, between := false) -> void:
 	if scr == null:
 		return
 	_pending += 1
+	if between:
+		# the page stops the world: the step's cast, props and light take their places first, one turn of the story
+		await G.frame
+		await G.frame
 	var sv = G.sys("save")
 	var was_up: bool = sv == null or sv.started
 	var wait := 20.0 if between else 0.0
 	while wait > 0.0 and (S.busy or G.mode != "play" or (sv != null and not sv.started)) and is_inside_tree():
-		await get_tree().process_frame
+		await G.frame
 		wait -= get_process_delta_time()
 		if sv != null:
 			if was_up and not sv.started:

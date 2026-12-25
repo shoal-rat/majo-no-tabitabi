@@ -47,6 +47,32 @@ func _compare(t) -> void:
 	t.eq(env.get("game_version"), G.version, "smoke: the report carries the game version")
 
 
+## The cast and the big sculpts of the engine this game grew out of stay out of the download (a hundred megabytes). No
+## script and no data of the running game may name one of them.
+func _left_out(t, exclude: String) -> void:
+	var names: Array[String] = []
+	for p in exclude.split(","):
+		p = p.strip_edges()
+		if p.begins_with("assets/web/models/"):
+			for f in DirAccess.get_files_at("res://" + p.get_base_dir()):
+				if f.get_extension() == "glb" and f.match(p.get_file()):
+					names.append(f.get_basename())
+	t.ok(names.size() > 30 and names.has("char_akari") and not names.has("char_villager_a"), "left out: %d models" % names.size())
+	var used := []
+	var dirs := ["res://systems", "res://actors", "res://core", "res://ui", "res://render", "res://data", "res://scenes"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for s in DirAccess.get_directories_at(d):
+			dirs.append(d.path_join(s))
+		for f in DirAccess.get_files_at(d):
+			if f.get_extension() in ["gd", "json", "tscn", "tres"] and not f.begins_with("look_test"):
+				var text := FileAccess.get_file_as_string(d.path_join(f))
+				for n in names:
+					if text.contains("\"" + n + "\"") or text.contains("/" + n + ".glb"):
+						used.append(n + " in " + f)
+	t.eq(used, [], "left out: nothing in the running game asks for one of them")
+
+
 func _presets(t) -> void:
 	var cf := ConfigFile.new()
 	if not t.ok(cf.load("res://export_presets.cfg") == OK, "export_presets.cfg loads"):
@@ -63,6 +89,7 @@ func _presets(t) -> void:
 		t.ok(inc.contains("*.json") and inc.contains("*.bin"), "presets %s: the JSON and binary files read at run time ship" % n)
 		t.ok(exc.contains("tests/*") and exc.contains("tools/*"), "presets %s: tests and tools stay out" % n)
 		t.ok(str(cf.get_value(s, "export_path", "")).begins_with("builds/"), "presets %s: exports go to builds/ (gitignored)" % n)
+		t.eq(exc, str(cf.get_value(by_name["macOS"], "exclude_filter", "")), "presets %s: the same files stay out everywhere (one world, one pack)" % n)
 		t.ok(not bool(cf.get_value(s, "encrypt_pck", false)), "presets %s: no pack encryption (no key needed)" % n)
 		# credentials never live in the committed file (Godot keeps them in .godot/export_credentials.cfg)
 		for k in cf.get_section_keys(s + ".options"):
@@ -70,6 +97,7 @@ func _presets(t) -> void:
 			if low.contains("password") or low.contains("certificate_file") or low.contains("api_key") or low.contains("apple_id") \
 					or low.ends_with("identity") or low.contains("team_id") or low.contains("provisioning"):
 				t.eq(str(cf.get_value(s + ".options", k, "")), "", "presets %s: %s is empty" % [n, k])
+	_left_out(t, str(cf.get_value(by_name["macOS"], "exclude_filter", "")))
 	if by_name.has("macOS"):
 		var o: String = by_name["macOS"] + ".options"
 		t.eq(cf.get_value(o, "codesign/codesign", -1), 1, "presets macOS: built-in ad-hoc signing")

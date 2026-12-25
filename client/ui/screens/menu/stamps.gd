@@ -12,6 +12,7 @@ const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvArt = preload("res://ui/theme/mv_art.gd")
 const Stamps = preload("res://ui/screens/menu/stamps.gd")
+const K = preload("res://ui/screens/menu/kit.gd")
 
 const W := 140.0
 const H := 100.0
@@ -424,7 +425,7 @@ static func print_material(seed: int) -> ShaderMaterial:
 	return m
 
 
-## A stamp on the atlas page: inked, tilted and printed once visited (on), a faint dashed outline before.
+## A stamp on the atlas page: inked, tilted and printed once visited (on), a dashed outline in pencil before.
 class Stamp extends Control:
 	signal picked
 	var a: Dictionary
@@ -446,10 +447,10 @@ class Stamp extends Control:
 		add_child(ink_node)
 		if on:
 			ink_node.material = Stamps.print_material(int(a.seed))
-		lab = U.label(self, name_text, "display", 11.0, T.a(a.ink, 0.92) if on else T.INK3, 600, 0.02, false, 1.15)
+		lab = U.label(self, name_text, "display", 11.0, T.a(a.ink, 0.95) if on else T.INK2, 600, 0.02, false, 1.15)
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		U.wrap(lab, TextServer.AUTOWRAP_ARBITRARY)
+		U.wrap(lab, TextServer.AUTOWRAP_WORD_SMART)
 		mouse_entered.connect(func(): hover = true; _lay())
 		mouse_exited.connect(func(): hover = false; _lay())
 		gui_input.connect(func(e):
@@ -488,8 +489,8 @@ class Stamp extends Control:
 				# background: center / contain — the 140 × 100 art in a 1.4 box fills it
 				ink_node.draw_texture_rect(a.tex, Rect2(Vector2.ZERO, s), false, Color(1, 1, 1, 0.9))
 			return
-		# not yet: a dashed outline (inset 7% 5%, radius 10u; round shapes a circle inset 5% 18%; oval an ellipse)
-		var col := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.5)
+		# not yet: the place for it, dashed in pencil (inset 7% 5%, radius 10u; round shapes a circle inset 5% 18%; oval an ellipse)
+		var col := T.a(K.PENCIL, 0.62)
 		var pts := PackedVector2Array()
 		var shape: String = a.shape
 		if shape == "circle" or shape == "scalloped":
@@ -499,7 +500,7 @@ class Stamp extends Control:
 			pts = _ellipse(Rect2(s.x * 0.05, s.y * 0.07, s.x * 0.9, s.y * 0.86))
 		else:
 			pts = _rrect(Rect2(s.x * 0.05, s.y * 0.07, s.x * 0.9, s.y * 0.86), 10.0)
-		Stamps.dash(ink_node, pts, col, 1.0, 3.0, 3.0)
+		Stamps.dash(ink_node, pts, col, 1.15, 4.6, 3.4)
 
 	static func _ellipse(r: Rect2) -> PackedVector2Array:
 		var p := PackedVector2Array()

@@ -4,10 +4,20 @@ extends RefCounted
 ## and stand in when a file is missing. Same formulas and the same seeded RNG (mulberry32) as the web edition.
 
 const Accents := preload("res://systems/audio/accents.gd")
+const StoneSong := preload("res://systems/audio/stone_song.gd")
+const FrogSong := preload("res://systems/audio/frog_song.gd")
+const JarSong := preload("res://systems/audio/jar_song.gd")
+const SeaOrgan := preload("res://systems/audio/sea_organ.gd")
 
 const KINDS: Array[String] = ["tick", "snow", "sand", "hum", "wind", "rumble", "sparkle", "chime", "thud",
 	"focus_catch", "focus_release", "lesson_reply", "star_clasp",
-	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream", "martin", "lesson_clap", "bottle_tap", "sleet", "rose_chime"]
+	"wand_lift", "wand_snap", "wand_empty", "strike", "resonance", "ward_tick", "crystal_pair", "canopy", "glass_break", "slipstream", "martin", "lesson_clap", "bottle_tap", "sleet", "rose_chime",
+	"stone_song_1", "stone_song_2", "stone_song_3", "stone_song_4", "logan_knock",
+	"frog_low", "frog_mid", "frog_high", "frog_burp", "frog_choir",
+	"jar_song_1", "jar_song_2", "jar_song_3", "jar_song_4",
+	"sea_organ_1", "sea_organ_2", "sea_organ_3", "sea_organ_4", "sea_organ_5",
+	"sea_organ_song_1", "sea_organ_song_2", "sea_organ_song_3", "sea_organ_song_4", "slab_ring", "bone_whistle",
+	"kite_cry", "goose_low", "goose_high"]
 
 ## Local feedback. Keep the onset audible underneath a positional spell
 ## even at the far end of its range. The audio worker renders each once.
@@ -31,6 +41,37 @@ const ACCENTS := {
 	"crystal_pair": {"vol": 0.235, "cd": 0.14},
 	"glass_break": {"vol": 0.385, "cd": 0.13},
 	"slipstream": {"vol": 0.35, "cd": 0.14},
+}
+## Voices of places (systems/regions/places): they carry, last as long as they need to, and need no attack to cut through a fight.
+const PLACES := {
+	"stone_song_1": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
+	"stone_song_2": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
+	"stone_song_3": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
+	"stone_song_4": {"vol": 0.44, "cd": 2.0, "range": 95.0, "poly": 1},
+	"logan_knock": {"vol": 0.62, "cd": 0.3, "range": 240.0, "poly": 3},
+	"frog_low": {"vol": 0.55, "cd": 0.12, "range": 90.0, "poly": 4},
+	"frog_mid": {"vol": 0.45, "cd": 0.12, "range": 90.0, "poly": 4},
+	"frog_high": {"vol": 0.38, "cd": 0.12, "range": 90.0, "poly": 4},
+	"frog_burp": {"vol": 0.50, "cd": 0.4, "range": 60.0, "poly": 2},
+	"frog_choir": {"vol": 0.62, "cd": 4.0, "range": 150.0, "poly": 1},
+	"jar_song_1": {"vol": 0.40, "cd": 1.0, "range": 26.0, "poly": 1},
+	"jar_song_2": {"vol": 0.40, "cd": 1.0, "range": 26.0, "poly": 1},
+	"jar_song_3": {"vol": 0.40, "cd": 1.0, "range": 26.0, "poly": 1},
+	"jar_song_4": {"vol": 0.40, "cd": 1.0, "range": 26.0, "poly": 1},
+	"sea_organ_1": {"vol": 0.60, "cd": 0.12, "range": 210.0, "poly": 3},
+	"sea_organ_2": {"vol": 0.60, "cd": 0.12, "range": 210.0, "poly": 3},
+	"sea_organ_3": {"vol": 0.60, "cd": 0.12, "range": 210.0, "poly": 3},
+	"sea_organ_4": {"vol": 0.60, "cd": 0.12, "range": 210.0, "poly": 3},
+	"sea_organ_5": {"vol": 0.60, "cd": 0.12, "range": 210.0, "poly": 3},
+	"sea_organ_song_1": {"vol": 0.66, "cd": 2.0, "range": 420.0, "poly": 1},
+	"sea_organ_song_2": {"vol": 0.66, "cd": 2.0, "range": 420.0, "poly": 1},
+	"sea_organ_song_3": {"vol": 0.66, "cd": 2.0, "range": 420.0, "poly": 1},
+	"sea_organ_song_4": {"vol": 0.66, "cd": 2.0, "range": 420.0, "poly": 1},
+	"slab_ring": {"vol": 0.46, "cd": 0.03, "range": 70.0, "poly": 8},
+	"bone_whistle": {"vol": 0.40, "cd": 1.0, "range": 160.0, "poly": 1},
+	"kite_cry": {"vol": 0.34, "cd": 3.0, "range": 220.0, "poly": 1, "pitch": 0.05},
+	"goose_low": {"vol": 0.42, "cd": 0.14, "range": 190.0, "poly": 3, "pitch": 0.05},
+	"goose_high": {"vol": 0.36, "cd": 0.14, "range": 190.0, "poly": 3, "pitch": 0.05},
 }
 const TAU := PI * 2.0
 
@@ -91,6 +132,125 @@ static func _canopy(sr: int, rng: Mulberry32) -> PackedFloat32Array:
 		brush += (click - brush) * (1650.0 / sr)
 		var env := smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.15, 0.48, t))
 		out[i] = env * (body * 0.95 + (air - body) * (0.25 + 1.45 * brush) + (n - air) * brush * 0.25)
+	return out
+
+
+## The call of a bird of prey far up: a thin whistle that leaps to its note, trembles and slides away.
+static func _kite_cry(sr: int, rng: Mulberry32) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 1.15))
+	var ph := 0.0
+	for i in out.size():
+		var t := float(i) / sr
+		var f := lerpf(1750.0, 2540.0, smoothstep(0.0, 0.07, t)) - 900.0 * smoothstep(0.18, 1.1, t) + 70.0 * sin(TAU * 13.0 * t) * smoothstep(0.12, 0.3, t)
+		ph += TAU * f / sr
+		var env := smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.35, 0.98, t))
+		var back: float = 0.16 * out[i - int(sr * 0.13)] if t > 0.13 else 0.0
+		out[i] = (env * (sin(ph) + 0.16 * sin(2.0 * ph) + 0.10 * (rng.next() - 0.5)) + back) * (1.0 - smoothstep(1.06, 1.14, t))
+	return out
+
+
+## One honk of a flying goose: the voice breaks upwards in the middle, rich and nasal like a small horn. The open land gives
+## a little of it back, dull and late.
+static func _goose(sr: int, rng: Mulberry32, low: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 0.58))
+	var late := int(sr * 0.19)
+	var dull := 0.0
+	var ph := 0.0
+	for i in out.size():
+		var t := float(i) / sr
+		var f := low * (0.92 + 0.42 * smoothstep(0.045, 0.085, t) - 0.30 * smoothstep(0.13, 0.28, t)) * (1.0 + 0.012 * sin(TAU * 31.0 * t))
+		ph += TAU * f / sr
+		var v := 0.0
+		for h in range(1, 13):
+			var at := f * h
+			var nose := 0.25 + exp(-pow((at - 1050.0) / 420.0, 2.0)) * 1.0 + 0.55 * exp(-pow((at - 2350.0) / 600.0, 2.0))
+			v += sin(ph * h + h * 0.7) * nose / pow(h, 0.72)
+		var env := smoothstep(0.0, 0.016, t) * (1.0 - smoothstep(0.17, 0.29, t)) * (0.72 + 0.28 * smoothstep(0.05, 0.09, t))
+		out[i] = env * (v + 0.35 * (rng.next() - 0.5))
+		if i >= late:
+			dull += (out[i - late] - dull) * 0.16 * 48000.0 / sr
+			out[i] += 0.30 * dull * (1.0 - smoothstep(0.42, 0.56, t))
+	return out
+
+
+## Sixty tons of granite set down on granite: a short hard tock, the block's own low note, grit that is crushed, and the
+## hills giving it back twice.
+static func _logan(sr: int, rng: Mulberry32) -> PackedFloat32Array:
+	var dry := PackedFloat32Array()
+	dry.resize(int(sr * 0.75))
+	var low := 0.0
+	var grit := 0.0
+	for i in dry.size():
+		var t := float(i) / sr
+		var n := 2.0 * rng.next() - 1.0
+		low += (n - low) * 0.11
+		grit = grit * 0.55 + n * 0.45 if rng.next() > 0.965 - 0.05 * exp(-t * 9.0) else grit * 0.80
+		var tock := (0.62 * sin(TAU * 236.0 * t) * exp(-t * 34.0) + 0.40 * sin(TAU * 391.0 * t + 0.6) * exp(-t * 47.0)
+				+ 0.22 * sin(TAU * 742.0 * t + 1.9) * exp(-t * 78.0) + 0.75 * low * exp(-t * 95.0))
+		var body := 0.95 * sin(TAU * (58.0 * t - 1.1 * (1.0 - exp(-t * 14.0)))) * exp(-t * 7.5)
+		dry[i] = (tock + body + 0.10 * grit * exp(-t * 8.0)) * smoothstep(0.0, 0.0012, t)
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 1.9))
+	var veil := 0.0
+	for i in out.size():
+		var v := dry[i] if i < dry.size() else 0.0
+		for e: Vector2 in [Vector2(0.43, 0.20), Vector2(0.97, 0.085)]:
+			var j := i - int(e.x * sr)
+			if j >= 0 and j < dry.size():
+				v += dry[j] * e.y * 1.4
+		if i > int(0.40 * sr):                               # what comes back from the hills is dull
+			veil += (v - veil) * 0.065
+			v = lerpf(v, veil * 1.6, clampf((float(i) / sr - 0.40) * 30.0, 0.0, 1.0))
+		out[i] = v * minf(1.0, (out.size() - 1 - i) / (0.08 * sr))
+	return out
+
+
+## A splinter of basalt that hangs free, struck with a pebble: the tones of a loose bar, the higher the shorter, and the
+## click of the stroke. At pitch 1 it gives the root of the holed stones' tune (stone_song.gd).
+static func _slab(sr: int, rng: Mulberry32) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 2.3))
+	for p: Array in [[1.0, 0.62, 2.1], [1.004, 0.24, 1.7], [2.756, 0.26, 5.5], [5.404, 0.10, 13.0], [8.93, 0.04, 26.0], [0.5, 0.10, 7.0]]:
+		var w := TAU * StoneSong.ROOT * float(p[0]) / sr
+		var fade := exp(-float(p[2]) / sr)
+		var a := float(p[1])
+		for i in out.size():
+			out[i] += a * sin(w * i)
+			a *= fade
+	var click := 0.0
+	for i in int(0.03 * sr):
+		click += 0.35 * (rng.next() * 2.0 - 1.0 - click)
+		out[i] += 0.5 * click * exp(-float(i) / sr * 190.0)
+	for i in out.size():
+		out[i] *= minf(1.0, i / (0.0009 * sr)) * minf(1.0, float(out.size() - 1 - i) / (0.25 * sr))
+	return out
+
+
+## Two notes on a hollow bone, the second higher and held; a cliff gives them back, duller.
+static func _whistle(sr: int, rng: Mulberry32) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(sr * 2.1))
+	var phase := 0.0
+	var amp := 0.0
+	var air := 0.0
+	for i in int(1.0 * sr):
+		var t := float(i) / sr
+		var want := 1.0 if t < 0.24 or (t > 0.33 and t < 0.86) else 0.0
+		amp += (want - amp) * (70.0 if want > amp else 34.0) / sr
+		var f := lerpf(1480.0, 1690.0, smoothstep(0.0, 0.22, t)) if t < 0.30 else 2090.0 + 130.0 * smoothstep(0.30, 0.42, t) + 26.0 * sin(TAU * 6.2 * t) * smoothstep(0.45, 0.7, t)
+		phase += TAU * f / sr
+		air += 0.5 * (rng.next() * 2.0 - 1.0 - air)
+		out[i] = amp * (0.72 * sin(phase) + 0.13 * sin(phase * 2.0) + 0.05 * sin(phase * 3.0) + 0.16 * air)
+	for e: Array in [[0.43, 0.26, 0.16], [0.79, 0.13, 0.08]]:
+		var l := int(float(e[0]) * sr)
+		var dull := 0.0
+		for i in range(l, out.size()):
+			dull += float(e[2]) * ((out[i - l] if i - l < int(1.0 * sr) else 0.0) - dull)
+			out[i] += dull * float(e[1]) * 2.6
+	for i in out.size():
+		out[i] *= minf(1.0, float(out.size() - 1 - i) / (0.2 * sr))
 	return out
 
 
@@ -173,6 +333,26 @@ static func _returns(tap: PackedFloat32Array, sr: int, delay: float, gain: float
 
 
 static func _kind(k: String, sr: int, rng: Mulberry32) -> Array:
+	if k.begins_with("stone_song_"):
+		return StoneSong.render(int(k.trim_prefix("stone_song_")) - 1, sr)
+	if k.begins_with("jar_song_"):
+		return JarSong.render(int(k.trim_prefix("jar_song_")) - 1, sr)
+	if k.begins_with("sea_organ_song_"):
+		return SeaOrgan.render(int(k.trim_prefix("sea_organ_song_")) - 1, sr)
+	if k.begins_with("sea_organ_"):
+		return SeaOrgan.note(int(k.trim_prefix("sea_organ_")) - 1, sr)
+	if k.begins_with("frog_"):
+		return FrogSong.render(k, sr)
+	if k == "logan_knock":
+		return [_logan(sr, rng)]
+	if k == "slab_ring":
+		return [_slab(sr, rng)]
+	if k == "bone_whistle":
+		return [_whistle(sr, rng)]
+	if k == "kite_cry":
+		return [_kite_cry(sr, rng)]
+	if k.begins_with("goose_"):
+		return [_goose(sr, rng, 318.0 if k == "goose_low" else 408.0)]
 	if k == "sleet":
 		var tap := PackedFloat32Array()
 		tap.resize(int(0.092 * sr))
