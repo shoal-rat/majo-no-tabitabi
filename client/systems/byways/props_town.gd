@@ -2,6 +2,7 @@ extends "res://systems/byways/props_beasts.gd"
 ## props_town — things of the byways in the City of Magic: Lotta's sewing table, the line for what the magpie brings,
 ## a job board, pictures in their frames, a jeweller's tray.
 
+const Lens := preload("res://systems/camera/conversation.gd")
 const SLATE_BLUE := Color("4f6fa0")
 const ROSE := Color("c86f77")
 const BRASS := Color("d9a653")
@@ -60,6 +61,9 @@ static func sewing_table() -> Node3D:
 			k.face(e, c, c - U * (0.15 + 0.03 * (i % 2)) + R * -0.02, e - U * (0.15 + 0.03 * (i % 2)) + R * 0.02, col, k.SILK, 0.0, 0.04)
 		for x in [-0.86, 0.86]:
 			k.beam(Vector3(x, 1.72, -0.40), Vector3(x, 1.99, 0.58), 0.026, k.IRON), 110.0))
+	# its posts are no wider than a hand: the lens of a talk is told of them
+	for x in [-0.80, 0.80]:
+		Lens.keep_off(n, Vector3(x, 1.28, -0.40))
 	return n
 
 

@@ -21,7 +21,7 @@ var landing := Vector3.ZERO
 var _source := Transform3D.IDENTITY
 var _rest := Basis.IDENTITY
 var _returning := -1.0
-var _hold := {"w": 1.0, "wrist": Vector3.ZERO, "shaft": Vector3(-0.11, 1, 0.09)}
+var _hold := {"w": 1.0, "wrist": Vector3.ZERO, "shaft": Vector3(-0.30, 1, 0.09)}     # leaned out: the wheel turns beside the child's hat, not before the face
 var _actor: Actor
 var _sk: Skeleton3D
 var _wrist := -1
@@ -133,7 +133,7 @@ func _offer(actor) -> void:
 	var pivot := sk.get_bone_global_rest(shoulder).origin
 	var fore := sk.get_bone_global_rest(elbow).origin
 	var arm := fore.distance_to(pivot) + fore.distance_to(sk.get_bone_global_rest(_wrist).origin)
-	_hold.wrist = pivot + Vector3(-0.15, -0.37, 0.55) * arm
+	_hold.wrist = pivot + Vector3(-0.32, -0.37, 0.50) * arm
 	_actor = actor
 	_sk = sk
 	_actor.reach.R = _hold

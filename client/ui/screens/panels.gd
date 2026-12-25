@@ -266,14 +266,14 @@ func confirm_box(o: Dictionary = {}) -> bool:
 		s.position = Vector2(260 - 18, -17)
 	var tt := U.label(card, str(o.get("title", "")), "display", 22, T.INK, 700, 0.14, false, 1.3)
 	tt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	U.wrap(tt, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(tt, TextServer.AUTOWRAP_WORD_SMART)
 	tt.position = Vector2(48, y)
 	tt.size = Vector2(iw, 10)
 	tt.size.y = tt.get_minimum_size().y
 	y += tt.size.y + 14.0
 	var tx := U.label(card, str(o.get("text", "")), "body", 15.5, T.INK2, 400, 0.04, false, 1.8)
 	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	U.wrap(tx, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(tx, TextServer.AUTOWRAP_WORD_SMART)
 	tx.position = Vector2(48, y)
 	tx.size = Vector2(iw, 10)
 	tx.size.y = tx.get_minimum_size().y

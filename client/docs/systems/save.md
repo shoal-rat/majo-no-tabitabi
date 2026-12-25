@@ -48,7 +48,7 @@ places have been answered: [arts](arts.md)). `state.stats.distance` and `state.s
   The window closing mid-journey writes too. Her place is `player.rest_place()`: always firm ground or the water she
   swims in, never the air. Saved while she lies there after a lost fight, she has the health she would have got up with.
   `player.safe` = [x, y, z], the bank the water puts her back on.
-- `exists()`, `peek()` (the stored journey without loading it), `save_info() -> {play_time, player: Vector3}` (title),
+- `exists()`, `peek()` (the stored journey without loading it), `save_info() -> {play_time, player: Vector3, hour}` (title),
   `reset()`, `load_save() -> bool`, `erase()`, `import_web(path) -> bool` (a web save: the JSON of `G.state`, or a
   localStorage dump `{"majo_no_tabitabi_episodes_save_v1": "<json>"}`), `restore_player()` (through `player.put`: a
   place that has become a wall, lies under the land or hangs in the air gives way to free ground near or below it).

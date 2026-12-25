@@ -18,6 +18,8 @@ const PLAYED := ["girl", "stopped", "contraband", "inn", "dawnGate", "field", "p
 const GREY_TINT := ["grey", "field", "rain"]
 const BOUQUET_STEPS := ["crown", "stopped", "contraband"]
 const FlowerSea = preload("res://systems/look/flower_sea.gd")
+const Bunch = preload("res://systems/story/kit/bunch.gd")
+const Lens = preload("res://systems/camera/conversation.gd")
 const SEA_HEADS := "flowerSea:heads"
 const SEA_STEMS := "flowerSea:stems"
 const BLACK := Color(0, 0, 0)
@@ -26,9 +28,6 @@ const BONE := {"head": "J_Bip_C_Head", "neck": "J_Bip_C_Neck", "chest": "J_Bip_C
 	"hips": "J_Bip_C_Hips", "armL": "J_Bip_L_UpperArm", "armR": "J_Bip_R_UpperArm", "foreL": "J_Bip_L_LowerArm",
 	"foreR": "J_Bip_R_LowerArm", "thighL": "J_Bip_L_UpperLeg", "thighR": "J_Bip_R_UpperLeg", "kneeL": "J_Bip_L_LowerLeg",
 	"kneeR": "J_Bip_R_LowerLeg"}
-## in her arms, against the chest (the upper chest's frame is the body's: +y up, +z forward); the walker's bunch
-static var BOUQUET_XF := Transform3D(Basis.from_euler(Vector3(0.35, 0.0, -0.2), EULER_ORDER_XYZ), Vector3(0.04, -0.12, 0.2))
-static var BUNCH_XF := Transform3D(Basis.from_euler(Vector3(0.5, 0.0, 0.0), EULER_ORDER_XYZ), Vector3(0.0, -0.1, 0.24))
 
 var S   # the story system
 var guard_left := false
@@ -66,7 +65,7 @@ var _told := {}
 var _fixed := {}
 var _faces := {}
 var _held_who = null          # who holds the bouquet
-var _bones := {}              # skeleton instance id → upper chest / chest bone index
+var _arms := {}               # the bouquet, the walker's bunch → the arms that carry it (kit/bunch.gd)
 var _leaving := {"t": -1.0, "from": Vector3.ZERO, "to": Vector3.ZERO}
 var _walker := {"t": -1.0, "from": Vector3.ZERO, "dir": Vector3.ZERO, "yaw": 0.0}
 var _grey_k := 0.0
@@ -893,7 +892,7 @@ func _half_year(restore: bool) -> void:
 		cam.snap()
 	var ui = G.sys("ui")
 	if ui:
-		ui.banner(G.t("story.ui.halfYear"), "")
+		ui.banner(G.t("story.ui.halfYear"), "", {"now": true})
 	await _wait(1.4)
 	if ses != S.session:
 		return
@@ -1047,7 +1046,7 @@ func _mesh(parent: Node3D, mesh: Mesh, m: Material, pos := Vector3.ZERO, sc := V
 func _burst(p: Vector3, color: Color, k: float) -> void:
 	var fx = G.sys("fx")
 	if fx and fx.has_method("burst"):
-		fx.burst("summon", p, {"color": color, "scale": k})
+		fx.burst("find", p, {"color": color, "scale": k})
 
 
 func _build() -> void:
@@ -1221,8 +1220,8 @@ func _build_petals() -> void:
 	_root.add_child(_petals)
 
 
-## The bouquet against the chest of whoever holds it, the walker's bunch on his: placed on the bone each frame (the cast
-## frees its rigs when they leave the range, the props stay).
+## The bouquet in the arm of whoever holds it, the walker's bunch in his (the cast frees its rigs when they leave the range, the
+## props stay).
 func _follow() -> void:
 	var who = _held_who
 	var rig = null
@@ -1233,30 +1232,16 @@ func _follow() -> void:
 		else:
 			var C = G.sys("cast")
 			rig = C.actor(who) if C else null
-	_place_on(_bouquet, rig, BOUQUET_XF)
-	if _like == "rain":   # the rain step and the client steps that share its state (c_e3_flyon): the walker keeps his bunch
-		var C = G.sys("cast")
-		_place_on(_bunch, C.actor("walker") if C else null, BUNCH_XF)
-	elif _bunch.visible:
-		_bunch.visible = false
+	_place_on(_bouquet, rig)
+	# the rain step and the client steps that share its state (c_e3_flyon): the walker keeps his bunch
+	var C = G.sys("cast") if _like == "rain" else null
+	_place_on(_bunch, C.actor("walker") if C else null)
 
 
-func _place_on(node: Node3D, rig, xf: Transform3D) -> void:
-	if rig == null or not is_instance_valid(rig) or rig.skeleton == null or not rig.is_inside_tree():
-		if node.visible:
-			node.visible = false
-		return
-	var sk: Skeleton3D = rig.skeleton
-	var id := sk.get_instance_id()
-	if not _bones.has(id):
-		var b := sk.find_bone(BONE.upperChest)
-		_bones[id] = b if b >= 0 else sk.find_bone(BONE.chest)
-	var bi: int = _bones[id]
-	if bi < 0:
-		node.visible = false
-		return
-	node.global_transform = sk.global_transform * sk.get_bone_global_pose(bi) * xf
-	node.visible = true
+func _place_on(node: Node3D, rig) -> void:
+	if not _arms.has(node):
+		_arms[node] = Bunch.new(node)
+	_arms[node].tick(rig, get_process_delta_time())
 
 
 ## The bookstall (half a year on): a trestle under a striped awning, books in stacks and rows, the paper under a stone.
@@ -1285,6 +1270,7 @@ func _build_stall() -> void:
 	for px in [-1.12, 1.12]:
 		for pz in [-0.42, 0.42]:
 			_mesh(_stall, _box, plank, Vector3(px, 1.12, pz), Vector3(0.05, 2.25, 0.05))
+			Lens.keep_off(_stall, Vector3(px, 1.28, pz))
 	_mesh(_stall, _box, cloth, Vector3(0, 2.3, 0.08), Vector3(2.5, 0.04, 1.2)).rotation.x = -0.18
 	for i in 5:
 		_mesh(_stall, _box, cloth2 if i % 2 else cloth, Vector3(-1.0 + i * 0.5, 2.31, 0.08), Vector3(0.5, 0.045, 1.21)).rotation.x = -0.18

@@ -3,6 +3,7 @@ extends RefCounted
 ## settings form captures a key, the title resolves a pick, and every API call copes with absent systems.
 
 const MvInput = preload("res://systems/ui/mv_input.gd")
+const Stills = preload("res://ui/theme/mv_stills.gd")
 
 var t
 var ui
@@ -350,12 +351,17 @@ func _menu() -> void:
 
 
 func _title() -> void:
+	t.eq([{}, {"hour": 7.0}, {"hour": 12.0}, {"hour": 18.0}, {"hour": 23.0}, {"hour": 2.0}].map(Stills.pick),
+		["dawn", "dawn", "day", "dusk", "night", "night"], "the title's picture goes by the hour of the stored journey")
+	for row in Stills.DAY:
+		t.ok(Stills.texture(row[1]) != null, "there is a picture for the %s" % row[1])
 	g.mode = "boot"
 	var res := {"v": ""}
 	var f := func(): res.v = await ui.show_title({"has_save": false})
 	f.call()
 	await t.frames(3)
 	t.ok(ui.scr("title").open and ui.is_open, "title screen up")
+	t.eq(ui.scr("title").pic.texture, Stills.texture("dawn"), "with no journey stored: the valley at sunrise")
 	t.eq(g.mode, "title", "mode title")
 	await _press("Enter")       # first item without a save: new journey
 	t.ok(ui.scr("title").busy, "the pick starts the fade out")

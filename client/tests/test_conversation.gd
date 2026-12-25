@@ -34,9 +34,16 @@ func run(t) -> void:
 	if first.is_empty():
 		return
 	var reader := b - Vector3.UP * 1.18
-	var ground := Lens.compose(cam, a, reader, dir, false, true, 1.0, extra, true)
+	var ground := Lens.compose(cam, a, reader, dir, false, true, 1.0, extra, true, true)
 	t.ok(ground.get("wide", false) and absf(ground.eye.y - reader.y) < 0.35,
 		"open under the seated reader's brim, with both actors in frame")
+	# without a hat nobody needs a lens at the knees of who stands beside her
+	var sitter := Lens.compose(cam, a, reader, dir, false, true, 1.0, extra, true)
+	t.ok(sitter.get("wide", false) and sitter.eye.y > lerpf(a.y, reader.y, 0.5) - 0.02, "a bareheaded sitter is met from between the two")
+	if sitter:
+		var high := _frame_y(cam, sitter, a + Vector3.UP * 0.43)
+		var low := _frame_y(cam, sitter, reader - Vector3.UP * 0.12)
+		t.ok(high < 1.0 and low > -0.5, "the standing one's hat and the sitter's chin are in the picture (%.2f, %.2f)" % [high, low])
 	var mid := a.lerp(b, 0.5)
 	var teacher := Lens.compose(cam, a, b, dir, false, true, 1.0, extra, false, true)
 	t.ok(teacher.get("wide", false) and dir.dot(teacher.eye - mid) < 0.0, "from the pupil's end when her teacher speaks")
@@ -94,6 +101,32 @@ func run(t) -> void:
 	var yaw: float = cam.yaw
 	cam.conversation(safe)
 	t.ok(cam._cine != null and cam._cine.cur_pos == safe.eye, "direct cut")
+	# somebody who comes down from her broom during the line stays where the shot had her; a shift of weight moves nothing
+	wall.position.y -= 40.0
+	await t.frames(3)
+	var where := {"at": b}
+	safe["with"] = func(): return where.at
+	cam.conversation(safe)
+	where.at = b + Vector3(0.07, 0.03, 0.0)
+	await t.frames(20)
+	t.ok(cam.shot_drift() == Vector3.ZERO and cam._cine.cur_pos == safe.eye, "a shift of weight leaves the lens alone")
+	where.at = b + Vector3(0.4, -0.8, 0.1)
+	await t.frames(90)
+	t.ok(cam.shot_drift().distance_to(where.at - b) < 0.03 and cam._cine.cur_look.distance_to(safe.aim + where.at - b) < 0.03,
+		"the lens goes with the landing")
+	where.at = b + Vector3(0.0, 9.0, 0.0)
+	await t.frames(20)
+	t.ok(cam.shot_drift().length() < 1.2, "and not after somebody who flies off")
+	where.at = b
+	cam.conversation(safe)
+	var lag := 0.0
+	for i in 15:   # twelve metres a second
+		where.at += Vector3(0.2, 0.0, 0.0)
+		await t.frames(1)
+		lag = maxf(lag, cam.shot_drift().distance_to(where.at - b))
+	t.ok(lag < 0.55, "it keeps step with a rider who still has way on her (%.2f m behind)" % lag)
+	wall.position.y += 40.0
+	await t.frames(3)
 	cam.release()
 	t.ok(cam._cine == null and cam._release_t == 0.0 and cam.yaw == yaw, "return without crossing a wall")
 	var blocked: Vector3 = Vector3.BACK * first.side
@@ -102,3 +135,10 @@ func run(t) -> void:
 	var seat := Lens.seated(cam, a, blocked, listen, first.side, people)
 	t.ok(not seat.is_empty() and not cam.dialogue_blocked(a, seat.eye), "a wall shortens the seated reverse")
 	wall.queue_free()
+
+
+## Height of a point in the picture: 1 its upper edge, -1 the lower.
+static func _frame_y(cam, shot: Dictionary, p: Vector3) -> float:
+	var view := Transform3D(Basis.IDENTITY, shot.eye).looking_at(shot.aim, Vector3.UP)
+	var v: Vector3 = view.affine_inverse() * p
+	return v.y / (-v.z * tan(deg_to_rad(float(shot.fov) * 0.5)))

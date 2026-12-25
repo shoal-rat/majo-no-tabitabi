@@ -13,7 +13,7 @@ gameplay events, no player-visible text. `--nocity` skips the city module (A/B);
 | `systems/life/city_plan.gd` | the exported layout (`data/life_city.json`): grids, perches, lanes, streets, shops, keep-out zones |
 | `systems/life/town_pose.gd` | shoulder, resting hand, boarding arc and one-handed greeting in the offline bake |
 | `systems/life/post_broom.gd` | two scales of birch twigs, shaft and satchel in each flying body |
-| `systems/life/city_bodies.gd` | the five baked bodies (parts, broom bone, LODs) and the draw pool (one MultiMesh per body x LOD) |
+| `systems/life/city_bodies.gd` | the five baked bodies (parts, broom bone, LODs) and the draw pool (one MultiMesh per body x LOD); while somebody speaks it draws nobody within 2.8 m of the lens or 2.4 m of the heroine |
 | `systems/life/people_pack.gd`, `data/life/people` | checked local meshes, one shared animation atlas |
 | `tools/life/bake_people.gd`, `tools/life/people_lod.mjs` | offline sampler and pose-aware surface reduction |
 | `systems/life/city_body.gdshader` | skinning (vat.gdshaderinc) + costume palette + hatless / parcel flags + robe / hair flutter, toon light |

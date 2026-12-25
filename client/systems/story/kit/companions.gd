@@ -222,8 +222,8 @@ func begin_leader(st: Dictionary, v: Dictionary, _pts: PackedVector3Array) -> vo
 			"speed": float(st.get("speed", RACE_SPEED if st.get("race", false) else 0.0)), "st": st, "v": v})
 		var walker: Dictionary = _c[ids[k]]
 		walker["side"] = (float(k) - (ids.size() - 1) * 0.5) * SIDE
-		if not walker.race and _afar(walker.pts):
-			walker.pos += _side(walker, walker.pts[0])   # side by side while they wait
+		if ids.size() > 1 or (not walker.race and _afar(walker.pts)):
+			walker.pos += _side(walker, walker.pts[0])   # side by side while they wait: they share one home
 		if st.get("walk_together", false):
 			walker["side"] = -0.84
 			walker["pace"] = float(walker.speed)
@@ -400,6 +400,9 @@ func _lead(c: Dictionary, P, dt: float) -> void:
 			c.waiting = true
 		elif d_her < float(c.wait) * 0.6:
 			c.waiting = false
+		# riders who still have something to say before they set out say it to her, not to the wind
+		if c.broom and c.i == 0 and S.dialogue.active:
+			c.waiting = true
 	if (c.waiting or c.stop_t > 0.0) and together:
 		c.pace = 0.0
 	if c.stop_t > 0.0:

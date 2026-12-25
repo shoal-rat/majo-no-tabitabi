@@ -132,10 +132,10 @@ func _name(i: int) -> String:
 	return G.t("wind." + routes[i].id + ".name")
 
 
-func _toast(message: String, dur := 4.5) -> void:
+func _toast(message: String, dur := 4.5, refusal := false) -> void:
 	var ui = G.sys("ui")
 	if ui:
-		ui.toast(message, {"icon": "journal", "dur": dur})
+		ui.toast(message, {"icon": "journal", "dur": dur, "urgent": refusal})
 
 
 func allow_mount(p: Vector3, why := "wind.block") -> bool:
@@ -143,7 +143,7 @@ func allow_mount(p: Vector3, why := "wind.block") -> bool:
 	if i < 0:
 		return true
 	if _cooldown <= 0.0:
-		_toast(G.t(why, {"place": _name(i), "goal": _goal(i, stage(i))}))
+		_toast(G.t(why, {"place": _name(i), "goal": _goal(i, stage(i))}), 4.5, true)     # one slip, however often she asks
 		_cooldown = 3.0
 	return false
 

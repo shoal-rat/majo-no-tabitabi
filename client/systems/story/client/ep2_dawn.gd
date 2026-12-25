@@ -90,8 +90,20 @@ static func _roof(S, ok: Callable) -> void:
 	await X.cut(S.anchor("c_e2_innLadder") + Vector3(0.6, 0.0, 0.8), PI, 0.3)
 
 
-static func _breakfast(_S, ok: Callable) -> void:
-	var r := await X.say("c_e2_dawn_c", {"npc": "saya"})
+## The two of them over their porridge at her small table (Saya's stool: ep2_stage.gd _people).
+static func _breakfast(S, ok: Callable) -> void:
+	var table: Vector3 = S.anchor("c_e2_myTable")
+	var bowls: Array = []
+	for x in [-0.22, 0.22]:
+		bowls.append(X.cyl(0.09, 0.055, 0.07, 14, "plaster", table + Vector3(x, 0.815, 0.0), X.root()))
+		bowls.append(X.cyl(0.08, 0.08, 0.012, 14, "paper", table + Vector3(x, 0.842, 0.0), X.root()))
+	await X.seated(ok, "c_e2_table", func(): await _porridge(ok))
+	for b in bowls:
+		b.queue_free()
+
+
+static func _porridge(ok: Callable) -> void:
+	var r := await X.say("c_e2_dawn_c", {"npc": "saya", "narration": func(): return X.TABLE_VIEW})
 	if not ok.call():
 		return
 	var ch := X.choice(r)

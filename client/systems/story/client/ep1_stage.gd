@@ -41,7 +41,7 @@ const POSES := {"c_e1_dinner": [["mother", "sit"], ["father", "sit"]], "c_e1_tea
 	"chores": [["fran", "sit"]],
 	"c_e1_logs": [["fran", "sit"]], "c_e1_geckos": [["fran", "sit"]],
 	"c_e1_day1": [["fran", "sit"]], "c_e1_day4": [["fran", "sit"]], "c_e1_day9": [["fran", "sit"]],
-	"c_e1_day15": [["fran", "sit"]], "c_e1_day22": [["fran", "sit"]],
+	"c_e1_day15": [["fran", "sit"]], "c_e1_greens": [["fran", "sit"]], "c_e1_day22": [["fran", "sit"]],
 	"c_e1_hearth": [["fran", "sit"]], "c_e1_weeds": [["fran", "sit"]],
 	"c_e1_cook": [["fran", "sit"]], "c_e1_kettle": [["fran", "sit"]], "c_e1_stove": [["fran", "sit"]], "c_e1_winter": [["fran", "sit"]],
 	"c_e1_theory1": [["fran", "sit"]], "c_e1_theory2": [["fran", "sit"]], "c_e1_theory3": [["fran", "sit"]],

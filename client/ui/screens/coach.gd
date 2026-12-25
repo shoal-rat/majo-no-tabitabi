@@ -46,13 +46,13 @@ func setup(u) -> void:
 	ln.bbcode_enabled = false
 	ln.fit_content = true
 	ln.scroll_active = false
-	U.wrap(ln, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(ln, TextServer.AUTOWRAP_WORD_SMART)
 	ln.add_theme_color_override("default_color", T.a(T.INK, 0.9))
 	ln.add_theme_constant_override("line_separation", int(13.5 * 0.45 - 4))
 	card.add_child(ln)
 	tk_mark = U.label(card, "✦", "display", 12, T.BRASS2, 700, 0.0, false, 1.0)
 	tk = U.label(card, "", "display", 15, T.INK, 700, 0.04, false, 1.4)
-	U.wrap(tk, TextServer.AUTOWRAP_ARBITRARY)
+	U.wrap(tk, TextServer.AUTOWRAP_WORD_SMART)
 	nn = U.label(card, "", "display", 13, T.WINE, 700, 0.047, false, 1.0)
 	card.visible = false
 	resized.connect(_layout)
