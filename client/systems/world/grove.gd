@@ -93,6 +93,7 @@ class Bed:                # the trees of one kind in one cell
 	var proto: String
 	var n := 0
 	var top := 1.0        # the largest scale
+	var least := 9.0      # the smallest
 	var box: AABB         # the feet, padded by the crown
 
 
@@ -194,7 +195,9 @@ static func pack(proto: String, buf: PackedFloat32Array, ids := PackedInt32Array
 		bed.data.append_array(row)
 		bed.ids.append(ids[i] if not ids.is_empty() else i)
 		bed.n += 1
-		bed.top = maxf(bed.top, Vector3(row[1], row[5], row[9]).length())
+		var grown := Vector3(row[1], row[5], row[9]).length()
+		bed.top = maxf(bed.top, grown)
+		bed.least = minf(bed.least, grown)
 		bed.box = bed.box.expand(foot)
 	for bed: Bed in beds.values():
 		var wide := pad * bed.top
@@ -454,6 +457,7 @@ func follow(p: Vector3, planes := Projection.IDENTITY, sun := Vector3.UP) -> voi
 	for key in seen_keys:
 		var cell := seen_cells[key & 0xffffffff]
 		var d := cell.d
+		var away := ((p - cell.box.get_center()).abs() + cell.box.size * 0.5).length()   # to its farthest corner
 		for bed in cell.beds:
 			var k := bed.kind
 			if d > k.end:
@@ -465,9 +469,12 @@ func follow(p: Vector3, planes := Projection.IDENTITY, sun := Vector3.UP) -> voi
 				k.tiers[MID].add(bed)
 				if k.tree:
 					k.tiers[TRUNK].add(bed)
-			elif d < k.few.y * size or not k.tree:
+				continue
+			# from the far body to the smallest each tree changes at a distance of its own size (crown_body.gdshaderinc, few): while
+			# some of the bed have and some have not, it stands in both lists, or the small ones would be gone in between
+			if d < k.few.y * size or not k.tree:
 				k.tiers[FAR_OUT if d > lit else FAR].add(bed)
-			else:
+			if k.tree and away > k.few.x * clampf(bed.least, 0.75, 2.2):
 				k.tiers[SPECK].add(bed)
 	stats.us = Time.get_ticks_usec() - t0
 	stats.sent = 0

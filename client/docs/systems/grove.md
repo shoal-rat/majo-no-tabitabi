@@ -71,8 +71,8 @@ dithered double image.
 | --- | --- | --- |
 | near + wood | fine crown; trunk with forked limbs and roots | inside the species' `reach` |
 | mid + trunk | common crown; plain trunk | to `THIN` (62–180 m) |
-| far | the ranked cards and a stem | to about 415 m |
-| speck | a handful of triangles | to the flora distance |
+| far | the ranked cards and a stem | to about 415 m (low 195, med 290) |
+| speck | a handful of triangles | from about 315 m (low 150, med 220) to the flora distance |
 | far_out | the far body, lit at its corners | past the sun's shadow maps (260 m) |
 | shade | the far body, shadow maps only | where a shadow falls less than 45 m from the camera |
 | shade_far | the same, solid | other shadows inside the tree shadow distance |

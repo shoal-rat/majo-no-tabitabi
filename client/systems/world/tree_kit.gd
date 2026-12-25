@@ -407,5 +407,7 @@ static func wood(species: String, look: Script, close: bool) -> ShaderMaterial:
 	m.set_shader_parameter("evergreen", bool(row(species).get("evergreen", false)))
 	m.set_shader_parameter("bark_col", _lin(str(row(species).get("bark", "#7a5f4b"))))
 	m.set_shader_parameter("close", close)
+	if row(species).get("conifer", false) and not close:
+		m.set_shader_parameter("crown_in", Vector2((float(row(species).C[1]) - float(row(species).R[1])) * 0.5, 0.45))
 	m.resource_name = "wood " + species
 	return m
