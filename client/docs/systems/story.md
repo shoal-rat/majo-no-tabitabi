@@ -549,7 +549,7 @@ A board: `{slots: [{id, card, doubt?: dlg}], doubt?: dlg, done?: dlg}`. Text: `s
 ### Handmade things — `systems/story/kit/handwork.gd` and the files on top of it
 
 What a story camera holds close is modelled in code, no image and no file of its own: one `ArrayMesh` a piece, built once
-on the main thread at its first use and shared (`posy.gd` `_once`), 0.2–6.5 k triangles, 1–15 ms. One piece = one draw
+on the main thread at its first use and shared (`posy.gd` `_once`), 0.2–6.5 k triangles, 1–25 ms. One piece = one draw
 in the atelier's paint material + one for its ink line (`render/prop_ink.gdshader`, [look.md](look.md)).
 
 - `handwork.gd` extends the atelier's shapes (`systems/world/atelier_mesh.gd`) by `sheet(rows, tones, kind, closed)` (a
@@ -563,8 +563,9 @@ in the atelier's paint material + one for its ink line (`render/prop_ink.gdshade
   `gate_table`, `stall`, `window` (`herbs`, `herb_bud`, `ice_flower`, `pane`), `notice`, `desk`, `bag`, lamps, `helmet`.
 - `bloom.gd`: the grey field: the red flower (`cup`), the shoots on its people (`shoot(limb)`), the snagging `bough` ·
   `bookstall.gd` `model()` · `keepsakes.gd`: chapter one's last morning and the camp (`newspaper`, `mirror`, `purse`,
-  `bakery`, `row_box`, `row_flower(k)`, `bedroll`, `hat`) · `counter.gd`: the jeweller's counter, his balance in parts
-  (`foot`, `arm`, `pan`: `ep2_hands.gd` swings them), the canteen's price board.
+  `bakery`, `row_box`, `row_flower(k)`, `bedroll`, `hat`) · `counter.gd`: the jeweller's `cabinet`, his balance in parts
+  (`foot`, `arm`, `pan`: `ep2_hands.gd` swings them), the canteen's `price_board`, the inn's kitchen `hatch` · `shed.gd`:
+  the wind lesson's shed, the `bottle` on its ridge.
 
 The stages place them; a model's origin is where the box it replaced had its own, so words, steps and cameras stay.
 
