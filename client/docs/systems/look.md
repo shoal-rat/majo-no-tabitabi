@@ -1007,7 +1007,7 @@ See [water.md](water.md): every open water, its mirror, the sky it reflects, and
 |---|---|---|---|---|
 | render scale (FSR2 below 1) | 0.75 | 0.85 | 1.0 | 1.0 |
 | MSAA / FXAA | – / FXAA | 2× | 4× | 4× |
-| shadows | 2048, 2 splits, 120 m | 2048, 4 splits, 180 m | 4096, 260 m | 4096, 360 m |
+| shadows | 2048, 2 splits, 120 m | 2048, 4 splits, 180 m | 4096, 260 m, the splits not mixed where they meet | 4096, 360 m |
 | flora shadow reach (rocks / trees, in view only) | 30 / 100 m | 42 / 150 m | 52 / 170 m | 52 / 170 m |
 | cloud steps | 4 | 6 | 8 | 12 |
 | SSAO / SSIL / SDFGI / volumetric fog | – | – | SSAO | all |
