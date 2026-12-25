@@ -205,8 +205,6 @@ func _build() -> void:
 	for run: Dictionary in MP.streams.runs:
 		_channel(run.site, run.samples, _brinks.get(run.outlet, PackedVector3Array()))
 	_brinks.clear()
-	for s: Dictionary in L.get("surf", []):
-		_surf(s)
 	for z: Dictionary in L.get("flora", []):
 		_forest(z)
 	for tr: Dictionary in L.get("trees", []):
@@ -1452,39 +1450,6 @@ func _channel(site: String, samples: PackedVector4Array, brink := PackedVector3A
 	_water.append([3, _arrays(v, uv, PackedColorArray(), idx), {}])
 	if _wonders:
 		_wonders.banks(W,site,samples)
-
-
-func _surf(s: Dictionary) -> void:
-	var pts: Array = s.pts
-	var w := float(s.get("w", 2.5))
-	var v := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var idx := PackedInt32Array()
-	var along := 0.0
-	var rows := 0
-	var slices := 1
-	for i in pts.size() - 1:
-		var a := Vector2(float(pts[i][0]), float(pts[i][1]))
-		var b := Vector2(float(pts[i + 1][0]), float(pts[i + 1][1]))
-		var n := maxi(2, int(a.distance_to(b) / 2.0))
-		for k in n + (1 if i == pts.size() - 2 else 0):
-			var p := a.lerp(b, float(k) / n)
-			var d := (b - a).normalized()
-			var sd := Vector2(-d.y, d.x) * w * 0.5
-			var wob := sin(along * 0.11) * 0.8
-			for j in slices + 1:
-				var e := 2.0 * j / slices - 1.0
-				var q := p + sd * e + Vector2(-d.y, d.x) * wob
-				v.append(Vector3(q.x, 0.05, q.y))
-				uv.append(Vector2(e * 0.5 + 0.5, along))
-			along += p.distance_to(a.lerp(b, float(k + 1) / n))
-			rows += 1
-	for r in rows - 1:
-		for j in slices:
-			var a := r * (slices + 1) + j
-			var b := a + slices + 1
-			idx.append_array([a, b, a + 1, a + 1, b, b + 1])
-	_water.append([4, _arrays(v, uv, PackedColorArray(), idx), {}])
 
 
 func _arrays(v: PackedVector3Array, uv: PackedVector2Array, cl: PackedColorArray, idx: PackedInt32Array) -> Array:
