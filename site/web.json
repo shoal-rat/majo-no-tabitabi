@@ -1,11 +1,11 @@
 {
-  "tag": "web-v2.8.0.2",
+  "tag": "web-v2.8.0.3",
   "version": "2.8.0",
-  "source": "e238310f3443e78d5f8cf3c55b0e7cc2a2536d77",
-  "base": "562adcf2b819fb2498f72e26f277f97b46fc903649cd89e32d2d9082dbf49ee9",
-  "serial": 8,
-  "preview": "6732e9a63561c2969c322ab1b8f04edbdbc6a2cf8ce901ea6cd77d33703eb2f3",
-  "pck": "7d5771d9dec523912c99866ae577f70417d3c0ee465da99b70167b187511f217",
-  "sha256": "4bab6345f1e710b8410202f6d94d29c89a589274f75115419c1725f22e93a7ea",
-  "bytes": 26064909
+  "source": "ad56316dcbebc15b7d2ab5834c78fb16e336d4df",
+  "base": "104f6fbe060f30d33b97cc2b35419a5acef5d32e51bcc4cdd548355a6348b0ca",
+  "serial": 9,
+  "preview": "ca7233cf27e6fc7a0c8432f979765a15ef44abf329f64e189ad61261940336fc",
+  "pck": "ca7233cf27e6fc7a0c8432f979765a15ef44abf329f64e189ad61261940336fc",
+  "sha256": "40403a45e9baea8a98f6e026feb926c393af445c3d16b11165e8274cc331e6ad",
+  "bytes": 412156
 }
