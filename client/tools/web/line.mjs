@@ -111,10 +111,6 @@ async function request(url, piece, {lanes, slots, quiet}, signal, report) {
             wrong();
         }
         if (at < length) lost();
-    } catch (error) {
-        // The browser connects anew after an error. If that goes on, the other lane is better.
-        if (error.line && !error.status && !abort.signal.aborted) lane.pace /= 2;
-        throw error;
     } finally {
         lane.jobs.delete(piece);
         if (!lane.jobs.size && lane.got) measure(lane, last, quiet);

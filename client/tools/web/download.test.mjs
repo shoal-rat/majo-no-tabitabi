@@ -289,13 +289,14 @@ for (const [name, answer] of [['falls silent', () => {}], ['keeps breaking', res
         const {list, whole, spec} = await plainPieces(8);
         let good = 0, bad = 0;
         const {options} = await fixture(t, (key, res, n, req) => {
-            const {body} = list.find(p => p.key === key);
-            if (req.headers['x-lane'] === 'omit') req.headers.range ? rest(res, body, req.headers.range) : drip(res, body, 3);
+            const {body} = list.find(p => p.key === key), {range} = req.headers;
+            // The other one needs a moment before its first byte, and gets it.
+            if (req.headers['x-lane'] === 'omit') setTimeout(() => range ? rest(res, body, range) : drip(res, body, 3), 40);
             else if (++good < 4) res.end(body);
             else { bad++; answer(res); }
         });
         watchLanes(t);
-        compare(await assemble(spec, {...options, slots:2, quiet:100, backoff:20}), whole);
+        compare(await assemble(spec, {...options, slots:2, quiet:400, backoff:20}), whole);
         assert.ok(bad < 16, bad + ' requests in vain');
     });
 }
