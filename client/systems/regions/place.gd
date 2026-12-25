@@ -375,6 +375,24 @@ func solid_mesh(faces: PackedVector3Array) -> CollisionShape3D:
 	return solid(s, Transform3D())
 
 
+## The slopes and gables of Forms.roof_on, with the same measures: whoever lands on a roof stands on its straw.
+func solid_roof(top: Vector3, b: Basis, hx: float, hz: float, tiles := false, over := 0.75, gables := true) -> void:
+	var deep := hz + over
+	var rise := deep * (0.98 if not tiles else 0.78)
+	var low := (0.34 if not tiles else 0.14) - over * rise / deep
+	var faces := PackedVector3Array()
+	for s in [-1.0, 1.0]:
+		var e0 := top + b * Vector3(-hx - over, low, s * deep)
+		var e1 := top + b * Vector3(hx + over, low, s * deep)
+		var r0 := top + b * Vector3(-hx - over * 0.8, low + rise, 0)
+		var r1 := top + b * Vector3(hx + over * 0.8, low + rise, 0)
+		faces.append_array([e0, e1, r1, e0, r1, r0])
+		if gables:
+			var g := top + b * Vector3(s * hx, 0, 0)
+			faces.append_array([g + b * Vector3(0, 0, hz), g - b * Vector3(0, 0, hz), g + Vector3.UP * (hz * rise / deep)])
+	solid_mesh(faces)
+
+
 ## Still water at its own height (round, radius r). Freed with the near part unless keep.
 func pool(x: float, z: float, r: float, level: float, calm := 1.0, keep := false) -> MeshInstance3D:
 	var ws = G.sys("water")

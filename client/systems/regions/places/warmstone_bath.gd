@@ -266,7 +266,8 @@ func wake() -> void:
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			solid_box(Transform3D(b, xf * Vector3(sx * 2.45, DECK + 1.2, sz * 1.80)), Vector3(0.18, 2.4, 0.18))
-	solid_box(Transform3D(b, xf * Vector3(0, DECK + 3.1, 0)), Vector3(6.0, 1.0, 4.6))
+	solid_box(Transform3D(b, xf * Vector3(0, DECK + 2.72, 0)), Vector3(5.4, 0.4, 3.5))
+	solid_roof(xf * Vector3(0, DECK + 2.52, 0), b, 2.45, 1.85, false, 0.72)
 	var at := _board()
 	solid_box(Transform3D(at.basis, at * Vector3(0, 0.9, 0)), Vector3(0.6, 1.8, 0.14))
 	_capy.clear()

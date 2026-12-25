@@ -38,6 +38,7 @@ func run(t_) -> void:
 	await _beside()
 	await _road()
 	await _barrow()
+	await _beams()
 	await _ovens()
 	sv.erase()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_DIR))
@@ -144,6 +145,31 @@ func _barrow() -> void:
 	o = r.objs[0]
 	t.ok(await H.R.until(func(): return B.people.is_present("bw_mona"), 4.0), "the baker is at her barrow again")
 	t.ok(Places.flat(B.people.npcs.get_npc("bw_mona").pos, o._node.global_position) < 2.5, "… with her hands on it")
+
+
+## What a swinging beam flings against the quay breaks, and the craft throws the pieces away: the bakers' pile is whole again
+## before she needs it.
+func _beams() -> void:
+	var row: Dictionary = B.quests.two_bakers.nodes.span.all[0]
+	await _at("two_bakers", "span", Places.at(row.a), 12.0)
+	var r = B.runs.two_bakers
+	var kinds := func() -> Array: return r.things.filter(func(p): return is_instance_valid(p)).map(func(p): return p.type)
+	t.ok(kinds.call().count("bw_beam") == 2 and kinds.call().count("bw_deck") == 6, "two beams and six planks lie ready (%s)" % [kinds.call()])
+	for lot in [[0, 1, 7], [1, 2, 3]]:       # the ones on top; and those the others lie on
+		for p in lot.map(func(i): return r.things[i]):
+			g.sys("craft").remove_part(p)
+		var fast := 0.0
+		for k in 30:
+			await H.R.wait(0.1)
+			for p in r.things:
+				fast = maxf(fast, p.linear_velocity.length() if is_instance_valid(p) else 0.0)
+		t.ok(kinds.call().count("bw_beam") == 2 and kinds.call().count("bw_deck") == 6, "… also after some of them broke (%s)" % [kinds.call()])
+		var far := 0.0
+		for p in r.things:
+			far = maxf(far, Places.flat(p.global_position, Places.at(row.pile)))
+		t.ok(far < 6.0 and fast < 12.0, "… on their pile (the farthest %.1f m from it), nothing flies about (%.1f m/s at most)" % [far, fast])
+	B.leave("two_bakers")
+	await H.R.wait(0.5)
 
 
 func _ovens() -> void:

@@ -72,6 +72,7 @@ var dir := "user://test_careless/"
 var faults: Array = []
 var extra := ""            # the byway taken up beside the one she is about
 var count := {}
+var _lost := {}            # id: things of a byway that are no more (what she builds with)
 var cuts: Array = []       # [[act, lines], …] for inside(): "leave" (it is written there) | "kill" (what was written last)
 var _pace := 1.0           # a route plays a long fight at three times the speed
 var _in := ""              # the conversation or scene she is in, the line, how many before it, since when, what was cut already
@@ -184,9 +185,16 @@ func _fault(where: String, a: String, what: String) -> void:
 ## She has the game back within a few seconds, whatever she did.
 func _sane(where: String, a: String) -> void:
 	await R.t.process_frame
+	var since: float = R.game_time()
+	var shut := [""]
 	var fine := func() -> bool:
-		if g.mode == "talk" or R.S.dialogue.active:
+		if g.mode == "talk" or R.S.dialogue.active or ui.ceremony_active:     # a new art has its page when it is quiet, also now
 			ui.input.press("Space")
+		elif ui.is_open and R.game_time() - since > 3.0:                      # whatever she opened by mistake she closes
+			if shut[0] != _page():
+				shut[0] = _page()
+				print("    %s, %s: she closes %s" % [where, a, shut[0]])
+			ui.input.press("Escape")
 		return g.mode == "play" and not P.dead and (P.control or Lens.open()) and Engine.time_scale in [1.0, _pace] and not R.t.paused and not ui.is_open
 	# a scene that begins again is read to its end, however long: what counts is that it goes on
 	var words = ui.scr("dialogue")
@@ -198,7 +206,7 @@ func _sane(where: String, a: String) -> void:
 			break
 	if not well:
 		_fault(where, a, "the game is not hers again after 40 s: mode %s, control %s, dead %s, time %.2f, page %s, words %s, story busy %s" % [g.mode, P.control, P.dead,
-			Engine.time_scale, ui.is_open, R.S.dialogue.cur.id if R.S.dialogue.active else "-", R.S.busy])
+			Engine.time_scale, _page(), R.S.dialogue.cur.id if R.S.dialogue.active else "-", R.S.busy])
 		if ui.is_open:
 			ui.close_menu()
 			ui._discard_modals()
@@ -210,8 +218,24 @@ func _sane(where: String, a: String) -> void:
 		if P.dead:
 			P.revive()
 		await frames(10)
+	for r in B.runs.values():
+		if r.things.any(func(p): return not is_instance_valid(p)):
+			await wait(1.5)                    # what broke lies on its pile again soon
+		var lost: int = r.things.filter(func(p): return not is_instance_valid(p)).size()
+		if lost > int(_lost.get(r.id, 0)):
+			_fault(where, a, "%d of the %d things of %s are gone" % [lost, r.things.size(), r.id])
+		_lost[r.id] = lost
 	if P.pos.y < W.height_at(P.pos.x, P.pos.z) - 1.5 and not P.world_is_water(P.pos.x, P.pos.z):
 		_fault(where, a, "under the ground at %s (land %.1f)" % [P.pos.snapped(Vector3.ONE * 0.1), W.height_at(P.pos.x, P.pos.z)])
+
+
+## The page that lies open, by its name.
+func _page() -> String:
+	var m = ui.top_modal()
+	for k in ui.screens:
+		if m != null and ui.screens[k].get("modal") is Dictionary and is_same(ui.screens[k].modal, m):
+			return "%s %s" % [k, ui.screens[k].get("cur")]
+	return str(m.get("node", m.keys())) if m != null else "-"
 
 
 func _back(was: Vector3) -> void:

@@ -169,7 +169,8 @@ func near() -> void:
 		var p := on_ground(MIDDLE.x + cos(0.12 + i * 2.1) * 3.6, MIDDLE.y + sin(0.12 + i * 2.1) * 3.6)
 		k.lathe(p, PackedVector2Array([Vector2(0.17, 0.0), Vector2(0.15, 0.30), Vector2(0.24, 0.34), Vector2(0.24, 0.41), Vector2(0.01, 0.42)]), F.PALE_WOOD, 10, F.WOOD)
 	var h := _house_at()
-	solid_box(Transform3D(F.basis(h[1]), h[0] + U_ * 1.2), Vector3(6.7, 5.0, 4.8))
+	solid_box(Transform3D(F.basis(h[1]), h[0] + U_ * 0.85), Vector3(6.7, 4.3, 4.8))
+	solid_roof(h[0] + U_ * 3.07, F.basis(h[1]), 3.2, 2.2, true)
 
 
 ## Where the tag of a vat stands: on the side of the mast.
