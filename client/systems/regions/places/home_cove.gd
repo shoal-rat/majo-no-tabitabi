@@ -85,6 +85,7 @@ func wake() -> void:
 		_place(hulls[i], 0.0)
 	var at := beach(0.815, 25.0)
 	solid_box(Transform3D(F.basis(seaward()), at + Vector3.UP * 1.6), Vector3(6.6, 3.6, 4.6))
+	solid_roof(at + Vector3.UP * 3.42, F.basis(seaward()), 3.3, 2.3)
 	_away = _cast
 	G.on("spell:cast", _away)
 	guests("gulls", PackedVector2Array([flat(0.75, 4.0), flat(0.4, 6.0), flat(-0.85, 5.0)]), 5.5, 19.0)

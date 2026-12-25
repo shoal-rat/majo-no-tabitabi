@@ -59,15 +59,16 @@ The two swim outfits take no part in any of this.
 | file | what it cuts |
 |---|---|
 | `actors/hat_fit.gd` | the travel hat: a brim 62 cm wide that dips in front and rises at her left with a thin edge, a lining that closes over the hair, two rose bands laid on the crown, a few soft creases. `tools/look/dye.gd` paints the crown's cloth into the lowest quarter of `render/tex/witch_hat.webp` |
-| `actors/garment_fit.gd` | the travel sleeves, slim to the elbow and then a bell of 15-17 cm whose folds open at the hem, with a paler lining that shows and its lower half on the sleeve chains; long folds down the coat's cape and skirt. Shell, facing and hem band and both shape keys take the same step, so the layers never cross. The cap of the sleeve goes with the chest, like the collar and the strap over it. The jacket gives way under the satchel, the cloak's left front edge lies on the skirt, and its top edge goes in under the jacket's waist, 2 cm deeper behind, where the jacket leans with her spine in a sprint. The satchel's strap crosses the turned collar on top of it, its bag comes in three draws, not 14. Both sleeves together come in three, not 8 |
-| `actors/fine_cut.gd` | every tier but low: the folded linen collar, the silk bow with two loops and two tails, the finer coat with the hood's rose collar turned out over the shoulders to a point above the bow, and the round cords down its fronts; the coat with its trims and its brooch in three draws, not 16 |
+| `actors/garment_fit.gd` | the travel sleeves, slim to the elbow and then a bell of 15-17 cm whose folds open at the hem, with a paler lining that shows and its lower half on the sleeve chains; long folds down the coat's cape and skirt. Shell, facing and hem band and both shape keys take the same step, so the layers never cross. The cap of the sleeve goes with the chest, like the collar and the strap over it. The jacket gives way under the satchel, the cloak's left front edge lies on the skirt, and its top edge goes in under the jacket's waist, 2 cm deeper behind, where the jacket leans with her spine in a sprint. The satchel's strap crosses the turned collar on top of it, leather and brass come in one draw each, not 14, both sleeves together in one, not 8: a strip that gets a cord sewn on lies a whole sheet or two higher in the chart (`_shelve`), where needlework.gd finds it. Her pleated skirt, 10 cm longer than the model's (`_longer`). The nightdress: its own folds up to 3 times as deep towards the hem and the hem 3.4 cm wider all round, every layer by the same field (`_full_gown`) |
+| `actors/fine_cut.gd` | low: the neck of her blouse closed on her throat (`plain`), or one looks past her skin into black ink · every tier but low: the folded linen collar, the silk bow with two loops and two tails, the finer coat with the hood's rose collar turned out over the shoulders to a point above the bow, and the round cords down its fronts; the coat with its trims and its brooch in two draws, not 16; the small plain parts (boots, their soles and rose cuffs, book, stitches; and all that is gold) in two draws, not nine, their colours in the points (`_small`), and the stones on her boots turned into gold buttons |
 | `actors/cloth_folds.gd` | the cast: bell sleeves for Fran, Saya and the examiner, gathered ones for the mother and the innkeeper, a shirt for the father (`CUTS`, one row per person), long uneven folds down coats, skirts and aprons, the valleys deeper in colour. An apron is woven as fine as the skirt under it, or a knee comes through in a stride. The small stars of the witches' coats are turned onto the cloth |
-| `actors/neckwear.gd` | the wrapped shawl and the gathered yoke, closed all round the neck, of the mother, the innkeeper and the townswomen on their models, the long knotted silk tie of Fran and the examiner, the examiner's jabot, the stand collars of both, Saya's shirt collar, cravat and waistcoat (yoke, tie, jabot and shawl on every tier, the rest on all but low), the men's open shirt collar with two points, which leaves the neck free. The shawl is laid out on the standing figure and taken back to the bind pose with the weights it will hang from |
+| `actors/neckwear.gd` | the wrapped shawl and the gathered yoke, closed all round the neck, of the mother, the innkeeper and the townswomen on their models, the long knotted silk tie of Fran and the examiner, the examiner's jabot, the stand collars of both, Saya's shirt collar, cravat and waistcoat (yoke, tie, jabot and shawl on every tier, the rest on all but low), the men's open shirt collar with two points: its inside goes over to the neck (`_at_neck`), its leaf (`LEAF`) lies over the waistcoat all round. The shawl is laid out on the standing figure and taken back to the bind pose with the weights it will hang from |
 | `actors/cast_hat.gd` | the witches' hats: the crown grows out of the brim in one line, the brim's two sheets meet along the rim, and the silk bands lie on the crown, Fran's two wound aslant |
 | `actors/household_tailor.gd` | which piece of the cast gets which cut, and its colour. Two weaves are kept on each mesh: the model's own for low and the crowd, a finer one for every other tier |
-| `actors/waistcoat.gd` | the men, every tier but low: two armholes in the waistcoat (what lies in an ellipsoid round each shoulder is cut out, the last threads go out to its edge) with a cord along them; the strap over the shoulder takes its weights from the shirt under it (`_follow`), so it goes down with the arm instead of standing in the air; trousers woven finer so that they bend softly at the knee |
+| `actors/waistcoat.gd` | the men, every tier but low: two armholes in the waistcoat (what lies in an ellipsoid round each shoulder is cut out, the last threads go out to its edge) with a cord along them; the strap over the shoulder takes its weights from the shirt under it (`_follow`), so it goes down with the arm instead of standing in the air, and round the neck it lies down on the shirt, under the collar (`_lie`); a man's shoulders under the sleeves are 9 mm slimmer (`slim`), or the skin comes out at their point; trousers woven finer so that they bend softly at the knee |
+| `actors/bench_cloth.gd` | cloth of the cast in a seat: two shape keys, `bench` and `meadow`, fitted once to the sitting clips and laid on by `systems/cast/cast.gd`. Fran's and the mother's long clothes roll over the edge of the bench. The short skirt of Saya and the flower girl lies over the lap and is tucked in round the shins, down to the seat or the ground (`SHORT_BENCH`, `SHORT_GROUND`, over the lap in `LAP_BENCH`, `LAP_GROUND`): hanging, it left the thighs bare |
 | `actors/cloth_grid.gd` | a panel read as rows and columns whatever order the importer gave the vertices, woven finer through its own threads and written back with fresh normals |
-| `actors/costume_detail.gd`, `actors/needlework.gd`, `actors/household_details.gd` | the near batches: the cord round the brim, pipings, seams, linen inner cuffs, the father's ascot, the shawl's rolled hems, the innkeeper's key |
+| `actors/costume_detail.gd`, `actors/needlework.gd`, `actors/household_details.gd` | the near batches: the cord round the brim, pipings, seams, linen inner cuffs, the men's silk scarf (one gathered sheet from the split of the collar into the waistcoat, `SCARF`; it goes with the breast above and the waist below), the shawl's rolled hems, the innkeeper's key |
 
 - A fold is a field over the place: a point's step depends on where it is and on nothing else. So a coat, its lining and its trims
   keep their distances without knowing of each other. A band or a stitched star lies 3 mm out on its cloth, because its coarser
@@ -76,7 +77,8 @@ The two swim outfits take no part in any of this.
 - The cast's coats, skirts and aprons hang from the ten skirt chains with the share their hips and thighs carried
   (`Actor._drape_long_cloth`, [player.md](player.md)), so they swing in a walk instead of turning with the pelvis.
 - To change a cut, change the tables at the top of these files; `tests/test_atelier`, `test_tailoring`, `test_pleats`,
-  `test_filigree`, `test_cast_seams` and `test_clip` hold the seams, weights and clearances.
+  `test_filigree`, `test_cast_seams` and `test_clip` hold the seams, weights and clearances, `test_hems` and `test_short_lap` that nobody
+  looks under a hem.
 
 ## Faces
 
@@ -118,8 +120,9 @@ shares.
 - The shape fades out at z 24 mm: the ring of 228 points where head and body meet is behind it (`test_faces.gd`).
 - A lowered lid is a share of its height over the other one. A blink therefore still closes on the line, whoever blinks.
 - Lashes and brows are the ribbons of the model. The upper lash and the brow are painted on their ribbon, which only makes room
-  for them: `face_lash` is the distance in mm to a line that swells toward the outer corner and to the four single lashes that
-  leave it, `face_brow` the distance to one stroke, widest at a third and running out into a point. They are cut like the locks
+  for them: `face_lash` is the distance in mm to a line that swells toward the outer corner (`face_lash_line`) and to the three broad
+  points that leave it there. On women and girls the line is as heavy as in the portraits, a sixth of the iris' height (`lash`
+  1.3 to 1.7; men 1 or less): thinner, the lit skin eats it from a metre on. `face_brow` the distance to one stroke, widest at a third and running out into a point. They are cut like the locks
   of the hair, over the samples of a pixel (`Look._cel_strands`), so they stay drawn lines at 0.7 m; points modelled in the ribbon
   came out as steps. The lower lid is pushed into shape in the vertex stage. All that is drawn on a face, the eyes too, takes the
   light and the bounce of that face, not of its own normals: under a brim lashes went black, brows navy, the white of the eye grey.
@@ -137,7 +140,10 @@ shares.
   crosses the iris (`lids`, less the person's lowered lid) and hands it over as the fourth number of `more`: lights and shade
   hang from that line, so a father with half-lowered lids has his lights too. The shade sinks with the lid (`face_mood`), and
   the pool gives a little light of its own, or an eye under a hat goes dull. The lights surface of the model draws nothing
-  any more, so they close with the lids.
+  any more, so they close with the lids. A painted iris stands upright, three quarters as wide as high, and hides its foot behind the
+  lid: `face_shape` part 3 makes the disc narrower than tall, and the `lid` rows are shaped until no white shows under it (white all
+  round is a startled face). White is left at the outer side alone; toward the nose it runs out into skin (`face_white`), and the edge
+  of the lower lid is skin, not a pale rim (`face_skin`).
 - Most eyes hide the foot of the iris' disc, so its dark rim follows the lower lid there (`face_over_lid`); without it the pool of
   light runs into the white. A thin soft line lies under every eye. While a smile closes the lids, the shade on the strip of iris
   between them gets lighter and its lights go out: under the full shade it is a black bar with two white dots.
@@ -213,7 +219,7 @@ to just before the end and closes like a leaf; eased at the tip it ran out into 
   `data/hair/<style>.bin` (points, normals, UVs, colours, bone names, weights). A style is a page of code: from the
   whorl or the parting a lock's spine runs over the fitted skull at a height given in millimetres, leaves it and falls.
   What would run into the head, the hat, the collar or the shoulder is pushed out of it, and `tuck()` draws back under a
-  hat what would come through it (a ray per point). `bang()` is one crescent from the crown over the forehead, `tuft()` lays
+  hat what would come through it (a ray per point), but never into the skull: from behind and below one sees her crown under the brim, up to 65 mm over the head's centre. Above that the hat's lining is the limit. `bang()` is one crescent from the crown over the forehead, `tuft()` lays
   several locks along one flow that part toward their points. `mirror()` changes the side of the parting. `fringe()` draws the
   map of what hangs before the face.
 - The generator reads the fitted figures from `.tmp/hair_forms`. **When a head, a hat or a collar changes its shape**
@@ -226,7 +232,9 @@ to just before the end and closes like a leaf; eased at the tip it ran out into 
   belongs to the top locks, whose tips differ in length by centimetres; on the back of a bob they are of unequal width and lean
   in runs of a few (`roundCut()`), or it is ribbed like a pumpkin. Her back falls to the hips: thirteen broad tresses,
   each with a slimmer one beside it, run in one slow wave and roll up at the end, over two shorter dark layers; two slim ones a
-  side leave the mass behind the shoulder and swing out. A tress hangs on one chain; the dark layers follow the two chains they
+  side leave the mass behind the shoulder and swing out. When she bows or runs the long hair swings away from her head: four broad
+  locks behind each ear follow both by halves (`hold` 0.75 down to 0.22) and close the seam, and the dark layers are nearly as light as
+  the rest above the shoulder (`bared`), or a dark patch opens there. A tress hangs on one chain; the dark layers follow the two chains they
   lie between, so no slit opens when two tresses swing apart. The short locks beside them lift less (`hold`) and end close to the
   mass, or their ends stand out of it like thorns in a run. Fran's back is built the same way, straighter.
 - `render/face_shape.gdshaderinc` moves a grown face in the shader, where the generator cannot see it: the forehead stands
@@ -236,11 +244,14 @@ to just before the end and closes like a leaf; eased at the tip it ran out into 
   grows by another measure needs another look here.
 - A parting between two locks that arch away is a valley with the dark layer at its bottom, from the front a bald patch:
   strands combed back along it, as light as its two sides, fill it to just below them (`short()`, `parted()`). Both sides of a parting begin at the hairline
-  (`parted()`): begun on the crown they leave the temple bald.
+  (`parted()`): begun on the crown they leave the temple bald. Where a parting ends, and on the whorl of the mop, all roots meet in a dark
+  knot: three strands rise from its floor and run over it. Short barbs before the ear begin in a point and in the colour of the sides
+  (`man()`); a blunt dark root is a fleck on the temple.
 - As painted, a few slim points leave the outline of a short cut (`flicks()`). They run with the locks and begin inside
   them; across the flow, or with their root in the open, they read as twigs laid on top.
 - Styles follow the portraits. `Groom.WORN` says what a model wears: `her` (apprentice, gown), `her_hat` (travelling, low
-  under the crown), `fran`, `saya` (with the plait and its band; the flower girl wears it too), `bob` (the mother, the
+  under the crown), `fran`, `saya` (straight pointed strands over the brow in six loose tufts, the forehead between them; the plait and its band; the flower girl
+  wears it too), `bob` (the mother, the
   innkeeper), `bob_hat` (the examiner: the sweep down past the outer corner of the eye, the hem on her cape's collar, which would push
   longer hair outward), `short` (the father: parted on his right, swept up and over
   to the left).
@@ -253,17 +264,22 @@ to just before the end and closes like a leaf; eased at the tip it ran out into 
   from the hairline over the head, each row starting under the one before it.
 - The parts keep the models' own nodes and material names: the locks on `*_hair`, what lies under them on
   `*_hairShade`, the single hairs on `*_hairGlint` (near only), so `data/cast_colours.json` dyes them as before. A cut without
-  one of them takes that node away, or the model's own strands stand in the new hair like needles. The
+  one of them takes that node away, or the model's own strands stand in the new hair like needles. `gone` takes other parts off a
+  model: the older hair of the apprentice, the stars under Fran's brim (white specks at any distance; her portrait has a plain brim). The
   dyes are measured on the portraits. A minor person needs a row too: the web's tint multiplies the model's own brown,
   which comes out black. Her single hairs are a surface of the near detail batch.
-- Loose single hairs are few, half a millimetre wide or more, and leave the hair below the jaw: many thin ones share a pixel's
+- Loose single hairs are few, half a millimetre wide or more, and leave the hair below the jaw, never across a fringe or a sweep, where
+  they read as scratches: many thin ones share a pixel's
   samples and come out as dotted lines or a pale veil, on a crown they read as wire.
 - A single hair is a thread, not a ribbon: the mesh stores its middle line twice, the normal is its run and the vertex
   colour's g its half width in millimetres. The cel shader turns it to the eye and never draws it thinner than a pixel
   and a half; what it draws too wide it takes back in coverage, so threads fade with distance by themselves, and go out
   before they would break up into dots or where one runs straight at the eye.
 - Her long hair hangs on the same five back chains and two side chains as the model's own, with the same shares of head,
-  chest and spine by height, so the springs and the contacts of `actors/actor_pose.gd` work unchanged. The cast has no
+  chest and spine by height, so the springs and the contacts of `actors/actor_pose.gd` work unchanged. The plait and the lock before
+  her shoulders are a kind of their own in the springs (`actor.gd`, kind 4): they lie in the lee of her chest, feel three tenths of the
+  way she goes (`LEE`) and rest on a bar before the shoulders (`BREAST`). Out in the wind they swung through the sleeve and came out of the
+  hair behind her as thorns. The cast has no
   chains: there the hair hands over from the head to the chest below the jaw, and the shader stirs loose ends in the wind.
 - The paint is `combed_colour()` in `render/cel_paint.gdshaderinc` (see [look.md](look.md)).
 - `tests/test_groom.gd` checks the skins, that the irises stay free (Fran's left one stays hidden), that nothing leaves
@@ -291,6 +307,10 @@ a fixed grid for judging slip. It drives the controller through the approach, as
 - The travelling outfit has an additional normalized fold key on the outer shell, facing and hem. It gathers the
   lower panels by up to 152 mm while climbing and fades during the step up. The authored riding key stays intact.
   A city replay starts at (-2155.202, 30, -540) and uses the street's own wall colliders.
+- What a cut wants of its ink line it writes on its material as `outline` (a dictionary of the outline shader's knobs, read by
+  `Look.apply`): `deep` sets the hull that many metres behind the cloth, so the gown gets one line round it and none along each fold.
+- Over a bent leg the nightdress is drawn straight from the belt to the knee and falls plumb from there (`voile_drape._plumb`); a low
+  stance otherwise stands round her like a barrel.
 - The nightdress has no such key. On a wall `actors/voile_drape.gd` lays its rows over the raised thigh as over a lap, rolls each
   row with the higher knee and turns its long side along the line between both knees. In a run each row is held outside
   both legs instead, rounded over the knee but never inside the row's own extent (`tests/test_clip._running_hem` samples a run on

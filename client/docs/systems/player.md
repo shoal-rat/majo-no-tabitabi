@@ -38,7 +38,7 @@ them in the arena:
 |---|---|---|
 | run / sprint | 5.5 / 8.5 m/s | 5.50 / 8.50 |
 | full jump / tap hop / jump + air jump | 1.22 / 0.73–0.78 / 2.24 m | 1.22 / 0.67 (2-tick tap) / 2.24 |
-| dodge | 6 m in 0.36 s | 6.26 m after 22 ticks |
+| dodge (an upright wind step, see [motion.md](motion.md)) | 6 m in 0.36 s | 6.26 m after 22 ticks |
 | swim / fast swim | 3.3 / 5.0 m/s | 3.30 / 5.0 |
 | broom cruise / boost / ceiling | 15 / 26 m/s / 300 m in the historical JS fixture | 14.6 (still accelerating at 3 s) / 25.9 / 1,250 m |
 

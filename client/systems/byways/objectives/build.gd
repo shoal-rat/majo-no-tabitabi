@@ -61,11 +61,13 @@ func tick(dt: float, near: bool) -> int:
 	return 0
 
 
-## A beam that rolled into the river comes back to the pile: she need not dive for it. The one that slipped from her
-## thread is a try that went wrong, whatever it took along.
+## A beam that rolled into the river comes back to the pile: she need not dive for it; what broke lies there anew. The one
+## that slipped from her thread is a try that went wrong, whatever it took along.
 func _fish_out() -> void:
 	var p := place("pile")
 	var slipped := false
+	if run.things.any(func(q): return not is_instance_valid(q)):
+		Timber.refill(run, p, Places.yaw(d.pile, float(d.pile.get("face", 0.0))))
 	for q in run.things:
 		if is_instance_valid(q) and not q.held and (q.global_position.y < p.y - 2.6 or Places.flat(q.global_position, p) > 45.0):
 			q.global_position = p + Vector3(randf_range(-0.4, 0.4), 1.2, 0)

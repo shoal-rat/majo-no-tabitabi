@@ -161,18 +161,7 @@ func near() -> void:
 		var b := F.basis(h[1])
 		var s: Vector3 = h[2]
 		solid_box(Transform3D(b, h[0] + U_ * (0.32 + s.y * 0.5)), Vector3(s.x, s.y + 0.6, s.z))
-		# the roof one can stand on
-		var top: Vector3 = h[0] + U_ * (0.37 + s.y)
-		var hx := s.x * 0.5 + 0.7
-		var rise := (s.z * 0.5 + 0.75) * 0.78
-		var roof := PackedVector3Array()
-		for q in [-1.0, 1.0]:
-			var e0 := top + b * Vector3(-hx, -0.75 * 0.78 + 0.14, q * (s.z * 0.5 + 0.75))
-			var e1 := top + b * Vector3(hx, -0.75 * 0.78 + 0.14, q * (s.z * 0.5 + 0.75))
-			var r0 := top + b * Vector3(-hx, rise - 0.75 * 0.78 + 0.14, 0)
-			var r1 := top + b * Vector3(hx, rise - 0.75 * 0.78 + 0.14, 0)
-			roof.append_array(PackedVector3Array([e0, e1, r1, e0, r1, r0]))
-		solid_faces(roof)
+		solid_roof(h[0] + U_ * (0.37 + s.y), b, s.x * 0.5, s.z * 0.5, true, 0.75, false)
 	var tb := F.basis(TOWER_YAW)
 	solid_box(Transform3D(tb, Vector3(TOWER.x, (SILL + 0.16 + TOWER.y) * 0.5, TOWER.z)), Vector3(4.5, SILL + 0.16 - TOWER.y, 4.5))
 	for sx in [-1.0, 1.0]:

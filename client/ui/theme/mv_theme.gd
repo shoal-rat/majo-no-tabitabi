@@ -38,8 +38,10 @@ static func build() -> Theme:
 	thumb.content_margin_left = 2.5
 	thumb.content_margin_right = 2.5
 	var thumb_h := _flat(Color(122 / 255.0, 92 / 255.0, 46 / 255.0, 0.55), 3)
+	var track := StyleBoxEmpty.new()      # its margins are the bar's width: without them no thumb is drawn
+	track.set_content_margin_all(2.5)
 	for sb in ["VScrollBar", "HScrollBar"]:
-		th.set_stylebox("scroll", sb, StyleBoxEmpty.new())
+		th.set_stylebox("scroll", sb, track)
 		th.set_stylebox("scroll_focus", sb, StyleBoxEmpty.new())
 		th.set_stylebox("grabber", sb, thumb)
 		th.set_stylebox("grabber_highlight", sb, thumb_h)
