@@ -86,6 +86,7 @@ func _passport() -> void:
 	var hear := func(c): told.append(c.id)
 	g.on("country:enter", hear)
 	ui.banner("")
+	await t.frames(75)       # seen where she is, whatever ran before this file: from here on she arrives, not begins
 	sv.state.stamps = {}
 	sv.state.discovered = {}
 	S.busy = true

@@ -96,8 +96,8 @@ static func _yard(S, ok: Callable) -> void:
 		var n := 0
 		for i in crates.size():
 			var cp = crates[i]
-			if cp == null or not is_instance_valid(cp) or X.flat(cp.global_position, home[i]) > 1.4:
-				n += 1
+			if cp == null or not is_instance_valid(cp) or X.flat(cp.global_position, home[i]) > 1.4 or X.flat(cp.global_position, c0) > 1.6:
+				n += 1      # well away from its place, or out of the corner
 		return n
 	var released := func(_e):
 		st.check = st.t + 1.2
