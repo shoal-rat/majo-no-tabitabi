@@ -86,7 +86,7 @@ Budgets are locked by `tests/test_grove.gd`: near 2600, mid 1100, far 260, speck
 ### What a crown costs
 
 A wood is bound by its small triangles, a slope of firs by the pixels of its cards: most of a card is clear, and a clear
-pixel in front of a wall of trees runs the whole shader like a leaf, because nothing ends it early. Four things keep that down.
+pixel in front of a wall of trees runs the whole shader like a leaf, because nothing ends it early. Five things keep that down.
 
 - **The cards are cut.** A card is a whole tile of the atlas in `trees.bin`; `TreeKit` gives it a few corners round the
   painted clump instead (`FIGURE`: `eye` for mid, far and speck, `leaves` and `solid` for the shades). The eye's have four
@@ -102,6 +102,9 @@ pixel in front of a wall of trees runs the whole shader like a leaf, because not
   pixels that it makes no difference. So does all of ultra, because its bounce light reaches that far.
 - **Outside in.** The triangles of a crown go from its rim inwards, and the cells of the wood from near to far, so what is
   hidden is found hidden.
+- **A tree outside the picture ends at once.** The cells are sorted by the frustum, the trees in them are not, and the shadow
+  maps get whole batches. So the first thing a corner asks is whether the ball round its tree (`ball`, `TreeKit.ball`) meets the
+  picture it is drawn for (`botanical_unseen`); if not, it goes behind the lens and is spared the sway, the thinning and the light.
 - **The shades look at no picture** where they fall farther than 45 m from the camera: figures as large as the leaves are
   throw the same light, and the crowns' cells go into the shadow map from the sun's side.
 

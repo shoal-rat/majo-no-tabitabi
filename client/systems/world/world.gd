@@ -107,7 +107,7 @@ var _anchors: Dictionary = {}
 var _water: Dictionary = {}
 var _pools: Array = []
 var _terrain_mat: ShaderMaterial     # what the ground wears close by
-var skin: RefCounted = null          ## the ground's two materials (systems/world/ground_skin.gd): its parameters are set there
+var skin: RefCounted = null          ## the ground's three materials (systems/world/ground_skin.gd): its parameters are set there
 var _data_tex: ImageTexture          # the web terrain data texture (r height, g path m, b river m, a wall shade)
 var _wall_tex: ImageTexture          # which way a whole wall faces: the normals of its heights smoothed over 16 m, at 8 m a texel
 var districts = preload("res://systems/world/districts.gd").new()

@@ -77,6 +77,11 @@ func run(t) -> void:
 		three.follow(Vector3(50.0 + d, 0, 0), 55.0, 1080.0)
 		worn.append(three.all().find(piece.material_override))
 	t.eq(worn, [0, 1, 1, 2, 2, 1, 0], "no shadow map reaches a piece that lights itself")
+	three.follow(Vector3(400, 0, 0), 55.0, 1080.0)
+	var dark := piece.material_override == three.past
+	three.lamp(Vector3(-30, 5, 0), 40.0)
+	three.follow(Vector3(400, 0, 0), 55.0, 1080.0)
+	t.ok(dark and piece.material_override == three.far, "a wide lamp's light on the ground shows from beyond the maps too")
 	piece.queue_free()
 
 	# the world: what lies about the camera wears the near one, the far hills the far one, and every piece one of them
