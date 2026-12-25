@@ -587,21 +587,16 @@ func _tower(t: Dictionary, nz: FastNoiseLite) -> void:
 			_rock(Vector3(px, maxf(W.height_at(px, pz), -0.8), pz), rng.randf_range(0.8, 2.6) * clampf(r / 8.0, 0.6, 1.5), rng)
 
 
-## A ring of surf on the sea round a foot: from just inside the rock (u = 1 in the shader) out w metres (u = 0).
+## A strip on the sea round a foot for the surf there, from just inside the rock out w metres (UV.x: metres off the rock).
 func _foot_foam(ring: PackedVector3Array, c: Vector2, w: float) -> void:
 	var o := _foam_v.size()
 	var n := ring.size()
-	var along := 0.0
 	for k in n + 1:
 		var p := ring[k % n]
 		var d := Vector2(p.x - c.x, p.z - c.y).normalized()
-		var pin := Vector3(p.x - d.x * 0.6, 0.05, p.z - d.y * 0.6)
-		if k > 0:
-			along += pin.distance_to(_foam_v[_foam_v.size() - 2])
-		_foam_v.append(pin)
-		_foam_uv.append(Vector2(0.0, along))
-		_foam_v.append(Vector3(p.x + d.x * w, 0.05, p.z + d.y * w))
-		_foam_uv.append(Vector2(1.0, along))
+		for off: float in [-0.6, w]:
+			_foam_v.append(Vector3(p.x + d.x * off, 0.05, p.z + d.y * off))
+			_foam_uv.append(Vector2(off, 0.0))
 	for k in n:
 		var a := o + k * 2
 		_foam_i.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
@@ -1700,13 +1695,15 @@ func _attach() -> void:
 	var noise = W._look_cls.noise() if W._look_cls and W._look_cls.has_method("noise") else null
 	for w in _water:
 		if int(w[0]) == 4 and _q != "low":
-			continue   # the sea lays its own foam round whatever stands in it (render/water.gdshader w_contact)
+			continue   # there the sea lays its own foam round whatever stands in it (render/water.gdshader w_contact)
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, w[1])
 		var sm := ShaderMaterial.new()
 		sm.shader = fs
 		sm.set_shader_parameter("mode", int(w[0]))
 		sm.set_shader_parameter("look_noise", noise)
+		if int(w[0]) == 4:
+			sm.set_shader_parameter("foam_tex", load("res://systems/water/sea_tiles.png"))
 		for p in w[2]:
 			sm.set_shader_parameter(p, w[2][p])
 		sm.render_priority = 1 if int(w[0]) == 1 else 0
