@@ -1160,7 +1160,8 @@ The expression reel and the four views in `tools/look/atelier_face.json` check b
 kilobytes, one lookup per vertex). Each opaque skin or cloth surface addresses that texture with
 `VERTEX_ID + ao_first`. The offset is zero for a runtime bake. The same small record supplies the
 head centre and fabric scale. A lighter cut (currently the apprentice sleeves on Low) gets its own
-measured layout without any occlusion samples. A model switch does not require a new local
+measured layout without any occlusion samples (length 0 under `low` in the index: the story's
+nine main figures, whose clothes are simpler on Low; townsfolk and guests wear their creases there too). A model switch does not require a new local
 RenderingDevice. Instances of a figure reuse its texture.
 
 The checked-in `data/actor_light.bin` has a 32-byte SHA-256 checksum, a four-byte little-endian
