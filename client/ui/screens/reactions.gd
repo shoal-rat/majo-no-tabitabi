@@ -1,8 +1,9 @@
 extends Control
-## 元素交织 on screen (web `src/ui/reactions.js`): a callout where two elements meet (the name in the serif on a two-colour
-## glass pill, the element pictograms, ×multiplier; fusions get their kind over it and a bigger pill), status marks over
-## foes (wet / burning / frozen / shocked / muddy / chilled, each a glass coin with a draining ring), a toast on every
-## first discovery, and the toasts announcing newly granted magic. The 元素笔记 journal page is the menu's (notes tab).
+## 元素交织 on screen (web `src/ui/reactions.js`): a callout where two elements meet (the name in white body colour on a
+## broad brush stroke that runs from one element's colour into the other's, the pictograms on dabs of paper, ×multiplier;
+## fusions get their kind over it and are bigger), status marks over foes (wet / burning / frozen / shocked / muddy /
+## chilled, each a round of paper with a draining ring), a toast on every first discovery, and the toasts announcing
+## newly granted magic. The 元素笔记 journal page is the menu's (notes tab).
 ## Listens: element:combo, element:discovered, game:start (+ G.mode_changed → title clears the callouts).
 ## Reads G.sys("elements") (web G.elements): active reactors and statuses_of(r) → [{id, t}] (or the reactor's own
 ## burning / wet / … seconds). Callouts sit beside the foe's upper body (combo point 2.5 m lower), on the right of it
@@ -10,7 +11,7 @@ extends Control
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
-const MvBox = preload("res://ui/widgets/mv_box.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 const FX = preload("res://ui/screens/foes.gd")
 
 const MAX_CALLS := 7
@@ -27,7 +28,6 @@ const KIT := ["wind", "water", "fire", "ice", "thunder", "earth"]
 var ui
 var layer: Control
 var combos: Dictionary = {}
-var status_color := {}
 var status_icon := {}
 var status_full := {}
 var calls: Array = []
@@ -58,7 +58,6 @@ func setup(u) -> void:
 	combos = FX.P(cat, ["COMBOS"], {})
 	var rx = G.data("ui.reactions", {})
 	for k in STATUS_IDS:
-		status_color[k] = Color(str(FX.P(FX.P(rx, ["STATUS_COLOR"], {}), [k], "#ffffff")))
 		status_icon[k] = str(FX.P(FX.P(rx, ["STATUS_ICON"], {}), [k], "water"))
 		status_full[k] = float(FX.P(FX.P(rx, ["STATUS_FULL"], {}), [k], 5.0))
 	layer = U.layer(self, "rx")
@@ -84,20 +83,12 @@ func setup(u) -> void:
 				_kill(k))
 
 
-func _el_col(e: String) -> Color:
-	return T.EL_COLOR.get(e, Color.WHITE)
+func _wash(e: String) -> Color:
+	return T.EL_WASH.get(e, T.INK2)
 
 
 func _name(id: String) -> String:
 	return G.t("elements.combo." + id + ".name") if G.has_text("elements.combo." + id + ".name") else id
-
-
-## css color-mix(in srgb, a 46%, rgba(14,20,40,.9)) (premultiplied)
-static func _mix(a: Color) -> Color:
-	var b := Color(14 / 255.0, 20 / 255.0, 40 / 255.0, 0.9)
-	var al := 0.46 * a.a + 0.54 * b.a
-	var c := (Color(a.r, a.g, a.b) * (0.46 * a.a) + Color(b.r, b.g, b.b) * (0.54 * b.a)) / al
-	return Color(c.r, c.g, c.b, al)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -113,17 +104,22 @@ func _build_call() -> Dictionary:
 	node.add_child(inn)
 	var k := {"node": node, "inn": inn, "id": "", "live": false, "t0": 0.0, "life": 1.6, "pos": Vector3.ZERO,
 		"w": 100.0, "h": 34.0, "big": false, "at": null, "lane":-1}
-	k.bg = MvBox.make(inn, "", Rect2(), {"radius": Vector4.ONE * 18.0, "fill_kind": 1, "fill_angle": 90.0,
-		"ring_a": Vector2(0, 1), "ring_a_c": Color(1, 247 / 255.0, 232 / 255.0, 0.4), "sh_off": Vector2(0, 4), "sh_blur": 12.0, "sh_c": Color(0, 0, 0, 0.3)})
-	k.bg.modulate.a = 0.92
+	k.a = Color.WHITE
+	k.b = Color.WHITE
+	k.bg = U.drawer(inn, Rect2(), func(ci): D_.brush(ci, Rect2(Vector2.ZERO, ci.size), k.a, k.b, k.id.length() * 0.61, 1.0, 5 if k.big else 4))
 	k.icons = []
 	for j in 3:
 		var ic := U.icon(inn, "fire", 17, Color.WHITE)
+		var dab := U.drawer(ic, Rect2(), func(ci):
+			D_.dab(ci, ci.size * 0.5, ci.size.x, T.a(T.INK, 0.5), j)
+			for coat in 3:
+				D_.dab(ci, ci.size * 0.5, ci.size.x * 0.94, T.PARCH, j + coat, coat * 1.3))
+		dab.show_behind_parent = true
+		ic.set_meta("dab", dab)
 		k.icons.append(ic)
-	k.nm = U.label(inn, "", "display", 21, Color("#fffaf0"), 600, 0.1, true, 1.1)
-	k.mu = U.label(inn, "", "display", 16, T.BRASS2, 700, 0.02, true, 1.0)
-	k.kk = U.label(inn, "", "display", 11, T.BRASS2, 600, 0.32, true, 1.0)
-	k.kk.modulate.a = 0.95
+	k.nm = U.label(inn, "", "display", 21, FX.GOUACHE, 800, 0.1, false, 1.1)
+	k.mu = U.label(inn, "", "display", 16, T.BRASS2, 800, 0.02, false, 1.0)
+	k.kk = U.label(inn, "", "display", 12, T.STAR, 700, 0.32, true, 1.0)
 	return k
 
 
@@ -181,18 +177,18 @@ func _open_call(id: String, c: Dictionary, pos: Vector3, mult: float, big_ev: bo
 	var els: Array = c.get("els", [])
 	var fs := 30.0 if big else 21.0
 	var isz := 22.0 if big else 17.0
-	var pad := Vector4(14, 7, 24, 8) if big else Vector4(10, 5, 16, 6)   # l t r b
-	U.style_label(k.nm, "display", fs, Color("#fffaf0"), 600, 0.16 if big else 0.1, true, 1.1)
-	U.style_label(k.mu, "display", 20.0 if big else 16.0, T.BRASS2, 700, 0.02, true, 1.0)
+	var pad := Vector4(16, 7, 30, 8) if big else Vector4(12, 5, 22, 6)   # l t r b
+	U.style_label(k.nm, "display", fs, FX.GOUACHE, 800, 0.16 if big else 0.1, false, 1.1)
+	U.style_label(k.mu, "display", 20.0 if big else 16.0, T.BRASS2, 800, 0.02, false, 1.0)
+	FX.gouache(k.nm)
+	FX.gouache(k.mu)
 	k.nm.text = _name(id)
 	k.mu.text = G.t("elements.ui.mult", {"m": _fmt_mult(mult)}) if mult > 1.01 else ""
 	k.kk.text = G.t("elements.kind." + str(c.get("kind", ""))) if big else ""
 	k.kk.visible = big
-	var a := _el_col(els[0]) if els.size() > 0 else Color.WHITE
-	var b := _el_col(els[1]) if els.size() > 1 else a
-	k.bg.set_param("fill0", _mix(a))
-	k.bg.set_param("fill1", _mix(b))
-	# lay out: [icons gap 1u] 6u [name] 6u [mult +2u]
+	k.a = _wash(str(els[0])) if els.size() > 0 else T.NIGHT2
+	k.b = _wash(str(els[1])) if els.size() > 1 else k.a
+	# lay out: [icons, half a width apart] 3u [name] 6u [mult +2u]
 	var lh: float = k.nm.get_minimum_size().y
 	var h: float = pad.y + maxf(lh, isz) + pad.w
 	var x: float = pad.x
@@ -201,13 +197,17 @@ func _open_call(id: String, c: Dictionary, pos: Vector3, mult: float, big_ev: bo
 		ic.visible = j < els.size()
 		if not ic.visible:
 			continue
-		ic.set_icon(str(els[j]), _el_col(str(els[j])))
+		ic.set_icon(str(els[j]), _wash(str(els[j])))
 		ic.units = isz
 		ic.size = Vector2(isz, isz)
 		ic.custom_minimum_size = ic.size
 		ic.position = Vector2(x, (h - isz) * 0.5)
-		x += isz + 1.0
-	x += 6.0 - 1.0
+		var dab: Control = ic.get_meta("dab")
+		dab.position = -Vector2.ONE * isz * 0.32
+		dab.size = Vector2.ONE * isz * 1.64
+		dab.queue_redraw()
+		x += isz * 1.5
+	x += 3.0
 	var ns: Vector2 = k.nm.get_minimum_size()
 	k.nm.position = Vector2(x, (h - ns.y) * 0.5)
 	k.nm.size = ns
@@ -223,8 +223,10 @@ func _open_call(id: String, c: Dictionary, pos: Vector3, mult: float, big_ev: bo
 	k.w = w
 	k.h = h
 	k.inn.size = Vector2(w, h)
-	k.bg.position = Vector2(-4, 0)
-	k.bg.size = Vector2(w + 8, h)
+	k.bg.position = Vector2(-8, h * 0.02)
+	k.bg.size = Vector2(w + 34, h * 0.96)
+	k.bg.queue_redraw()
+	k.inn.rotation = deg_to_rad(-3.0 if big else -2.0)
 	if big:
 		var ks: Vector2 = k.kk.get_minimum_size()
 		k.kk.position = Vector2((w - ks.x) * 0.5, -15.0)
@@ -346,6 +348,8 @@ func _update_calls(cam: Camera3D) -> void:
 		inn.scale = Vector2(sc, sc)
 		inn.pivot_offset = Vector2(0.0 if right else k.w, k.h * 0.5)
 		inn.position = Vector2(30.0 if right else -k.w - 30.0, k.h * ty)
+		# the brush runs out under the word in the first tenth
+		k.bg.scale.x = FX.tw(p, 0.0, 0.12, EASE)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -361,8 +365,8 @@ func _build_pips() -> Dictionary:
 		var q := {"id": "", "k": -1.0, "col": Color.WHITE}
 		q.s = U.drawer(node, Rect2(j * 25.0, 0, 22, 22), func(ci): _draw_pip(ci, q))
 		q.s.visible = false
-		q.ic = U.icon(q.s, "water", 13, Color.WHITE)
-		q.ic.position = Vector2(4.5, 4.5)
+		q.ic = U.icon(q.s, "water", 14, Color.WHITE)
+		q.ic.position = Vector2(4, 4)
 		p.slots.append(q)
 	return p
 
@@ -370,20 +374,16 @@ func _build_pips() -> Dictionary:
 func _draw_pip(ci: Control, q: Dictionary) -> void:
 	var c := Vector2(11, 11)
 	var col: Color = q.col
+	ci.draw_circle(c + Vector2(0.4, 1.3), 11.2, T.a(T.INK, 0.35), true, -1.0, true)
+	ci.draw_circle(c, 11.0, T.PARCH, true, -1.0, true)
+	ci.draw_arc(c, 11.0, 0, TAU, 40, T.a(T.INK, 0.6), 0.9, true)
 	if q.id == "frozen":
-		# box-shadow 0 0 8u 1u rgba(185,238,255,.55)
-		FX.glow(ci, c, 12.0, 8.0, Color(185 / 255.0, 238 / 255.0, 1, 0.55))
-	# radial-gradient(circle, rgba(14,20,40,.88) 0 58%, transparent 60%) — % of the corner distance (15.6u)
-	ci.draw_circle(c, 9.1, Color(14 / 255.0, 20 / 255.0, 40 / 255.0, 0.88), true, -1.0, true)
-	# the ring (60 % … the edge): conic, the status colour for k·360° from the top, faint white for the rest
-	var r := (9.35 + 11.0) * 0.5
-	var w := 11.0 - 9.35
+		D_.dab(ci, c, 20.0, T.a(col, 0.32))
+	# what is left of it: a brush ring from the top
 	var k: float = q.k
-	ci.draw_arc(c, r, -PI * 0.5 + TAU * k, -PI * 0.5 + TAU, 48, Color(1, 1, 1, 0.14), w, true)
+	ci.draw_arc(c, 9.0, 0, TAU, 40, T.a(T.INK3, 0.3), 0.8, true)
 	if k > 0.0:
-		ci.draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * k, maxi(4, int(48 * k)), col, w, true)
-	# drop-shadow 0 0 2u var(--sc) on the pictogram
-	FX.glow(ci, c, 5.0, 5.0, T.a(col, 0.35))
+		ci.draw_arc(c, 9.0, -PI * 0.5, -PI * 0.5 + TAU * k, maxi(4, int(40 * k)), col, 2.4, true)
 
 
 ## the reactor's statuses: elements.statuses_of(r) → [{id, t}], else its own burning / wet / … seconds (into _st_tmp)
@@ -503,9 +503,9 @@ func _update_pips(cam: Camera3D) -> void:
 				var sid := str(FX.P(st, ["id"], ""))
 				if q.id != sid:
 					q.id = sid
-					q.col = status_color.get(sid, Color.WHITE)
+					q.col = _wash(status_icon.get(sid, "water"))
 					q.s.visible = true
-					q.ic.set_icon(status_icon.get(sid, "water"), q.col)
+					q.ic.set_icon(status_icon.get(sid, "water"), q.col.darkened(0.25))
 					q.ic.modulate.a = 0.7 if sid == "chilled" else 1.0
 					q.k = -1.0
 				var k := roundf(clampf(FX.N(st, ["t"], 0.0) / float(status_full.get(sid, 5.0)), 0.0, 1.0) * 24.0) / 24.0
@@ -541,7 +541,7 @@ func _on_discovered(e) -> void:
 		return
 	var els: Array = c.get("els", [])
 	var last := str(els[els.size() - 1]) if els.size() else "star"
-	ui.toast(G.t("elements.ui.discovered", {"name": _name(id)}), {"reading": true, "icon": last, "dur": 3.6, "color": _el_col(last)})
+	ui.toast(G.t("elements.ui.discovered", {"name": _name(id)}), {"reading": true, "icon": last, "dur": 3.6, "color": _wash(last)})
 	if int(FX.N(e, ["total"], 0.0)) == 1:
 		ui.toast(G.t("elements.ui.first", {"key": ui.input.key_label("journal") if ui.input else "J"}), {"reading": true, "icon": "journal", "dur": 6.0})
 	var a = G.sys("audio")

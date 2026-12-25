@@ -4,11 +4,11 @@ extends Control
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 
 const GAP := 52.0
 const ROW_H := 31.0
 const PAD := Vector2(6, 4)
-const LINE_C := Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.22)
 
 const TOUCH_GROUPS := [
 	{"head": "move", "rows": [["stick"], ["look"], ["jump"], ["sprint"], ["dodge"], ["broom"], ["descend"]]},
@@ -82,7 +82,7 @@ func render() -> void:
 	_blocks.clear()
 	var rule := U.drawer(content, Rect2(), func(ci):
 		if _rule_x >= 0.0:
-			ci.draw_rect(Rect2(_rule_x, 0, 1, ci.size.y), LINE_C))
+			D_.pen(ci, Vector2(_rule_x, 4), Vector2(_rule_x, ci.size.y - 4), 1.0, T.a(T.INK2, 0.4), 50.0))
 	rule.name = "colrule"
 	var groups := PAD_GROUPS if ui.input.using_pad else GROUPS
 	for g in (TOUCH_GROUPS if ui.touch != null else groups):
@@ -92,7 +92,7 @@ func render() -> void:
 		var hl := U.tlabel(b.head, ("ui.touch.guide." if ui.touch != null else "ui.controls.groups.") + g.head, {}, "display", 14, T.BRASS3, 600, 0.24, false, 1.0)
 		hl.name = "l"
 		var line := U.drawer(b.head, Rect2(), func(ci):
-			U.hgrad(ci, Rect2(0, 0, ci.size.x, 1), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.5), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.0)))
+			D_.hline(ci, 0, ci.size.x, 0, 1.0, T.a(T.INK2, 0.55), 0.03, 0.6))
 		line.name = "line"
 		for row in g.rows:
 			var r := Control.new()
@@ -124,7 +124,7 @@ func render() -> void:
 
 
 func _or(box: Node, s: String) -> void:
-	var l := U.label(box, s, "body", 12, T.INK3, 400, 0.0, false, 1.0)
+	var l := U.label(box, s, "body", 12, T.INK2, 400, 0.0, false, 1.0)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 

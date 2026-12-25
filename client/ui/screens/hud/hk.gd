@@ -3,8 +3,7 @@ extends RefCounted
 ## Lengths are design units (u); times are real seconds.
 
 const T = preload("res://ui/theme/mv_tok.gd")
-const U = preload("res://ui/widgets/mv_ui.gd")
-const MvFonts = preload("res://ui/theme/mv_fonts.gd")
+const MvArt = preload("res://ui/theme/mv_art.gd")
 
 
 ## A CSS transition stand-in: move `cur` toward `target` so a full 0→1 swing takes `dur` seconds.
@@ -79,39 +78,37 @@ static func place(l: Label, x: float, y: float, lh: float) -> float:
 	return w
 
 
-## An arc with a soft glow under it (CSS stroke + drop-shadow(0 0 r c)). Angles in radians, screen space.
-static func glow_arc(ci: CanvasItem, c: Vector2, r: float, a0: float, a1: float, w: float, col: Color, glow: Color, gw: float) -> void:
-	if absf(a1 - a0) < 0.002:
+## A colour chosen for the open picture as an ink that reads on paper: the same hue, pressed harder.
+static func on_paper(c: Color) -> Color:
+	if c.s < 0.16:
+		return T.INK2
+	return Color.from_hsv(c.h, clampf(c.s * 1.45, 0.55, 0.86), clampf(c.v * 0.66, 0.42, 0.68), c.a)
+
+
+## A flat brush stroke along `r`, painted up to `k` (0..1) of its length. Both ends keep their round whatever the length.
+static func brush(ci: CanvasItem, r: Rect2, k: float, col: Color, look := 0) -> void:
+	var w := r.size.x * k
+	if w < 0.5:
 		return
-	if glow.a > 0.0:
-		U.arc(ci, c, r, a0, a1, w + gw * 1.6, T.a(glow, glow.a * 0.35))
-		U.arc(ci, c, r, a0, a1, w + gw * 0.7, T.a(glow, glow.a * 0.55))
-	U.arc(ci, c, r, a0, a1, w, col)
+	var tex := MvArt.painting("stroke%d" % (look % 4))
+	var ts := tex.get_size()
+	var cap := minf(r.size.y * 0.8, w * 0.5)
+	var sc := ts.y * 0.8
+	var full := maxf(r.size.x - cap * 2.0, 1.0)
+	var mid := w - cap * 2.0
+	var y := r.position.y
+	var h := r.size.y
+	ci.draw_texture_rect_region(tex, Rect2(r.position.x, y, cap, h), Rect2(0, 0, sc, ts.y), col)
+	if mid > 0.0:
+		ci.draw_texture_rect_region(tex, Rect2(r.position.x + cap, y, mid, h), Rect2(sc, 0, (ts.x - sc * 2.0) * mid / full, ts.y), col)
+	ci.draw_texture_rect_region(tex, Rect2(r.position.x + cap + maxf(mid, 0.0), y, cap, h), Rect2(ts.x - sc, 0, sc, ts.y), col)
 
 
-## A vertical 3-stop gradient bar (CSS linear-gradient(180deg, c0, c1 mid, c2)).
-static func vbar(ci: CanvasItem, r: Rect2, c0: Color, c1: Color, c2: Color, mid := 0.5) -> void:
-	if r.size.x <= 0.01 or r.size.y <= 0.01:
-		return
-	U.vgrad(ci, r, c0, c1, c2, mid)
-
-
-## A soft glow rectangle round `r` (CSS box-shadow 0 0 blur spread c), as a few expanding translucent rects.
-static func glow_rect(ci: CanvasItem, r: Rect2, blur: float, col: Color, steps := 4) -> void:
-	for i in steps:
-		var k := float(i + 1) / steps
-		var g := r.grow(blur * k)
-		ci.draw_rect(g, T.a(col, col.a * (1.0 - k) * 0.5))
-
-
-## A filled circle with a soft outer glow (CSS box-shadow 0 0 blur spread c on a round element).
-static func glow_disc(ci: CanvasItem, c: Vector2, r: float, blur: float, col: Color, steps := 6) -> void:
-	for i in steps:
-		var k := float(steps - i) / steps
-		ci.draw_circle(c, r + blur * k, T.a(col, col.a * (1.0 - k) * (1.0 - k) * 0.9 + 0.02), true, -1.0, true)
-
-
-## The CSS halo of HUD text for draw_string (soft dark outline + drop)
-static func halo_string(ci: CanvasItem, f: Font, pos: Vector2, s: String, fs: int, col: Color, w := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	ci.draw_string_outline(f, pos + Vector2(0, 1), s, align, w, fs, maxi(3, int(fs * 0.28)), Color(0.024, 0.031, 0.07, 0.5 * col.a))
-	ci.draw_string(f, pos, s, align, w, fs, col)
+## One flick of a loaded brush from p to q, running dry towards q. A picture turned into place: no arrays, so a mark
+## that moves every frame can use it.
+static func flick(ci: CanvasItem, p: Vector2, q: Vector2, w: float, col: Color, look := 0) -> void:
+	var d := q - p
+	var h := w * 1.3
+	ci.draw_set_transform(p, d.angle(), Vector2.ONE)
+	ci.draw_texture_rect(MvArt.painting("dry%d" % (look % 3)), Rect2(-w * 0.2, -h * 0.5, d.length() + w * 0.4, h), false, col)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

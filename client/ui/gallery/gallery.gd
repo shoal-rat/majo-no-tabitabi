@@ -11,17 +11,19 @@ extends Node
 const T = preload("res://ui/theme/mv_tok.gd")
 
 const Stills := preload("res://ui/theme/mv_stills.gd")
+const U_ = preload("res://ui/widgets/mv_ui.gd")
 
 ## which screen stages which gallery scene (it may implement gallery(scene); else the default below runs)
 const OWNER := {"hud": "hud", "hud-boss": "hud", "hud-duel": "hud", "hud-struggle": "hud", "wheel": "wheel",
-	"menu": "menu", "map": "menu", "map-region": "menu", "map-town": "menu", "journal": "menu", "notes": "menu", "wilds": "menu", "spells": "menu", "items": "menu",
+	"menu": "menu", "map": "menu", "map-region": "menu", "map-town": "menu", "map-late": "menu", "journal": "menu", "notes": "menu", "wilds": "menu", "spells": "menu", "items": "menu",
 	"wardrobe": "menu", "settings": "menu", "foes": "foes", "reactions": "reactions", "learn": "ceremony",
 	"ending": "ceremony", "credits": "ceremony", "shop": "shop", "title": "title", "title-day": "title", "title-dusk": "title", "title-night": "title", "loading": "loading",
 	"controls": "panels", "sheet-settings": "panels", "rebind": "panels", "confirm": "panels", "coach": "coach"}
 
 ## seconds a scene needs to settle before its picture (entrance animations, typewriter, ceremonies)
-const SETTLE := {"title": 1.6, "title-day": 1.6, "title-dusk": 1.6, "title-night": 1.6, "loading": 0.6, "toasts": 1.2, "place": 1.6, "foe-banner": 1.5, "learn": 1.8,
-	"ending": 2.6, "credits": 3.0, "rebind": 1.4, "wheel": 1.0, "map": 1.6, "map-region": 2.2, "map-town": 2.2}
+const SETTLE := {"title": 1.6, "title-day": 1.6, "title-dusk": 1.6, "title-night": 1.6, "loading": 0.6, "toasts": 1.2, "place": 2.2, "foe-banner": 2.4, "learn": 1.8,
+	"ending": 2.6, "credits": 3.0, "rebind": 1.4, "wheel": 1.0, "map": 1.6, "map-region": 2.2, "map-town": 2.2, "map-late": 2.2,
+	"newspaper": 2.6, "calendar": 1.6, "calendar-long": 1.6}
 
 var ui
 var scene := ""
@@ -38,11 +40,12 @@ func _scenes() -> Dictionary:
 		"hud": _hud, "hud-boss": _hud_boss, "hud-duel": _hud_duel, "hud-struggle": _hud_struggle, "wheel": _wheel,
 		"dialogue": _dialogue, "dialogue-right": _dialogue_right, "choices": _choices, "narration": _narration,
 		"toasts": _toasts, "place": _place, "foe-banner": _foe_banner, "fade": _fade,
-		"menu": _menu.bind(""), "map": _menu.bind("map"), "map-region": _menu.bind("map"), "map-town": _menu.bind("map"),
+		"menu": _menu.bind(""), "map": _menu.bind("map"), "map-region": _menu.bind("map"), "map-town": _menu.bind("map"), "map-late": _menu.bind("map"),
 		"journal": _menu.bind("journal"), "spells": _menu.bind("spells"),
 		"items": _menu.bind("items"), "notes": _menu.bind("notes"), "wilds": _menu.bind("wilds"), "reactions": _none, "wardrobe": _menu.bind("wardrobe"), "settings": _menu.bind("settings"),
 		"controls": _sheet.bind("controls"), "sheet-settings": _sheet.bind("settings"), "rebind": _rebind, "confirm": _confirm,
 		"coach": _coach, "learn": _learn, "ending": _ending, "credits": _credits, "shop": _shop, "foes": _foes,
+		"shop-empty": _shop, "pot": _pot, "knots": _knots, "board": _board.bind(false), "board-wrong": _board.bind(true), "calendar": _calendar.bind(9, 14), "calendar-long": _calendar.bind(164, 365), "newspaper": _newspaper,
 	}
 
 
@@ -287,3 +290,121 @@ func _foes() -> void:
 
 func _none() -> void:
 	pass
+
+
+# ---- the pages of the fire, the counter and the story: opened with a stand-in for the system that owns them ----
+
+class Larder:
+	var data: Dictionary = G.data("brews", {})
+
+	func larder() -> Array:
+		var out := []
+		var n := 0
+		for id in ["dango", "grilled_fish", "apple", "berry", "carrot", "fish", "glowshroom", "herb", "mushroom", "pumpkin", "rice", "sunseed"]:
+			if G.has_text("gameplay.item.%s.name" % id):
+				n += 1
+				out.append({"id": id, "n": 1 + n * 5 % 7, "icon": id if U_.MvArt.has_icon(id) else "items", "name": G.t("gameplay.item.%s.name" % id)})
+		return out
+
+	func knows(id: String) -> bool:
+		return id in ["lamp", "warm"]
+
+	func heard(id: String) -> bool:
+		return id in ["lamp", "warm", "road"]
+
+
+class Knots:
+	var data: Dictionary = G.data("knots", {})
+	var ids: Array = data.get("knots", {}).keys()
+	var worn: Array = [ids[0], ids[3]]
+
+	func has(id: String) -> bool:
+		return ids.find(id) < 7
+
+	func on(id: String) -> bool:
+		return worn.has(id)
+
+	func owned() -> int:
+		return 7
+
+	func tied() -> Array:
+		return worn
+
+	func loops() -> int:
+		return 3
+
+	func tint(id: String) -> Color:
+		return Color(str(data.knots[id].tint))
+
+	func tie(id: String) -> bool:
+		worn.append(id)
+		return true
+
+	func untie(id: String) -> void:
+		worn.erase(id)
+
+
+class Clues:
+	var slots: Array = G.data("story/ep3/boards", {}).get("e3_lure", {}).get("slots", [])
+	var set_: Dictionary = {}
+
+	func def(_board: String) -> Dictionary:
+		return {"slots": slots}
+
+	func cards() -> Array:
+		return ["e3_wood", "e3_heads", "e3_farmer", "e3_girl"]
+
+	func placed(_board: String) -> Dictionary:
+		return set_
+
+	func solved(_board: String) -> bool:
+		return set_.size() >= slots.size()
+
+	func place(_board: String, slot: String, card: String) -> bool:
+		for s in slots:
+			if s.id == slot and s.card == card:
+				set_[slot] = card
+				return true
+		return false
+
+	func doubt(_board: String, _slot: String) -> String:
+		return ""
+
+
+func _page(file: String) -> Control:
+	var s = load("res://ui/screens/%s.gd" % file).new()
+	ui.layers.host.add_child(s)
+	s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	s.setup(ui)
+	return s
+
+
+func _pot() -> void:
+	var P := load("res://ui/screens/pot.gd")
+	P.open(ui, Larder.new(), Callable())
+	P.up._put(6)
+	P.up._put(5)
+
+
+func _knots() -> void:
+	var K := load("res://ui/screens/knots.gd")
+	K.open(ui, Knots.new())
+	K.up._go(5)
+
+
+func _board(wrong: bool) -> void:
+	var b := _page("board")
+	b.show_board("e3_lure", Clues.new())
+	b.put()
+	b.cur_card = 2
+	b.put()
+	if wrong:
+		b._flash["follow"] = 60.0        # the crossing-out, held for the picture
+
+
+func _calendar(day: int, of: int) -> void:
+	_page("calendar").show_card({"day": day, "of": of, "season": "spring" if of < 100 else "autumn", "text": "story.ep1.night.card"})
+
+
+func _newspaper() -> void:
+	ui.show_newspaper()

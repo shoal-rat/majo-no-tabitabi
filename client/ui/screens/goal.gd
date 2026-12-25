@@ -1,25 +1,28 @@
 extends Control
-## What the camp in front of her is about, one line under the compass: a brass diamond, a few words (烧掉纸巢), a diamond
-## for every part of it that fills when it is done, or a thin bar while she holds a ring or works a lock. Reads
+## What the camp in front of her is about, a strip of paper under the compass: a dab of its colour, a few words (烧掉纸巢),
+## a ring for every part of it that is painted in when it is done, or a brush stroke along a pencil line while she holds a ring or works a lock. Reads
 ## combat.goals.line(); comes within the camp's own ground, goes with the fight. Draws only when something changed.
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const HK = preload("res://ui/screens/hud/hk.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
+const MvBox = preload("res://ui/widgets/mv_box.gd")
 const MvFonts = preload("res://ui/theme/mv_fonts.gd")
 
 const W := 360.0
 const TOP := 62.0              # under the compass and its caret
 const FS := 16
-const SHADE := Color(8 / 255.0, 12 / 255.0, 26 / 255.0, 0.50)
 
 var ui
 var box: Control
+var strip: Control
+var line: Control
 var text := ""
 var have := 0
 var need := 0
 var bar := -1.0
-var tint := T.BRASS2
+var tint := T.BRASS
 var on_k := 0.0
 var pop := 1.0
 var _font: Font
@@ -29,7 +32,13 @@ func setup(u) -> void:
 	ui = u
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = MvFonts.display(700, 0.0, FS)
-	box = U.drawer(self, Rect2(0, TOP, W, 40), _draw_line)
+	box = Control.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.position = Vector2(0, TOP)
+	box.size = Vector2(W, 46)
+	add_child(box)
+	strip = MvBox.make(box, "strip", Rect2(0, 0, W, 29))
+	line = U.drawer(box, Rect2(0, 0, W, 46), _draw_line)
 	box.visible = false
 
 
@@ -46,11 +55,11 @@ func update(rdt: float) -> void:
 			have = int(d.have)
 			need = int(d.need)
 			bar = k
-			tint = d.color
-			box.queue_redraw()
+			tint = HK.on_paper(d.color)
+			_lay()
 	if pop < 1.0:
 		pop = minf(1.0, pop + rdt * 2.6)
-		box.queue_redraw()
+		line.queue_redraw()
 	var a := HK.tw(on_k, 1.0 if on else 0.0, 0.35, rdt)
 	if a != on_k:
 		on_k = a
@@ -60,29 +69,43 @@ func update(rdt: float) -> void:
 		box.position = Vector2(roundf((size.x - W) * 0.5), TOP - 6.0 * (1.0 - HK.ease(a)))
 
 
+func _pips() -> int:
+	return need if bar < 0.0 and need > 1 else 0
+
+
+func _wide() -> float:
+	return 22.0 + _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FS).x + (10.0 + 17.0 * _pips() if _pips() > 0 else 0.0)
+
+
+func _lay() -> void:
+	var wide := _wide() + 44.0
+	if bar >= 0.0:
+		wide = maxf(wide, 188.0)
+	strip.size = Vector2(wide, 43.0 if bar >= 0.0 else 29.0)
+	strip.position.x = roundf((W - wide) * 0.5)
+	line.queue_redraw()
+
+
 func _draw_line(ci: CanvasItem) -> void:
 	if text == "" or _font == null:
 		return
-	var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FS).x
-	var pips := need if bar < 0.0 and need > 1 else 0
-	var wide := 22.0 + tw + (10.0 + 15.0 * pips if pips > 0 else 0.0)
+	var wide := _wide()
 	var x := (W - wide) * 0.5
-	U.hgrad(ci, Rect2(x - 46, 0, 46, 26), T.a(SHADE, 0.0), SHADE)
-	ci.draw_rect(Rect2(x, 0, wide, 26), SHADE)
-	U.hgrad(ci, Rect2(x + wide, 0, 46, 26), SHADE, T.a(SHADE, 0.0))
-	U.diamond(ci, Vector2(x + 7, 13), 6.0, tint, tint.darkened(0.25), T.a(T.STAR, 0.85))
-	HK.halo_string(ci, _font, Vector2(x + 22, 19), text, FS, T.STAR)
-	for i in pips:
-		var c := Vector2(x + 22 + tw + 17 + 15.0 * i, 13.5)
-		var fresh := i == have - 1 and pop < 1.0
+	D_.dab(ci, Vector2(x + 7, 14.5), 15.0, tint)
+	D_.dab(ci, Vector2(x + 7, 14.5), 14.0, tint, 1)
+	ci.draw_string(_font, Vector2(x + 22, 20.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FS, T.INK)
+	for i in _pips():
+		var c := Vector2(x + wide - 17.0 * (_pips() - i) + 9.0, 14.5)
 		if i < have:
-			if fresh:
-				HK.glow_disc(ci, c, 3.0, 12.0 * (1.0 - pop), T.a(tint, 0.8 * (1.0 - pop)))
-			U.diamond(ci, c, 5.4 + (3.0 * (1.0 - pop) if fresh else 0.0), tint.lightened(0.25), tint, T.a(T.STAR, 0.9))
-		else:
-			U.diamond(ci, c, 4.6, T.a(T.NIGHT0, 0.75), T.a(T.NIGHT0, 0.75), T.a(T.BRASS2, 0.75))
+			# the last one done: the wash runs out from its ring
+			var grow := 1.0 - pop if i == have - 1 else 0.0
+			if grow > 0.0:
+				D_.dab(ci, c, 14.0 + 22.0 * (1.0 - grow), T.a(tint, 0.7 * grow), 1)
+			D_.dab(ci, c, 13.0 + 5.0 * grow, tint)
+			D_.dab(ci, c, 13.0 + 5.0 * grow, tint, 2)
+		D_.arc(ci, c, 5.6, 0.5 + i, 0.5 + i + TAU, 1.1, T.INK2, false)
 	if bar >= 0.0:
-		var r := Rect2(W * 0.5 - 74, 30, 148, 4)
-		ci.draw_rect(r.grow(1.0), T.a(T.NIGHT0, 0.75))
-		ci.draw_rect(Rect2(r.position, Vector2(r.size.x * bar, r.size.y)), tint)
-		ci.draw_rect(Rect2(r.position, Vector2(r.size.x * bar, 1.3)), T.a(T.STAR, 0.55))
+		var r := Rect2(W * 0.5 - 74, 28, 148, 8)
+		D_.pen(ci, Vector2(r.position.x, r.end.y - 3.5), Vector2(r.end.x, r.end.y - 3.5), 1.1, T.a(T.INK3, 0.85), 8.0)
+		HK.brush(ci, r, bar, tint, 1)
+		HK.brush(ci, r, bar, T.a(tint, 0.6), 0)

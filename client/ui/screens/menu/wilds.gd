@@ -9,6 +9,10 @@ const U = preload("res://ui/widgets/mv_ui.gd")
 const K = preload("res://ui/screens/menu/kit.gd")
 
 
+## What stands for a region in the corner of its page (assets/ui/).
+const SIGHTS := {"heart": "mark_grove", "moor": "mark_flower", "vale": "mark_mill", "coast": "sea_light", "crags": "mark_spire", "west": "mark_ring"}
+
+
 static func tt(k: String, a := {}) -> String:
 	return G.t("gameplay.wilds." + k, a)
 
@@ -59,19 +63,18 @@ static func count(ui) -> Dictionary:
 	return {"n": int(d.get("found", 0)), "of": int(d.get("foundOf", 0))}
 
 
-## icon colours: .wd-row .ic #6f86c8 · .reg #a8844e · .rc #c8952e · .er #b8904a
 static func row(r, q: Dictionary) -> void:
 	match q.type:
 		"stars":
-			K.row_icon(r, "star", 15.0, Color("#6f86c8"))
+			K.row_icon(r, "star", 15.0, T.EL_WASH.water)
 			K.row_title(r, tt("page.stars"))
 			K.row_chip(r, tt("page.starsCount", {"n": q.get("n", 0), "of": q.get("of", 0)}))
 		"errands":
-			K.row_icon(r, "side", 15.0, Color("#b8904a"))
+			K.row_icon(r, "side", 15.0, T.WINE2)
 			K.row_title(r, te("page.tab"))
 			K.row_chip(r, te("page.count", {"n": q.get("done", 0), "of": q.get("of", 0)}), bool(q.get("active", 0)))
 		"rings":
-			K.row_icon(r, "flag", 15.0, Color("#c8952e"))
+			K.row_icon(r, "flag", 15.0, T.EL_WASH.earth)
 			K.row_title(r, tt("page.rings"))
 			var done := 0
 			for x in q.list:
@@ -79,21 +82,21 @@ static func row(r, q: Dictionary) -> void:
 					done += 1
 			K.row_chip(r, "%d/%d" % [done, q.list.size()])
 		_:
-			K.row_icon(r, "pin", 15.0, Color("#a8844e"))
+			K.row_icon(r, "pin", 15.0, T.EL_WASH.wind if int(q.get("found", 0)) > 0 else T.INK3)
 			K.row_title(r, str(q.get("name", "")))
 			K.row_chip(r, "%d/%d" % [int(q.get("found", 0)), int(q.get("of", 0))], int(q.get("found", 0)) > 0)
 
 
 static func _line(v: Control, text: String, dim := false) -> void:
 	K.gap(v, 8)
-	K.para(v, text, "body", 15.0, T.INK3 if dim else T.INK, 400, 0.04, 1.75)
+	K.para(v, text, "body", 15.0, T.INK2 if dim else T.INK, 400, 0.04, 1.75)
 
 
 static func detail(flow: Control, q: Dictionary) -> void:
 	var v := K.det_flow(flow)
 	match q.type:
 		"stars":
-			K.ghost(flow, "star", true)
+			K.ghost(flow, "star", true, T.EL_WASH.water)
 			K.kick(v, [tt("page.stars")])
 			K.big(v, tt("page.starsCount", {"n": q.get("n", 0), "of": q.get("of", 0)}))
 			K.txt(v, tt("page.starsSub", {"step": q.get("step", 0)}))
@@ -108,7 +111,7 @@ static func detail(flow: Control, q: Dictionary) -> void:
 			for l in lines:
 				_line(v, str(l))
 		"errands":
-			K.ghost(flow, "side", true)
+			K.writing(flow)
 			K.kick(v, [te("page.tab")])
 			K.big(v, te("page.tab"))
 			K.txt(v, te("page.sub"))
@@ -116,11 +119,11 @@ static func detail(flow: Control, q: Dictionary) -> void:
 			for r in q.get("list", []):
 				K.gap(v, 12)
 				var known := bool(r.get("known", false))
-				U.label(v, str(r.get("title", "")), "display", 16.0, T.INK if known else T.INK3, 600, 0.06, false, 1.4)
+				U.label(v, str(r.get("title", "")), "display", 16.0, T.INK if known else K.PENCIL, 600, 0.06, false, 1.4)
 				if not known:
 					continue
 				var stk := "done" if r.get("state") == "done" else ("active" if r.get("state") == "active" else "open")
-				U.label(v, te("page." + stk) + " · " + te("page.where", {"place": r.get("place", "")}), "body", 13.0, T.INK3, 400, 0.0, false, 1.6)
+				U.label(v, te("page." + stk) + " · " + te("page.where", {"place": r.get("place", "")}), "body", 13.0, T.INK2, 400, 0.0, false, 1.6)
 				K.para(v, str(r.get("objective", r.get("desc", ""))), "body", 14.0, T.INK, 400, 0.0, 1.6)
 			K.ink_rule(v)
 			K.obh(v, te("page.keepHead"))
@@ -131,22 +134,22 @@ static func detail(flow: Control, q: Dictionary) -> void:
 				_line(v, str(x.get("name", "")))
 				_line(v, str(x.get("text", "")), true)
 		"rings":
-			K.ghost(flow, "flag", true)
+			K.vignette(flow, "sea_wind", 190.0)
 			K.kick(v, [tt("page.rings")])
 			K.big(v, tt("page.rings"))
 			K.txt(v, tt("page.ringsSub"))
 			for r in q.list:
 				K.gap(v, 12)
 				U.label(v, str(r.get("name", "")), "display", 16.0, T.INK, 600, 0.06, false, 1.4)
-				U.label(v, tt("page.ringFrom", {"from": r.get("from", ""), "len": r.get("len", 0)}), "body", 13.0, T.INK3, 400, 0.0, false, 1.5)
+				U.label(v, tt("page.ringFrom", {"from": r.get("from", ""), "len": r.get("len", 0)}), "body", 13.0, T.INK2, 400, 0.0, false, 1.5)
 				var best = r.get("best")
 				U.label(v, str(r.word) if r.has("word") else tt("page.ringBest", {"t": "%.1f" % float(best), "medal": tt("medal." + str(r.get("medal", "none") if r.get("medal") else "none"))})
-					if best != null else tt("page.ringNone"), "body", 13.0, T.INK3, 400, 0.0, false, 1.5)
+					if best != null else tt("page.ringNone"), "body", 13.0, T.INK2, 400, 0.0, false, 1.5)
 				var m: Array = r.get("medals", [0, 0, 0])
 				if m.size() == 3:
-					U.label(v, tt("page.ringMedals", {"g": m[0], "s": m[1], "b": m[2]}), "body", 13.0, T.INK3, 400, 0.0, false, 1.5)
+					U.label(v, tt("page.ringMedals", {"g": m[0], "s": m[1], "b": m[2]}), "body", 13.0, T.INK2, 400, 0.0, false, 1.5)
 		_:
-			K.ghost(flow, "map", true)
+			K.vignette(flow, SIGHTS.get(q.get("id", ""), "mark_hill"), 150.0)
 			K.kick(v, [tt("page.tab")])
 			K.big(v, str(q.get("name", "")))
 			K.txt(v, str(q.get("desc", "")))

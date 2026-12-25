@@ -16,6 +16,8 @@ static var _painted: Dictionary = {}
 static var _tex: Dictionary = {}
 static var _pics: Dictionary = {}      # assets/ui, kept once loaded
 static var _stars: Texture2D
+static var _twice: RegEx
+static var _cut: RegEx
 
 
 static func db() -> Dictionary:
@@ -51,6 +53,21 @@ static func _icon_svg(name: String) -> String:
 	return d.icons.get("quest", "")
 
 
+## The web cuts a fold or a line of writing out of a pictogram with a second stroke on the same tag. A parser keeps the
+## first of the two and the line is lost, so the first goes. In an inked sign the cuts show the paper, in a pale one
+## they stay dark.
+static func _cuts(svg: String, inked: bool) -> String:
+	if _twice == null:
+		_twice = RegEx.create_from_string("stroke=\"currentColor\"([^<>]*? stroke=\"#)")
+		_cut = RegEx.create_from_string("(stroke|fill)=\"#000\" (?:stroke|fill)-opacity=\"([0-9.]+)\"")
+	svg = _twice.sub(svg, "$1", true)
+	if inked:
+		for m in _cut.search_all(svg):
+			var what := m.get_string(1)
+			svg = svg.replace(m.get_string(), "%s=\"#fbf1da\" %s-opacity=\"%.2f\"" % [what, what, minf(0.95, float(m.get_string(2)) * 2.4)])
+	return svg
+
+
 static func _raster(svg: String, scale: float) -> ImageTexture:
 	if not svg.contains("xmlns="):
 		svg = svg.replace("<svg ", "<svg xmlns=\"http://www.w3.org/2000/svg\" ")
@@ -67,7 +84,7 @@ static func icon(name: String, units: float, color: Color = Color.WHITE) -> Text
 	var key := "i|%s|%d|%s" % [name, px, color.to_html()]
 	if _tex.has(key):
 		return _tex[key]
-	var svg := _icon_svg(name).replace("currentColor", "#" + color.to_html(false))
+	var svg := _cuts(_icon_svg(name), color.get_luminance() < 0.45).replace("currentColor", "#" + color.to_html(false))
 	if color.a < 0.999:
 		svg = svg.replace("<svg ", "<svg opacity=\"%.3f\" " % color.a)
 	var t := _raster(svg, px / 24.0)

@@ -3,10 +3,10 @@
 
     python3 tools/ui/cut.py <folder with the sheets> [sheet ...]        writes webp files into assets/ui/
 
-The sheets are original pictures generated for this game (assets/manifest.json), watercolour and ink on plain white,
+The sheets are original pictures generated for this game (CREDITS.md), watercolour and ink on plain white,
 1536 x 1024 or 1254 square, and are not in the repository:
   compass, witch   one picture                sea      3 x 2: ship, whale, serpent, wind, gulls, lighthouse
-  marks   5 x 2: pictures of the sights       bits     4 x 3: washi tapes, pressed flowers, postmark, quill, ink, clip
+  marks   5 x 2: pictures of the sights       bits     4 x 3: washi tapes, pressed flowers, quill, ink, clip
   pages   3 x 2: one picture a menu page      blots    4 x 2: a wash of paint for each element
   brush   seven brush strokes, black          cover    the painted night of the book's cover
 White paper becomes transparent the way thin paint does: the alpha is what the paint takes from the white, so a picture
@@ -75,7 +75,7 @@ def do(n):
         print(save("witch",clear(c)[y0-3:y1+3,x0-3:x1+3],420))
     elif n=="sea": cells(n,3,2,["sea_ship","sea_whale","sea_serpent","sea_wind","sea_gulls","sea_light"],340,30)
     elif n=="marks": cells(n,5,2,["mark_grove","mark_flower","mark_wave","mark_arch","mark_spire","mark_mill","mark_roof","mark_hill","mark_ring","mark_cart"],168,7,square=True)
-    elif n=="bits": cells(n,4,3,["tape_red","tape_green","tape_ochre","tape_blue","press_corn","press_lavender","press_fern","press_cosmos","postmark","quill","inkpot","clip"],380,11)
+    elif n=="bits": cells(n,4,3,["tape_red","tape_green","tape_ochre","tape_blue","press_corn","press_lavender","press_fern","press_cosmos",None,"quill","inkpot","clip"],380,11)
     elif n=="pages": cells(n,3,2,["page_map","page_journal","page_spells","page_items","page_wardrobe","page_settings"],460,34)
     elif n=="cover":
         # without the moon (the page's buttons stand there), a little darker and greyer than it was painted: it lies behind

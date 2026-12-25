@@ -196,3 +196,81 @@ static func arc(ci: CanvasItem, c: Vector2, r: float, a0: float, a1: float, w: f
 	stroke(ci, pts, w, col, w * 0.7 if caps else 0.0, w * 0.7 if caps else 0.0, a0 * 0.31)
 
 
+## One stroke laid in `r` whatever its length: both ends keep their shape, only the middle gives. Painted from c0 to c1.
+static func lay(ci: CanvasItem, r: Rect2, c0: Color, c1: Color, look := 0, dry := false) -> void:
+	if r.size.x < 0.5 or r.size.y < 0.5:
+		return
+	var tex := MvArt.painting(("dry%d" % (look % 3)) if dry else ("stroke%d" % (look % 4)))
+	var nat := r.size.y * tex.get_width() / tex.get_height()      # its length at this height
+	var head := minf(nat * 0.045, r.size.x * 0.4)
+	var tail := minf(nat * (0.26 if dry else 0.045), r.size.x * (0.3 if dry else 0.4))
+	var xs := PackedFloat32Array([0.0, head, r.size.x - tail, r.size.x])
+	var us := PackedFloat32Array([0.0, 0.045, 0.74 if dry else 0.955, 1.0])
+	var vs := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var cs := PackedColorArray()
+	for i in 4:
+		var c := c0.lerp(c1, xs[i] / r.size.x)
+		for y in 2:
+			vs.append(r.position + Vector2(xs[i], r.size.y * y))
+			uv.append(Vector2(us[i], y))
+			cs.append(c)
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), PackedInt32Array([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6, 5, 7, 6]),
+		vs, cs, uv, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
+
+
+## A broad dry brush pulled over `r` from left to right, from c0 to c1: `hairs` strokes one under the other, none as long
+## as the next. `k` 0…1: how far it has come.
+static func brush(ci: CanvasItem, r: Rect2, c0: Color, c1: Color, seed := 0.0, k := 1.0, hairs := 4) -> void:
+	var h := r.size.y / (hairs + 0.7) * 1.7
+	for i in hairs:
+		var a := fposmod(sin(seed * 7.3 + i * 2.4) * 43.7, 1.0)
+		var b := fposmod(sin(seed * 3.1 + i * 5.7) * 91.3, 1.0)
+		var edge := absf(i - (hairs - 1) * 0.5) / maxf(1.0, (hairs - 1) * 0.5)      # the outer hairs are the short ones
+		var x0 := r.size.x * 0.05 * a * (0.4 + edge)
+		var x1 := (r.size.x * (1.0 - 0.10 * edge - 0.12 * b) - x0) * k
+		lay(ci, Rect2(r.position + Vector2(x0, r.size.y / (hairs + 0.7) * i), Vector2(x1, h)), c0, c1, i + int(seed * 3.0), true)
+
+
+## A ring drawn round something in one go: the pen comes round, misses where it began and runs on a little outside it.
+static func loop(ci: CanvasItem, c: Vector2, r: Vector2, w: float, col: Color, from := -2.1, over := 0.55) -> void:
+	var n := clampi(int(r.x * 1.4), 18, 72)
+	var pts := PackedVector2Array()
+	pts.resize(n + 1)
+	for i in n + 1:
+		var u := float(i) / n
+		var a := from + (TAU + over) * u
+		pts[i] = c + Vector2.from_angle(a) * r * (0.955 + 0.10 * u + 0.018 * sin(a * 2.0 + r.x))
+	stroke(ci, pts, w, col, r.x * 0.35, r.x * 0.9, from * 0.31)
+
+
+## A pen drawing: one line through `pts`, bent where they bend and broken off where they turn sharply.
+static func sketch(ci: CanvasItem, pts: PackedVector2Array, w: float, col: Color) -> void:
+	var n := pts.size()
+	var from := 0
+	for i in range(1, n):
+		var last := i == n - 1
+		if not last and absf((pts[i] - pts[i - 1]).angle_to(pts[i + 1] - pts[i])) < 1.05:
+			continue
+		var line := PackedVector2Array()
+		for j in range(from, i):
+			var a := pts[maxi(j - 1, from)]
+			var d := pts[mini(j + 2, i)]
+			var steps := maxi(1, int(pts[j].distance_to(pts[j + 1]) / 3.0))
+			for s in steps:
+				line.append(pts[j].cubic_interpolate(pts[j + 1], a, d, float(s) / steps))
+		line.append(pts[i])
+		stroke(ci, line, w, col, w * 3.0 if from == 0 else w * 0.5, w * 3.0 if last else w * 0.5, from * 0.23)
+		from = i
+
+
+## A shape filled with the brush: the pigment lies unevenly in it.
+static func fill(ci: CanvasItem, pts: PackedVector2Array, col: Color, look := 0) -> void:
+	var r := Rect2(pts[0], Vector2.ZERO)
+	for p in pts:
+		r = r.expand(p)
+	var side := maxf(maxf(r.size.x, r.size.y), 1.0)
+	var uv := PackedVector2Array()
+	for p in pts:
+		uv.append(Vector2(0.5, 0.5) + (p - r.get_center()) / side * 0.62)
+	ci.draw_colored_polygon(pts, col, uv, MvArt.painting("dab%d" % (look % 3)))

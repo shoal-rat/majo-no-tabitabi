@@ -4,7 +4,8 @@ extends Control
 ## put on the paper as ink: outlines from the edges of shape and light, two hatchings where it is dark, a thin wash of its colours.
 
 const Props := preload("res://systems/byways/props.gd")
-const INK := Color("#3d2c38")
+const T := preload("res://ui/theme/mv_tok.gd")
+const D_ := preload("res://ui/widgets/mv_draw.gd")
 const HIGH := 214.0            # units it takes on the page, less on a full one,
 const LOW := 96.0              # and below this it is left out
 const VIEW := Vector2i(760, 428)
@@ -86,7 +87,7 @@ func _ready() -> void:
 		_shader.code = CODE
 	var pen := ShaderMaterial.new()
 	pen.shader = _shader
-	pen.set_shader_parameter("ink", INK)
+	pen.set_shader_parameter("ink", T.INK)
 	pen.set_shader_parameter("seed", _seed)
 	var sheet := TextureRect.new()
 	sheet.texture = view.get_texture()
@@ -157,4 +158,4 @@ func _draw() -> void:
 		var line := PackedVector2Array()
 		for j in 13:
 			line.append(a + Vector2(w * j / 12.0, sin(j * 0.9 + i) * 0.8))
-		draw_polyline(line, Color(INK, 0.34 - 0.04 * i), 1.1, true)
+		D_.stroke(self, line, 1.2, T.a(T.INK2, 0.62 - 0.08 * i), 20.0, 34.0, i * 0.2)

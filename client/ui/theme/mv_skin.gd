@@ -184,3 +184,16 @@ static func _build() -> void:
 	# ---- status chip (.hud-vit .st): paper with a rim in the element colour (ring_a_c per use) ----
 	S["status"] = {"radius": Vector4(6, 8, 6, 8), "fill_kind": 1, "fill0": c(252, 245, 230, 0.95), "fill1": c(243, 231, 205, 0.93), "edge": 0.8, "hand": 0.4,
 		"ring_a": Vector2(0, 1.2), "ring_a_c": T.INK2, "sh_off": Vector2(0.5, 1.5), "sh_blur": 4.0, "sh_c": c(28, 16, 22, 0.32)}
+	# ---- an entry of the title: a strip cut at the left, torn off at the right ----
+	S["entry"] = {
+		"radius": Vector4(2, 3, 3, 2), "fill_kind": 1, "fill0": Color("#fdf6e6"), "fill1": Color("#f4e6ca"), "fill_angle": 100.0,
+		"grain": "parch", "grain_mode": 1, "grain_px": 340.0, "edge": 0.9, "torn": Vector4(0, 0, 8.0, 0), "wash_rim": 9.0,
+		"inner": 12.0, "inner_c": c(176, 122, 62, 0.14), "ring_a": Vector2(0, 0.9), "ring_a_c": c(120, 82, 48, 0.4),
+		"sh_off": Vector2(1, 4), "sh_blur": 11.0, "sh_c": c(18, 12, 26, 0.42),
+	}
+	# ---- the page that fills the window while the game loads: its cut edge lies outside ----
+	S["leaf"] = {
+		"fill_kind": 2, "fill0": Color("#fdf7e9"), "fill1": Color("#f8edd6"), "fill2": Color("#ecdab6"), "fill_mid": 0.6,
+		"rad_center": Vector2(0.5, 0.46), "rad_size": Vector2(0.78, 0.86), "grain": "parch", "grain_mode": 1, "grain_px": 340.0,
+		"inner": 90.0, "inner_c": c(176, 122, 62, 0.26), "rule": Vector4(40.0, 1.3, 9.0, 4.4), "rule_c": c(110, 72, 44, 0.6),
+	}

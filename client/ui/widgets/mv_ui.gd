@@ -319,7 +319,9 @@ class Btn extends Control:
 	var _k := 0.0          # 0..1 selection animation
 	var font_size := 15.0
 	var pad := Vector4(20, 7, 18, 8)   # l t r b
-	var style := "btn"      # "btn" | "title" (the title menu's left-aligned variant)
+	var style := "btn"      # "btn" | "title" (the title menu: a strip of paper torn off at the right)
+	var slip: Control       # that strip
+	var short := 0.0        # it is torn off so much before the end
 	var halo := false       # the dark text halo (on pictures)
 
 	func _init(text := "", icon_name := "", on_night := false, is_red := false, fs := 15.0) -> void:
@@ -346,6 +348,14 @@ class Btn extends Control:
 		_restyle()
 
 	func _restyle() -> void:
+		if style == "title" and slip == null:
+			slip = MvBox.new("entry")
+			slip.show_behind_parent = true
+			add_child(slip)
+			move_child(slip, 0)
+			if ic:
+				ic.units = 18.0
+				ic.size = Vector2(18, 18)
 		var c := _color()
 		D.style_label(lab, "display", font_size, c, 600, 0.12 if style == "btn" else 0.14, halo)
 		_layout()
@@ -354,8 +364,6 @@ class Btn extends Control:
 		if night:
 			if sel and red:
 				return Color("#ffc9c4")
-			if style == "title":
-				return T.INK
 			return Color("#fffaf0") if sel else T.STAR
 		return T.WINE if (sel and red) else T.INK
 
@@ -368,10 +376,13 @@ class Btn extends Control:
 		var mid := (h + (pad.y - pad.w if style == "title" else 0.0)) * 0.5
 		if ic:
 			ic.position = Vector2(x, mid - ic.size.y * 0.5)
-			x += ic.size.x + 8.0
+			x += ic.size.x + (8.0 if style == "btn" else 7.0)
 		lab.position = Vector2(x, mid - ls.y * 0.5)
 		lab.size = ls
 		var w := maxf(custom_minimum_size.x, x + ls.x + pad.z)
+		if slip:
+			slip.position = Vector2(0, 3)
+			slip.size = Vector2(w - short, h - 6)
 		_nat = Vector2(w, h)
 		size = _nat
 		update_minimum_size()      # containers (HBox rows) size it like any control
@@ -409,12 +420,16 @@ class Btn extends Control:
 	func _draw() -> void:
 		var k := _k
 		if style == "title":
-			# Paper slips stuck in at the left, torn off at the right so that the picture shows through.
-			var face := Rect2(-6, 1, size.x + 10, size.y - 2)
-			D.swash(self, face, Color("#f8ecd2").lerp(Color("#f3cf8a"), k) * Color(1, 1, 1, 0.90 + 0.10 * k), 1)
+			# the chosen strip is gone over with ochre, its picture inked in, the word underlined
+			slip.set_param("fill0", Color("#fdf6e6").lerp(Color("#fbe3a8"), k))
+			slip.set_param("fill1", Color("#f4e6ca").lerp(Color("#f0c97f"), k))
+			slip.set_param("wash", 0.5 * k)
+			if ic:
+				ic.set_color(T.WINE)
+				ic.modulate.a = 0.62 + 0.38 * k
 			if k > 0.001:
-				D.pen(self, Vector2(26, size.y - 7), Vector2(26 + (size.x - 62) * k, size.y - 6), 1.5, T.a(T.WINE, 0.9 * k), 12.0, 0.8)
-				D.star(self, Vector2(17, size.y * 0.5), 13 * k, T.a(T.WINE, k), 0.2)
+				var y := lab.position.y + lab.size.y - 1.0
+				D.pen(self, Vector2(lab.position.x - 3, y + 0.8), Vector2(lab.position.x - 3 + (lab.size.x + 6) * k, y), 1.7, T.a(T.WINE, 0.92 * k), 14.0, 0.8)
 			return
 		if k <= 0.001:
 			return

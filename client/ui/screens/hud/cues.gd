@@ -1,12 +1,13 @@
 extends Control
 ## Drawn over the crosshair in design units. Different radii keep a
-## projectile landing, the next cast, and an incoming blow independent.
+## projectile landing, the next cast, and an incoming blow independent. Each mark is a flick of the brush over ink.
 const T := preload("res://ui/theme/mv_tok.gd")
 const HK := preload("res://ui/screens/hud/hk.gd")
 const CENTER := Vector2(120, 120)
-const INK := Color("#151933")
-const GOLD := Color("#ffde8a")
+const INK := Color("#23140f")
+const GOLD := Color("#ffcf5e")
 const IVORY := Color("#fffbee")
+const BLADE := 84.0            # radius the crescents are cut for
 const DIAGONALS := [Vector2(0.707, 0.707), Vector2(-0.707, 0.707), Vector2(-0.707, -0.707), Vector2(0.707, -0.707)]
 var cast := ""
 var cast_t := 1.0
@@ -27,6 +28,7 @@ var threat_s := 0.5
 var threat := Vector3.ZERO
 var incoming := Vector3.ZERO
 var damage := 0.0
+static var _blades := {}
 
 
 func _ready() -> void:
@@ -112,8 +114,30 @@ func _draw() -> void:
 
 
 func _stroke(p: Vector2, q: Vector2, col: Color, width: float, a: float) -> void:
-	draw_line(p, q, T.a(INK, 0.78 * a), width + 2.8, true)
-	draw_line(p, q, T.a(col, a), width, true)
+	HK.flick(self, p, q, width + 3.2, T.a(INK, 0.8 * a))
+	HK.flick(self, p, q, width + 0.7, T.a(col, a))
+	HK.flick(self, p, q, width, T.a(col, a), 1)
+
+
+## A crescent of the brush round the middle, thick at its heart and gone at both tips, `half` radians to each side of
+## `angle`. Cut once for every length it comes in, then only turned and scaled.
+func _crescent(angle: float, half: float, r: float, w: float, col: Color, a: float) -> void:
+	var key := roundi(half * 50.0)
+	if not _blades.has(key):
+		var pts := PackedVector2Array()
+		for side in 2:
+			for i in 15:
+				var u := (i / 14.0 if side == 0 else 1.0 - i / 14.0) * 2.0 - 1.0
+				if side == 1 and (i == 0 or i == 14):
+					continue
+				pts.append(Vector2.from_angle(u * key / 50.0) * (BLADE + (0.5 if side == 0 else -0.5) * w * (1.0 - u * u)))
+		var rim := pts.duplicate()
+		rim.append(pts[0])
+		_blades[key] = [pts, rim]
+	draw_set_transform(CENTER, angle, Vector2.ONE * r / BLADE)
+	draw_polyline(_blades[key][1], T.a(INK, 0.78 * a), 3.4, true)
+	draw_colored_polygon(_blades[key][0], T.a(col, a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _cast() -> void:
@@ -140,12 +164,10 @@ func _cast() -> void:
 		r = 24.0 + 12.0 * k
 	var color := cast_color.lerp(IVORY, 0.48 * a)
 	for i in 4:
-		var angle := float(i) * PI * 0.5
-		var w := 0.18 + 0.18 * power * a
-		draw_arc(CENTER, r, angle - w, angle + w, 10, T.a(INK, 0.6 * a), 4.3, true)
-		draw_arc(CENTER, r, angle - w, angle + w, 10, T.a(color, a), 2.2, true)
+		var d := Vector2.from_angle(float(i) * PI * 0.5)
+		var side := d.orthogonal() * r * (0.2 + 0.18 * power * a)
+		_stroke(CENTER + d * r - side, CENTER + d * r + side, color, 2.4, a)
 		if power > 0.8:
-			var d := Vector2.from_angle(angle)
 			_stroke(CENTER + d * (r + 2.0), CENTER + d * (r + 7.0 * a + 3.0), IVORY, 1.6, a)
 
 
@@ -156,7 +178,7 @@ func _hit() -> void:
 	var w := 2.1 + weight * 1.35
 	var edge := GOLD if hit == "weak" or hit == "finish" else hit_color
 	if hit == "break":
-		edge = Color("#82efff")
+		edge = Color("#6fe0ff")
 	for d: Vector2 in DIAGONALS:
 		var side := d.orthogonal()
 		if hit == "ward":
@@ -166,7 +188,7 @@ func _hit() -> void:
 		var p := CENTER + d * r
 		var q := p + d * ((8.0 + weight * 9.0) * (0.6 + 0.4 * a))
 		_stroke(p, q, edge, w, a)
-		draw_line(p, p.lerp(q, 0.65), T.a(IVORY, a), w * 0.75, true)
+		HK.flick(self, p, p.lerp(q, 0.65), w * 0.7, T.a(IVORY, a))
 		if hit == "break" or hit == "finish" or hit == "weak":
 			var tail := q + d * (3.0 + hit_t * 10.0)
 			_stroke(tail, tail + d * 6.0 * a, edge, 2.5, a)
@@ -207,11 +229,9 @@ func _warn() -> void:
 	var a := minf(1.0, threat_t * 7.0) * (1.0 - smoothstep(0.86, 1.0, threat_t) * 0.6)
 	var r := 84.0
 	var open := lerpf(0.52, 0.06, k)
-	var tint := Color("#ffb04a").lerp(Color("#ff6a3a"), k)
+	var tint := Color("#ffab38").lerp(Color("#ff4d28"), k)
 	for s: float in [-1.0, 1.0]:
-		var from := angle + s * open
-		draw_arc(CENTER, r, from, from + s * 0.30, 12, T.a(INK, 0.62 * a), 6.4, true)
-		draw_arc(CENTER, r, from, from + s * 0.30, 12, T.a(tint, a), 3.6, true)
+		_crescent(angle + s * (open + 0.16), 0.18, r, 7.5, tint, a)
 	var tip := CENTER + dir * (r + 10.0)
 	_stroke(tip + dir.orthogonal() * 6.0, tip - dir * 8.0, tint, 2.8, a)
 	_stroke(tip - dir.orthogonal() * 6.0, tip - dir * 8.0, tint, 2.8, a)
@@ -222,10 +242,9 @@ func _incoming() -> void:
 	var angle := dir.angle()
 	var a := (1.0 - hurt_t * hurt_t) * (0.65 + 0.35 * damage)
 	var r := 92.0 - HK.ease_out(hurt_t * 4.0) * 13.0
-	var span := 0.19 + 0.17 * damage
-	draw_arc(CENTER, r, angle - span, angle + span, 20, T.a(INK, 0.66 * a), 6.0, true)
-	draw_arc(CENTER, r, angle - span, angle + span, 20, T.a(Color("#fc574d"), a), 3.8, true)
+	var span := snappedf(0.24 + 0.18 * damage, 0.02)
+	_crescent(angle, span, r, 7.5, Color("#f0382e"), a)
 	var p := CENTER + dir * (r + 9.0)
 	var q := CENTER + dir * (r + 1.0)
-	_stroke(q + dir.orthogonal() * 7.0, p, Color("#ffb394"), 2.6, a)
-	_stroke(q - dir.orthogonal() * 7.0, p, Color("#ffb394"), 2.6, a)
+	_stroke(q + dir.orthogonal() * 7.0, p, Color("#ff8a66"), 2.6, a)
+	_stroke(q - dir.orthogonal() * 7.0, p, Color("#ff8a66"), 2.6, a)

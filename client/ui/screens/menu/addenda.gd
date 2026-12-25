@@ -9,9 +9,9 @@ const K := preload("res://ui/screens/menu/kit.gd")
 const Notes := preload("res://systems/onboarding/addenda.gd")
 const Bookmark := preload("res://ui/screens/menu/bookmark.gd")
 
-const PEN := Color("#725340")
-const WASH := Color("#a7c3b4", 0.6)
-const GOLD := Color("#edb058")
+const PEN := T.INK2
+const WASH := Bookmark.WASH
+const GOLD := Bookmark.GOLD
 
 
 ## The list's rows: the page itself, then the entries. [] in a journal that has none.
@@ -30,7 +30,7 @@ static func row(r, q: Dictionary) -> void:
 	if q.addenda == "":
 		K.row_icon(r, "journal", 17.0, T.WINE)
 	else:
-		K.row_icon(r, "pin", 14.0, T.WINE if q.at != null else T.INK3)
+		K.row_icon(r, "pin", 14.0, T.WINE2 if q.at != null else T.INK3)
 	K.row_title(r, q.title)
 
 
@@ -50,6 +50,7 @@ static func detail(flow: Control, q: Dictionary, all: Array, menu, go: Callable)
 	if q.addenda == "":
 		_page(v, all, go)
 		return
+	K.pressed(flow, q.addenda)
 	var top := K.hbox(v, 12)
 	var head := K.vbox(top)
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -110,12 +111,14 @@ static func _fill(ci, points: Array, color: Color) -> void:
 	var p := PackedVector2Array()
 	for i in range(0, points.size(), 2):
 		p.append(Vector2(points[i], points[i + 1]))
-	ci.draw_colored_polygon(p, color)
+	if color == T.PARCH:         # a sheet of paper hides what is behind it, a wash does not
+		ci.draw_colored_polygon(p, color)
+	else:
+		Bookmark.D_.fill(ci, p, color, points.size())
 
 
 static func _ink(ci, id: String) -> void:
-	ci.draw_circle(Vector2(84, 45), 36, Color("#ead6aa", 0.42))
-	ci.draw_arc(Vector2(84, 45), 37, -2.6, 0.18, 30, T.BRASS, 0.9, true)
+	Bookmark.ground(ci)
 	match id:
 		"lands":           # columns of stone in the sea
 			for c: Array in [[48, 44], [62, 32], [76, 22], [90, 36], [104, 50]]:
@@ -179,7 +182,7 @@ static func _ink(ci, id: String) -> void:
 				_s(ci, [x, y, x + w, y + s, x + w - s, y + h + s, x - s, y + h, x, y], PEN, 1.1)
 				for l in 3:
 					_s(ci, [x + 4, y + 10 + l * 6, x + w - 5, y + 10 + l * 6], T.BRASS, 1.0)
-				ci.draw_circle(Vector2(x + w * 0.5, y + 4), 1.9, T.WINE)
+				ci.draw_circle(Vector2(x + w * 0.5, y + 4), 1.9, T.WINE, true, -1.0, true)
 		"camp":            # a cage with somebody in it, a bell on a post
 			_fill(ci, [40, 36, 92, 36, 92, 74, 40, 74], WASH)
 			_s(ci, [36, 36, 96, 36], PEN, 2.4)
@@ -187,9 +190,9 @@ static func _ink(ci, id: String) -> void:
 			for i in 6:
 				_s(ci, [41 + i * 10, 36, 41 + i * 10, 74], PEN, 1.5)
 			_s(ci, [52, 73, 50, 60, 54, 52, 58, 57, 66, 57, 70, 52, 74, 60, 72, 73], T.WINE, 1.7)
-			ci.draw_circle(Vector2(58, 62), 1.4, T.WINE)
-			ci.draw_circle(Vector2(66, 62), 1.4, T.WINE)
+			ci.draw_circle(Vector2(58, 62), 1.4, T.WINE, true, -1.0, true)
+			ci.draw_circle(Vector2(66, 62), 1.4, T.WINE, true, -1.0, true)
 			_s(ci, [122, 80, 122, 14, 108, 14], PEN, 2.0)
 			_s(ci, [108, 14, 108, 20, 101, 30, 99, 36, 117, 36, 115, 30, 108, 20], PEN, 1.5)
-			ci.draw_circle(Vector2(108, 39), 2.4, GOLD)
+			ci.draw_circle(Vector2(108, 39), 2.4, GOLD, true, -1.0, true)
 			_s(ci, [26, 80, 60, 82, 104, 80, 142, 82], T.BRASS, 1.3)

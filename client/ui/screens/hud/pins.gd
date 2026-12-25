@@ -1,6 +1,6 @@
 extends Control
-## HUD world markers (web hud.js setMarkers / projectMarkers, .hud-pin): a glass coin with the kind's rim and glow, the
-## name above in the serif and the steps below, all on the soft halo; a coin on the compass ribbon for each. Quest, boss
+## HUD world markers (web hud.js setMarkers / projectMarkers, .hud-pin): a round of paper with the kind's rim and
+## sign in ink (a boss: painted over in crimson, the sign left pale), the name above and the steps below, all on the soft halo; a coin on the compass strip for each. Quest, boss
 ## and `track: true` markers stay on screen (pinned to the edge with an arrow when out of view); others show within
 ## `range` (70 m default) and only while in view. Hidden under 2.5 m; quest pins hide in a duel. A pin that would print
 ## over the objective card drops just below it with its name tucked away. Layers: set_markers(list, layer) replaces
@@ -10,12 +10,13 @@ const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
 const HK = preload("res://ui/screens/hud/hk.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 const Compass = preload("res://ui/screens/hud/compass.gd")
 
 const KIND_ICON := {"quest": "quest", "lantern": "lantern", "npc": "npc", "shop": "shop", "boss": "eye", "save": "brush",
 	"race": "flag", "chest": "chest", "great": "greatlantern"}
-const KIND_COLOR := {"quest": "#ffe2a0", "lantern": "#ffc27a", "npc": "#f3e9d4", "shop": "#ffe2a0", "boss": "#ff8a6a",
-	"save": "#bcd9ff", "race": "#8ee6ab", "chest": "#ffe2a0", "great": "#ffd77c"}
+const KIND_COLOR := {"quest": "#98262f", "lantern": "#b8661f", "npc": "#64493a", "shop": "#8c5a26", "boss": "#c22f26",
+	"save": "#3a63b4", "race": "#2f8257", "chest": "#8c5a26", "great": "#b07818"}
 const RAD2DEG := 180.0 / PI
 
 var ui
@@ -41,10 +42,10 @@ func setup(u, c) -> void:
 static func color_of(m: Dictionary) -> Color:
 	var c = m.get("color")
 	if c is Color:
-		return c
+		return HK.on_paper(c)
 	if c is String and c != "":
-		return Color(c)
-	return Color(KIND_COLOR.get(str(m.get("kind", "")), "#f3e9d4"))
+		return HK.on_paper(Color(c))
+	return Color(KIND_COLOR.get(str(m.get("kind", "")), "#64493a"))
 
 
 static func icon_of(m: Dictionary) -> String:
@@ -77,14 +78,15 @@ func set_markers(list: Array, layer: String = "main") -> void:
 			p.seen = true
 			var col := color_of(m)
 			var ic := icon_of(m)
-			if p.col != col or p.icn != ic:
+			var foe: bool = m.get("kind") == "boss"
+			if p.col != col or p.icn != ic or p.foe != foe:
 				p.col = col
+				p.foe = foe
 				p.dist = -1
 				p.icn = ic
-				Compass.style_mark(p.cm, col, ic)
-				p.box.set_param("out_a_c", col)
-				p.box.set_param("sh2_c", T.a(col, 0.55))
-				p.ic.set_icon(ic, col)
+				Compass.style_mark(p.cm, col, ic, foe)
+				Compass.paint_coin(p.box, col, foe)
+				p.ic.set_icon(ic, T.PARCH if foe else col)
 				p.ar.queue_redraw()
 			var lb := str(m.get("label", ""))
 			if p.lb.text != lb:
@@ -117,13 +119,17 @@ func set_markers(list: Array, layer: String = "main") -> void:
 # A pooled chapter pin returns to its ordinary style at the next step.
 static func _flight_label(label: Label, gate: bool) -> void:
 	var size := 16.0 if gate else 12.5
-	U.style_label(label, "display", size, Color("#fff3da"), 600, 0.02, not gate, 1.3)
+	U.style_label(label, "display", size, T.INK if gate else T.STAR, 600, 0.02, not gate, 1.3)
 	if not gate:
 		label.remove_theme_stylebox_override("normal")
 		return
 	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color("142541e6")
-	panel.set_corner_radius_all(6)
+	panel.bg_color = Color("#faf0dbf2")
+	panel.set_corner_radius_all(3)
+	panel.border_color = T.a(T.INK2, 0.55)
+	panel.set_border_width_all(1)
+	panel.shadow_color = T.a(T.INK, 0.3)
+	panel.shadow_size = 3
 	panel.expand_margin_left = 9.0
 	panel.expand_margin_right = 9.0
 	panel.expand_margin_top = 3.0
@@ -136,22 +142,20 @@ func _make() -> Dictionary:
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pin.visible = false
 	add_child(pin)
-	var e := {"pin": pin, "cm": compass.add_mark(T.STAR, "pin"), "col": Color(0, 0, 0, 0), "icn": "", "st": "", "dist": -1,
+	var e := {"pin": pin, "cm": compass.add_mark(T.STAR, "pin"), "col": Color(0, 0, 0, 0), "foe": false, "icn": "", "st": "", "dist": -1,
 		"name_w": 0.0, "distance_w": 0.0, "near": false, "tuck": false, "seen": true, "m": {}}
-	# the edge arrow: a 10×8u triangle on a 48u ring, turned toward the target
+	# the edge arrow: a triangle cut out of paper on a 48u ring, turned toward the target
 	var ar := U.drawer(pin, Rect2(-24, -24, 48, 48), func(ci):
 		var col: Color = e.col
-		var pts := PackedVector2Array([Vector2(24, -3), Vector2(29, 5), Vector2(19, 5)])
-		var sh := PackedVector2Array([Vector2(24, -4.5), Vector2(30.5, 6), Vector2(17.5, 6)])
-		ci.draw_colored_polygon(sh, Color(0, 0, 0, 0.45))
-		ci.draw_colored_polygon(pts, col))
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(24, -6.4), Vector2(32, 6.6), Vector2(16, 6.6)]), T.a(T.INK, 0.42))
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(24, -5.4), Vector2(31, 5.8), Vector2(17, 5.8)]), Color("#fdf7e9"))
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(24, -2.6), Vector2(28.4, 4.2), Vector2(19.6, 4.2)]), col))
 	ar.pivot_offset = Vector2(24, 24)
 	ar.visible = false
 	e.ar = ar
-	e.box = MvBox.make(pin, "coin", Rect2(-15, -15, 30, 30), {"out_a": Vector2(0, 1.5), "sh2_off": Vector2.ZERO, "sh2_blur": 8.0,
-		"sh2_c": T.a(T.STAR, 0.55)})
-	var ic := U.icon(pin, "pin", 16, T.STAR)
-	ic.position = Vector2(-8, -8)
+	e.box = MvBox.make(pin, "coin", Rect2(-15, -15, 30, 30), {"out_a": Vector2(0, 1.7), "sh_off": Vector2(0, 2), "sh_blur": 6.0})
+	var ic := U.icon(pin, "pin", 17, T.INK2)
+	ic.position = Vector2(-8.5, -8.5)
 	e.ic = ic
 	e.sight = U.drawer(pin, Rect2(-20,-20,40,40), func(ci):
 		var c := Vector2(20,20)
@@ -159,11 +163,11 @@ func _make() -> Dictionary:
 			var d := Vector2.UP.rotated(i*PI*0.5)
 			var side := d.orthogonal()
 			var arc := PackedVector2Array([c + d*10.0 - side*5.0,c + d*15.0,c + d*10.0 + side*5.0])
-			ci.draw_polyline(arc,Color("28233fc7"),4.4,true)
-			ci.draw_polyline(arc,T.STAR,2.1,true))
+			D_.stroke(ci,arc,5.6,T.a(T.INK,0.8),2.0,2.0)
+			D_.stroke(ci,arc,2.9,T.STAR,3.0,3.0))
 	e.sight.hide()
 	e.lb = U.label(pin, "", "display", 16, T.STAR, 600, 0.06, true, 1.25)
-	e.ds = U.label(pin, "", "display", 12.5, Color("#fff3da"), 600, 0.02, true, 1.3)
+	e.ds = U.label(pin, "", "display", 12.5, T.STAR, 600, 0.02, true, 1.3)
 	for label: Label in [e.lb, e.ds]:
 		label.clip_text = true
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

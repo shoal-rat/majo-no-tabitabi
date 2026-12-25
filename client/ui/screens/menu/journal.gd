@@ -84,23 +84,33 @@ class Pill extends Control:
 		_paint()
 
 	func _paint() -> void:
-		lab.add_theme_color_override("font_color", T.INK if on else (T.INK2 if hover else T.INK3))
+		lab.add_theme_color_override("font_color", T.INK if on or hover else T.INK2)
+		num.add_theme_color_override("font_color", T.INK2 if on else T.INK3)
 		queue_redraw()
 
+	## the tab is underlined in crimson, the filter ringed by the pen
 	func _draw() -> void:
-		var sb := StyleBoxFlat.new()
-		sb.anti_aliasing = true
-		if chip:
-			sb.set_corner_radius_all(12)
-			sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.13 if on else 0.0)
-			sb.set_border_width_all(1)
-			sb.border_color = T.BRASS3 if on else Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.3)
-			draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		if on and not chip:
+			D_.pen(self, Vector2(pad.x - 5, size.y - 3.2), Vector2(size.x - pad.z + 4, size.y - 4.4), 1.9, T.a(T.WINE, 0.95), 14.0, 0.9)
 		elif on:
-			sb.set_corner_radius_all(4)
-			sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.12)
-			draw_style_box(sb, Rect2(Vector2.ZERO, size))
-			draw_rect(Rect2(0, size.y - 1.5, size.x, 1.5), T.BRASS3)
+			D_.lay(self, Rect2(3, 5, size.x - 6, size.y - 9), T.a(K.OCHRE, 0.44), T.a(K.OCHRE, 0.32), get_index())
+			_loop()
+		elif hover:
+			D_.lay(self, Rect2(2, 5, size.x - 4, size.y - 9), T.a(K.OCHRE, 0.26), T.a(K.OCHRE, 0.16), get_index())
+
+	## once round the word and a little past where it began
+	func _loop() -> void:
+		var c := size * 0.5
+		var r := Vector2(size.x * 0.5 - 1.5, size.y * 0.5 - 3.0)
+		var pts := PackedVector2Array()
+		for i in 49:
+			var u := i / 48.0
+			var a := -2.3 + u * (TAU + 0.5)
+			var d := Vector2(cos(a), sin(a))
+			# between an ellipse and a box, so that it clears the word's ends
+			d *= pow(pow(absf(d.x), 3.2) + pow(absf(d.y), 3.2), -1.0 / 3.2)
+			pts.append(c + d * (r - Vector2(1.6, 1.6) * (1.0 - u)))
+		D_.stroke(self, pts, 1.2, T.a(T.INK2, 0.85), 12.0, 20.0, 0.3)
 
 
 func setup(u, m) -> void:
@@ -111,12 +121,12 @@ func setup(u, m) -> void:
 	var L: Control = sp.list
 	var col := K.vbox(L)
 	K.full(col)
-	# sub-tabs: one row, a hairline under it (padding-bottom 6u, margin-bottom 10u)
+	# sub-tabs: one row, a pen line under it (padding-bottom 6u, margin-bottom 10u)
 	var subw := MarginContainer.new()
 	subw.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	subw.add_theme_constant_override("margin_bottom", 7)
 	col.add_child(subw)
-	U.drawer(subw, Rect2(), func(ci): ci.draw_rect(Rect2(0, ci.size.y + 6, ci.size.x, 1), K.br(0.25))).show_behind_parent = true
+	U.drawer(subw, Rect2(), func(ci): D_.hline(ci, 0.0, ci.size.x, ci.size.y + 5.0, 1.0, T.a(T.INK2, 0.42), 0.05)).show_behind_parent = true
 	sub_row = K.hbox(subw, 2)
 	for m2 in MODES:
 		var p := Pill.new(false)
@@ -235,7 +245,7 @@ func render(keep := "") -> void:
 				if q.has("addenda"):
 					Addenda.row(r, q)
 				else:
-					K.row_icon(r, "ema", 16.0, T.INK2)
+					K.row_icon(r, "ema", 16.0, T.BRASS3)
 					K.row_title(r, str(q.get("title", "")))
 		rows.append(r)
 	var start := 0
@@ -352,7 +362,10 @@ func _detail(i: int) -> void:
 	if mode == "quests":
 		var main: bool = q.get("main", false)
 		var done: bool = q.get("state") == "done"
-		K.ghost(flow, G.t("ui.seal.main" if main else "ui.seal.side"))
+		if main:
+			K.vignette(flow, "page_journal", 200.0)
+		else:
+			K.writing(flow)
 		K.kick(v, [K.seal(null, G.t("ui.seal.main" if main else "ui.seal.side"), not main),
 			G.t("ui.journal.main" if main else "ui.journal.side"), G.t("ui.journal.done" if done else "ui.journal.active")])
 		K.big(v, str(q.get("title", "")))
@@ -370,7 +383,7 @@ func _detail(i: int) -> void:
 				if not complete:
 					Roadside.buttons(v, q, _changed)
 	else:
-		K.ghost(flow, "ema", true)
+		K.pressed(flow, str(q.get("id", "")))
 		K.kick(v, [G.t("ui.journal.lore")])
 		K.big(v, str(q.get("title", "")))
 		K.txt(v, str(q.get("text", "")))
@@ -381,28 +394,25 @@ func _detail(i: int) -> void:
 				K.txt(v, line[1], 3)
 
 
-## `.ob`: a 16u ring (wine + a tick once done) and the line (400 15u/1.6 body), margin 6u 0
+## `.ob`: a 16u ring and the line (400 15u/1.6 body), margin 6u 0. Crimson is what is to be done now; what is done has its
+## tick in brown.
 func _objective(v: Control, text: String, done: bool) -> void:
 	K.gap(v, 6)
 	var h := K.hbox(v, 10)
 	var bw := K.vbox(h)
 	bw.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	K.gap(bw, 4)     # the ring sits 4u down the first line
+	var turn := text.length() * 0.7      # no two begun at the same place
 	var bx := U.drawer(bw, Rect2(0, 0, 16, 16), func(ci):
 		var c := Vector2(8, 8)
 		if done:
-			ci.draw_circle(c, 7.4, Color(139 / 255.0, 51 / 255.0, 67 / 255.0, 0.08), true, -1.0, true)
-			ci.draw_arc(c, 7.4, 0, TAU, 40, T.WINE, 1.2, true)
-			# the tick: border-width 0 2u 2u 0 on a 6 × 11u box at (3.5, -2), turned 40°
-			var xf := Transform2D(deg_to_rad(40), Vector2(3.5 + 3.0, -2.0 + 5.5))
-			var p0: Vector2 = xf * Vector2(2.0, -5.5)
-			var p1: Vector2 = xf * Vector2(2.0, 4.5)
-			var p2: Vector2 = xf * Vector2(-3.0, 4.5)
-			ci.draw_polyline(PackedVector2Array([p0, p1, p2]), T.WINE, 2.0, true)
+			D_.arc(ci, c, 7.0, turn, turn + TAU - 0.3, 1.0, T.a(T.INK2, 0.72))
+			D_.stroke(ci, PackedVector2Array([Vector2(3.6, 7.2), Vector2(5.6, 9.4), Vector2(7.2, 11.6), Vector2(10.4, 6.6), Vector2(15.4, 0.8)]), 1.7, T.a(T.INK2, 0.95), 1.0, 8.0)
 		else:
-			ci.draw_arc(c, 7.4, 0, TAU, 40, T.BRASS3, 1.2, true))
+			D_.dab(ci, c, 17.0, T.a(T.WINE2, 0.20), 1)
+			D_.arc(ci, c, 7.0, turn, turn + TAU + 0.5, 1.5, T.WINE))
 	bx.custom_minimum_size = Vector2(16, 16)
-	K.para(h, text, "body", 15.0, T.INK3 if done else T.INK, 400, 0.0, 1.6)
+	K.para(h, text, "body", 15.0, T.INK2 if done else T.INK, 400, 0.0, 1.6)
 
 
 ## Something about the entry she looks at is different now: the page again, on the same entry.

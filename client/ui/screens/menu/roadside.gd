@@ -7,6 +7,7 @@ extends RefCounted
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const K = preload("res://ui/screens/menu/kit.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 const Sketch = preload("res://ui/screens/menu/margin_sketch.gd")
 const PAST := 4                # lines already done that still stand on the page
 
@@ -101,11 +102,12 @@ static func chip(q: Dictionary) -> String:
 static func detail(flow: Control, q: Dictionary, line: Callable, changed: Callable) -> void:
 	var v := K.det_flow(flow)
 	var done: bool = q.get("state") == "done"
-	K.ghost(flow, G.t("ui.seal.side"))
+	if Sketch.of(str(q.get("byway", ""))) == null:
+		K.writing(flow)
 	K.kick(v, [K.seal(null, G.t("ui.seal.side"), true), tt("section"), chip(q)])
 	K.big(v, str(q.get("title", "")))
 	var where := str(q.get("place", ""))
-	U.label(v, tt("giver", {"name": q.giver, "place": where}) if where != "" else str(q.giver), "body", 14.0, T.INK3, 400, 0.06, false, 1.6)
+	U.label(v, tt("giver", {"name": q.giver, "place": where}) if where != "" else str(q.giver), "body", 14.0, T.INK2, 400, 0.06, false, 1.6)
 	if done:
 		K.txt(v, str(q.get("desc", "")), 10.0)
 	elif str(q.get("said", "")) != "":
@@ -145,7 +147,7 @@ static func _sketch(v: Control, q: Dictionary) -> void:
 static func _quote(v: Control, said: String) -> void:
 	K.gap(v, 12)
 	var h := K.hbox(v, 14)
-	var bar := U.drawer(h, Rect2(), func(ci): ci.draw_rect(Rect2(0, 3, 2, ci.size.y - 6), Color(T.WINE, 0.55)))
+	var bar := U.drawer(h, Rect2(), func(ci): D_.pen(ci, Vector2(1, 5), Vector2(1.4, ci.size.y - 4), 2.2, T.a(T.WINE, 0.75), 16.0, 0.9))
 	bar.custom_minimum_size = Vector2(2, 10)
 	bar.size_flags_vertical = Control.SIZE_FILL
 	K.para(h, "「%s」" % said, "display", 17.0, T.INK, 600, 0.04, 1.6)

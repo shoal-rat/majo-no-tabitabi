@@ -9,6 +9,7 @@ signal closed
 const U = preload("res://ui/widgets/mv_ui.gd")
 const T = preload("res://ui/theme/mv_tok.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
+const D_ = preload("res://ui/widgets/mv_draw.gd")
 const CER = preload("res://ui/screens/ceremony.gd")
 const Cords = preload("res://systems/knots/cords.gd")
 const W := 716.0
@@ -17,6 +18,7 @@ const PAD := 30.0
 const CELL := 78.0
 const GAP := 8.0
 const COLS := 5
+const OCHRE := Color("#e2a94c")
 const TOP := 128.0
 const TEXT_X := PAD + COLS * (CELL + GAP) + 16.0
 const THUMB := 1.24             # the page on a touchscreen, and what its buttons measure there
@@ -75,6 +77,9 @@ func _build(ui, k) -> void:
 	_sheet.size = Vector2(W, _h)
 	MvBox.make(_sheet, "paper", Rect2(0, 0, W, _h))
 	_handle = U.drawer(_sheet, Rect2(PAD, 18, W - PAD * 2.0, 100), _draw_handle)
+	U.drawer(_sheet, Rect2(0, 0, W, _h), func(ci):
+		D_.pen(ci, Vector2(TEXT_X - 14, TOP + 2), Vector2(TEXT_X - 14, TOP + CELL * 2.0 + GAP), 1.0, T.a(T.INK2, 0.45), 30.0)
+		D_.paint(ci, "tape_ochre", Rect2(W * 0.5 - 38, -13, 76, 26), Color(1, 1, 1, 0.94), -0.04))
 	for i in k.ids.size():
 		var c := Control.new()
 		c.position = Vector2(PAD + (i % COLS) * (CELL + GAP), TOP + (i / COLS) * (CELL + GAP))
@@ -135,6 +140,8 @@ func _button(foot: Control, key: String, call: Callable):
 	if _ui.touch != null:
 		U.thumb(b, THUMB_BTN)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if key.ends_with("tie") and _ui.touch == null:
+		U.drawer(b, Rect2(Vector2.ZERO, b.size), func(ci): D_.swash(ci, Rect2(0, 2, ci.size.x, ci.size.y - 4), T.a(OCHRE, 0.5), 3)).show_behind_parent = true
 	b.picked.connect(call)
 	b.hovered.connect(func(): b.set_sel(true))
 	b.mouse_exited.connect(func(): b.set_sel(false))
@@ -145,50 +152,53 @@ func _button(foot: Control, key: String, call: Callable):
 func _draw_handle(ci: CanvasItem) -> void:
 	var w := W - PAD * 2.0
 	var y := 20.0
-	var wood := Color("#8a6245")
-	var p := PackedVector2Array()
-	for i in 41:
-		p.append(Vector2(w * i / 40.0, y + 2.0 * sin(i * 0.33)))
-	ci.draw_polyline(p, wood.darkened(0.45), 13.0, true)
-	ci.draw_polyline(p, wood, 10.0, true)
-	ci.draw_polyline(Transform2D(0.0, Vector2(0, -2.4)) * p, wood.lightened(0.3), 2.2, true)
-	for i in 9:                                         # the twigs begin at the right end
-		var a := Vector2(w - 34.0 + i * 2.0, y - 5.0 + i * 1.3)
-		ci.draw_line(a, a + Vector2(42.0, (i - 4) * 4.2), Color("#a8794f").darkened(0.1 * (i % 3)), 2.6, true)
+	# a wash of umber, the grain and the edges of the wood gone over with the pen
+	D_.swash(ci, Rect2(-4, y - 8.5, w - 26.0, 17), Color("#a97648"), 1)
+	D_.swash(ci, Rect2(4, y + 0.5, w - 46.0, 7), T.a(Color("#5f3a24"), 0.5), 3)
+	D_.pen(ci, Vector2(-2, y - 6.5), Vector2(w - 30, y - 5.5), 1.2, T.INK2, 14.0, 0.9)
+	D_.pen(ci, Vector2(-1, y + 7.0), Vector2(w - 30, y + 6.5), 1.6, T.INK, 14.0, 0.9)
+	D_.pen(ci, Vector2(-2, y - 6.0), Vector2(-1, y + 6.5), 1.3, T.INK2, 3.0)
+	for i in 7:
+		var gx := 30.0 + i * 88.0 + 17.0 * (i % 3)
+		D_.pen(ci, Vector2(gx, y - 3.0 + i % 4 * 1.6), Vector2(gx + 40.0 + 9.0 * (i % 2), y - 2.6 + i % 4 * 1.6), 0.8, T.a(T.INK, 0.5), 12.0)
+	for i in 13:                                         # the twigs begin at the right end
+		var a := Vector2(w - 38.0 + i % 4, y - 6.0 + i)
+		D_.pen(ci, a, a + Vector2(46.0 + 5.0 * (i % 3), (i - 6) * 3.1), 2.2, Color("#c08a44") if i % 3 else Color("#7d5230"), 16.0, 1.2)
 	for i in 3:
-		ci.draw_line(Vector2(w - 40.0 + i * 5.0, y - 9.0), Vector2(w - 38.0 + i * 5.0, y + 10.0), Color("#e1c58c"), 2.4, true)
+		D_.pen(ci, Vector2(w - 40.0 + i * 4.5, y - 9.0), Vector2(w - 38.5 + i * 4.5, y + 9.5), 2.4, T.WINE2, 2.0)
 	var on: Array = _k.tied()
 	for i in 3:
 		var at := Vector2(w * (0.18 + 0.26 * i), y)
 		var open: bool = i < _k.loops()
-		var string := Color("#d9bf85") if open else T.a(T.INK3, 0.35)
-		ci.draw_line(at + Vector2(-4, -7), at + Vector2(-2, 8), string, 3.0, true)
-		ci.draw_line(at + Vector2(3, -7), at + Vector2(5, 8), string, 3.0, true)
+		var string := Color("#e6cd92") if open else T.a(T.INK3, 0.35)
+		for q in [-3.5, 3.5]:
+			if open:
+				D_.pen(ci, at + Vector2(q, -9), at + Vector2(q + 1.6, 9), 4.4, T.INK2, 2.0)
+			D_.pen(ci, at + Vector2(q, -8), at + Vector2(q + 1.6, 8), 2.8, string, 1.0)
 		if i < on.size():
 			var j := 1.0 if i < on.size() - 1 else 1.0 - 0.25 * _pull
-			ci.draw_line(at + Vector2(0, 7), at + Vector2(0, 24), string, 2.2, true)
+			D_.pen(ci, at + Vector2(0.5, 8), at + Vector2(0, 26), 3.4, T.INK2, 0.0)
+			D_.pen(ci, at + Vector2(0.5, 8), at + Vector2(0, 26), 2.0, string, 0.0)
 			Cords.draw(ci, on[i], at + Vector2(0, 50), 25.0 * (2.0 - j), _k.tint(on[i]))
 		elif open:
-			ci.draw_arc(at + Vector2(0, 21), 13.0, -PI * 0.5, PI * 1.5, 28, string, 2.2, true)
+			D_.arc(ci, at + Vector2(0.5, 22), 13.0, -PI * 0.5, PI * 1.5, 3.6, T.INK2, false)
+			D_.arc(ci, at + Vector2(0.5, 22), 13.0, -PI * 0.5, PI * 1.5, 2.1, string, false)
 
 
 func _draw_cell(ci: CanvasItem, i: int) -> void:
 	var id: String = _k.ids[i]
 	var mine: bool = _k.has(id)
 	var worn: bool = _k.on(id)
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(6)
-	sb.bg_color = Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.26 if worn else (0.15 if i == _sel else 0.06))
-	if i == _sel or worn:
-		sb.border_color = T.a(T.BRASS3, 0.95 if i == _sel else 0.5)
-		sb.set_border_width_all(2 if i == _sel else 1)
-	ci.draw_style_box(sb, Rect2(0, 0, CELL, CELL))
+	var c := Vector2(CELL, CELL) * 0.5
+	D_.dab(ci, c, CELL * 1.02, T.a(OCHRE, 0.55 if worn else (0.32 if i == _sel else (0.14 if mine else 0.06))), i, i * 1.7)
+	if i == _sel:
+		D_.loop(ci, c, Vector2(37, 36), 1.6, T.WINE, -2.1 + i * 0.5)
 	if mine:
 		Cords.draw(ci, id, Vector2(CELL, CELL) * 0.5, 27.0, _k.tint(id))
 	else:
-		Cords.ghost(ci, id, Vector2(CELL, CELL) * 0.5, 25.0, T.a(T.INK3, 0.22))
+		Cords.ghost(ci, id, Vector2(CELL, CELL) * 0.5, 24.0, T.a(T.INK3, 0.42))
 	if worn:
-		U.star(ci, Vector2(CELL - 10, 11), 11, T.BRASS3)
+		U.star(ci, Vector2(CELL - 8, 9), 13, T.BRASS3, 0.15)
 
 
 func _go(i: int) -> void:

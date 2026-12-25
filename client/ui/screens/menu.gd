@@ -708,14 +708,17 @@ func _quit() -> void:
 # gallery: believable sample state, then the scroll on the scene's page
 
 func gallery(scene: String) -> bool:
-	if not ["menu", "map", "map-region", "map-town", "journal", "notes", "wilds", "spells", "items", "wardrobe", "settings"].has(scene):
+	if not ["menu", "map", "map-region", "map-town", "map-late", "journal", "notes", "wilds", "spells", "items", "wardrobe", "settings"].has(scene):
 		return false
 	_stage_sample()
 	var map_view: Array = {"map": [0.0, 0.0, 1.0], "map-region": [-1640.0, -330.0, 2.8], "map-town": [-2150.0, -560.0, 7.5]}.get(scene, [])
+	var late := scene == "map-late"
 	if scene.begins_with("map-"):
 		scene = "map"
 	open("" if scene == "menu" else scene)
 	if scene == "map" or scene == "menu":
+		if late:
+			panes.map.walk(LATE_WAYS)
 		PAGES.map.idle_paint(20000.0)   # the shot shows the finished painting
 		panes.map.show_page()
 		if map_view.size() == 3:        # the island, a region, a town
@@ -733,6 +736,12 @@ func gallery(scene: String) -> bool:
 	modulate.a = 1.0
 	_layout()
 	return true
+
+
+## Where she has been late in a journey: the north road out to the city and the south road home. The far corners stay white.
+const LATE_WAYS := [[[2200, 40], [2040, 330], [1720, 700], [1412, 528], [949, 416], [820, 860], [420, 800], [160, 402], [-186, 408], [-330, 90],
+	[-810, -160], [-994, -560], [-1249, -694], [-1470, -1060]], [[1850, 60], [1702, -232], [1650, -900]], [[1429, 104], [814, 196], [420, -150], [-302, -358]],
+	[[694, -544], [342, -1160], [-100, -1170], [-640, -880], [-994, -560]], [[-1249, -694], [-1700, -560], [-2150, -500], [-2040, -30], [-1890, 350], [-1193, 270], [-810, -160]]]
 
 
 func _stage_sample() -> void:

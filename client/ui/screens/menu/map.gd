@@ -937,6 +937,19 @@ func _bind_fog() -> void:
 	MapFog.bind(st, bool(sv.get("loaded")) if playing else true)
 
 
+## The gallery's late journey: the land beside these ways ([[x, z], …] each) is seen.
+func walk(ways: Array) -> void:
+	_bind_fog()
+	for w: Array in ways:
+		for i in range(1, w.size()):
+			var a := Vector2(w[i - 1][0], w[i - 1][1])
+			var b := Vector2(w[i][0], w[i][1])
+			var n := maxi(1, int(a.distance_to(b) / 90.0))
+			for j in n + 1:
+				var p := a.lerp(b, float(j) / n)
+				MapFog.reveal(p.x, p.y, 290.0)
+
+
 func _region() -> String:
 	return menu._region() if menu else ""
 

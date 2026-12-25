@@ -1,26 +1,27 @@
 extends Control
-## The dialogue box (web `src/ui/dialogue.js`): a parchment card with the filigree frame, a night name plate with a brass
-## rim, an arched cameo holding the speaker's painted portrait, typewriter text (ui.layout.typeSpeed, pauses after
-## ui.layout.pauseChars), a brass star "next" mark, and choices as glass pills with numbered coins.
-## Narration (no name, no portrait) is a quiet diary line: centred, on faint ruled lines under a small flourish.
+## The dialogue box (web `src/ui/dialogue.js`): a page with a pen frame, the name on a brush of indigo, the speaker's
+## portrait pasted in with a rim of paper, typewriter text (ui.layout.typeSpeed, pauses after
+## ui.layout.pauseChars), a crimson star as the "next" mark, and the answers on slips of paper, their numbers ringed with
+## the pen; the chosen one is gone over with ochre.
+## Narration (no name, no portrait) is a quiet diary line: centred, on faint pencil lines under a pen rule.
 ## E / Space / Enter / click advance; ↑ ↓ / 1–9 / click pick a choice.
 
 const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
-const MvFonts = preload("res://ui/theme/mv_fonts.gd")
 
 signal _done(result: int)
 
 const Leaf := preload("res://ui/widgets/story_leaf.gd")
 const W := 820.0
 const MIN_H := 142.0
+const PLAIN := {"fill0": Color("#fcf5e6"), "fill1": Color("#f4e8ce")}      # an answer is read over any picture: no see-through paper
 
 var ui
 var box: Control           # the card (MvBox paper)
 var plate: Control         # name plate
 var plate_lb: Label
-var port_wrap: Control     # cameo: the arch background + the clipped picture
+var port_wrap: Control     # cameo: the background + the clipped picture
 var port_bg: Control
 var port_clip: Control
 var port_pic: TextureRect
@@ -71,11 +72,7 @@ func setup(u) -> void:
 	port_clip = U.drawer(port_wrap, Rect2(0, 0, 122, 148), func(ci):
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color.WHITE
-		sb.corner_radius_top_left = 61
-		sb.corner_radius_top_right = 61
-		sb.corner_radius_bottom_left = 6
-		sb.corner_radius_bottom_right = 6
-		sb.corner_detail = 16
+		sb.set_corner_radius_all(7)
 		sb.anti_aliasing = true
 		ci.draw_style_box(sb, Rect2(Vector2.ZERO, ci.size)))
 	port_clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
@@ -85,10 +82,10 @@ func setup(u) -> void:
 	port_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	port_pic.size = Vector2(122, 148)
 	port_clip.add_child(port_pic)
-	# the picture sits in the arch: a dusk at its foot and a soft inner shade (dlg-port:has(img)::after)
-	port_shade = MvBox.make(port_clip, "", Rect2(0, 0, 122, 148), {"fill_kind": 2, "fill0": Color(10 / 255.0, 15 / 255.0, 32 / 255.0, 0.55),
-		"fill1": Color(10 / 255.0, 15 / 255.0, 32 / 255.0, 0.0), "fill_end": 0.7, "rad_center": Vector2(0.5, 1.15), "rad_size": Vector2(0.9, 0.6),
-		"radius": Vector4(61, 61, 6, 6), "inner": 18.0, "inner_c": Color(6 / 255.0, 10 / 255.0, 24 / 255.0, 0.45)})
+	# a dusk at its foot (dlg-port:has(img)::after)
+	port_shade = MvBox.make(port_clip, "", Rect2(0, 0, 122, 148), {"fill_kind": 2, "fill0": Color(30 / 255.0, 42 / 255.0, 84 / 255.0, 0.5),
+		"fill1": Color(30 / 255.0, 42 / 255.0, 84 / 255.0, 0.0), "fill_end": 0.7, "rad_center": Vector2(0.5, 1.15), "rad_size": Vector2(0.9, 0.6),
+		"radius": Vector4(7, 7, 7, 7)})
 	port_glyph = U.label(port_wrap, "", "display", 66, T.BRASS2, 600)
 	port_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	port_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -98,13 +95,16 @@ func setup(u) -> void:
 	box.add_child(plate)
 	U.drawer(plate, Rect2(8, 11, 10, 10), func(ci): U.star(ci, Vector2(5, 5), 10, T.BRASS2))
 	plate_lb = U.label(plate, "", "display", 16.5, T.STAR, 600, 0.16)
-	# narration flourish, text, next mark
-	narr_orn = U.drawer(box, Rect2(0, 16, 132, 12), func(ci): U.mask(ci, "flourish", ci.size * 0.5, ci.size, T.a(T.BRASS3, 0.55)))
+	# the pen rule over a narration, text, next mark
+	narr_orn = U.drawer(box, Rect2(0, 16, 132, 12), func(ci):
+		U.D.pen(ci, Vector2(0, 6), Vector2(56, 6), 1.1, T.a(T.INK2, 0.6), 30.0)
+		U.star(ci, Vector2(66, 6), 9, T.a(T.WINE, 0.85), 0.12)
+		U.D.pen(ci, Vector2(76, 6), Vector2(132, 6), 1.1, T.a(T.INK2, 0.6), 30.0))
 	var ruled := U.drawer(box, Rect2(), func(ci): _draw_rules(ci))
 	ruled.name = "rules"
 	text = U.label(box, "", "body", 20, T.INK, 400, 0.04, false, 1.75)
 	U.wrap(text, TextServer.AUTOWRAP_WORD_SMART)
-	next_mark = U.drawer(box, Rect2(0, 0, 14, 14), func(ci): U.star(ci, Vector2(7, 7), 14, T.BRASS3))
+	next_mark = U.drawer(box, Rect2(0, 0, 14, 14), func(ci): U.star(ci, Vector2(7, 7), 14, T.WINE, 0.12))
 	instruction = HBoxContainer.new()
 	instruction.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(instruction)
@@ -128,7 +128,7 @@ func _draw_rules(ci: Control) -> void:
 	var lh := 19.0 * 1.9
 	var y := lh - 1.0
 	while y < ci.size.y:
-		ci.draw_rect(Rect2(0, y, ci.size.x, 1.0), Color(148 / 255.0, 113 / 255.0, 47 / 255.0, 0.2))
+		U.hline(ci, 0.0, ci.size.x, y, 0.8, T.a(T.INK3, 0.42), 0.06)
 		y += lh
 
 
@@ -194,7 +194,7 @@ func _layout() -> void:
 	if _has_port:
 		px = 168.0
 	plate.position = Vector2(W - px - plate.size.x if _right else px, -16)
-	next_mark.position = Vector2(W - (174.0 if (_has_port and _right) else 34.0) - 14, h - 20 - 14)
+	next_mark.position = Vector2(W - pr - 2.0, h - 20 - 14)
 	if instruction.visible:
 		instruction.size = instruction.get_combined_minimum_size()
 		instruction.position = Vector2(W - pr - instruction.size.x - 12, h - 36)
@@ -328,16 +328,16 @@ func _show_choices() -> void:
 	var i := 0
 	for label in cur.choices:
 		var idx := i
-		var n := MvBox.new("choice")
+		var n := MvBox.new("choice", PLAIN)
 		n.mouse_filter = Control.MOUSE_FILTER_STOP
 		n.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		choices_box.add_child(n)
-		var coin := U.drawer(n, Rect2(9, 0, 26, 26), func(ci): _draw_coin(ci, idx))
-		var num := U.label(coin, str(i + 1), "display", 12.5, T.BRASS2, 600)
+		var coin := U.drawer(n, Rect2(9, 0, 26, 26), func(ci): _draw_ring(ci, idx))
+		var num := U.label(coin, str(i + 1), "display", 13, T.INK2, 600)
 		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		num.size = Vector2(26, 26)
-		var l := U.label(n, str(label), "body", 17, T.STAR, 400, 0.04, false, 1.5)
+		var l := U.label(n, str(label), "body", 17, T.INK, 400, 0.04, false, 1.5)
 		U.wrap(l, TextServer.AUTOWRAP_WORD_SMART)
 		var font: Font = l.get_theme_font("font")
 		var tw := minf(font.get_string_size(str(label), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 4.0, 540.0 - 9 - 26 - 12 - 26)
@@ -360,14 +360,9 @@ func _show_choices() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # the pointer is needed to click a choice
 
 
-func _draw_coin(ci: Control, idx: int) -> void:
+func _draw_ring(ci: Control, idx: int) -> void:
 	var sel: bool = cur != null and cur.sel == idx
-	var c := ci.size * 0.5
-	if sel:
-		ci.draw_circle(c, 13, T.BRASS, true, -1.0, true)
-		ci.draw_circle(c + Vector2(0, -2), 10.5, Color("#fff2cc").lerp(T.BRASS, 0.35), true, -1.0, true)
-	else:
-		ci.draw_arc(c, 12.5, 0, TAU, 48, T.HAIR2, 1.0, true)
+	U.arc(ci, ci.size * 0.5, 11.5, -1.1, TAU - 0.95, 1.7 if sel else 1.1, T.WINE if sel else T.a(T.INK2, 0.75))
 
 
 func _mark() -> void:
@@ -378,8 +373,8 @@ func _mark() -> void:
 		var on: bool = i == cur.sel
 		var n: Control = c.node
 		if n.skin != ("choice_sel" if on else "choice"):
-			n.set_skin("choice_sel" if on else "choice")
-		c.num.add_theme_color_override("font_color", T.INK if on else T.BRASS2)
+			n.set_skin("choice_sel" if on else "choice", {} if on else PLAIN)
+		c.num.add_theme_color_override("font_color", T.WINE if on else T.INK2)
 		c.coin.queue_redraw()
 
 

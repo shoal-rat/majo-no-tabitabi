@@ -1,7 +1,8 @@
 extends Control
 ## Ceremonies (web `src/ui/ceremony.js`):
-##   learn_spell(o)  the reveal of a new magic / art — starlight rays, the brass astrolabe round the element's ring, the
-##                   pictogram, the faint glyph behind, the serif name over a flourish, the line under it. Awaitable;
+##   learn_spell(o)  the reveal of a new magic / art — on a round of paper the element's wash spreads, the pen draws a
+##                   ring with its ticks round it, the pictogram is inked in; under it the name in large letters over one
+##                   stroke of the brush, and the line about it. Awaitable;
 ##                   calls queue one after another. The world is paused (menu mode) while it is up.
 ##   show_ending(d)  story lines (vertical clause columns), the 「终」 seal, then the credits roll; awaitable, leaves
 ##                   G.mode = "ending" (the caller decides what follows).
@@ -12,36 +13,20 @@ const T = preload("res://ui/theme/mv_tok.gd")
 const U = preload("res://ui/widgets/mv_ui.gd")
 const MvBox = preload("res://ui/widgets/mv_box.gd")
 const MvArt = preload("res://ui/theme/mv_art.gd")
-const MvFonts = preload("res://ui/theme/mv_fonts.gd")
 const FX = preload("res://ui/screens/foes.gd")
+const D_ := preload("res://ui/widgets/mv_draw.gd")
 
 const EASE := Vector4(0.2, 0.8, 0.2, 1.0)
 const CSS := Vector4(0.25, 0.1, 0.25, 1.0)
-const RING_IN := Vector4(0.2, 1.3, 0.3, 1.0)
-const ICO_IN := Vector4(0.2, 1.4, 0.3, 1.0)
-const FLOURISH := Vector4(0.3, 0.8, 0.3, 1.0)
+const STROKE := Vector4(0.45, 0.0, 0.3, 1.0)     # how the hand draws: it starts slowly and lifts
 const STAMP := Vector4(0.3, 1.5, 0.5, 1.0)
 const IN_OUT := Vector4(0.42, 0.0, 0.58, 1.0)
 const STAR_C := Color(1, 247 / 255.0, 232 / 255.0)
+const QUIET := Color(1, 247 / 255.0, 232 / 255.0, 0.86)
+const DISC := 160.0        # radius of the round of paper in a reveal
 ## vertical writing: punctuation turns to its upright presentation form
 const VERT := {"，": "︐", "、": "︑", "。": "︒", "：": "︓", "；": "︔", "！": "︕", "？": "︖", "…": "︙", "—": "︱",
 	"「": "﹁", "」": "﹂", "『": "﹃", "』": "﹄", "（": "︵", "）": "︶", "《": "︽", "》": "︾"}
-
-const GRAD_SHADER := """
-shader_type canvas_item;
-// css background-clip: text with linear-gradient(180deg, #fffbf2 28%, #f2dfac 74%, #cfa961) over the line box
-uniform float h = 74.4;
-varying float yy;
-void vertex() { yy = VERTEX.y; }
-void fragment() {
-	float t = clamp(yy / h, 0.0, 1.0);
-	vec3 a = vec3(1.0, 0.984, 0.949);
-	vec3 b = vec3(0.949, 0.875, 0.675);
-	vec3 c = vec3(0.812, 0.663, 0.380);
-	vec3 col = t < 0.28 ? a : (t < 0.74 ? mix(a, b, (t - 0.28) / 0.46) : mix(b, c, (t - 0.74) / 0.26));
-	COLOR = vec4(col, COLOR.a);
-}
-"""
 
 signal _learn_free
 signal _revealed
@@ -120,7 +105,7 @@ static func _gap(box: Node, w: float) -> void:
 	box.add_child(g)
 
 
-## web `.seal` at any size: the wine wax disc, a dashed rim `inset` in (width bw), the character, turned −8°
+## web `.seal` at any size: the wine wax disc, a rim `inset` in (width bw), the character, turned −8°
 static func seal(parent: Node, text: String, d: float, fs: float, inset := 3.0, bw := 1.0) -> Control:
 	var s := Control.new()
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -131,11 +116,7 @@ static func seal(parent: Node, text: String, d: float, fs: float, inset := 3.0, 
 	var box := MvBox.make(s, "seal", Rect2(0, 0, d, d))
 	box.set_param("inner", d * 0.14)
 	U.drawer(s, Rect2(0, 0, d, d), func(ci):
-		var r := d * 0.5 - inset - bw * 0.5
-		var n := maxi(12, int(TAU * r / (bw * 5.0)))
-		for i in n:
-			var a0 := TAU * i / n
-			ci.draw_arc(Vector2(d, d) * 0.5, r, a0, a0 + TAU / n * 0.5, 4, Color(1, 226 / 255.0, 206 / 255.0, 0.42), bw, true))
+		U.arc(ci, Vector2(d, d) * 0.5, d * 0.5 - inset - bw, 0.4, 0.4 + TAU, bw * 1.1, Color(1, 226 / 255.0, 206 / 255.0, 0.5), false))
 	var lab := U.label(s, text, "display", fs, Color("#fbe7d6"), 700, 0.0, false, 1.0)
 	lab.add_theme_color_override("font_shadow_color", Color(40 / 255.0, 6 / 255.0, 14 / 255.0, 0.55))
 	lab.add_theme_constant_override("shadow_offset_y", -1)
@@ -156,13 +137,14 @@ static func _full(parent: Node, stop := true) -> Control:
 	return c
 
 
-static func _stars(parent: Node, alpha: float) -> TextureRect:
+## The painted night of the book's cover over the whole window, a little darker so that pale letters stand on its clouds.
+static func _night(parent: Node) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tr.texture = MvArt.stars()
-	tr.stretch_mode = TextureRect.STRETCH_TILE
+	tr.texture = MvArt.painting("cover")
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.modulate.a = alpha
+	tr.modulate = Color(0.90, 0.89, 0.95)
 	parent.add_child(tr)
 	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return tr
@@ -207,47 +189,36 @@ func _reveal_one(o: Dictionary) -> void:
 	var el_id := ""
 	if not is_art:
 		el_id = oel if T.ELEMENTS.has(oel) else (id if T.ELEMENTS.has(id) else "")
-	var col := Color("#ffd890")
-	if el_id != "":
-		col = T.EL_COLOR[el_id]
-	elif is_art and T.ELEMENTS.has(oel) and oel != "sun":
-		col = T.EL_COLOR[oel]
+	var tint := el_id if el_id != "" else (oel if T.ELEMENTS.has(oel) else "sun")
+	var col: Color = T.EL_COLOR[tint]
 	ui.enter_menu_mode()
 	ceremony_active += 1
 	ui.prompt("")
 	var R := _full(self)
-	var l := {"R": R, "t": 0.0, "out": -1.0, "done": false, "col": col, "el": el_id}
+	var l := {"R": R, "t": 0.0, "ring_k": 0.0, "out": -1.0, "done": false, "col": col, "el": el_id}
 	L = l
-	# backdrop: radial at 50 % 38 % (circle, farthest corner) + the starfield at .55
-	l.bg = MvBox.make(R, "", Rect2(), {"fill_kind": 2, "fill0": Color(30 / 255.0, 42 / 255.0, 80 / 255.0, 0.55),
-		"fill1": Color(8 / 255.0, 11 / 255.0, 24 / 255.0, 0.9), "fill2": Color(4 / 255.0, 6 / 255.0, 14 / 255.0, 0.96), "fill_mid": 0.6,
+	# the picture under a soft wash of indigo, deepest at its edges
+	l.bg = MvBox.make(R, "", Rect2(), {"fill_kind": 2, "fill0": Color(40 / 255.0, 54 / 255.0, 100 / 255.0, 0.66),
+		"fill1": Color(34 / 255.0, 46 / 255.0, 88 / 255.0, 0.80), "fill2": Color(25 / 255.0, 34 / 255.0, 70 / 255.0, 0.93), "fill_mid": 0.5,
 		"rad_center": Vector2(0.5, 0.38)})
-	_stars(R, 0.55)
-	# rays: 900u, 3° of brass every 15°, faded out from 18 % to 68 % of the corner distance, one turn a minute
-	l.rays = U.drawer(R, Rect2(0, 0, 900, 900), func(ci): _draw_rays(ci))
-	l.rays.pivot_offset = Vector2(450, 450)
 	var gid := el_id if el_id != "" else id
-	l.ghost = null
-	if G.has_text("ui.glyph." + gid):
-		l.ghost = U.label(R, G.t("ui.glyph." + gid), "display", 500, col, 700, 0.0, false, 1.0)
 	l.emb = Control.new()
 	l.emb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	R.add_child(l.emb)
-	l.enso = U.mask_node(l.emb, "astrolabe", Rect2(-175, -175, 350, 350), T.BRASS2)
-	l.enso.pivot_offset = Vector2(175, 175)
-	l.ring = U.drawer(l.emb, Rect2(-240, -240, 480, 480), func(ci): _draw_ring(ci, col))
-	l.ring.pivot_offset = Vector2(240, 240)
+	l.sheet = MvBox.make(l.emb, "medallion", Rect2(-DISC, -DISC, DISC * 2.0, DISC * 2.0), {"ring_a": Vector2.ZERO, "ring_b": Vector2.ZERO,
+		"radius": Vector4.ONE * DISC, "edge": 1.2, "grain": "parch", "grain_mode": 1, "grain_px": 340.0, "sh_off": Vector2(0, 8), "sh_blur": 26.0})
+	l.sheet.pivot_offset = Vector2(DISC, DISC)
+	l.blot = U.drawer(l.emb, Rect2(-116, -116, 232, 232), func(ci): D_.paint(ci, "blot_" + tint, Rect2(0, 0, 232, 232)))
+	l.blot.pivot_offset = Vector2(116, 116)
+	l.ring = U.drawer(l.emb, Rect2(-DISC, -DISC, DISC * 2.0, DISC * 2.0), func(ci): _draw_ring(ci, l.ring_k))
 	l.ico = Control.new()
 	l.ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.ico.position = Vector2(-60, -60)
 	l.ico.size = Vector2(120, 120)
 	l.ico.pivot_offset = Vector2(60, 60)
 	l.emb.add_child(l.ico)
-	# drop-shadow 0 0 16u var(--lc)
-	U.drawer(l.ico, Rect2(0, 0, 120, 120), func(ci): FX.glow(ci, Vector2(60, 60), 38.0, 34.0, T.a(col, 0.45)))
 	var ic_name := str(o.get("icon", "")) if str(o.get("icon", "")) != "" else (gid if gid != "" else "spells")
-	var icn := U.icon(l.ico, ic_name, 84, col)
-	icn.position = Vector2(18, 18)
+	var icn := U.icon(l.ico, ic_name, 120, T.EL_WASH[tint].lerp(T.INK, 0.72))
 	# the text under the emblem
 	l.tx = Control.new()
 	l.tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -258,30 +229,34 @@ func _reveal_one(o: Dictionary) -> void:
 	l.tx.add_child(l.kick)
 	var kline := func(flip: bool):
 		var d := U.drawer(l.kick, Rect2(0, 0, 60, 1), func(ci):
-			var c0 := T.a(T.BRASS2, 0.0)
-			U.hgrad(ci, Rect2(0, ci.size.y * 0.5 - 0.5, 60, 1), T.BRASS2 if flip else c0, c0 if flip else T.BRASS2))
-		d.custom_minimum_size = Vector2(60, 14)
+			var y: float = ci.size.y * 0.5
+			D_.pen(ci, Vector2(0, y), Vector2(96, y), 1.3, T.a(T.BRASS2, 0.9), 56.0 if flip else 40.0))
+		d.custom_minimum_size = Vector2(96, 14)
 	kline.call(false)
 	U.tlabel(l.kick, "ui.learn.kicker" if el_id != "" else "ui.learn.kickerArt", {}, "display", 14, T.BRASS2, 600, 0.5, false, 1.0)
 	_gap(l.kick, 0.0)   # css margin-right −.5em on the kicker eats its trailing spacing (below)
 	kline.call(true)
-	l.name_glow = MvBox.make(l.tx, "", Rect2(), {"fill_kind": 2, "fill0": T.a(col, 0.26), "fill1": T.a(col, 0.0), "fill_end": 1.0})
 	l.name = U.label(l.tx, str(o.get("name", "")) if str(o.get("name", "")) != "" else (G.t("core.element." + el_id) if el_id != "" else ""),
-		"display", 56, Color("#fffaf0"), 700, 0.16, false, 1.2)
-	l.name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
-	l.name.add_theme_constant_override("shadow_offset_y", 3)
-	l.name.add_theme_constant_override("shadow_outline_size", 8)
-	l.flo = U.drawer(l.tx, Rect2(0, 0, 340, 22), func(ci): _draw_flourish(ci, l))
+		"display", 60, Color("#fffaf0"), 720, 0.16, false, 1.2)
+	l.name.add_theme_color_override("font_shadow_color", Color(20 / 255.0, 27 / 255.0, 58 / 255.0, 0.45))
+	l.name.add_theme_constant_override("shadow_offset_y", 2)
+	l.name.add_theme_constant_override("shadow_outline_size", 6)
+	# one stroke of the brush in the element's colour, uncovered from the left
+	l.flo = Control.new()
+	l.flo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.flo.clip_contents = true
+	l.tx.add_child(l.flo)
+	U.drawer(l.flo, Rect2(0, 0, 340, 22), func(ci): D_.paint(ci, "dry0", Rect2(0, 5, 340, 13), T.a(col, 0.9)))
 	l.desc = null
 	if str(o.get("desc", "")) != "":
 		l.desc = U.label(l.tx, str(o.desc), "body", 16.5, STAR_C, 400, 0.05, false, 1.9)
 		l.desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		U.wrap(l.desc, TextServer.AUTOWRAP_WORD_SMART)
-		l.desc.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+		l.desc.add_theme_color_override("font_shadow_color", Color(20 / 255.0, 27 / 255.0, 58 / 255.0, 0.6))
 		l.desc.add_theme_constant_override("shadow_offset_y", 1)
 		l.desc.add_theme_constant_override("shadow_outline_size", 3)
 	l.go = hint_line(R, "ui.learn.continue", {"key": ui.input.key_label("confirm" if ui.touch != null else "interact") if ui.input else "E"}, 14,
-		Color(1, 247 / 255.0, 232 / 255.0, 0.7), 0.14, false, 6.0)
+		QUIET, 0.14, false, 6.0)
 	l.go.modulate.a = 0.0
 	R.gui_input.connect(func(ev):
 		if ev is InputEventMouseButton and ev.pressed and l.t > 1.0:
@@ -314,29 +289,21 @@ func _layout_reveal(l: Dictionary) -> void:
 	l.bg.position = Vector2.ZERO
 	l.bg.size = s
 	l.bg.set_param("rad_size", Vector2(fc / s.x, fc / s.y))
-	l.rays.position = Vector2(s.x * 0.5 - 450, cy - 450)
 	l.emb.position = Vector2(s.x * 0.5, cy)
-	if l.ghost:
-		var gs: Vector2 = l.ghost.get_minimum_size()
-		l.ghost.size = gs
-		l.ghost.position = Vector2(s.x * 0.5 - gs.x * 0.5, cy - gs.y * 0.54)
 	# text column from 38 % + 188u
 	var ty := cy + 188.0
 	l.tx.position = Vector2(0, ty)
 	l.tx.size = Vector2(s.x, 300)
 	var ks: Vector2 = l.kick.get_combined_minimum_size()
-	var kick_sp := 14.0 * 0.5   # the label's trailing letter-spacing (margin-right −.5em)
 	l.kick.size = ks
-	l.kick.position = Vector2((s.x - ks.x + kick_sp) * 0.5, 0)
+	l.kick.position = Vector2((s.x - ks.x) * 0.5, 0)
 	var y := 14.0 + 14.0
 	var ns: Vector2 = l.name.get_minimum_size()
 	l.name.size = ns
-	l.name.position = Vector2((s.x - ns.x + 56 * 0.16) * 0.5, y)
-	l.name_glow.position = Vector2(s.x * 0.5 - ns.x * 0.5 - 30, y - 18)
-	l.name_glow.size = Vector2(ns.x + 60, ns.y + 36)
-	# ::after flourish: bottom −6u of the name box (56 × 1.2 + padding 18u)
+	l.name.position = Vector2((s.x - ns.x) * 0.5, y)
+	# the stroke lies across the foot of the name box (56 × 1.2 + padding 18u)
 	var nb := y + 67.2 + 18.0
-	l.flo.position = Vector2(s.x * 0.5 - 170, nb + 6.0 - 22.0)
+	l.flo.position = Vector2(s.x * 0.5 - 170, nb - 12.0)
 	y = nb
 	if l.desc:
 		l.desc.position = Vector2((s.x - dw) * 0.5, y + 22.0)
@@ -345,55 +312,26 @@ func _layout_reveal(l: Dictionary) -> void:
 	l.go.position = Vector2((s.x - gs2.x) * 0.5, s.y - 48.0 - 22.0)
 
 
-func _draw_rays(ci: Control) -> void:
-	var c := Vector2(450, 450)
-	var R := 450.0 * sqrt(2.0)          # farthest corner of the 900u box
-	var r1 := R * 0.18
-	var r2 := minf(R * 0.68, 450.0)    # clipped by the round box (border-radius 50 %)
-	var col := Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.15)
-	var fade2 := 1.0 - (r2 - r1) / (R * 0.68 - r1)
-	for i in 24:
-		var a0 := deg_to_rad(i * 15.0 - 90.0)
-		var a1 := a0 + deg_to_rad(3.0)
-		var d0 := Vector2(cos(a0), sin(a0))
-		var d1 := Vector2(cos(a1), sin(a1))
-		ci.draw_polygon(PackedVector2Array([c, c + d0 * r1, c + d1 * r1]), PackedColorArray([col, col, col]))
-		ci.draw_polygon(PackedVector2Array([c + d0 * r1, c + d0 * r2, c + d1 * r2, c + d1 * r1]),
-			PackedColorArray([col, T.a(col, col.a * fade2), T.a(col, col.a * fade2), col]))
-
-
-func _draw_ring(ci: Control, lc: Color) -> void:
-	var c := Vector2(240, 240)
-	# box-shadow 0 0 90u 20u color-mix(lc 40 %, transparent): a soft halo round the 120u disc
-	var g := T.a(lc, 0.4)
-	FX.disc(ci, c, [[95.0, T.a(g, 0.34)], [140.0, T.a(g, 0.2)], [185.0, T.a(g, 0.065)], [232.0, T.a(g, 0.0)]], 72)
-	# radial-gradient(circle, #0c1124 0, #172142 60 %, lc 63.5 %, #fff6dc 66 %, lc 68.5 %, brass 0 79 %) over a 240u box
-	var F := 120.0 * sqrt(2.0)
-	var edge := lc.lerp(Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.0), (120.0 - F * 0.685) / (F * 0.79 - F * 0.685))
-	FX.disc(ci, c, [[0.0, Color("#0c1124")], [F * 0.6, Color("#172142")], [F * 0.635, lc], [F * 0.66, Color("#fff6dc")],
-		[F * 0.685, lc], [119.4, edge], [120.4, T.a(edge, 0.0)]], 96)
-
-
-func _draw_flourish(ci: Control, l: Dictionary) -> void:
-	# linear-gradient(90deg, brass, #fff3d0 50 %, brass) through the flourish mask, revealed from the centre outwards
-	var k: float = FX.tw(l.t, 1.7, 0.7, FLOURISH)
+## The pen goes round the paper: a full line, a thinner one inside it, and the ticks between them as it passes.
+func _draw_ring(ci: Control, k: float) -> void:
 	if k <= 0.0:
 		return
-	var tex := MvArt.orn("flourish", 340)
-	var ts := Vector2(tex.get_width(), tex.get_height())
-	var n := 24
-	for i in n:
-		var x0 := 340.0 * i / n
-		var x1 := 340.0 * (i + 1) / n
-		var lo := 170.0 - 170.0 * k
-		var hi := 170.0 + 170.0 * k
-		var a := maxf(x0, lo)
-		var b := minf(x1, hi)
-		if b <= a:
-			continue
-		var m := ((a + b) * 0.5) / 340.0
-		var col: Color = T.BRASS.lerp(Color("#fff3d0"), 1.0 - absf(m - 0.5) * 2.0)
-		ci.draw_texture_rect_region(tex, Rect2(a, 0, b - a, 22), Rect2(a / 340.0 * ts.x, 0, (b - a) / 340.0 * ts.x, ts.y), col)
+	var c := ci.size * 0.5
+	var a0 := -PI * 0.5
+	U.arc(ci, c, DISC - 9.0, a0, a0 + (TAU + 0.05) * k, 2.2, T.a(T.INK, 0.86))
+	U.arc(ci, c, DISC - 23.0, a0 + 0.06, a0 + 0.06 + TAU * k, 1.1, T.a(T.INK2, 0.7))
+	for i in 48:
+		var u := i / 48.0
+		if u > k:
+			break
+		var d := Vector2.from_angle(a0 + u * TAU)
+		var far := i % 6 == 0
+		D_.pen(ci, c + d * (DISC - 11.0), c + d * (DISC - (23.0 if far else 17.0)), 1.9 if far else 1.0, T.a(T.INK2, 0.85), 0.0, 0.0)
+	# the four quarters are marked in crimson
+	for i in 4:
+		var u := i / 4.0
+		if u <= k:
+			U.star(ci, c + Vector2.from_angle(a0 + u * TAU) * (DISC - 9.0), 15, T.WINE, u * TAU)
 
 
 func _apply_reveal(l: Dictionary) -> void:
@@ -403,30 +341,26 @@ func _apply_reveal(l: Dictionary) -> void:
 		R.modulate.a = 1.0 - FX.tw(l.out, 0.0, 0.5)
 	else:
 		R.modulate.a = FX.tw(t, 0.0, 0.45)
-	l.rays.modulate.a = FX.tw(t, 0.3, 1.5)
-	l.rays.rotation = fmod(t / 60.0, 1.0) * TAU
-	l.ring.modulate.a = FX.tw(t, 0.15, 0.5)
-	l.ring.scale = Vector2.ONE * lerpf(0.2, 1.0, FX.tw(t, 0.15, 1.0, RING_IN))
-	l.enso.modulate.a = 0.75 * FX.tw(t, 0.3, 1.0)
-	var ek := FX.tw(t, 0.3, 1.6, EASE)
-	l.enso.rotation = deg_to_rad(lerpf(-90.0, 0.0, ek))
-	l.enso.scale = Vector2.ONE * lerpf(0.8, 1.0, ek)
+	l.sheet.modulate.a = FX.tw(t, 0.05, 0.4)
+	l.sheet.scale = Vector2.ONE * lerpf(0.86, 1.0, FX.tw(t, 0.05, 0.7, EASE))
+	# the wash runs outwards in the wet paper
+	l.blot.modulate.a = FX.tw(t, 0.25, 0.6)
+	l.blot.scale = Vector2.ONE * lerpf(0.25, 1.0, FX.tw(t, 0.25, 1.3, EASE))
+	l.blot.rotation = lerpf(-0.35, 0.0, FX.tw(t, 0.25, 1.3, EASE))
 	l.ico.modulate.a = FX.tw(t, 0.7, 0.4)
-	l.ico.scale = Vector2.ONE * lerpf(1.6, 1.0, FX.tw(t, 0.7, 0.7, ICO_IN))
-	if l.ghost:
-		l.ghost.modulate.a = 0.06 * FX.tw(t, 0.4, 2.0)
+	l.ico.scale = Vector2.ONE * lerpf(1.12, 1.0, FX.tw(t, 0.7, 0.7, EASE))
 	l.kick.modulate.a = FX.tw(t, 1.0, 0.8)
-	var nk := FX.tw(t, 1.15, 1.0)
-	l.name.modulate.a = nk
-	l.name_glow.modulate.a = nk
+	l.name.modulate.a = FX.tw(t, 1.15, 1.0)
+	l.flo.size = Vector2(340.0 * FX.tw(t, 1.35, 0.8, STROKE), 22)
 	if l.desc:
 		l.desc.modulate.a = 0.94 * FX.tw(t, 2.0, 1.0)
 	if t > 1.6:
 		var on := clampf((t - 1.6) / 0.6, 0.0, 1.0)
 		var ph := fposmod(t - 1.6, 2.0) / 2.0
 		l.go.modulate.a = on * (1.0 - 0.55 * FX.bez(ph * 2.0 if ph < 0.5 else 2.0 - ph * 2.0, IN_OUT))
-	if t < 2.6:
-		l.flo.queue_redraw()
+	if l.ring_k < 1.0:
+		l.ring_k = FX.tw(t, 0.35, 1.05, STROKE)
+		l.ring.queue_redraw()
 
 
 func _update_reveal(l: Dictionary, rdt: float) -> void:
@@ -517,28 +451,32 @@ func _open_end(d: Dictionary, lines: Array, vertical: bool, phase: String, at: f
 		"y": 0.0, "roll_h": 0.0, "done": false, "out": -1.0, "line_k": 0.0, "line_on": false, "show_in": -1.0,
 		"fin_t": -1.0, "hold": hold, "menu": false, "hint": ""}
 	E = e
-	e.bg = MvBox.make(R, "", Rect2(), {"fill_kind": 2, "fill0": Color("#121a33"), "fill1": Color("#07090f"), "fill_end": 0.7,
-		"rad_center": Vector2(0.5, 0.3), "rad_size": Vector2(0.5 * sqrt(2.0), 0.7 * sqrt(2.0))})
-	e.bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_stars(R, 0.8)
+	e.bg = _night(R)
 	# the story line (horizontal label or vertical columns)
-	e.line = U.label(R, "", "display", 24, Color("#f6efe0"), 500, 0.1, false, 2.1)
+	e.line = U.label(R, "", "display", 24, T.STAR, 500, 0.1, false, 2.1)
 	e.line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	U.wrap(e.line, TextServer.AUTOWRAP_WORD_SMART)
-	e.line.add_theme_color_override("font_shadow_color", Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.06))
-	e.line.add_theme_constant_override("shadow_outline_size", 6)
+	e.line.add_theme_color_override("font_shadow_color", Color(20 / 255.0, 27 / 255.0, 58 / 255.0, 0.5))
+	e.line.add_theme_constant_override("shadow_outline_size", 4)
 	e.line.modulate.a = 0.0
 	e.vcols = Control.new()
 	e.vcols.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	e.vcols.modulate.a = 0.0
 	R.add_child(e.vcols)
 	# 「终」
+	e.fin_rule = U.drawer(R, Rect2(0, 0, 620, 20), func(ci):
+		for m in [0.0, 1.0]:
+			D_.pen(ci, Vector2(620.0 * m, 10), Vector2(310.0 + (110.0 if m > 0.0 else -110.0), 10), 1.5, T.a(T.BRASS2, 0.9), 70.0)
+			U.star(ci, Vector2(310.0 + (92.0 if m > 0.0 else -92.0), 10), 12, T.BRASS2, 0.12))
+	e.fin_rule.modulate.a = 0.0
 	e.fin = seal(R, G.t("ui.ending.fin"), 132, 60, 9.0, 2.0)
 	e.fin.modulate.a = 0.0
 	# the roll (built when its phase begins)
 	e.roll = null
+	e.go_bg = MvBox.make(R, "plate")      # the names roll away under it, not through its words
+	e.go_bg.visible = false
 	e.go = hint_line(R, "ui.ending.continue", {"key": ui.input.code_label("Enter" if ui.touch != null else "Space") if ui.input else "Space"}, 13,
-		Color(1, 247 / 255.0, 232 / 255.0, 0.7), 0.14, false, 5.0)
+		QUIET, 0.14, false, 5.0)
 	e.go.modulate.a = 0.8
 	e.hint = "ui.ending.continue"
 	R.gui_input.connect(func(ev):
@@ -562,7 +500,7 @@ func _hint(e: Dictionary, key: String) -> void:
 	if e.hint == key:
 		return
 	e.hint = key
-	fill_hint(e.go, key, {"key": ui.input.code_label("Enter" if ui.touch != null and key == "ui.ending.continue" else "Space") if ui.input else "Space"}, 13, Color(1, 247 / 255.0, 232 / 255.0, 0.7), 0.14, false, 5.0)
+	fill_hint(e.go, key, {"key": ui.input.code_label("Enter" if ui.touch != null and key == "ui.ending.continue" else "Space") if ui.input else "Space"}, 13, QUIET, 0.14, false, 5.0)
 	_layout_end(e)
 
 
@@ -571,7 +509,11 @@ func _layout_end(e: Dictionary) -> void:
 	var gs: Vector2 = e.go.get_combined_minimum_size()
 	e.go.size = gs
 	e.go.position = Vector2((s.x - gs.x) * 0.5, s.y - 26.0 - 22.0)
+	e.go_bg.visible = e.hint == "ui.ending.skip"
+	e.go_bg.position = e.go.position - Vector2(18, 6)
+	e.go_bg.size = gs + Vector2(36, 12)
 	e.fin.position = Vector2(s.x * 0.5 - 66, s.y * 0.46 - 66)
+	e.fin_rule.position = Vector2(s.x * 0.5 - 310, s.y * 0.46 - 10)
 	var lw := minf(900.0, s.x - 40.0)
 	e.line.size = Vector2(lw, 0)
 	e.line.size = Vector2(lw, e.line.get_minimum_size().y)
@@ -619,11 +561,11 @@ func _set_line(e: Dictionary, str_: String) -> void:
 			var chars: String = cols[ci]
 			for j in chars.length():
 				var ch: String = chars[j]
-				var l := U.label(e.vcols, VERT.get(ch, ch), "display", 27, Color("#f6efe0"), 500, 0.0, false, 1.0)
+				var l := U.label(e.vcols, VERT.get(ch, ch), "display", 27, T.STAR, 500, 0.0, false, 1.0)
 				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-				l.add_theme_color_override("font_shadow_color", Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.06))
-				l.add_theme_constant_override("shadow_outline_size", 6)
+				l.add_theme_color_override("font_shadow_color", Color(20 / 255.0, 27 / 255.0, 58 / 255.0, 0.5))
+				l.add_theme_constant_override("shadow_outline_size", 4)
 				l.position = Vector2(x, j * adv)
 				l.size = Vector2(cw, adv)
 		e.vcols.size = Vector2(w, maxn * adv)
@@ -725,6 +667,7 @@ func _apply_end(e: Dictionary, rdt := 0.0) -> void:
 		if gone > 0.0:
 			a *= 1.0 - clampf(gone / 1.2, 0.0, 1.0)
 		e.fin.modulate.a = a
+		e.fin_rule.modulate.a = a * FX.tw(ft, 0.3, 0.7)
 		e.fin.scale = Vector2.ONE * lerpf(2.4, 1.0, FX.tw(ft, 0.0, 0.45, STAMP))
 	else:
 		e.fin.modulate.a = 0.0
@@ -751,7 +694,7 @@ func _close_end(e: Dictionary, now: bool) -> void:
 	_ended.emit()
 
 
-## the roll: ring, the title, who made it (staff, collaborators, 同行者), the record of this journey, 绘卷, the borrowed
+## the roll: the compass, the title, who made it (staff, collaborators, 同行者), the record of this journey, 绘卷, the borrowed
 ## work (when the client has an asset list), 笔墨, the thanks and the seal. A flex column: margins do not collapse
 ## between its items, but do inside each section.
 func _build_roll(e: Dictionary) -> void:
@@ -760,27 +703,17 @@ func _build_roll(e: Dictionary) -> void:
 	var roll := Control.new()
 	roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	R.add_child(roll)
-	R.move_child(roll, 2)   # over the backdrop and the stars, under the line, the seal and the hint
+	R.move_child(roll, 1)   # over the backdrop, under the line, the seal and the hint
 	e.roll = roll
 	e.sections = {}
 	var y := 26.0
-	U.mask_node(roll, "astrolabe", Rect2(W * 0.5 - 60, y, 120, 120), T.a(T.BRASS2, 0.8))
+	MvBox.make(roll, "coin", Rect2(W * 0.5 - 60, y, 120, 120), {"out_a": Vector2.ZERO, "ring_a": Vector2(3.4, 1.0)})
+	U.drawer(roll, Rect2(W * 0.5 - 51, y + 9, 102, 102), func(ci): D_.paint(ci, "compass", Rect2(0, 0, 102, 102)))
 	y += 120.0 + 10.0
 	var title := str(e.d.get("title", ""))
 	if title == "":
 		title = G.t("core.title")
-	var gt_glow := MvBox.make(roll, "", Rect2(), {"fill_kind": 2, "fill0": Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.16),
-		"fill1": Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.0)})
-	var gt := _cl(roll, title, "display", 62, Color.WHITE, 700, 0.2, 1.2, y, W)
-	gt.position.x += 62 * 0.2 * 0.5
-	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = GRAD_SHADER
-	mat.shader = sh
-	mat.set_shader_parameter("h", gt.size.y)
-	gt.material = mat
-	gt_glow.position = gt.position - Vector2(40, 20)
-	gt_glow.size = gt.size + Vector2(80, 40)
+	var gt := _cl(roll, title, "display", 62, Color("#fff6e0"), 720, 0.2, 1.2, y, W)
 	y += gt.size.y
 	# who made it
 	var sec := _section(roll, "ui.credits.staff", y + 70.0, W)
@@ -833,7 +766,6 @@ func _build_roll(e: Dictionary) -> void:
 		ty = _ln(roll, str(l), ty, W, false)
 	y = ty
 	var thx := _cl(roll, G.t("ui.ending.thanks"), "display", 22, Color("#fffaf0"), 600, 0.2, 1.8, y + 120.0, W)
-	thx.position.x += 22 * 0.2 * 0.5
 	y = thx.position.y + thx.size.y + 26.0
 	var sl := seal(roll, G.t("ui.seal.end"), 56, 24)
 	sl.position = Vector2(W * 0.5 - 28, y)
@@ -857,7 +789,7 @@ static func _cnt(o) -> int:
 	return n
 
 
-## .sec + .sh: a 640u section headed by the brass title between two 90u hairlines (margin-bottom 22u)
+## .sec + .sh: a 640u section headed by the brass title between two pen lines (margin-bottom 22u)
 func _section(roll: Control, key: String, y: float, W: float) -> Dictionary:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -865,24 +797,23 @@ func _section(roll: Control, key: String, y: float, W: float) -> Dictionary:
 	roll.add_child(row)
 	for flip in [false, true]:
 		var d := U.drawer(null, Rect2(), func(ci):
-			var c0 := T.a(T.BRASS2, 0.0)
-			U.hgrad(ci, Rect2(0, ci.size.y * 0.5 - 0.5, 90, 1), T.BRASS2 if flip else c0, c0 if flip else T.BRASS2))
-		d.custom_minimum_size = Vector2(90, 15)
+			var m: float = ci.size.y * 0.5
+			D_.pen(ci, Vector2(0, m), Vector2(120, m), 1.3, T.a(T.BRASS2, 0.9), 60.0 if flip else 44.0))
+		d.custom_minimum_size = Vector2(120, 15)
 		row.add_child(d)
 		if not flip:
 			var lb := U.tlabel(row, key, {}, "display", 15, T.BRASS2, 600, 0.5, false, 1.0)
 			lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var s := row.get_combined_minimum_size()
 	row.size = s
-	row.position = Vector2((W - s.x + 15 * 0.5) * 0.5, y)
+	row.position = Vector2((W - s.x) * 0.5, y)
 	return {"y": y + s.y + 22.0}
 
 
 ## .sub (12.5u, margin 18u 0 8u; first under the header: the header's 22u margin already taken wins)
 func _sub(roll: Control, key: String, y: float, W: float, first: bool) -> float:
 	var top := 0.0 if first else 18.0
-	var l := _cl(roll, G.t(key), "display", 12.5, Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.75), 600, 0.32, 1.0, y + top, W)
-	l.position.x += 12.5 * 0.32 * 0.5
+	var l := _cl(roll, G.t(key), "display", 12.5, T.a(T.BRASS2, 0.95), 600, 0.32, 1.0, y + top, W)
 	return l.position.y + 12.5 + 8.0
 
 
@@ -973,7 +904,7 @@ func _asset_credits(roll: Control, y: float, W: float) -> float:
 			a.position = Vector2(W * 0.5 - 320, cy)
 			a.size = Vector2(311, 28.5)
 			var li := U.label(roll, G.t("ui.credits.license", {"license": g.license if g.license != "" else "—"}), "body", 13,
-				Color(236 / 255.0, 217 / 255.0, 164 / 255.0, 0.7), 400, 0.0, false, 1.9 * 15.0 / 13.0)
+				T.a(T.BRASS2, 0.9), 400, 0.0, false, 1.9 * 15.0 / 13.0)
 			li.position = Vector2(W * 0.5 + 9, cy)
 			li.size = Vector2(311, 28.5)
 			cy += 28.5
@@ -1015,9 +946,12 @@ func gallery(scene: String) -> bool:
 	# the web capture's samples and moments (the contact sheet compares like with like)
 	match scene:
 		"learn":
-			learn_spell({"id": "fire", "name": G.t("core.element.fire"), "element": "fire"})
+			var el := str(G.params.get("learn-el", "fire"))   # dev: `-- --learn-el=moon`, or an art: guard
+			var art := not T.ELEMENTS.has(el)
+			learn_spell({"id": el, "name": G.t("ui.learn.kickerArt" if art else "core.element." + el), "element": "" if art else el,
+				"desc": G.t("ui.title.overwriteText") if art else ""})
 			if L:
-				L.hold = 1.6   # ~1.6 s after it opens
+				L.hold = float(G.params.get("learn-at", 2.6))   # everything is drawn by then
 			return true
 		"ending":
 			if G.params.has("ending-lines"):   # dev: the epilogue's first line, in vertical columns

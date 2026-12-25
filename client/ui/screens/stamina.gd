@@ -1,6 +1,6 @@
 extends Control
-## 气力 ring (web `src/ui/stamina.js`): twelve gold petals beside her right shoulder showing her stamina. It appears only
-## while the pool is not full or is being used and fades .9 s after it fills (.35 s). Winded, the petals turn rose
+## 气力 ring (web `src/ui/stamina.js`): twelve petals of ochre in a line of ink, beside her right shoulder showing her stamina. It appears only
+## while the pool is not full or is being used and fades .9 s after it fills (.35 s). Winded, the petals turn crimson
 ## until it is full; nearly empty (< 22 %), they pulse. Reads ui.model.stamina() → {frac, show, tired | winded}.
 ## Placed each frame by projecting her shoulder (+1.45 m, +0.6 m swimming) and moving 46u right.
 
@@ -10,17 +10,17 @@ const HK = preload("res://ui/screens/hud/hk.gd")
 
 const N := 12
 const K := 34.0 / 40.0                   # svg viewBox 40 → 34u
-const PT := Color("#ffe7a6")
-const WIND := Color("#f2a0ae")
+const PT := Color("#ffcb52")
+const WIND := Color("#ee6a66")
 const P_DEAD := ["dead"]
 const P_POS := ["pos"]
 const P_STATE := ["state"]
-const BK := Color(20 / 255.0, 16 / 255.0, 30 / 255.0, 0.42)
+const INK := Color(0.16, 0.10, 0.08)
 
 var ui
 var ring: Control
 var polys: Array = []                     # 12 petals (rotated), design units round the centre
-var shadows: Array = []
+var rims: Array = []
 var ops := PackedFloat32Array()
 var on_a := 0.0
 var full_t := 0.0
@@ -42,12 +42,13 @@ func setup(u) -> void:
 	for i in N:
 		var a := TAU * i / N
 		var p := PackedVector2Array()
-		var sh := PackedVector2Array()
 		for q in leaf:
 			p.append(q.rotated(a) * K)
-			sh.append((q * 1.14 + Vector2(0, 0.8)).rotated(a) * K)
+		p.remove_at(p.size() - 1)          # it closes on its first point
 		polys.append(p)
-		shadows.append(sh)
+		var rim := p.duplicate()
+		rim.append(p[0])
+		rims.append(rim)
 	ring = U.drawer(self, Rect2(-21, -21, 42, 42), _draw_ring)
 	ring.visible = false
 
@@ -87,10 +88,8 @@ func update(rdt: float) -> void:
 	if wk != wind_k:
 		wind_k = wk
 		dirty = true
-	var lw := not wind and k < 0.22
-	if lw != low or lw:
-		low = lw
-		dirty = true
+	low = not wind and k < 0.22
+	ring.self_modulate.a = HK.pulse(_t, 0.5) if low else 1.0
 	# petals fill in order round the ring; the last one fades with the fraction left
 	for i in N:
 		var o := roundf(clampf(k * N - i, 0.0, 1.0) * 20.0) / 20.0
@@ -128,11 +127,11 @@ func _shoulder(player, d: Dictionary):
 func _draw_ring(ci: Control) -> void:
 	ci.draw_set_transform(Vector2(21, 21), 0.0, Vector2.ONE)
 	var col := PT.lerp(WIND, wind_k)
-	var pa := HK.pulse(_t, 0.5) if low else 1.0
 	for i in N:
-		ci.draw_colored_polygon(shadows[i], Color(8 / 255.0, 6 / 255.0, 14 / 255.0, 0.3))
+		ci.draw_polyline(rims[i], T.a(INK, 0.38 + 0.42 * ops[i]), 2.6, true)
 	for i in N:
-		ci.draw_colored_polygon(polys[i], BK)
+		ci.draw_colored_polygon(polys[i], T.a(T.PARCH, 0.22))
 		if ops[i] > 0.0:
-			ci.draw_colored_polygon(polys[i], T.a(col, ops[i] * pa))
+			ci.draw_colored_polygon(polys[i], T.a(col, ops[i]))
+			ci.draw_colored_polygon(polys[i], T.a(col.darkened(0.3), 0.3 * ops[i] * (i % 3) * 0.5))      # no two petals took the same paint
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
