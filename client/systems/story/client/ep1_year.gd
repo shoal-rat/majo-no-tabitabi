@@ -1335,7 +1335,8 @@ func fran_mount() -> void:
 func _build_home() -> void:
 	paper = Keepsakes.stand(self, Keepsakes.newspaper(), "paper")
 	paper.visible = false
-	spare_hat = Keepsakes.stand(self, Keepsakes.hat(), "spare_hat")
+	spare_hat = Node3D.new()
+	add_child(spare_hat)
 	spare_hat.visible = false
 	mirror = Node3D.new()
 	add_child(mirror)
