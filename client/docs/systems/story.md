@@ -106,6 +106,8 @@ No new save fields. `test_yard_table.gd` follows the reload, walking, dinner and
 
 At an oblique angle, frame a seated answer against the speaker's expected gaze. Candidate views
 test both listeners, the foreground and the edges of the picture, once per speaker change.
+A listener nearer to the lens than the seated speaker and within 0.6 m of the picture's edge makes a view dearer (`depth < span`):
+no hand of theirs hangs into the corner.
 A wall can shorten the distance or prevent the shot. The conversation never rotates the seat.
 
 ### A sheet beside the line
