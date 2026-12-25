@@ -399,13 +399,18 @@ func _frame(ctx: Dictionary, who: String, line_index: int) -> void:
 		if a.distance_squared_to(a_was) < 0.09 and (b == b_was or b.distance_squared_to(b_was) < 0.09):
 			return
 	var others: Array[Vector3] = []
+	var cast = G.sys("cast")
 	for id in ctx.voices:
 		if id == "elaina" or id == ctx.partner:
 			continue
 		var at = _pos_of(id)
 		if at is Vector3:
 			others.append(Lens.eyes(_actor_of(id), at))
-	var cast = G.sys("cast")
+			# whoever hangs in the air on a broom has skirts and boots before the lens as well
+			var n = cast.get_npc(id) if cast else null
+			if n and n.air:
+				others.append(others[-1] + Vector3.DOWN * 0.55)
+				others.append(others[-2] + Vector3.DOWN * 1.0)
 	if cast:
 		for n in cast.bystanders(ctx.voices, a, b):
 			others.append(Lens.eyes(n.actor, n.holder.global_position))

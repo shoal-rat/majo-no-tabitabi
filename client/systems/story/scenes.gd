@@ -418,7 +418,8 @@ func _pull_up(dt: float) -> void:
 	for hand: float in [1.0, -1.0]:
 		var to: Vector3 = P.pos + ahead * 1.2 + ahead.cross(Vector3.UP) * hand * 1.9
 		if W.fit(to, 0.45, 1.5):
-			var at: Vector3 = n.pos
+			# from a length behind she is there with the cut to the first line, and then keeps beside her till both hang still
+			var at: Vector3 = n.pos if n.pos.distance_to(to) < 4.0 else to
 			at = at.move_toward(to, minf(14.0, 3.0 * at.distance_to(to) + 0.3) * dt)
 			C.air_pose("saya", at, atan2(P.pos.x - at.x, P.pos.z - at.z), true)
 			return
